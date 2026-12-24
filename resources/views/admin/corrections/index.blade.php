@@ -1,27 +1,25 @@
 @extends('layouts.app')
-@section('page-title', 'Correction Requests')
+@section('page-title', 'Correction requests')
 
 @section('content')
 @php
     $canMutate = auth()->user()->canMutateAsAdmin();
 @endphp
-<div class="animate-fade-up" style="max-width:1100px; margin:0 auto;">
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+<div>
+    <div class="admin-page-heading">
         <div>
-            <h1 class="saas-heading saas-heading-lg mb-1" style="font-weight: 800; color: #f3e7cd; font-size: clamp(1.4rem, 2.5vw, 1.85rem);">
-                Correction Requests
-            </h1>
-            <p class="saas-text-muted m-0" style="color: #b39b82; font-size: 0.95rem;">
-                {{ $canMutate ? 'Review and bulk-manage student attendance correction requests' : 'Read-only overview of student attendance correction requests' }}
+            <h1 class="saas-heading saas-heading-lg">Correction requests</h1>
+            <p class="saas-text-muted" style="margin:0;">
+                {{ $canMutate ? 'Approve or reject requests to change an attendance record.' : 'Read-only overview of student attendance correction requests' }}
             </p>
         </div>
     </div>
 
-    <x-card title="Correction Requests" icon="bi bi-pencil-square">
+    <x-card title="Requests" icon="bi bi-pencil-square">
         <x-slot name="headerActions">
             <form method="GET" class="d-flex gap-2 align-items-center m-0">
-                <select name="status" class="form-select form-select-sm" style="background:#140d07; border:1px solid rgba(207,164,111,0.3); color:#f3ede4; border-radius:8px; padding:6px 28px 6px 12px; font-weight:600; cursor:pointer;" onchange="this.form.submit()">
-                    <option value="">All Statuses</option>
+                <select name="status" class="saas-input saas-select" aria-label="Status" onchange="this.form.submit()">
+                    <option value="">All statuses</option>
                     <option value="pending"  {{ request('status')=='pending'  ? 'selected' : '' }}>Pending</option>
                     <option value="approved" {{ request('status')=='approved' ? 'selected' : '' }}>Approved</option>
                     <option value="rejected" {{ request('status')=='rejected' ? 'selected' : '' }}>Rejected</option>
@@ -34,33 +32,35 @@
         <form method="POST" id="bulkForm">
             @csrf
         </form>
-        <div class="d-flex gap-2 align-items-center mb-3 flex-wrap">
-            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.approve') }}')" class="btn btn-sm btn-press" style="padding:7px 16px; background:rgba(34,197,94,0.15); color:#86efac; border:1px solid rgba(34,197,94,0.3); border-radius:10px; font-size:0.82rem; font-weight:600; cursor:pointer;">
-                <i class="bi bi-check2-all me-1"></i> Bulk Approve
+        @if($corrections->contains('status', 'pending'))
+        <div class="ac-bulk">
+            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.approve') }}')" class="ac-act is-emerald">
+                <i class="bi bi-check2-all" aria-hidden="true"></i> Approve selected
             </button>
-            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.reject') }}')" class="btn btn-sm btn-press" style="padding:7px 16px; background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.3); border-radius:10px; font-size:0.82rem; font-weight:600; cursor:pointer;">
-                <i class="bi bi-x-lg me-1"></i> Bulk Reject
+            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.reject') }}')" class="ac-act is-danger">
+                <i class="bi bi-x-lg" aria-hidden="true"></i> Reject selected
             </button>
-            <label class="ms-2 d-flex align-items-center gap-2" style="font-size:0.85rem; color:#b39b82; cursor:pointer; user-select:none;">
-                <input type="checkbox" id="selectAll" onchange="toggleAll(this)" style="accent-color:var(--gold);"> Select All
+            <label>
+                <input type="checkbox" id="selectAll" onchange="toggleAll(this)" style="accent-color:var(--gold);"> Select all
             </label>
         </div>
         @endif
+        @endif
 
-        <div class="table-responsive">
-            <table class="adm-table table-responsive-card w-100" style="margin:0;">
+        <div class="ac-flush">
+            <table class="adm-table ac-table">
                 <thead>
                     <tr>
                         @if($canMutate)
-                        <th style="width:40px;"></th>
+                        <th style="width:40px;"><span class="visually-hidden">Select</span></th>
                         @endif
                         <th>Student</th>
                         <th>Subject</th>
                         <th>Date</th>
-                        <th>Requested Status</th>
-                        <th style="text-align:center;">Status</th>
+                        <th>Reason</th>
+                        <th>Status</th>
                         @if($canMutate)
-                        <th style="text-align:center;">Actions</th>
+                        <th class="is-actions">Actions</th>
                         @endif
                     </tr>
                 </thead>
@@ -70,53 +70,49 @@
                         @if($canMutate)
                         <td>
                             @if($correction->status === 'pending')
-                            <input type="checkbox" name="ids[]" value="{{ $correction->id }}" form="bulkForm" class="correction-cb" style="accent-color:var(--gold);">
+                            <input type="checkbox" name="ids[]" value="{{ $correction->id }}" aria-label="Select the request of {{ $correction->user?->name }}" form="bulkForm" class="correction-cb" style="accent-color:var(--gold);">
                             @endif
                         </td>
                         @endif
-                        <td data-label="Student">
-                            <div style="font-weight:600; color:#f3e7cd;">{{ $correction->user?->name ?? '—' }}</div>
-                            <div style="font-size:0.75rem; color:#b39b82; font-family:monospace;">{{ $correction->user?->student_number ?? '' }}</div>
+                        <td class="ac-lead"><div class="ac-title">{{ $correction->user?->name ?? '—' }}</div><div class="ac-sub ac-code">{{ $correction->user?->student_number ?? '' }}</div>
                         </td>
-                        <td data-label="Subject" style="color:#d4c5a9; font-weight:500;">
+                        <td data-label="Subject">
                             {{ $correction->attendance?->subject?->name ?? $correction->attendance?->subject_code ?? '—' }}
                         </td>
-                        <td data-label="Date" style="color:#d4c5a9;">
+                        <td data-label="Date">
                             {{ $correction->attendance?->date ? \Carbon\Carbon::parse($correction->attendance->date)->format('M d, Y') : '—' }}
                         </td>
-                        <td data-label="Requested Status">
-                            <span class="badge" style="background:rgba(207,164,111,0.12); color:var(--gold); border:1px solid rgba(207,164,111,0.25); padding:4px 10px; border-radius:8px; font-weight:600; font-size:0.78rem;">
-                                {{ $correction->requested_status ?? $correction->reason ?? 'Correction' }}
-                            </span>
+                        <td data-label="Reason" style="max-width:260px;">
+                            <span class="ac-clip" style="display:block;" title="{{ $correction->reason }}">{{ $correction->reason ?: '—' }}</span>
                         </td>
-                        <td data-label="Status" style="text-align:center;">
+                        <td data-label="Status">
                             @if($correction->status === 'pending')
-                                <span class="badge" style="background:rgba(245,158,11,0.15); color:#fbbf24; border:1px solid rgba(245,158,11,0.3); padding:4px 10px; border-radius:99px; font-weight:600; font-size:0.75rem;">Pending</span>
+                                <span class="saas-badge saas-badge-warning">Pending</span>
                             @elseif($correction->status === 'approved')
-                                <span class="badge" style="background:rgba(34,197,94,0.15); color:#4ade80; border:1px solid rgba(34,197,94,0.3); padding:4px 10px; border-radius:99px; font-weight:600; font-size:0.75rem;">Approved</span>
+                                <span class="saas-badge saas-badge-success">Approved</span>
                             @else
-                                <span class="badge" style="background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3); padding:4px 10px; border-radius:99px; font-weight:600; font-size:0.75rem;">Rejected</span>
+                                <span class="saas-badge saas-badge-danger">Rejected</span>
                             @endif
                         </td>
                         @if($canMutate)
-                        <td data-label="Actions" style="text-align:center;">
+                        <td class="ac-last">
                             @if($correction->status === 'pending')
-                            <div class="d-flex justify-content-center gap-2">
-                                <form method="POST" action="{{ route('admin.corrections.approve', $correction) }}" style="display:inline;">
+                            <div class="ac-actions">
+                                <form method="POST" action="{{ route('admin.corrections.approve', $correction) }}">
                                     @csrf
-                                    <button type="submit" class="btn btn-sm btn-press" style="padding:4px 12px; background:rgba(34,197,94,0.15); color:#86efac; border:1px solid rgba(34,197,94,0.3); border-radius:8px; font-size:0.75rem; font-weight:600; cursor:pointer;" title="Approve Correction">
-                                        ✓ Approve
+                                    <button type="submit" class="ac-act is-emerald" title="Approve Correction">
+                                        Approve
                                     </button>
                                 </form>
-                                <form method="POST" action="{{ route('admin.corrections.reject', $correction) }}" style="display:inline;">
+                                <form method="POST" action="{{ route('admin.corrections.reject', $correction) }}">
                                     @csrf
-                                    <button type="submit" class="btn btn-sm btn-press" style="padding:4px 12px; background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.3); border-radius:8px; font-size:0.75rem; font-weight:600; cursor:pointer;" title="Reject Correction">
-                                        ✕ Reject
+                                    <button type="submit" class="ac-act is-danger" title="Reject Correction">
+                                        Reject
                                     </button>
                                 </form>
                             </div>
                             @else
-                                <span style="font-size:0.8rem; color:#8f826f;">Reviewed</span>
+                                <div class="ac-actions"><span class="ac-none">Reviewed</span></div>
                             @endif
                         </td>
                         @endif
@@ -126,7 +122,7 @@
                         <td colspan="{{ $canMutate ? 7 : 5 }}" class="p-0 border-0">
                             <x-empty-state 
                                 icon="pencil-square"
-                                title="No Correction Requests Found"
+                                title="No requests to show"
                                 message="There are currently no attendance correction requests matching your filter."
                             />
                         </td>
@@ -137,8 +133,9 @@
         </div>
 
         @if(method_exists($corrections, 'hasPages') && $corrections->hasPages())
-        <div class="p-3 border-top" style="border-color:rgba(255,255,255,0.06) !important;">
-            {{ $corrections->links() }}
+        <div class="ac-foot">
+            <span>{{ $corrections->total() }} requests</span>
+            {{ $corrections->links('pagination::bootstrap-5') }}
         </div>
         @endif
     </x-card>

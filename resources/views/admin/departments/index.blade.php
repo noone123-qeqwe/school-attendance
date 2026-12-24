@@ -19,45 +19,42 @@
 
 <div class="saas-card" style="margin-bottom:24px;">
     <div class="saas-card-header">
-        <form class="admin-filter-toolbar w-100" method="GET" action="{{ route('admin.departments.index') }}">
-            <div class="saas-form-group m-0"><label class="saas-label" for="academicSearch">Search departments</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Code or name"></div>
-            <div class="saas-form-group m-0"><label class="saas-label" for="academicSort">Sort order</label><select id="academicSort" name="sort" class="saas-input saas-select"><option value="newest">Newest first</option><option value="name" @selected(request('sort') === 'name')>Name (A–Z)</option></select></div>
+        <form class="ac-filters" method="GET" action="{{ route('admin.departments.index') }}">
+            <div class="is-search"><label class="saas-label" for="academicSearch">Search departments</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Code or name"></div>
+            <div class="is-pick"><label class="saas-label" for="academicSort">Sort order</label><select id="academicSort" name="sort" class="saas-input saas-select"><option value="newest">Newest first</option><option value="name" @selected(request('sort') === 'name')>Name (A–Z)</option></select></div>
             <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
             @if(request()->hasAny(['search', 'department_id', 'course_id', 'sort']))<a href="{{ route('admin.departments.index') }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
     </div>
     <div class="saas-table-container" style="border:none; border-radius:0;">
-        <table class="saas-table">
+        <table class="saas-table ac-table">
             <thead>
                 <tr>
-
-                    <th>Code</th>
-                    <th>Department Name</th>
+                    <th>Department</th>
                     <th>Description</th>
+                    <th>Courses</th>
                     <th>Date Added</th>
-                    <th style="text-align:right;">Actions</th>
+                    <th class="is-actions">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($departments as $dept)
                 <tr>
-
-                    <td><span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $dept->code }}</span></td>
-                    <td style="font-weight:500;">{{ $dept->name }}</td>
-                    <td class="saas-text-muted" style="max-width:300px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                        {{ $dept->description ?: 'No description provided.' }}
+                    <td class="ac-lead"><div class="ac-title">{{ $dept->name }}</div><div class="ac-sub ac-code">{{ $dept->code }}</div></td>
+                    <td class="saas-text-muted" style="max-width:360px;">
+                        {{ $dept->description ?: '—' }}
                     </td>
+                    <td>{{ $dept->courses_count }}</td>
                     <td class="saas-text-muted">{{ $dept->created_at->format('M d, Y') }}</td>
-                    <td style="text-align:right;">
+                    <td class="ac-last"><div class="ac-actions">
                         @unless($isReadOnlyAuditor)
-                        <button type="button" class="saas-btn saas-btn-secondary" title="Edit department" data-admin-edit-record="{{ json_encode($dept->only(['code', 'name', 'description'])) }}" data-edit-target="departmentEditor" data-edit-url="{{ route('admin.departments.update', $dept) }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit department</span></button>
-                        <form action="{{ route('admin.departments.destroy', $dept) }}" method="POST" class="d-inline" data-af-confirm="Delete this department?" data-af-confirm-title="Delete department" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
+                        <button type="button" class="ac-act" title="Edit department" data-admin-edit-record="{{ json_encode($dept->only(['code', 'name', 'description'])) }}" data-edit-target="departmentEditor" data-edit-url="{{ route('admin.departments.update', $dept) }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit {{ $dept->code }}</span></button>
+                        <form action="{{ route('admin.departments.destroy', $dept) }}" method="POST" class="d-inline" data-af-confirm="Delete {{ $dept->code }}, {{ $dept->name }}?" data-af-confirm-title="Delete department" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
-                            <button type="submit" class="saas-btn saas-btn-secondary" title="Delete department" style="color:var(--saas-danger);"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete department</span></button>
+                            <button type="submit" class="ac-act is-danger" title="Delete department"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $dept->code }}</span></button>
                         </form>
                         @else <span class="saas-text-muted">Read only</span> @endunless
-
-                    </td>
+                    </div></td>
                 </tr>
                 @empty
                 <tr>
@@ -76,13 +73,9 @@
     </div>
 
     @if($departments->hasPages())
-    <div class="saas-card-body" style="border-top:1px solid var(--saas-border); display:flex; justify-content:space-between; align-items:center;">
-        <div class="saas-text-muted">
-            Showing {{ $departments->firstItem() ?? 0 }} to {{ $departments->lastItem() ?? 0 }} of {{ $departments->total() }} results
-        </div>
-        <div>
-            {{ $departments->links() }}
-        </div>
+    <div class="ac-foot">
+        <span>Showing {{ $departments->firstItem() ?? 0 }} to {{ $departments->lastItem() ?? 0 }} of {{ $departments->total() }} departments</span>
+        {{ $departments->links('pagination::bootstrap-5') }}
     </div>
     @endif
 </div>

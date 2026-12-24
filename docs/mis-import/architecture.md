@@ -50,4 +50,4 @@ upload -> mis_documents (original on the private disk)
 
 2 MB per file, 20 files per upload, 5,000 rows per sheet, 100,000 cells per file, 20 MB unzipped.
 
-`retain_until` is the recommended date from decision D9: the end of the next term, if that term exists. **Nothing deletes files yet.**
+`retain_until` is the recommended date from decision D9: the end of the next term, if that term exists. **Nothing deletes files on a schedule yet.** An admin can delete an import that was never applied. Its rows go, and its file too unless another import uses it. The audit log keeps the event. Applied and undone imports stay.

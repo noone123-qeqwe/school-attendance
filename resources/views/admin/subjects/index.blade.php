@@ -5,131 +5,104 @@
 @section('content')
 @php
     $isReadOnlyAuditor = !auth()->user()->canMutateAsAdmin();
+    $filtered = request()->hasAny(['search', 'course', 'year_level', 'semester', 'teacher']);
+    $years = [1 => '1st year', 2 => '2nd year', 3 => '3rd year', 4 => '4th year', 5 => '5th year'];
+    $semesters = [1 => '1st semester', 2 => '2nd semester', 3 => 'Summer'];
 @endphp
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Subjects & enrollment</h1>
+        <h1 class="saas-heading saas-heading-lg">Subjects &amp; enrollment</h1>
         <p class="saas-text-muted" style="margin:0;">Choose a subject to manage its roster, assigned teacher or schedule.</p>
     </div>
 
     <div class="admin-page-actions">
         <a href="{{ route('admin.class-terms.index') }}" class="saas-btn saas-btn-secondary"><i class="bi bi-calendar-range" aria-hidden="true"></i> Class terms</a>
         @unless($isReadOnlyAuditor)
-        <a href="{{ route('admin.subjects.create') }}" class="saas-btn saas-btn-primary">
-            <i class="bi bi-plus-lg"></i> Add Subject
-        </a>
+        <a href="{{ route('admin.subjects.create') }}" class="saas-btn saas-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add Subject</a>
         @endunless
     </div>
 </div>
 
-
-<x-card type="section">
-    <x-slot:title>Subjects List</x-slot:title>
-    <x-slot:headerActions>
-        <form class="admin-filter-toolbar" method="GET" action="{{ route('admin.subjects') }}" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-            <div class="saas-search" style="width:200px;">
-                <i class="bi bi-search"></i>
-                <input type="text" name="search" class="saas-search-input" placeholder="Search code..." value="{{ request('search') }}">
-            </div>
-            <select name="course" class="saas-input saas-select" style="width:120px; padding:6px 30px 6px 12px;">
-                <option value="">Course (All)</option>
-                <option value="BSCS" {{ request('course')=='BSCS'?'selected':'' }}>BSCS</option>
-                <option value="BSIT" {{ request('course')=='BSIT'?'selected':'' }}>BSIT</option>
-                <option value="BSIS" {{ request('course')=='BSIS'?'selected':'' }}>BSIS</option>
-            </select>
-            <select name="year" class="saas-input saas-select" style="width:110px; padding:6px 30px 6px 12px;">
-                <option value="">Year (All)</option>
-                @foreach([1,2,3,4,5] as $y)
-                    <option value="{{ $y }}" {{ request('year')==$y?'selected':'' }}>Year {{ $y }}</option>
-                @endforeach
-            </select>
-            <button type="submit" class="ent-btn ent-btn-sm ent-btn-secondary"><i class="bi bi-funnel"></i> Filter</button>
-            @if(request()->hasAny(['search','course','year']))
-                <a href="{{ route('admin.subjects') }}" class="ent-btn ent-btn-sm ent-btn-ghost text-danger">Clear</a>
-            @endif
+<div class="saas-card">
+    <div class="saas-card-header">
+        <form class="ac-filters" method="GET" action="{{ route('admin.subjects') }}">
+            <div class="is-search"><label class="saas-label" for="subjectSearch">Search</label><input type="search" id="subjectSearch" name="search" class="saas-input" placeholder="Code, subject or teacher" maxlength="100" value="{{ request('search') }}"></div>
+            <div class="is-pick"><label class="saas-label" for="subjectCourse">Course</label><select id="subjectCourse" name="course" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $code)<option value="{{ $code }}" @selected(request('course') === $code)>{{ $code }}</option>@endforeach</select></div>
+            <div class="is-pick"><label class="saas-label" for="subjectYear">Year level</label><select id="subjectYear" name="year_level" class="saas-input saas-select"><option value="">All years</option>@foreach($years as $value => $label)<option value="{{ $value }}" @selected((string) request('year_level') === (string) $value)>{{ $label }}</option>@endforeach</select></div>
+            <div class="is-pick"><label class="saas-label" for="subjectSemester">Semester</label><select id="subjectSemester" name="semester" class="saas-input saas-select"><option value="">All semesters</option>@foreach($semesters as $value => $label)<option value="{{ $value }}" @selected((string) request('semester') === (string) $value)>{{ $label }}</option>@endforeach</select></div>
+            <div class="is-pick"><label class="saas-label" for="subjectTeacher">Teacher</label><select id="subjectTeacher" name="teacher" class="saas-input saas-select"><option value="">Any</option><option value="none" @selected(request('teacher') === 'none')>No teacher this term</option></select></div>
+            <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>
+            @if($filtered)<a href="{{ route('admin.subjects') }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
-    </x-slot:headerActions>
+    </div>
 
-    <div class="ent-scroll-x" style="margin: -20px;">
-        <table class="ent-table" style="min-width: 800px; margin-bottom: 0;">
+    <div class="saas-table-container" style="border:none; border-radius:0;">
+        <table class="saas-table ac-table">
             <thead>
                 <tr>
-                    <th style="width:40px;"><input type="checkbox" style="accent-color:var(--ent-primary);"></th>
-                    <th>Subject Code & Name</th>
+                    <th>Subject</th>
                     <th>Course</th>
-                    <th>Year/Sem</th>
-                    <th>Instructor</th>
-                    <th style="text-align:right;">Actions</th>
+                    <th>Term</th>
+                    <th>Teacher</th>
+                    <th class="is-actions">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($subjects as $subject)
                 <tr>
-                    <td><input type="checkbox" style="accent-color:var(--ent-primary);"></td>
-                    <td data-label="Subject Code & Name">
-                        <div style="font-weight:600; font-family:monospace; color:var(--ent-gold);">{{ $subject->code }}</div>
-                        <div style="font-size:0.85rem; font-weight:500;">{{ $subject->name }}</div>
-                        @if($subject->description)
-                            <div class="ent-text-muted" style="font-size:0.75rem;">{{ Str::limit($subject->description, 40) }}</div>
-                        @endif
+                    <td class="ac-lead">
+                        <div class="ac-title">{{ $subject->name }}</div>
+                        <div class="ac-sub"><span class="ac-code">{{ $subject->code }}</span>@if($subject->section) · Section {{ $subject->section }}@endif</div>
                     </td>
                     <td data-label="Course">
-                        <span class="ent-badge ent-badge-info">{{ $subject->course }}</span>
+                        <div>
+                            <span class="saas-badge saas-badge-info">{{ $subject->course ?: 'No course' }}</span>
+                            <div class="ac-sub">{{ $years[$subject->year_level] ?? 'No year level' }}</div>
+                        </div>
                     </td>
-                    <td data-label="Year/Sem">
-                        <span class="ent-badge ent-badge-neutral">Y{{ $subject->year_level }} - S{{ $subject->semester }}</span>
+                    <td data-label="Term">
+                        <div>
+                            {{ $subject->academicYear->name ?? 'No term' }}
+                            <div class="ac-sub">{{ $semesters[$subject->semester] ?? 'No semester' }}</div>
+                        </div>
                     </td>
-                    <td data-label="Instructor">
+                    <td data-label="Teacher">
                         @if($subject->instructorUser)
-                            <div style="display:flex;align-items:center;gap:6px;">
-                                <i class="bi bi-person-workspace ent-text-muted"></i>
-                                <span style="font-size:0.85rem;">{{ $subject->instructorUser->name }}</span>
-                            </div>
+                            <span>{{ $subject->instructorUser->name }}</span>
                         @else
-                            <span class="ent-text-muted" style="font-style:italic;">Unassigned</span>
+                            <span class="saas-badge saas-badge-warning">No teacher</span>
                         @endif
                     </td>
-                    <td data-label="Actions" style="text-align:right;">
-                        <div class="admin-row-actions">
-                        <a href="{{ route('admin.enrollments.index', $subject) }}" class="ent-btn ent-btn-xs ent-btn-ghost" style="color:var(--ent-primary);">
-                            <i class="bi bi-people" aria-hidden="true"></i> Roster
-                        </a>
-                        @can('administer', \App\Models\ClassStudentAssistant::class)
-                        <a href="{{ route('admin.subjects.assistants.index', $subject) }}" class="ent-btn ent-btn-xs ent-btn-ghost">
-                            <i class="bi bi-person-badge" aria-hidden="true"></i> Assistants
-                        </a>
-                        @endcan
-                        <a href="{{ route('admin.class-schedules.index', ['subject_id' => $subject->id]) }}" class="ent-btn ent-btn-xs ent-btn-ghost" style="color:#D4AF37;" title="Assign / View Schedule">
-                            <i class="bi bi-clock-fill" aria-hidden="true"></i> Schedule
-                        </a>
-                        @unless($isReadOnlyAuditor)
-                        <a href="{{ route('admin.subjects.edit', $subject) }}" class="ent-btn ent-btn-xs ent-btn-ghost"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-                        <form action="{{ route('admin.subjects.destroy', $subject->id) }}" method="POST" style="display:inline;" data-af-confirm="Delete this subject?" data-af-confirm-title="Delete subject" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="ent-btn ent-btn-xs ent-btn-ghost" style="color:var(--ent-danger);" title="Delete">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </form>
-                        @endunless
+                    <td class="ac-last">
+                        <div class="ac-actions">
+                            <a href="{{ route('admin.enrollments.index', $subject) }}" class="ac-act" title="Roster"><i class="bi bi-people" aria-hidden="true"></i> Roster</a>
+                            <a href="{{ route('admin.class-schedules.index', ['subject_id' => $subject->id]) }}" class="ac-act" title="Schedule"><i class="bi bi-clock" aria-hidden="true"></i><span class="visually-hidden">Schedule of {{ $subject->code }}</span></a>
+                            @can('administer', \App\Models\ClassStudentAssistant::class)
+                            <a href="{{ route('admin.subjects.assistants.index', $subject) }}" class="ac-act" title="Student assistants"><i class="bi bi-person-badge" aria-hidden="true"></i><span class="visually-hidden">Student assistants of {{ $subject->code }}</span></a>
+                            @endcan
+                            @unless($isReadOnlyAuditor)
+                            <a href="{{ route('admin.subjects.edit', $subject) }}" class="ac-act" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit {{ $subject->code }}</span></a>
+                            <form action="{{ route('admin.subjects.destroy', $subject->id) }}" method="POST" data-af-confirm="Delete {{ $subject->code }}, {{ $subject->name }}?" data-af-confirm-title="Delete subject" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $subject->code }}</span></button>
+                            </form>
+                            @endunless
                         </div>
                     </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="p-0 border-0">
-                        <x-empty-state
-                            icon="journal-bookmark"
-                            title="No subjects found"
-                            message="There are no subjects matching your filters. Get started by adding your first subject."
-                        >
-                            <x-slot:action>
-                                @unless($isReadOnlyAuditor)
-                                <a href="{{ route('admin.subjects.create') }}" class="btn btn-primary" style="background: linear-gradient(135deg, #7A1A1A, #9c2727); border: none; border-radius: 12px; padding: 10px 24px; font-weight: 600; font-size: 0.9rem; color: #fff;">
-                                    <i class="bi bi-plus-lg me-1"></i> Add Subject
-                                </a>
-                                @endunless
-                            </x-slot:action>
-                        </x-empty-state>
+                    <td colspan="5">
+                        <div class="ac-empty">
+                            <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
+                            <strong>No subjects found</strong>
+                            <p>{{ $filtered ? 'No subject matches these filters.' : 'Subjects you add or import appear here.' }}</p>
+                            @if($filtered)
+                                <a href="{{ route('admin.subjects') }}" class="saas-btn saas-btn-secondary">Clear filters</a>
+                            @elseif(!$isReadOnlyAuditor)
+                                <a href="{{ route('admin.subjects.create') }}" class="saas-btn saas-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add Subject</a>
+                            @endif
+                        </div>
                     </td>
                 </tr>
                 @endforelse
@@ -138,15 +111,10 @@
     </div>
 
     @if($subjects->hasPages())
-    <div style="border-top:1px solid var(--ent-border); padding-top:16px; margin-top:16px; display:flex; justify-content:space-between; align-items:center;">
-        <div class="ent-text-muted" style="font-size:0.85rem;">
-            Showing {{ $subjects->firstItem() ?? 0 }} to {{ $subjects->lastItem() ?? 0 }} of {{ $subjects->total() }} results
-        </div>
-        <div>
-            {{ $subjects->links() }}
-        </div>
+    <div class="ac-foot">
+        <span>Showing {{ $subjects->firstItem() ?? 0 }} to {{ $subjects->lastItem() ?? 0 }} of {{ $subjects->total() }} subjects</span>
+        {{ $subjects->links('pagination::bootstrap-5') }}
     </div>
     @endif
-</x-card>
-
+</div>
 @endsection

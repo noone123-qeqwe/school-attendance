@@ -33,6 +33,13 @@ class MisImportBatch extends Model
         'undo_notes' => 'array',
     ];
 
+    /** An applied or undone import stays, because it records what changed in the classes. */
+    public function canBeDeleted(): bool
+    {
+        return $this->applied_at === null
+            && !in_array($this->status, [MisImportStatus::Processing, MisImportStatus::Applied, MisImportStatus::RolledBack], true);
+    }
+
     /** @return BelongsTo<MisDocument, $this> */
     public function document(): BelongsTo
     {

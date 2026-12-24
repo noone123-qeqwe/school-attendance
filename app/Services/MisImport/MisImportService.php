@@ -15,6 +15,7 @@ use App\Services\ExcuseAttachmentStorage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -192,6 +193,32 @@ class MisImportService
         $this->mustBecome($batch, MisImportStatus::Rejected);
         $batch->update(['status' => MisImportStatus::Rejected]);
         $this->log('MIS import discarded', $batch, $by);
+    }
+
+    /** Removes an import that never changed a class, and its file when no other import uses it. */
+    public function delete(MisImportBatch $batch, User $by): void
+    {
+        $file = DB::transaction(function () use ($batch, $by): ?MisDocument {
+            // The document first, as in again(), so a new import cannot start from a file that is going.
+            $document = MisDocument::whereKey($batch->document_id)->lockForUpdate()->firstOrFail();
+            $locked = MisImportBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
+            if (!$locked->canBeDeleted()) {
+                throw new MisFileRejected("An import that is \"{$locked->status->label()}\" cannot be deleted.");
+            }
+
+            $this->log('MIS import deleted', $locked, $by);
+            $locked->delete();
+            if ($document->batches()->exists()) {
+                return null;
+            }
+            $document->delete();
+
+            return $document;
+        });
+
+        if ($file !== null && !Storage::disk($file->disk)->delete($file->path)) {
+            Log::warning('The file of a deleted MIS import could not be removed.', ['disk' => $file->disk, 'path' => $file->path]);
+        }
     }
 
     /** Records who did what. No names, student numbers or file contents. */

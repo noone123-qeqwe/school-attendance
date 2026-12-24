@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Attendance;
 use App\Models\AcademicYear;
+use App\Models\AttendanceCorrection;
 use App\Models\AttendanceSession;
 use App\Models\ClassSchedule;
 use App\Models\Department;
@@ -224,7 +225,17 @@ class AnalyticsService
             'absent' => $dailyAttendance->sum('absent'),
         ];
 
-        return compact('directoryCounts', 'term', 'sectionCount', 'activeClassCount', 'recentSchedules', 'attendanceSummary');
+        // What an admin still has to do. The Overview page links each one to its page.
+        $attention = [
+            'pendingStudents' => User::where('role', 'student')->where('student_registration_pending', true)->count(),
+            'pendingTeachers' => User::where('role', 'teacher')->where('teacher_registration_pending', true)->count(),
+            'pendingExcuses' => ExcuseSubmission::where('status', 'pending')->count(),
+            'pendingCorrections' => AttendanceCorrection::where('status', 'pending')->count(),
+            'classesWithoutTeacher' => Subject::whereNull('instructor_id')->inCurrentTerm()->count(),
+            'classesWithoutTerm' => Subject::whereNull('academic_year_id')->count(),
+        ];
+
+        return compact('attention', 'directoryCounts', 'term', 'sectionCount', 'activeClassCount', 'recentSchedules', 'attendanceSummary');
     }
 
     private function academicDirectoryCounts(): array

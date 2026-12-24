@@ -84,8 +84,8 @@ class FullStackFinalizationAuditTest extends TestCase
             ->get(route('admin.subjects'));
 
         $response->assertOk();
-        $response->assertSee('Y2 - S1');
-        $response->assertDontSee('Y - S1');
+        $response->assertSee('<div class="ac-sub">2nd year</div>', false);
+        $response->assertSee('<div class="ac-sub">1st semester</div>', false);
     }
 
     public function test_admin_excuses_and_corrections_have_no_nested_forms_and_use_form_attribute(): void

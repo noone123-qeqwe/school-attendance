@@ -61,6 +61,12 @@ Students who are in the class but not in the file stay. Tick them only if MIS co
 2. Select **Approve and apply**. All of it is written, or nothing. If something changed since you opened the page, you are asked to check again.
 3. **Undo import** puts classes, schedules and class lists back. It keeps all attendance and anything someone changed after the import, and lists what it kept. Undo the newest import of a class first, and close open attendance.
 
+## Delete an import
+
+Select **Delete** in the list or on the import page. This removes the import, what was read from it and its saved file, and cannot be undone. No class changes, and linked teacher names stay. The audit log keeps who deleted it.
+
+Imports that were applied stay, also after an undo, because they record what changed in your classes. Use **Discard** instead if you want to keep the file in the history.
+
 ## Unknown layout
 
 If MIS renames its labels, the import shows **Unknown layout**. Select **Choose labels** and pick the text that marks each value. New files with the same labels are then read the same way. If a saved format is wrong, choose the labels again under the same name, or select **Stop using** in the list of formats.

@@ -8,14 +8,14 @@
 @endphp
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">QR Code Management</h1>
+        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Student QR codes</h1>
         <p class="saas-text-muted" style="margin:0;">{{ $canMutate ? 'Find students and print their identification QR codes. Attendance sessions are managed by instructors.' : 'Read-only directory of student identification QR codes.' }}</p>
     </div>
 
     @if($canMutate)
     <div class="admin-page-actions">
         <button type="submit" class="saas-btn saas-btn-secondary" form="bulkPrintForm">
-            <i class="bi bi-printer"></i> Bulk Print Selected
+            <i class="bi bi-printer"></i> Print selected
         </button>
     </div>
     @endif
@@ -23,10 +23,10 @@
 
 <div class="saas-card" style="margin-bottom:24px;">
     <div class="saas-card-header">
-        <form method="GET" action="{{ route('admin.qr') }}" class="admin-filter-toolbar w-100">
-            <div class="saas-form-group m-0"><label for="qrSearch" class="saas-label">Student name or ID</label><input type="search" id="qrSearch" name="search" class="saas-input" value="{{ request('search') }}" maxlength="100"></div>
-            <div class="saas-form-group m-0"><label for="qrCourse" class="saas-label">Course</label><select id="qrCourse" name="course" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $code)<option value="{{ $code }}" @selected(request('course') === $code)>{{ $code }}</option>@endforeach</select></div>
-            <div class="saas-form-group m-0"><label for="qrYear" class="saas-label">Year level</label><select id="qrYear" name="year" class="saas-input saas-select"><option value="">All years</option>@foreach(range(1,5) as $year)<option value="{{ $year }}" @selected((int) request('year') === $year)>Year {{ $year }}</option>@endforeach</select></div>
+        <form method="GET" action="{{ route('admin.qr') }}" class="ac-filters">
+            <div class="is-search"><label for="qrSearch" class="saas-label">Student name or ID</label><input type="search" id="qrSearch" name="search" class="saas-input" value="{{ request('search') }}" maxlength="100"></div>
+            <div class="is-pick"><label for="qrCourse" class="saas-label">Course</label><select id="qrCourse" name="course" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $code)<option value="{{ $code }}" @selected(request('course') === $code)>{{ $code }}</option>@endforeach</select></div>
+            <div class="is-pick"><label for="qrYear" class="saas-label">Year level</label><select id="qrYear" name="year" class="saas-input saas-select"><option value="">All years</option>@foreach(range(1,5) as $year)<option value="{{ $year }}" @selected((int) request('year') === $year)>Year {{ $year }}</option>@endforeach</select></div>
             <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
             @if(request()->hasAny(['search', 'course', 'year']))<a href="{{ route('admin.qr') }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
@@ -40,7 +40,7 @@
             <div style="margin-bottom: 16px; padding: 0 4px;">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--saas-text); width: fit-content;">
                     <input type="checkbox" id="selectAllQR" style="accent-color: var(--saas-gold); width: 16px; height: 16px;" onclick="document.querySelectorAll('.qr-checkbox').forEach(cb => cb.checked = this.checked)">
-                    <span style="font-size: 0.9rem; font-weight: 500;">Select All</span>
+                    <span style="font-size: 0.9rem; font-weight: 500;">Select all on this page</span>
                 </label>
             </div>
             @endif
@@ -86,13 +86,9 @@
     @endif
 
     @if(isset($students) && $students->hasPages())
-    <div class="saas-card-body" style="border-top:1px solid var(--saas-border); display:flex; justify-content:space-between; align-items:center;">
-        <div class="saas-text-muted">
-            Showing {{ $students->firstItem() ?? 0 }} to {{ $students->lastItem() ?? 0 }} of {{ $students->total() }} results
-        </div>
-        <div>
-            {{ $students->links() }}
-        </div>
+    <div class="ac-foot">
+        <span>Showing {{ $students->firstItem() ?? 0 }} to {{ $students->lastItem() ?? 0 }} of {{ $students->total() }} students</span>
+        {{ $students->links('pagination::bootstrap-5') }}
     </div>
     @endif
 </div>

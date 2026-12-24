@@ -3,6 +3,17 @@
 @section('page-title', 'Academic Overview')
 
 @section('content')
+@php
+    $canMutate = auth()->user()->canMutateAsAdmin();
+    $todo = array_filter([
+        ['bi-person-check', 'Students waiting for approval', $canMutate ? $attention['pendingStudents'] : 0, route('admin.students', ['status' => 'pending'])],
+        ['bi-person-badge', 'Teachers waiting for approval', $canMutate ? $attention['pendingTeachers'] : 0, route('admin.teachers', ['status' => 'pending'])],
+        ['bi-file-earmark-text', 'Excuses to review', $attention['pendingExcuses'], route('admin.excuses', ['status' => 'pending'])],
+        ['bi-pencil-square', 'Correction requests to review', $attention['pendingCorrections'], route('admin.corrections', ['status' => 'pending'])],
+        ['bi-person-x', 'Classes without a teacher', $attention['classesWithoutTeacher'], route('admin.subjects', ['teacher' => 'none'])],
+        ['bi-calendar-x', 'Classes without a term', $attention['classesWithoutTerm'], route('admin.class-terms.index')],
+    ], fn (array $item): bool => $item[2] > 0);
+@endphp
 <div class="af-stack">
     <header class="admin-section-masthead">
         <div>
@@ -19,7 +30,7 @@
         @endif
     </header>
 
-    <section class="af-kpi-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr));" aria-label="Academic totals">
+    <section class="af-kpi-grid ac-kpis" aria-label="Academic totals">
         <a href="{{ route('admin.students') }}" class="af-kpi-card">
             <div class="af-kpi-top">
                 <span class="af-kpi-label">Students</span>
@@ -63,7 +74,8 @@
     </section>
 
     <div class="af-bento-grid">
-        <section class="af-card af-col-6" aria-labelledby="academicAttendanceTitle">
+        <div class="af-col-6 ac-col">
+        <section class="af-card" aria-labelledby="academicAttendanceTitle">
             <div class="af-card-head">
                 <div>
                     <h2 class="af-card-title" id="academicAttendanceTitle">Attendance summary</h2>
@@ -91,6 +103,24 @@
                 <div class="af-empty-box">There are no present, late, or absent records in this period.</div>
             @endif
         </section>
+
+        <section class="af-card" aria-labelledby="academicTodoTitle">
+            <div class="af-card-head">
+                <div>
+                    <h2 class="af-card-title" id="academicTodoTitle">Needs attention</h2>
+                </div>
+            </div>
+            @if($todo === [])
+                <p class="ac-clear"><i class="bi bi-check-circle" aria-hidden="true"></i> Nothing needs attention.</p>
+            @else
+                <ul class="ac-todo">
+                    @foreach($todo as [$icon, $label, $count, $url])
+                    <li><a href="{{ $url }}"><i class="bi {{ $icon }}" aria-hidden="true"></i><span>{{ $label }}</span><b>{{ number_format($count) }}</b><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+        </div>
 
         <section class="af-card af-col-6" aria-labelledby="academicScheduleTitle">
             <div class="af-card-head">

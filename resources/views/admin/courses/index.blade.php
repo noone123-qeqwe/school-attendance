@@ -20,50 +20,38 @@
 
 <div class="saas-card" style="margin-bottom:24px;">
     <div class="saas-card-header">
-        <form class="admin-filter-toolbar w-100" method="GET" action="{{ route('admin.courses.index') }}">
-            <div class="saas-form-group m-0"><label class="saas-label" for="academicSearch">Search courses</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Code or name"></div>
-            <div class="saas-form-group m-0"><label class="saas-label" for="academicGroup">Department</label><select id="academicGroup" name="department_id" class="saas-input saas-select"><option value="">All departments</option>@foreach($departments as $group)<option value="{{ $group->id }}" @selected((string) request('department_id') === (string) $group->id)>{{ $group->code }}</option>@endforeach</select></div>
+        <form class="ac-filters" method="GET" action="{{ route('admin.courses.index') }}">
+            <div class="is-search"><label class="saas-label" for="academicSearch">Search courses</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Code or name"></div>
+            <div class="is-pick"><label class="saas-label" for="academicGroup">Department</label><select id="academicGroup" name="department_id" class="saas-input saas-select"><option value="">All departments</option>@foreach($departments as $group)<option value="{{ $group->id }}" @selected((string) request('department_id') === (string) $group->id)>{{ $group->code }}</option>@endforeach</select></div>
             <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
             @if(request()->hasAny(['search', 'department_id', 'course_id', 'sort']))<a href="{{ route('admin.courses.index') }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
     </div>
     <div class="saas-table-container" style="border:none; border-radius:0;">
-        <table class="saas-table">
+        <table class="saas-table ac-table">
             <thead>
                 <tr>
-
-                    <th>Course Code</th>
-                    <th>Program Name</th>
+                    <th>Program</th>
                     <th>Department</th>
                     <th>Sections</th>
-                    <th style="text-align:right;">Actions</th>
+                    <th class="is-actions">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($courses as $course)
                 <tr>
-
-                    <td><span class="saas-badge saas-badge-info" style="font-family:monospace;font-size:0.8rem;">{{ $course->code }}</span></td>
-                    <td style="font-weight:500;">{{ $course->name }}</td>
-                    <td>
-                        <div style="display:flex;align-items:center;gap:6px;">
-                            <div style="width:6px;height:6px;border-radius:50%;background:var(--saas-gold);"></div>
-                            <span class="saas-text-muted">{{ $course->department->name ?? 'Unassigned' }}</span>
-                        </div>
-                    </td>
-                    <td>
-                        <span class="saas-badge saas-badge-default">{{ $course->sections_count }} active</span>
-                    </td>
-                    <td style="text-align:right;">
+                    <td class="ac-lead"><div class="ac-title">{{ $course->name }}</div><div class="ac-sub ac-code">{{ $course->code }}</div></td>
+                    <td>{{ $course->department->name ?? 'Unassigned' }}</td>
+                    <td>{{ $course->sections_count }}</td>
+                    <td class="ac-last"><div class="ac-actions">
                         @unless($isReadOnlyAuditor)
-                        <button type="button" class="saas-btn saas-btn-secondary" title="Edit course" data-admin-edit-record="{{ json_encode($course->only(['code', 'name', 'description', 'department_id'])) }}" data-edit-target="courseEditor" data-edit-url="{{ route('admin.courses.update', $course) }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit course</span></button>
-                        <form action="{{ route('admin.courses.destroy', $course) }}" method="POST" class="d-inline" data-af-confirm="Delete this course?" data-af-confirm-title="Delete course" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
+                        <button type="button" class="ac-act" title="Edit course" data-admin-edit-record="{{ json_encode($course->only(['code', 'name', 'description', 'department_id'])) }}" data-edit-target="courseEditor" data-edit-url="{{ route('admin.courses.update', $course) }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit {{ $course->code }}</span></button>
+                        <form action="{{ route('admin.courses.destroy', $course) }}" method="POST" class="d-inline" data-af-confirm="Delete {{ $course->code }}, {{ $course->name }}?" data-af-confirm-title="Delete course" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
-                            <button type="submit" class="saas-btn saas-btn-secondary" title="Delete course" style="color:var(--saas-danger);"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete course</span></button>
+                            <button type="submit" class="ac-act is-danger" title="Delete course"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $course->code }}</span></button>
                         </form>
                         @else <span class="saas-text-muted">Read only</span> @endunless
-
-                    </td>
+                    </div></td>
                 </tr>
                 @empty
                 <tr>
@@ -82,13 +70,9 @@
     </div>
 
     @if($courses->hasPages())
-    <div class="saas-card-body" style="border-top:1px solid var(--saas-border); display:flex; justify-content:space-between; align-items:center;">
-        <div class="saas-text-muted">
-            Showing {{ $courses->firstItem() ?? 0 }} to {{ $courses->lastItem() ?? 0 }} of {{ $courses->total() }} results
-        </div>
-        <div>
-            {{ $courses->links() }}
-        </div>
+    <div class="ac-foot">
+        <span>Showing {{ $courses->firstItem() ?? 0 }} to {{ $courses->lastItem() ?? 0 }} of {{ $courses->total() }} courses</span>
+        {{ $courses->links('pagination::bootstrap-5') }}
     </div>
     @endif
 </div>

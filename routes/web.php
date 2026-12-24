@@ -983,6 +983,7 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
             Route::post('/{batch}/mapping', 'map')->whereNumber('batch')->middleware('throttle:admin.sensitive')->name('map');
             Route::post('/{batch}/retry', 'retry')->whereNumber('batch')->middleware('throttle:admin.sensitive')->name('retry');
             Route::post('/{batch}/discard', 'discard')->whereNumber('batch')->name('discard');
+            Route::post('/{batch}/delete', 'delete')->whereNumber('batch')->name('delete');
             Route::post('/{batch}/choices', 'choices')->whereNumber('batch')->name('choices');
             Route::post('/{batch}/apply', 'apply')->whereNumber('batch')->middleware('throttle:admin.sensitive')->name('apply');
             Route::post('/{batch}/undo', 'undo')->whereNumber('batch')->middleware('throttle:admin.sensitive')->name('undo');

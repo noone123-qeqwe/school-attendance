@@ -55,82 +55,58 @@
 <div class="admin-view-tabs directory-status-tabs">
     <a href="{{ route('admin.teachers', array_merge(request()->except(['page']), ['status' => 'active'])) }}"
        @if(($status ?? 'active') === 'active') aria-current="page" @endif>
-        <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Active Instructors
+        Active
     </a>
     @if($canMutate)
     <a href="{{ route('admin.teachers', array_merge(request()->except(['page']), ['status' => 'pending'])) }}"
        @if(($status ?? '') === 'pending') aria-current="page" @endif>
-        <i class="bi bi-person-check" aria-hidden="true"></i> Pending Review
-        <span class="badge rounded-pill ms-1" style="background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.32);">{{ $pendingTeachersCount }}</span>
+        Waiting for approval
+        <span class="ac-pill">{{ $pendingTeachersCount }}</span>
     </a>
     @endif
     <a href="{{ route('admin.teachers', array_merge(request()->except(['page']), ['status' => 'deactivated'])) }}"
        @if(($status ?? '') === 'deactivated') aria-current="page" @endif>
-        <i class="bi bi-person-x-fill" aria-hidden="true"></i> Deactivated Accounts
+        Deactivated
     </a>
     <a href="{{ route('admin.teachers', array_merge(request()->except(['page']), ['status' => 'all'])) }}"
        @if(($status ?? '') === 'all') aria-current="page" @endif>
-        All Records
+        All
     </a>
 </div>
 
-<x-card title="Instructor Directory" icon="bi bi-person-badge">
-    <x-slot name="headerActions">
-        {{-- Unified filter bar --}}
-        <div class="d-flex align-items-center gap-2 flex-wrap flex-md-nowrap justify-content-end" style="width:100%;">
-
-            {{-- Live search input with embedded icon --}}
-            <div class="position-relative" style="min-width:220px; flex:1; max-width:300px;">
-                <i class="bi bi-search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--gold); font-size:0.85rem; pointer-events:none;"></i>
-                <input
-                    type="text"
-                    id="teacherSearchInput"
-                    placeholder="Name, ID or Email..."
-                    value="{{ request('search') }}"
-                    autocomplete="off"
-                    class="form-control"
-                    style="height:38px; padding-left:36px; padding-right:32px; background:rgba(0,0,0,0.35); border:1px solid rgba(207,164,111,0.3); border-radius:8px; color:#f3e7cd; font-size:0.875rem;"
-                >
-                {{-- Spinner --}}
-                <span id="teacherSearchSpinner" style="display:none; position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--gold);">
-                    <i class="bi bi-arrow-repeat spin"></i>
-                </span>
+<div class="saas-card">
+    <div class="saas-card-header">
+        <div class="ac-filters" role="search">
+            <div class="is-search">
+                <label class="saas-label" for="teacherSearchInput">Search <span id="teacherSearchSpinner" style="display:none;"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Searching…</span></label>
+                <input type="search" id="teacherSearchInput" class="saas-input" placeholder="Name, ID or email" value="{{ request('search') }}" autocomplete="off">
             </div>
-
-            {{-- Department Filter (Default: All Instructors) --}}
-            <select id="filterDepartment" class="form-select" style="height:38px; min-width:160px; width:auto; background-color:#1e1414; border:1px solid rgba(207,164,111,0.3); color:#f3e7cd; border-radius:8px; font-size:0.875rem; cursor:pointer;">
-                <option value="" style="background:#1e1414; color:#f3e7cd;">All Instructors</option>
-                <option value="Computer Science" {{ request('department')=='Computer Science'?'selected':'' }} style="background:#1e1414; color:#f3e7cd;">Computer Science</option>
-                <option value="Information System" {{ (request('department')=='Information System' || request('department')=='Information Systems') ?'selected':'' }} style="background:#1e1414; color:#f3e7cd;">Information System</option>
-                <option value="Information Technology" {{ request('department')=='Information Technology'?'selected':'' }} style="background:#1e1414; color:#f3e7cd;">Information Tech</option>
-            </select>
-
+            <div class="is-pick">
+                <label class="saas-label" for="filterDepartment">Department</label>
+                <select id="filterDepartment" class="saas-input saas-select">
+                    <option value="">All departments</option>
+                    @foreach($departments as $department)
+                    <option value="{{ $department }}" @selected(request('department') === $department)>{{ $department }}</option>
+                    @endforeach
+                </select>
+            </div>
             @if(request()->hasAny(['search','department']))
-            <a href="{{ url('/admin/teachers') }}" id="clearTeacherFiltersBtn" class="btn btn-outline d-flex align-items-center justify-content-center" style="height:38px; color:#f87171; border-color:rgba(239,68,68,0.3); padding:0 12px; border-radius:8px;" title="Clear Filters">
-                <i class="bi bi-x-lg"></i>
-            </a>
+            <a href="{{ route('admin.teachers', ['status' => $status ?? 'active']) }}" id="clearTeacherFiltersBtn" class="saas-btn saas-btn-secondary">Clear</a>
             @endif
         </div>
+        <div id="teacherSearchResultCount" class="ac-count" role="status" style="display:none; margin-top:10px;"><span id="teacherResultCountText"></span></div>
+    </div>
 
-        {{-- Result count badge --}}
-        <div id="teacherSearchResultCount" class="mt-2" style="font-size:0.8rem; color:#b39b82; display:none;">
-            <span id="teacherResultCountText"></span>
-        </div>
-    </x-slot>
-
-    <div class="table-responsive">
-        <table class="adm-table">
+    <div class="saas-table-container" style="border:none; border-radius:0;">
+        <table class="saas-table ac-table">
             <thead>
                 <tr>
-                    @if($canMutate)
-                    <th style="width:40px;"><input type="checkbox" id="selectAllTeachers" style="accent-color:var(--gold);" onclick="document.querySelectorAll('.teacher-checkbox').forEach(c => c.checked = this.checked)"></th>
-                    @endif
                     <th>Instructor</th>
                     <th>Employee ID</th>
                     <th>Department</th>
                     <th>Position / Specialization</th>
                     @if($canMutate)
-                    <th>Actions</th>
+                    <th class="is-actions">Actions</th>
                     @endif
                 </tr>
             </thead>
@@ -139,17 +115,13 @@
             </tbody>
         </table>
     </div>
-</x-card>
-
-<style>
-@keyframes spin { to { transform: translateY(-50%) rotate(360deg); } }
-.spin { animation: spin 0.7s linear infinite; }
-#teacherSearchInput:focus, #filterDepartment:focus {
-    border-color: var(--gold) !important;
-    box-shadow: 0 0 0 2px rgba(207, 164, 111, 0.25) !important;
-    outline: none !important;
-}
-</style>
+    @if($teachers->hasPages())
+    <div class="ac-foot" id="teacherPagination">
+        <span>Showing {{ $teachers->firstItem() ?? 0 }} to {{ $teachers->lastItem() ?? 0 }} of {{ $teachers->total() }} teachers</span>
+        {{ $teachers->links('pagination::bootstrap-5') }}
+    </div>
+    @endif
+</div>
 
 <script @cspNonce>
 (function () {
@@ -217,11 +189,8 @@
                 resultCount.style.display = 'none';
             }
 
-            // Re-attach select-all handler
-            const selectAll = document.getElementById('selectAllTeachers');
-            if (selectAll) {
-                selectAll.onclick = () => document.querySelectorAll('.teacher-checkbox').forEach(c => c.checked = selectAll.checked);
-            }
+            const pages = document.getElementById('teacherPagination');
+            if (pages) pages.hidden = Boolean(searchInput.value.trim() || deptSelect.value);
         })
         .catch(err => {
             if (err.name !== 'AbortError') spinner.style.display = 'none';

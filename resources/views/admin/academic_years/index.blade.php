@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('portal-title', 'Academic Terms')
-@section('page-title', 'School Years & Semesters')
+@section('page-title', 'Academic terms')
 @section('page-sub', 'Manage academic periods, semester terms, and active school year')
 
 @section('content')
@@ -10,8 +10,8 @@
 @endphp
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">School Years & Semesters</h1>
-        <p class="saas-text-muted" style="margin:0;">{{ $canManageTerms ? 'Configure academic periods, track terms, and switch the current active school year.' : 'View academic periods, semester terms, and the current active school year.' }}</p>
+        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Academic terms</h1>
+        <p class="saas-text-muted" style="margin:0;">{{ $canManageTerms ? 'Set the dates of each semester and choose which one is active.' : 'View each semester and which one is active.' }}</p>
     </div>
 
     @if($canManageTerms)
@@ -24,44 +24,42 @@
 </div>
 
 @if($currentAcademicYear)
-<div class="saas-card" style="margin-bottom:24px; background: linear-gradient(135deg, rgba(207,164,111,0.12), rgba(30,21,21,0.6)); border: 1px solid rgba(207,164,111,0.35);">
-    <div style="padding: 20px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-        <div style="display:flex; align-items:center; gap:16px;">
-            <div style="width:48px; height:48px; border-radius:12px; background:rgba(207,164,111,0.2); border:1px solid rgba(207,164,111,0.4); display:flex; align-items:center; justify-content:center; color:#cfa46f; font-size:1.4rem;">
-                <i class="bi bi-calendar-check-fill"></i>
-            </div>
-            <div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <span style="font-size:1.25rem; font-weight:800; color:#f3e7cd;">{{ $currentAcademicYear->name }} — {{ $currentAcademicYear->semester_label }}</span>
-                    <span class="saas-badge saas-badge-success" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.5px;">Active Term</span>
-                </div>
-                <div class="saas-text-muted" style="font-size:0.85rem; margin-top:2px;">
-                    Term duration: <strong style="color:#f3e7cd;">{{ $currentAcademicYear->start_date ? $currentAcademicYear->start_date->format('M d, Y') : 'N/A' }}</strong> to <strong style="color:#f3e7cd;">{{ $currentAcademicYear->end_date ? $currentAcademicYear->end_date->format('M d, Y') : 'N/A' }}</strong>
-                    &bull; Total records logged: <strong style="color:#cfa46f;">{{ number_format($currentAcademicYear->attendances_count) }}</strong>
-                </div>
-            </div>
-        </div>
-        <div>
-            <span class="saas-badge" style="background:rgba(16,185,129,0.15); color:#34d399; border:1px solid rgba(16,185,129,0.3); padding:8px 14px; font-weight:700;">
-                <i class="bi bi-check-circle-fill me-1"></i> QR Sessions Linked to this Term
-            </span>
-        </div>
+@php
+    $start = $currentAcademicYear->start_date;
+    $end = $currentAcademicYear->end_date;
+    $today = now('Asia/Manila')->startOfDay();
+    $day = fn ($date) => \Illuminate\Support\Carbon::parse($date->toDateString(), 'Asia/Manila');
+    $length = $start && $end ? max(1, (int) $day($start)->diffInDays($day($end))) : null;
+    $passed = $length ? min($length, max(0, (int) $day($start)->diffInDays($today, false))) : null;
+    $left = $end ? (int) $today->diffInDays($day($end), false) : null;
+@endphp
+<section class="saas-card ac-notice" aria-label="Active term">
+    <div class="ac-notice-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></div>
+    <div class="ac-notice-body">
+        <h2>{{ $currentAcademicYear->name }}, {{ $currentAcademicYear->semester_label }} <span class="saas-badge saas-badge-success">Active</span></h2>
+        <p>
+            @if($length)
+                {{ $start->format('M j, Y') }} to {{ $end->format('M j, Y') }} ·
+                @if($passed === 0 && $today->lt($day($start))) Not started yet
+                @elseif($left < 0) Ended
+                @else {{ $left }} {{ $left === 1 ? 'day' : 'days' }} left
+                @endif ·
+            @endif
+            {{ number_format($currentAcademicYear->attendances_count) }} attendance records
+        </p>
+        @if($length)<div class="ac-progress" aria-hidden="true"><span style="width:{{ round(100 * $passed / $length) }}%"></span></div>@endif
     </div>
-</div>
+</section>
 @else
-<div class="saas-card" style="margin-bottom:24px; border: 1px solid rgba(239,68,68,0.3); background: rgba(239,68,68,0.06);">
-    <div style="padding: 16px 20px; display:flex; align-items:center; gap:12px; color:#fca5a5;">
-        <i class="bi bi-exclamation-triangle-fill" style="font-size:1.3rem;"></i>
-        <div>
-            <strong>No active academic term set!</strong> Please set an active school year & semester below so attendance records and schedules map to the correct term.
-        </div>
-    </div>
+<div class="saas-card ac-notice">
+    <div class="ac-notice-icon" style="color:var(--af-danger);"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
+    <div class="ac-notice-body"><h2>No active term</h2><p>Activate a term below so attendance and schedules go to the right semester.</p></div>
 </div>
 @endif
 
 @if($classesWithoutTerm > 0)
-<div class="saas-card" style="margin-bottom:24px; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-    <div style="flex:1 1 260px;"><strong>{{ $classesWithoutTerm }} {{ $classesWithoutTerm === 1 ? 'class has' : 'classes have' }} no term.</strong> They keep marking absences after you switch the active term.</div>
+<div class="saas-card ac-notice">
+    <div class="ac-notice-body"><strong>{{ $classesWithoutTerm }} {{ $classesWithoutTerm === 1 ? 'class has' : 'classes have' }} no term.</strong> They keep marking absences after you switch the active term.</div>
     <a href="{{ route('admin.class-terms.index') }}" class="saas-btn saas-btn-secondary">{{ $canManageTerms ? 'Set terms' : 'View classes' }}</a>
 </div>
 @endif
@@ -69,41 +67,34 @@
 <div class="saas-card">
     <div class="saas-card-header" style="justify-content:space-between; align-items:center;">
         <div>
-            <h3 style="font-size:1.05rem; font-weight:700; color:#f3e7cd; margin:0;">All Academic Periods</h3>
-            <p class="saas-text-muted" style="margin:0; font-size:0.8rem;">Historical and scheduled school terms</p>
+            <h2 class="saas-heading" style="font-size:16px;">All terms</h2>
         </div>
     </div>
 
     <div class="saas-table-container" style="border:none; border-radius:0;">
-        <table class="saas-table">
+        <table class="saas-table ac-table">
             <thead>
                 <tr>
-                    <th>School Year</th>
-                    <th>Semester</th>
-                    <th>Date Range</th>
-                    <th>Attendance Records</th>
+                    <th>Term</th>
+                    <th>Dates</th>
+                    <th>Attendance records</th>
                     <th>Status</th>
                     @if($canManageTerms)
-                    <th style="text-align:right;">Actions</th>
+                    <th class="is-actions">Actions</th>
                     @endif
                 </tr>
             </thead>
             <tbody>
                 @forelse($academicYears as $year)
                 <tr>
-                    <td style="font-weight:700; color:#f3e7cd;">
-                        <span style="font-size:0.95rem;">{{ $year->name }}</span>
-                    </td>
-                    <td>
-                        <span class="saas-badge saas-badge-default">{{ $year->semester_label }}</span>
-                    </td>
+                    <td class="ac-lead"><div class="ac-title">{{ $year->name }}</div><div class="ac-sub">{{ $year->semester_label }}</div></td>
                     <td>
                         <span class="saas-text-muted">
                             {{ $year->start_date ? $year->start_date->format('M d, Y') : 'N/A' }} &ndash; {{ $year->end_date ? $year->end_date->format('M d, Y') : 'N/A' }}
                         </span>
                     </td>
                     <td>
-                        <span style="font-weight:600; color:#cfa46f;">{{ number_format($year->attendances_count) }}</span>
+                        {{ number_format($year->attendances_count) }}
                     </td>
                     <td>
                         @if($year->is_current)
@@ -113,18 +104,17 @@
                         @endif
                     </td>
                     @if($canManageTerms)
-                    <td style="text-align:right;">
-                        <div style="display:inline-flex; gap:6px; align-items:center;">
+                    <td class="ac-last">
+                        <div class="ac-actions">
                             @if(!$year->is_current)
                             <form action="{{ route('admin.academic-years.set-current', $year->id) }}" method="POST" style="margin:0;">
                                 @csrf
-                                <button type="submit" class="saas-btn saas-btn-secondary" style="padding:4px 10px; font-size:0.75rem; color:#34d399; border-color:rgba(52,211,153,0.3);" title="Set as Current Active Term">
-                                    <i class="bi bi-lightning-charge-fill me-1"></i> Activate
+                                <button type="submit" class="ac-act is-emerald" title="Make this the active term">Activate
                                 </button>
                             </form>
                             @endif
 
-                            <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 10px; font-size:0.75rem;" onclick="openEditModal({{ json_encode($year) }})">
+                            <button type="button" class="ac-act" onclick="openEditModal({{ json_encode(['start_date' => $year->start_date?->toDateString(), 'end_date' => $year->end_date?->toDateString()] + $year->only(['id', 'name', 'semester', 'is_current'])) }})">
                                 <i class="bi bi-pencil"></i> Edit
                             </button>
 
@@ -132,8 +122,7 @@
                             <form action="{{ route('admin.academic-years.destroy', $year->id) }}" method="POST" style="margin:0;" data-af-confirm="Delete this academic year term?" data-af-confirm-title="Delete academic year" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="saas-btn saas-btn-secondary" style="padding:4px 10px; font-size:0.75rem; color:#f87171; border-color:rgba(239,68,68,0.3);" title="Delete Term">
-                                    <i class="bi bi-trash"></i>
+                                <button type="submit" class="ac-act is-danger" title="Delete term"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $year->name }}, {{ $year->semester_label }}</span>
                                 </button>
                             </form>
                             @endif
@@ -143,7 +132,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="{{ $canManageTerms ? 6 : 5 }}" style="text-align:center; padding:36px; color:#a38b7d;">
+                    <td colspan="{{ $canManageTerms ? 5 : 4 }}" style="text-align:center; padding:36px;">
                         <i class="bi bi-calendar-x" style="font-size:2rem; display:block; margin-bottom:8px; opacity:0.5;"></i>
                         {{ $canManageTerms ? 'No academic year terms defined yet. Click "Add Term" above to create one.' : 'No academic year terms defined yet.' }}
                     </td>
@@ -154,8 +143,9 @@
     </div>
 
     @if($academicYears->hasPages())
-    <div style="padding:16px 20px; border-top:1px solid rgba(207,164,111,0.15);">
-        {{ $academicYears->links() }}
+    <div class="ac-foot">
+        <span>{{ $academicYears->total() }} terms</span>
+        {{ $academicYears->links('pagination::bootstrap-5') }}
     </div>
     @endif
 </div>
@@ -165,7 +155,7 @@
 <div class="saas-modal-backdrop" id="addAcademicYearModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
     <div class="saas-card" style="width:100%; max-width:500px; margin:20px; box-shadow:0 24px 60px rgba(0,0,0,0.6);">
         <div class="saas-card-header" style="justify-content:space-between; align-items:center;">
-            <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:#f3e7cd;">Add School Year Term</h3>
+            <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--af-text);">Add School Year Term</h3>
             <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" onclick="closeModal('addAcademicYearModal')">
                 <i class="bi bi-x-lg"></i>
             </button>
@@ -174,13 +164,13 @@
             @csrf
             <div style="padding:20px;">
                 <div style="margin-bottom:16px;">
-                    <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:#f3e7cd; margin-bottom:6px; display:block;">School Year Name</label>
+                    <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">School Year Name</label>
                     <input type="text" name="name" class="saas-input" placeholder="e.g. 2026-2027" required style="width:100%;">
                     <small class="saas-text-muted">Standard format: YYYY-YYYY (e.g. 2026-2027)</small>
                 </div>
 
                 <div style="margin-bottom:16px;">
-                    <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:#f3e7cd; margin-bottom:6px; display:block;">Semester / Term</label>
+                    <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">Semester / Term</label>
                     <select name="semester" class="saas-input saas-select" required style="width:100%;">
                         <option value="1">1st Semester</option>
                         <option value="2">2nd Semester</option>
@@ -190,23 +180,23 @@
 
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
                     <div>
-                        <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:#f3e7cd; margin-bottom:6px; display:block;">Start Date</label>
+                        <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">Start Date</label>
                         <input type="date" name="start_date" class="saas-input" required style="width:100%;">
                     </div>
                     <div>
-                        <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:#f3e7cd; margin-bottom:6px; display:block;">End Date</label>
+                        <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">End Date</label>
                         <input type="date" name="end_date" class="saas-input" required style="width:100%;">
                     </div>
                 </div>
 
                 <div style="margin-bottom:8px; display:flex; align-items:center; gap:8px;">
                     <input type="checkbox" name="is_current" id="add_is_current" value="1" style="accent-color:var(--saas-primary); width:16px; height:16px;">
-                    <label for="add_is_current" style="font-size:0.85rem; color:#f3e7cd; cursor:pointer;">
+                    <label for="add_is_current" style="font-size:0.85rem; color:var(--af-text); cursor:pointer;">
                         Set as the current active school year immediately
                     </label>
                 </div>
             </div>
-            <div style="padding:16px 20px; background:rgba(0,0,0,0.2); border-top:1px solid rgba(207,164,111,0.15); display:flex; justify-content:flex-end; gap:10px;">
+            <div style="padding:16px 20px; background:rgba(0,0,0,0.2); border-top:1px solid var(--af-border); display:flex; justify-content:flex-end; gap:10px;">
                 <button type="button" class="saas-btn saas-btn-secondary" onclick="closeModal('addAcademicYearModal')">Cancel</button>
                 <button type="submit" class="saas-btn saas-btn-primary">Save Term</button>
             </div>
@@ -218,7 +208,7 @@
 <div class="saas-modal-backdrop" id="editAcademicYearModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
     <div class="saas-card" style="width:100%; max-width:500px; margin:20px; box-shadow:0 24px 60px rgba(0,0,0,0.6);">
         <div class="saas-card-header" style="justify-content:space-between; align-items:center;">
-            <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:#f3e7cd;">Edit School Year Term</h3>
+            <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--af-text);">Edit School Year Term</h3>
             <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" onclick="closeModal('editAcademicYearModal')">
                 <i class="bi bi-x-lg"></i>
             </button>
@@ -228,12 +218,12 @@
             @method('PUT')
             <div style="padding:20px;">
                 <div style="margin-bottom:16px;">
-                    <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:#f3e7cd; margin-bottom:6px; display:block;">School Year Name</label>
+                    <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">School Year Name</label>
                     <input type="text" id="edit_name" name="name" class="saas-input" required style="width:100%;">
                 </div>
 
                 <div style="margin-bottom:16px;">
-                    <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:#f3e7cd; margin-bottom:6px; display:block;">Semester / Term</label>
+                    <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">Semester / Term</label>
                     <select id="edit_semester" name="semester" class="saas-input saas-select" required style="width:100%;">
                         <option value="1">1st Semester</option>
                         <option value="2">2nd Semester</option>
@@ -243,23 +233,23 @@
 
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
                     <div>
-                        <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:#f3e7cd; margin-bottom:6px; display:block;">Start Date</label>
+                        <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">Start Date</label>
                         <input type="date" id="edit_start_date" name="start_date" class="saas-input" required style="width:100%;">
                     </div>
                     <div>
-                        <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:#f3e7cd; margin-bottom:6px; display:block;">End Date</label>
+                        <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">End Date</label>
                         <input type="date" id="edit_end_date" name="end_date" class="saas-input" required style="width:100%;">
                     </div>
                 </div>
 
                 <div style="margin-bottom:8px; display:flex; align-items:center; gap:8px;">
                     <input type="checkbox" name="is_current" id="edit_is_current" value="1" style="accent-color:var(--saas-primary); width:16px; height:16px;">
-                    <label for="edit_is_current" style="font-size:0.85rem; color:#f3e7cd; cursor:pointer;">
+                    <label for="edit_is_current" style="font-size:0.85rem; color:var(--af-text); cursor:pointer;">
                         Set as the current active school year
                     </label>
                 </div>
             </div>
-            <div style="padding:16px 20px; background:rgba(0,0,0,0.2); border-top:1px solid rgba(207,164,111,0.15); display:flex; justify-content:flex-end; gap:10px;">
+            <div style="padding:16px 20px; background:rgba(0,0,0,0.2); border-top:1px solid var(--af-border); display:flex; justify-content:flex-end; gap:10px;">
                 <button type="button" class="saas-btn saas-btn-secondary" onclick="closeModal('editAcademicYearModal')">Cancel</button>
                 <button type="submit" class="saas-btn saas-btn-primary">Update Term</button>
             </div>
@@ -283,8 +273,8 @@ function openEditModal(year) {
     form.action = `/admin/academic-years/${year.id}`;
     document.getElementById('edit_name').value = year.name || '';
     document.getElementById('edit_semester').value = year.semester || 1;
-    document.getElementById('edit_start_date').value = year.start_date ? year.start_date.substring(0, 10) : '';
-    document.getElementById('edit_end_date').value = year.end_date ? year.end_date.substring(0, 10) : '';
+    document.getElementById('edit_start_date').value = year.start_date || '';
+    document.getElementById('edit_end_date').value = year.end_date || '';
     document.getElementById('edit_is_current').checked = !!year.is_current;
     openModal('editAcademicYearModal');
 }

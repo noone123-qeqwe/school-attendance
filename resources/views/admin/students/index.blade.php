@@ -93,92 +93,68 @@
     <a href="{{ route('admin.students', array_merge(request()->except(['page']), ['status' => 'pending'])) }}"
        class="directory-status-tab"
        @if(($status ?? '') === 'pending') aria-current="page" @endif>
-        <i class="bi bi-shield-exclamation" aria-hidden="true"></i> Pending Approval <span class="ms-1">{{ $pendingCount ?? 0 }}</span>
+        Waiting for approval <span class="ac-pill">{{ $pendingCount ?? 0 }}</span>
     </a>
     @endunless
     <a href="{{ route('admin.students', array_merge(request()->except(['page']), ['status' => 'active'])) }}"
        class="directory-status-tab"
        @if(($status ?? 'active') === 'active') aria-current="page" @endif>
-        <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Active Students
+        Active
     </a>
     <a href="{{ route('admin.students', array_merge(request()->except(['page']), ['status' => 'deactivated'])) }}"
        class="directory-status-tab"
        @if(($status ?? '') === 'deactivated') aria-current="page" @endif>
-        <i class="bi bi-person-x-fill" aria-hidden="true"></i> Deactivated Accounts
+        Deactivated
     </a>
     <a href="{{ route('admin.students', array_merge(request()->except(['page']), ['status' => 'all'])) }}"
        class="directory-status-tab"
        @if(($status ?? '') === 'all') aria-current="page" @endif>
-        All Records
+        All
     </a>
 </div>
 
-<x-card title="Student Directory" icon="bi bi-people">
-    <x-slot name="headerActions">
-        {{-- Unified filter bar --}}
-        <div class="d-flex align-items-center gap-2 flex-wrap flex-md-nowrap justify-content-end directory-filter-bar" style="width:100%;">
-
-            {{-- Live search input with embedded icon --}}
-            <div class="position-relative" style="min-width:220px; flex:1; max-width:300px;">
-                <i class="bi bi-search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--af-rose); font-size:0.85rem; pointer-events:none;"></i>
-                <input
-                    type="text"
-                    id="studentSearchInput"
-                    placeholder="Name, ID or Email..."
-                    value="{{ request('search') }}"
-                    autocomplete="off"
-                    class="form-control"
-                    style="height:38px; padding-left:36px; padding-right:32px; font-size:0.875rem;"
-                >
-                {{-- Spinner --}}
-                <span id="searchSpinner" style="display:none; position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--af-rose);">
-                    <i class="bi bi-arrow-repeat spin"></i>
-                </span>
+<div class="saas-card">
+    <div class="saas-card-header">
+        <div class="ac-filters" role="search">
+            <div class="is-search">
+                <label class="saas-label" for="studentSearchInput">Search <span id="searchSpinner" style="display:none;"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Searching…</span></label>
+                <input type="search" id="studentSearchInput" class="saas-input" placeholder="Name, ID or email" value="{{ request('search') }}" autocomplete="off">
             </div>
-
-            {{-- Course Filter --}}
-            <select id="filterCourse" class="form-select" style="height:38px; min-width:130px; width:auto; font-size:0.875rem; cursor:pointer;">
-                <option value="">All Courses</option>
-                @foreach($courseOptions as $c)
-                <option value="{{ $c }}" {{ request('course')==$c?'selected':'' }}>{{ $c }}</option>
-                @endforeach
-            </select>
-
-            {{-- Year Filter (Default: All Students) --}}
-            <select id="filterYear" class="form-select" style="height:38px; min-width:130px; width:auto; font-size:0.875rem; cursor:pointer;">
-                <option value="">All Students</option>
-                <option value="1" {{ request('year_level')=='1'?'selected':'' }}>1st Year</option>
-                <option value="2" {{ request('year_level')=='2'?'selected':'' }}>2nd Year</option>
-                <option value="3" {{ request('year_level')=='3'?'selected':'' }}>3rd Year</option>
-                <option value="4" {{ request('year_level')=='4'?'selected':'' }}>4th Year</option>
-            </select>
-
+            <div class="is-pick">
+                <label class="saas-label" for="filterCourse">Course</label>
+                <select id="filterCourse" class="saas-input saas-select">
+                    <option value="">All courses</option>
+                    @foreach($courseOptions as $c)
+                    <option value="{{ $c }}" @selected(request('course') == $c)>{{ $c }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="is-pick">
+                <label class="saas-label" for="filterYear">Year level</label>
+                <select id="filterYear" class="saas-input saas-select">
+                    <option value="">All years</option>
+                    @foreach(['1' => '1st year', '2' => '2nd year', '3' => '3rd year', '4' => '4th year'] as $value => $label)
+                    <option value="{{ $value }}" @selected(request('year_level') == $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
             @if(request()->hasAny(['search','course','year_level']))
-            <a href="{{ url('/admin/students') }}" id="clearFiltersBtn" class="af-btn af-btn-danger" title="Clear Filters" aria-label="Clear Filters">
-                <i class="bi bi-x-lg" aria-hidden="true"></i>
-            </a>
+            <a href="{{ route('admin.students', ['status' => $status ?? 'active']) }}" id="clearFiltersBtn" class="saas-btn saas-btn-secondary">Clear</a>
             @endif
         </div>
+        <div id="searchResultCount" class="ac-count" role="status" style="display:none; margin-top:10px;"><span id="resultCountText"></span></div>
+    </div>
 
-        {{-- Result count badge --}}
-        <div id="searchResultCount" class="mt-2" style="font-size:0.8rem; color:var(--af-text-muted); display:none;">
-            <span id="resultCountText"></span>
-        </div>
-    </x-slot>
-
-    <div class="table-responsive">
-        <table class="adm-table">
+    <div class="saas-table-container" style="border:none; border-radius:0;">
+        <table class="saas-table ac-table">
             <thead>
                 <tr>
-                    @unless($isReadOnlyAuditor)
-                        <th style="width:40px;"><input type="checkbox" id="selectAll" style="accent-color:var(--af-rose);" aria-label="Select all students" onclick="document.querySelectorAll('.student-checkbox').forEach(c => c.checked = this.checked)"></th>
-                    @endunless
                     <th>Student</th>
                     <th>ID</th>
                     <th>Course &amp; Year</th>
-                    <th>Bound Device</th>
+                    <th>Device</th>
                     <th>Absences</th>
-                    <th>{{ $isReadOnlyAuditor ? 'Details' : 'Actions' }}</th>
+                    <th class="is-actions">{{ $isReadOnlyAuditor ? 'Details' : 'Actions' }}</th>
                 </tr>
             </thead>
             <tbody id="studentTableBody">
@@ -187,27 +163,13 @@
         </table>
     </div>
 
-    <div id="paginationContainer" class="mt-4 d-flex justify-content-between align-items-center flex-wrap gap-2 directory-pagination">
+    <div id="paginationContainer" class="ac-foot directory-pagination" @if(!$students->hasPages()) hidden @endif>
         @if($students->hasPages())
-        <div style="color: var(--af-text-muted); font-size: 0.85rem;" id="pageInfo">
-            Showing {{ $students->firstItem() ?? 0 }} to {{ $students->lastItem() ?? 0 }} of {{ $students->total() }} results
-        </div>
-        <div id="paginationLinks">
-            {{ $students->links('pagination::bootstrap-5') }}
-        </div>
+        <span id="pageInfo">Showing {{ $students->firstItem() ?? 0 }} to {{ $students->lastItem() ?? 0 }} of {{ $students->total() }} students</span>
+        {{ $students->links('pagination::bootstrap-5') }}
         @endif
     </div>
-</x-card>
-
-<style>
-@keyframes spin { to { transform: translateY(-50%) rotate(360deg); } }
-.spin { animation: spin 0.7s linear infinite; }
-#studentSearchInput:focus, #filterCourse:focus, #filterYear:focus {
-    border-color: var(--gold) !important;
-    box-shadow: 0 0 0 2px rgba(207, 164, 111, 0.25) !important;
-    outline: none !important;
-}
-</style>
+</div>
 
 <script @cspNonce>
 (function () {
@@ -279,18 +241,8 @@
                 resultCount.style.display = 'none';
             }
 
-            // Update pagination
-            if (data.pagination) {
-                pagination.innerHTML = data.pagination;
-            } else {
-                pagination.innerHTML = '';
-            }
-
-            // Re-attach select-all handler
-            const selectAll = document.getElementById('selectAll');
-            if (selectAll) {
-                selectAll.onclick = () => document.querySelectorAll('.student-checkbox').forEach(c => c.checked = selectAll.checked);
-            }
+            pagination.innerHTML = data.pagination || '';
+            pagination.hidden = !data.pagination;
         })
         .catch(err => {
             if (err.name !== 'AbortError') spinner.style.display = 'none';

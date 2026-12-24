@@ -20,49 +20,43 @@
 
 <div class="saas-card" style="margin-bottom:24px;">
     <div class="saas-card-header">
-        <form class="admin-filter-toolbar w-100" method="GET" action="{{ route('admin.sections.index') }}">
-            <div class="saas-form-group m-0"><label class="saas-label" for="academicSearch">Search sections</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Section name"></div>
-            <div class="saas-form-group m-0"><label class="saas-label" for="academicGroup">Course</label><select id="academicGroup" name="course_id" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $group)<option value="{{ $group->id }}" @selected((string) request('course_id') === (string) $group->id)>{{ $group->code }}</option>@endforeach</select></div>
+        <form class="ac-filters" method="GET" action="{{ route('admin.sections.index') }}">
+            <div class="is-search"><label class="saas-label" for="academicSearch">Search sections</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Section name"></div>
+            <div class="is-pick"><label class="saas-label" for="academicGroup">Course</label><select id="academicGroup" name="course_id" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $group)<option value="{{ $group->id }}" @selected((string) request('course_id') === (string) $group->id)>{{ $group->code }}</option>@endforeach</select></div>
             <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
             @if(request()->hasAny(['search', 'department_id', 'course_id', 'sort']))<a href="{{ route('admin.sections.index') }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
     </div>
     <div class="saas-table-container" style="border:none; border-radius:0;">
-        <table class="saas-table">
+        <table class="saas-table ac-table">
             <thead>
                 <tr>
-                    <th style="width:40px;"><input type="checkbox" style="accent-color:var(--saas-primary);" onclick="document.querySelectorAll('.section-checkbox').forEach(c => c.checked = this.checked)"></th>
-                    <th>Section Name</th>
-                    <th>Course Code</th>
+                    <th>Section</th>
+                    <th>Course</th>
                     <th>Year Level</th>
                     <th>Scheduled Classes</th>
-                    <th style="text-align:right;">Actions</th>
+                    <th class="is-actions">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($sections as $section)
                 <tr>
-                    <td><input type="checkbox" class="section-checkbox" name="selected_sections[]" value="{{ $section->id }}" style="accent-color:var(--saas-primary);"></td>
-                    <td style="font-weight:500;">
-                        <span class="saas-badge saas-badge-default" style="font-family:monospace;font-size:0.85rem;">{{ $section->name }}</span>
+                    <td class="ac-lead"><span class="ac-title">{{ $section->name }}</span></td>
+                    <td>
+                        {{ $section->course->code ?? 'No course' }}
                     </td>
                     <td>
-                        <span class="saas-text-muted">{{ $section->course->code ?? 'Unassigned' }}</span>
+                        Year {{ $section->year_level }}
                     </td>
                     <td>
-                        <span class="saas-badge saas-badge-info">Year {{ $section->year_level }}</span>
+                        {{ $section->schedules_count }}
                     </td>
-                    <td>
-                        <span class="saas-text-muted">{{ $section->schedules_count }} classes</span>
-                    </td>
-                    <td style="text-align:right;">
-                        @unless($isReadOnlyAuditor)<form action="{{ route('admin.sections.destroy', $section) }}" method="POST" data-af-confirm="Delete section {{ $section->name }}?" data-af-confirm-title="Delete section" data-af-confirm-label="Delete" data-af-confirm-tone="danger" style="margin:0; display:inline-block;">
+                    <td class="ac-last"><div class="ac-actions">
+                        @unless($isReadOnlyAuditor)<form action="{{ route('admin.sections.destroy', $section) }}" method="POST" data-af-confirm="Delete section {{ $section->name }}?" data-af-confirm-title="Delete section" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
-                            <button type="submit" class="saas-btn saas-btn-secondary" style="padding:4px 8px; color:var(--saas-danger);" title="Delete">
-                                <i class="bi bi-trash"></i>
-                            </button>
+                            <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $section->name }}</span></button>
                         </form>@else<span class="saas-text-muted">Read only</span>@endunless
-                    </td>
+                    </div></td>
                 </tr>
                 @empty
                 <tr>
@@ -81,13 +75,9 @@
     </div>
 
     @if($sections->hasPages())
-    <div class="saas-card-body" style="border-top:1px solid var(--saas-border); display:flex; justify-content:space-between; align-items:center;">
-        <div class="saas-text-muted">
-            Showing {{ $sections->firstItem() ?? 0 }} to {{ $sections->lastItem() ?? 0 }} of {{ $sections->total() }} results
-        </div>
-        <div>
-            {{ $sections->links() }}
-        </div>
+    <div class="ac-foot">
+        <span>Showing {{ $sections->firstItem() ?? 0 }} to {{ $sections->lastItem() ?? 0 }} of {{ $sections->total() }} sections</span>
+        {{ $sections->links('pagination::bootstrap-5') }}
     </div>
     @endif
 </div>

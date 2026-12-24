@@ -11,6 +11,7 @@
     }
 @endphp
 @if($academic)
+    <link rel="stylesheet" href="{{ asset('css/admin-academic.css') }}?v={{ filemtime(public_path('css/admin-academic.css')) }}">
     <div class="academic-workspace">
         <div class="academic-workspace-top">
             <a class="academic-workspace-title" href="{{ route('admin.academic.overview') }}">
@@ -34,6 +35,18 @@
             </nav>
         @endif
     </div>
+    {{-- On phones the tabs scroll sideways, so the open one must be in view. --}}
+    <script @cspNonce>
+        (() => {
+            const showOpenTabs = () => document.querySelectorAll('.academic-workspace nav').forEach(nav => {
+                const open = nav.querySelector('[aria-current]');
+                if (open) nav.scrollLeft += open.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - open.offsetWidth) / 2;
+            });
+            showOpenTabs();
+            // The tabs get wider once the fonts are in.
+            window.addEventListener('load', showOpenTabs);
+        })();
+    </script>
 @elseif($crumbLabel)
     <nav aria-label="Breadcrumb" class="admin-breadcrumb">
         <a href="{{ route('admin.dashboard') }}">School Operations</a>

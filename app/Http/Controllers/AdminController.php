@@ -390,13 +390,14 @@ class AdminController extends Controller
             );
         }
 
-        $students = $query->orderBy('year_level')->orderBy('name')->paginate(100)->withQueryString();
+        $students = $query->orderBy('year_level')->orderBy('name')->paginate(100)->withQueryString()
+            ->withPath(route('admin.students'));
 
         return response()->json([
             'html'       => view('admin.students._rows', compact('students'))->render(),
             'total'      => $students->total(),
             'pagination' => $students->hasPages()
-                ? view('pagination::bootstrap-4', ['paginator' => $students])->render()
+                ? $students->links('pagination::bootstrap-5')->toHtml()
                 : null,
         ], 200, ['Cache-Control' => 'private, no-store']);
     }
@@ -1159,7 +1160,10 @@ class AdminController extends Controller
     // ─────────────────────────────────────────
     public function subjects(Request $request)
     {
-        $query = Subject::query()->with(['schedules', 'instructorUser:id,name']);
+        $query = Subject::query()->with(['instructorUser:id,name', 'academicYear']);
+        if ($request->input('teacher') === 'none') {
+            $query->whereNull('instructor_id')->inCurrentTerm();
+        }
         if ($request->filled('year_level') && is_scalar($request->input('year_level'))) {
             $query->where('year_level', (int) $request->input('year_level'));
         }
@@ -1185,7 +1189,9 @@ class AdminController extends Controller
         }
 
         $subjects = $query->orderBy('year_level')->orderBy('code')->paginate(20)->withQueryString();
-        return view('admin.subjects.index', compact('subjects'));
+        $courses = Subject::whereNotNull('course')->where('course', '!=', '')->distinct()->orderBy('course')->pluck('course');
+
+        return view('admin.subjects.index', compact('subjects', 'courses'));
     }
 
     public function exportSubjectsPdf(Request $request)
@@ -2483,7 +2489,9 @@ class AdminController extends Controller
         }
 
         $teachers = $query->orderBy('name')->paginate(50)->withQueryString();
-        return view('admin.teachers.index', compact('teachers', 'status', 'pendingTeachersCount'));
+        $departments = User::where('role', 'teacher')->whereNotNull('department')->where('department', '!=', '')->distinct()->orderBy('department')->pluck('department');
+
+        return view('admin.teachers.index', compact('teachers', 'status', 'pendingTeachersCount', 'departments'));
     }
 
     public function searchTeachers(Request $request)

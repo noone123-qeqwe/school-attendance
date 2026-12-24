@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\BuildsClasses;
@@ -129,6 +130,75 @@ class MisImportTest extends TestCase
         $this->assertSame(2, MisImportBatch::count());
     }
 
+    /** @return array<string, array{MisImportStatus}> */
+    public static function deletable(): array
+    {
+        return [
+            'waiting' => [MisImportStatus::Received],
+            'unknown layout' => [MisImportStatus::NeedsMapping],
+            'ready to review' => [MisImportStatus::NeedsReview],
+            'could not be read' => [MisImportStatus::Failed],
+            'discarded' => [MisImportStatus::Rejected],
+        ];
+    }
+
+    #[DataProvider('deletable')]
+    public function test_an_import_that_was_never_applied_can_be_deleted_with_its_file(MisImportStatus $status): void
+    {
+        $batch = $this->batch($this->masterListPath());
+        $batch->update(['status' => $status]);
+        $live = $this->liveTables();
+
+        $this->signIn($this->admin)->get(route('admin.mis-imports.index'))->assertOk()->assertSee(route('admin.mis-imports.delete', $batch));
+        $this->post(route('admin.mis-imports.delete', $batch))
+            ->assertRedirect(route('admin.mis-imports.index'))->assertSessionHas('success');
+
+        $this->assertSame([0, 0, 0], [MisImportBatch::count(), MisImportRow::count(), MisDocument::count()]);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        $this->assertSame($live, $this->liveTables());
+        $log = Activity::where('description', 'MIS import deleted')->sole();
+        $this->assertSame([$batch->id, $this->admin->id], [$log->properties['import'], (int) $log->causer_id]);
+
+        // The reading job of a deleted import does nothing.
+        ProcessMisImport::dispatchSync($batch->id);
+        $this->assertSame(0, MisImportBatch::count());
+    }
+
+    /** @return array<string, array{MisImportStatus, bool}> */
+    public static function notDeletable(): array
+    {
+        return [
+            'being read' => [MisImportStatus::Processing, false],
+            'applied' => [MisImportStatus::Applied, true],
+            'undone' => [MisImportStatus::RolledBack, true],
+        ];
+    }
+
+    #[DataProvider('notDeletable')]
+    public function test_an_import_that_changed_classes_or_is_being_read_cannot_be_deleted(MisImportStatus $status, bool $applied): void
+    {
+        $batch = $this->batch($this->masterListPath());
+        $batch->update(['status' => $status, 'applied_at' => $applied ? now() : null]);
+
+        $this->signIn($this->admin)->get(route('admin.mis-imports.index'))->assertOk()->assertDontSee(route('admin.mis-imports.delete', $batch));
+        $this->post(route('admin.mis-imports.delete', $batch))->assertRedirect(route('admin.mis-imports.show', $batch))->assertSessionHas('error');
+
+        $this->assertModelExists($batch);
+        $this->assertCount(1, Storage::disk('local')->allFiles());
+    }
+
+    public function test_deleting_keeps_a_file_that_another_import_uses(): void
+    {
+        $applied = $this->batch($this->masterListPath());
+        $applied->update(['status' => MisImportStatus::Applied, 'applied_at' => now()]);
+        $again = $applied->document->batches()->create(['status' => MisImportStatus::Rejected]);
+
+        $this->signIn($this->admin)->post(route('admin.mis-imports.delete', $again))->assertSessionHas('success');
+
+        $this->assertModelMissing($again);
+        $this->assertModelExists($applied);
+        $this->assertCount(1, Storage::disk('local')->allFiles());
+    }
     public function test_a_bad_file_does_not_stop_the_others(): void
     {
         $this->signIn($this->admin)->post(route('admin.mis-imports.store'), ['documents' => [
@@ -297,6 +367,8 @@ class MisImportTest extends TestCase
         $this->signIn($auditor)->get(route('admin.mis-imports.mapping', $batch))->assertForbidden();
         $this->signIn($auditor)->post(route('admin.mis-imports.store'), ['documents' => [$this->misUpload($this->masterListPath(['H18' => '1405']))]]);
         $this->signIn($auditor)->post(route('admin.mis-imports.discard', $batch));
+        $this->signIn($auditor)->post(route('admin.mis-imports.delete', $batch));
+        $this->signIn($auditor)->get(route('admin.mis-imports.index'))->assertDontSee(route('admin.mis-imports.delete', $batch));
 
         $this->assertSame(1, MisImportBatch::count());
         $this->assertSame(MisImportStatus::NeedsReview, $batch->fresh()->status);

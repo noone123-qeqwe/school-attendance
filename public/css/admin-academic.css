@@ -1,0 +1,273 @@
+/* ==========================================================================
+   Pages behind the Academic Management tabs: one look for headings, filters,
+   tables, row actions and phone cards. Loaded by partials/admin-page-context,
+   after the other sheets. Colours come only from the admin tokens.
+   ========================================================================== */
+
+/* The page's fade-in must not stay applied: it would tie dialogs to the page instead of the screen. */
+.af-content:has(> .academic-workspace) { animation-fill-mode: backwards; }
+
+/* ── Tabs ─────────────────────────────────────────────────────────────────── */
+.academic-tools { flex-wrap: wrap; gap: 8px; overflow: visible; padding-top: 10px; }
+.academic-tools a { height: 32px; padding: 0 13px; font-size: 12.5px; }
+.academic-tabs a { height: 32px; font-size: 12.5px; }
+.academic-workspace a:focus-visible,
+body.af-body .ac-act:focus-visible { outline: 2px solid var(--af-rose); outline-offset: 2px; }
+
+/* ── Cards and their headers ──────────────────────────────────────────────── */
+:has(> .academic-workspace) .adm-card-icon {
+    background: var(--af-brand-pill-bg) !important;
+    border-color: var(--af-brand-pill-border) !important;
+    color: var(--af-rose) !important;
+}
+:has(> .academic-workspace) .adm-card { margin-bottom: 24px; }
+body.af-body :has(> .academic-workspace) .adm-card > div:has(.ac-flush) { padding: 0 !important; }
+.ac-flush { overflow-x: auto; }
+.ac-count { font-size: 12.5px; color: var(--af-text-muted); font-weight: 500; }
+
+body.af-body :has(> .academic-workspace) :is(.admin-page-actions, .directory-page-actions) :is(a, button, summary) { font-size: 13px; }
+
+/* ── Filters ──────────────────────────────────────────────────────────────── */
+body.af-body .ac-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; width: 100%; margin: 0; }
+body.af-body .ac-filters > * { margin: 0; }
+.ac-filters .is-search { flex: 2 1 220px; min-width: 0; max-width: 420px; }
+.ac-filters .is-pick { flex: 1 1 130px; max-width: 200px; }
+body.af-body .ac-filters :is(input, select) { width: 100%; }
+
+/* ── Tables ───────────────────────────────────────────────────────────────── */
+.ac-title { font-weight: 600; color: var(--af-text); }
+.ac-sub { margin-top: 2px; font-size: 12.5px; color: var(--af-text-muted); }
+.ac-code { font-family: var(--af-font-mono, monospace); font-size: 12.5px; font-weight: 600; color: var(--af-rose); }
+.ac-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ac-person > div { min-width: 0; overflow-wrap: anywhere; }
+.ac-none { color: var(--af-text-muted); }
+body.af-body .ac-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+body.af-body .ac-actions form { display: inline-flex; margin: 0; }
+.ac-table th:last-child:not(:first-child).is-actions { text-align: right; }
+
+body.af-body .ac-act {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-width: 34px; height: 34px; padding: 0 9px;
+    border: 1px solid var(--af-border); border-radius: 9px;
+    background: var(--af-surface-2); color: var(--af-text-soft);
+    font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+body.af-body .ac-act:hover { background: var(--af-surface-3); border-color: var(--af-border-strong); color: var(--af-text); }
+body.af-body .ac-act.is-emerald { color: var(--af-emerald); }
+body.af-body .ac-act.is-emerald:hover { background: var(--af-emerald-bg); border-color: var(--af-emerald-border); }
+body.af-body .ac-act.is-amber { color: var(--af-amber-text); }
+body.af-body .ac-act.is-amber:hover { background: var(--af-amber-bg); border-color: var(--af-amber-border); }
+body.af-body .ac-act.is-danger { color: var(--af-danger); }
+body.af-body .ac-act.is-danger:hover { background: var(--af-danger-bg); border-color: var(--af-danger-border); }
+
+.ac-foot {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    padding: 14px 20px; border-top: 1px solid var(--af-border);
+    font-size: 13px; color: var(--af-text-secondary);
+}
+/* Laravel's pager repeats the "Showing" text that is already on the left. */
+.ac-foot nav > div:last-child:not(:first-child) > div:first-child { display: none; }
+.ac-foot .pagination { margin: 0; }
+
+.ac-empty { padding: 48px 20px; text-align: center; }
+.ac-empty > i { display: block; margin-bottom: 14px; font-size: 2.4rem; color: var(--af-text-muted); opacity: .6; }
+.ac-empty strong { display: block; margin-bottom: 6px; font-size: 16px; color: var(--af-text); }
+.ac-empty p { max-width: 420px; margin: 0 auto 18px; color: var(--af-text-secondary); }
+
+/* ── Notices ──────────────────────────────────────────────────────────────── */
+body.af-body .ac-notice {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    margin-bottom: 20px; padding: 18px 20px;
+}
+.ac-notice-icon {
+    display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px;
+    border: 1px solid var(--af-brand-pill-border); background: var(--af-brand-pill-bg);
+    color: var(--af-rose); font-size: 1.15rem;
+}
+.ac-notice-body { flex: 1 1 280px; min-width: 0; }
+.ac-notice-body h2 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--af-text); }
+.ac-notice-body p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--af-text-secondary); }
+.ac-progress { height: 6px; margin-top: 10px; max-width: 420px; border-radius: 99px; background: var(--af-surface-3); overflow: hidden; }
+.ac-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--af-emerald); }
+
+/* ── Overview ─────────────────────────────────────────────────────────────── */
+body.af-body .ac-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px; }
+body.af-body .af-stack > .ac-kpis { margin-bottom: 0; }
+.ac-kpis .af-kpi-label { font-size: 13px; }
+.ac-kpis .af-kpi-val { font-size: 26px; }
+.ac-col { display: grid; gap: inherit; align-content: start; }
+.ac-todo { margin: 0; padding: 0; list-style: none; }
+.ac-todo a {
+    display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0;
+    border-bottom: 1px solid var(--af-border); color: var(--af-text-soft); font-size: 13.5px;
+}
+.ac-todo li:last-child a { border-bottom: 0; }
+.ac-todo a:hover { color: var(--af-text); }
+.ac-todo i:first-child { width: 20px; text-align: center; color: var(--af-rose); }
+.ac-todo span { flex: 1; min-width: 0; }
+.ac-todo b {
+    min-width: 28px; padding: 2px 9px; border-radius: 99px; text-align: center; font-size: 12.5px;
+    font-variant-numeric: tabular-nums; color: var(--af-amber-text);
+    background: var(--af-amber-bg); border: 1px solid var(--af-amber-border);
+}
+.ac-clear { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 0; font-size: 13.5px; color: var(--af-text-secondary); }
+.ac-clear i { color: var(--af-emerald); font-size: 1.1rem; }
+
+/* ── QR codes ─────────────────────────────────────────────────────────────── */
+.academic-workspace ~ .saas-card .admin-qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.admin-qr-select { position: absolute; top: 12px; left: 12px; padding: 6px; margin: 0; line-height: 0; cursor: pointer; }
+
+@media (max-width: 1199.98px) {
+    .ac-actions .ac-act-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* ── Phones ───────────────────────────────────────────────────────────────── */
+@media (max-width: 767.98px) {
+    .academic-workspace { padding: 10px 12px; }
+    .academic-workspace-top { gap: 8px; }
+    .academic-tabs { display: flex; width: 100%; }
+    .academic-tabs, .academic-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 24px; }
+    .academic-tabs::-webkit-scrollbar, .academic-tools::-webkit-scrollbar { display: none; }
+    .academic-tabs a, .academic-tools a { flex: none; height: 40px; }
+    .academic-tools {
+        margin-inline: -12px; padding-inline: 12px;
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 28px), transparent);
+        mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 28px), transparent);
+    }
+
+    body.af-body .admin-page-heading > *, body.af-body .directory-page-header > * { width: 100%; }
+    body.af-body :is(.admin-page-actions, .directory-page-actions) > * { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+    body.af-body :is(.admin-page-actions, .directory-page-actions) .admin-action-menu summary { width: 100%; justify-content: center; min-height: 44px; }
+    body.af-body .directory-status-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+    body.af-body .directory-status-tabs::-webkit-scrollbar { display: none; }
+    body.af-body .directory-status-tabs a { flex: none; }
+
+    /* Filters: search on its own line, the rest two in a row. */
+    body.af-body :has(> .academic-workspace) .adm-card > .adm-card-head { flex-wrap: wrap; }
+    body.af-body :has(> .academic-workspace) .adm-card > .adm-card-head .header-actions:has(input) { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
+    body.af-body .ac-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.af-body .ac-filters .is-search { grid-column: 1 / -1; max-width: none; }
+    body.af-body .ac-filters .is-pick { min-width: 0; max-width: none; }
+    body.af-body .ac-filters > button:last-child { grid-column: 1 / -1; }
+    body.af-body .ac-filters > :is(button, a) { width: 100%; min-height: 44px; }
+    body.af-body .ac-filters :is(input, select) { min-height: 44px; font-size: 16px; }
+
+    body.af-body .ac-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .academic-workspace ~ * .af-kpi-label { white-space: normal; font-size: 12.5px; }
+
+    /* Each row is a card: the main cell is its title, the buttons fill the last line. */
+    body.af-body .ac-flush, body.af-body .saas-table-container:has(> .ac-table) { padding: 12px; overflow: visible; }
+    body.af-body table.ac-table tbody td.ac-lead { display: block; padding: 2px 0 10px !important; text-align: left; font-size: 14.5px; }
+    body.af-body table.ac-table tbody td.ac-lead::before { content: none; }
+    body.af-body table.ac-table tbody td.ac-last { display: block; padding: 10px 0 2px !important; }
+    body.af-body table.ac-table tbody td.ac-last::before { content: none; }
+    body.af-body .ac-table .ac-actions { flex-wrap: wrap; gap: 8px; }
+    body.af-body .ac-table .ac-actions > * { flex: 1 1 auto; min-width: 44px; }
+    body.af-body .ac-table .ac-actions form > .ac-act { width: 100%; }
+    body.af-body .ac-table .ac-act { height: 44px; padding: 0 10px; }
+    .ac-foot { justify-content: center; text-align: center; }
+
+    body.af-body .ac-notice > :is(a, form), body.af-body .ac-notice > form > button { width: 100%; }
+}
+
+.ac-pill { min-width: 20px; padding: 1px 7px; border-radius: 99px; text-align: center; font-size: 11.5px; background: var(--af-surface-3); color: var(--af-text-soft); }
+.ac-foot[hidden] { display: none; }
+body.af-body .ac-bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 20px; }
+.ac-bulk label { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; margin: 0 0 0 6px; font-size: 13px; color: var(--af-text-secondary); cursor: pointer; }
+.ac-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 767.98px) {
+    .ac-clip { white-space: normal; }
+    .ac-form-actions > * { flex: 1 1 100%; min-height: 44px; }
+}
+
+/* Without the icons all seven tabs fit on one line of a small laptop. */
+@media (min-width: 768px) and (max-width: 1439.98px) {
+    .academic-tools { gap: 6px; }
+    .academic-tools a { padding: 0 11px; }
+    .academic-tools a > i { display: none; }
+}
+.academic-workspace ~ * .leaflet-bar a { color: #1c1c1c; }
+
+/* ── Dialogs ──────────────────────────────────────────────────────────────── */
+.sch-form-pair, .sch-form-times { display: grid; gap: 14px; margin-bottom: 16px; }
+.sch-form-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sch-form-times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sch-modal-card { max-height: 100%; overflow-y: auto !important; }
+.saas-modal-backdrop .saas-card-body { padding: 16px 20px; }
+body.af-body .saas-modal-backdrop .saas-card-header { display: flex !important; flex-flow: row nowrap !important; align-items: center; justify-content: space-between; }
+@media (max-width: 575.98px) {
+    .sch-form-pair { grid-template-columns: minmax(0, 1fr); }
+    .sch-form-times { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sch-form-times > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 767.98px) {
+    body.af-body .ac-filters > .is-search + .is-pick:last-child { grid-column: 1 / -1; }
+    body.af-body .directory-page-actions > a { display: inline-flex; align-items: center; gap: 6px; }
+}
+
+/* ── MIS imports ──────────────────────────────────────────────────────────── */
+.mis-upload { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); margin-bottom: 24px; }
+.mis-upload > form { padding: 20px; min-width: 0; }
+.mis-upload h2, .mis-head h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--af-text); }
+.mis-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--af-text-muted); }
+body.af-body .mis-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mis-drop {
+    position: relative; display: grid; justify-items: center; gap: 4px; margin: 14px 0; padding: 26px 16px; text-align: center;
+    border: 1.5px dashed var(--af-border-strong); border-radius: 12px; background: var(--af-surface-2);
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+.mis-drop:hover, .mis-drop.is-over { border-color: var(--af-rose); background: var(--af-brand-pill-bg); }
+.mis-drop:focus-within { outline: 2px solid var(--af-rose); outline-offset: 2px; }
+.mis-drop > i { font-size: 1.9rem; line-height: 1.2; color: var(--af-rose); }
+.mis-drop label { margin: 0; font-size: 14px; color: var(--af-text-soft); }
+.mis-drop label strong { color: var(--af-text); text-decoration: underline; text-underline-offset: 3px; }
+.mis-drop small { font-size: 12.5px; color: var(--af-text-muted); }
+/* The real file input covers the box, so clicking and dropping both work without extra code. */
+body.af-body .mis-drop input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.mis-chosen { display: grid; gap: 6px; max-height: 190px; margin: 0 0 12px; padding: 0; overflow-y: auto; list-style: none; }
+.mis-chosen[hidden] { display: none; }
+.mis-chosen li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--af-border); border-radius: 9px; font-size: 13px; color: var(--af-text-soft); }
+.mis-chosen span { min-width: 0; overflow-wrap: anywhere; }
+.mis-chosen small { flex: none; color: var(--af-text-muted); }
+.mis-chosen .is-bad { border-color: var(--af-danger-border); background: var(--af-danger-bg); }
+.mis-chosen .is-bad small { color: var(--af-danger); }
+.mis-chosen-note { margin: 0 0 12px; font-size: 13px; color: var(--af-danger); }
+.mis-chosen-note:empty { display: none; }
+.mis-errors { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--af-danger-border); border-radius: 10px; background: var(--af-danger-bg); font-size: 13px; color: var(--af-text-soft); }
+.mis-errors strong { color: var(--af-danger); }
+.mis-errors ul { margin: 6px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+.mis-steps { display: grid; align-content: center; gap: 18px; margin: 0; padding: 20px 24px; border-left: 1px solid var(--af-border); list-style: none; counter-reset: mis; }
+.mis-steps li { display: flex; gap: 12px; counter-increment: mis; }
+.mis-steps li::before {
+    content: counter(mis); display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid var(--af-brand-pill-border); background: var(--af-brand-pill-bg); color: var(--af-rose); font-size: 13px; font-weight: 700;
+}
+.mis-steps strong { display: block; font-size: 13.5px; color: var(--af-text); }
+.mis-steps span { font-size: 13px; line-height: 1.45; color: var(--af-text-secondary); }
+.mis-file-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--af-emerald-border); background: var(--af-emerald-bg); color: var(--af-emerald); font-size: 1.05rem; }
+.mis-closed .mis-file-icon { border-color: var(--af-border); background: var(--af-surface-2); color: var(--af-text-muted); }
+.mis-closed .ac-title { color: var(--af-text-secondary); }
+.mis-check { font-weight: 700; color: var(--af-amber-text); }
+body.af-body .ac-act.is-main { padding: 0 14px; background: var(--af-brand-grad); border-color: var(--af-brand-pill-border); color: #fff; }
+body.af-body .ac-act.is-main:hover { filter: brightness(1.1); }
+.mis-saved { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
+.mis-list { margin: 0; padding: 0 20px; list-style: none; }
+.mis-list li { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--af-border); }
+.mis-list li:last-child { border-bottom: 0; }
+.mis-list > li > i { flex: none; color: var(--af-text-muted); }
+.mis-list form { flex: none; margin: 0; }
+.mis-list-text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.mis-list-text strong { display: block; font-size: 13.5px; font-weight: 600; color: var(--af-text); }
+@media (max-width: 991.98px) {
+    .mis-upload { grid-template-columns: minmax(0, 1fr); }
+    .mis-steps { border-left: 0; border-top: 1px solid var(--af-border); gap: 14px; padding: 20px; }
+}
+@media (max-width: 767.98px) {
+    .mis-drop-hint { display: none; }
+    #misUpload { width: 100%; min-height: 44px; }
+    .mis-list li { flex-wrap: wrap; }
+    .mis-list form, .mis-list .ac-act { width: 100%; }
+    body.af-body .mis-list .ac-act { height: 44px; }
+}

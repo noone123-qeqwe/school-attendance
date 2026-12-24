@@ -46,21 +46,21 @@
     </a>
 </nav>
 
-<x-card :title="$tab === 'records' ? 'Student Attendance Logs' : 'Class & Subject Summaries'" icon="bi bi-clipboard-check" class="ac-log-card">
+<x-card :title="$tab === 'records' ? 'Student records' : 'Class summaries'" icon="bi bi-clipboard-check" class="ac-log-card">
     <x-slot name="headerActions">
         <form method="GET" action="{{ route('admin.attendance') }}" class="d-flex gap-3 align-items-center flex-wrap m-0 admin-filter-toolbar">
             <input type="hidden" name="tab" value="{{ $tab }}">
 
             <div class="saas-search" style="width:200px;">
                 <i class="bi bi-search"></i>
-                <input type="text" name="search" class="saas-search-input" placeholder="Search student..." value="{{ request('search') ?? request('student_name') }}">
+                <input type="text" name="search" class="saas-search-input" aria-label="Search student" placeholder="Search student" value="{{ request('search') ?? request('student_name') }}">
             </div>
 
-            <input type="date" name="date" class="form-control" value="{{ request('date') }}" style="width:140px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #f3e7cd;" title="Filter by specific date">
+            <input type="date" name="date" aria-label="Date" class="form-control" value="{{ request('date') }}" style="width:140px;" title="Filter by specific date">
 
             @if($tab === 'records')
-            <select name="status" class="form-select" style="width:130px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #f3e7cd;">
-                <option value="">Status (All)</option>
+            <select name="status" class="form-select" aria-label="Status" style="width:130px;">
+                <option value="">All statuses</option>
                 <option value="Present" {{ request('status')=='Present'?'selected':'' }}>Present</option>
                 <option value="Late"    {{ request('status')=='Late'?'selected':'' }}>Late</option>
                 <option value="Absent"  {{ request('status')=='Absent'?'selected':'' }}>Absent</option>
@@ -68,19 +68,19 @@
             </select>
             @endif
 
-            <select name="subject" class="form-select" style="width:150px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #f3e7cd;">
-                <option value="">Subject (All)</option>
+            <select name="subject" aria-label="Subject" class="form-select" style="width:150px;">
+                <option value="">All subjects</option>
                 @foreach($subjects as $s)
                     <option value="{{ $s->code }}" {{ request('subject')==$s->code?'selected':'' }}>{{ $s->code }}</option>
                 @endforeach
             </select>
 
-            <button type="submit" class="btn btn-primary" style="background: var(--gold); border: none; color:#141010; font-weight:700;">
-                <i class="bi bi-funnel"></i> Filter
+            <button type="submit" class="saas-btn saas-btn-secondary">
+                <i class="bi bi-funnel" aria-hidden="true"></i> Filter
             </button>
 
             @if(request()->hasAny(['date','status','year_level','semester','course','subject','search','student_name']))
-            <a href="{{ route('admin.attendance', ['tab' => $tab]) }}" class="btn btn-outline" style="color: #f87171; border-color: rgba(239,68,68,0.3);">
+            <a href="{{ route('admin.attendance', ['tab' => $tab]) }}" class="saas-btn saas-btn-secondary">
                 Clear
             </a>
             @endif

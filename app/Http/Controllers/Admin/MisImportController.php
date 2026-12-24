@@ -184,6 +184,17 @@ class MisImportController extends Controller
         return $this->attempt($batch, 'The import was discarded.', fn () => $this->imports->discard($batch, $this->admin($request)));
     }
 
+    public function delete(Request $request, MisImportBatch $batch): RedirectResponse
+    {
+        try {
+            $this->imports->delete($batch, $this->admin($request));
+        } catch (MisFileRejected $e) {
+            return redirect()->route('admin.mis-imports.show', $batch)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('admin.mis-imports.index')->with('success', "Import #{$batch->id} was deleted.");
+    }
+
     public function original(Request $request, MisImportBatch $batch): StreamedResponse
     {
         $document = $batch->document;

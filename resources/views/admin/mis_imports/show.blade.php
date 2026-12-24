@@ -31,6 +31,11 @@
             @csrf<button type="submit" class="saas-btn saas-btn-secondary" style="color:var(--saas-danger);">Undo import</button>
         </form>
         @endif
+        @if($canEdit && $batch->canBeDeleted())
+        <form method="POST" action="{{ route('admin.mis-imports.delete', $batch) }}" style="margin:0;" data-af-confirm="Import #{{ $batch->id }}, what was read from it and its saved file are removed. No class changes. This cannot be undone." data-af-confirm-title="Delete import" data-af-confirm-label="Delete">
+            @csrf<button type="submit" class="saas-btn saas-btn-secondary" style="color:var(--saas-danger);">Delete</button>
+        </form>
+        @endif
         @if($canDiscard)
         <form method="POST" action="{{ route('admin.mis-imports.discard', $batch) }}" style="margin:0;" data-af-confirm="The file and what was read stay in the history, but the import can no longer be used." data-af-confirm-title="Discard import" data-af-confirm-label="Discard" data-af-confirm-tone="danger">
             @csrf<button type="submit" class="saas-btn saas-btn-secondary" style="color:var(--saas-danger);">Discard</button>

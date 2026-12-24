@@ -2,24 +2,25 @@
 @section('page-title', 'Classroom location')
 
 @push('styles')
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous"/>
 <style>
-    #map { height: 400px; width: 100%; border-radius: 10px; z-index: 1; }
+    #map { height: 400px; width: 100%; border-radius: 12px; z-index: 1; }
+    .gps-pin { display: grid; place-items: end center; color: #b3202c; font-size: 34px; line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
 </style>
 @endpush
 
 @section('content')
-<div class="container mt-3">
-    <div class="row justify-content-center">
-        <div class="col-md-9 col-lg-8">
+<div>
+    <div>
+        <div>
             <header class="admin-section-masthead">
                 <div>
-                    <h1><i class="bi bi-geo-alt-fill me-2" aria-hidden="true"></i>GPS Configuration</h1>
-                    <p>Configure the verified campus coordinates and allowed attendance geofence radius.</p>
+                    <h1>Classroom location</h1>
+                    <p>Set where the school is and how near students must be to check in.</p>
                 </div>
             </header>
             <div class="card">
-                <div class="card-body">
+                <div class="card-body" style="padding:20px;">
                     <div class="af-flash-banner is-info" role="status">
                         <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
                         <span><strong>Current School Location:</strong> <span id="display-lat">{{ $currentLat }}</span>°N, <span id="display-lng">{{ $currentLng }}</span>°E (<span id="display-radius">{{ $currentRadius }}</span>m radius)</span>
@@ -74,7 +75,7 @@
                             </button>
                         </div>
                         
-                        <div class="d-grid gap-2">
+                        <div class="ac-form-actions">
                             <button type="submit" class="btn btn-primary">
                                 <i class="bi bi-check-circle"></i> Update GPS Settings
                             </button>
@@ -107,7 +108,11 @@ document.addEventListener('DOMContentLoaded', function() {
         attribution: '© OpenStreetMap'
     }).addTo(map);
     
-    let marker = L.marker([currentLat, currentLng], {draggable: true}).addTo(map);
+    let marker = L.marker([currentLat, currentLng], {
+        draggable: true,
+        // The default pin is an image from a site the security policy blocks.
+        icon: L.divIcon({ className: 'gps-pin', html: '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i>', iconSize: [36, 36], iconAnchor: [18, 34] })
+    }).addTo(map);
     let circle = L.circle([currentLat, currentLng], {
         color: 'blue',
         fillColor: '#3085d6',
