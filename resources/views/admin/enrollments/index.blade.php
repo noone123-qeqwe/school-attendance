@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Manage Roster - ' . $subject->code)
+@section('title', 'Student List - ' . $subject->code)
 
 @section('content')
 @php

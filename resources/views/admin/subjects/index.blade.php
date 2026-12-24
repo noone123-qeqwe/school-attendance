@@ -12,7 +12,7 @@
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg">Subjects &amp; enrollment</h1>
-        <p class="saas-text-muted" style="margin:0;">Choose a subject to manage its roster, assigned teacher or schedule.</p>
+        <p class="saas-text-muted" style="margin:0;">Choose a subject to manage its student list, assigned teacher or schedule.</p>
     </div>
 
     <div class="admin-page-actions">
@@ -75,7 +75,7 @@
                     </td>
                     <td class="ac-last">
                         <div class="ac-actions">
-                            <a href="{{ route('admin.enrollments.index', $subject) }}" class="ac-act" title="Roster"><i class="bi bi-people" aria-hidden="true"></i> Roster</a>
+                            <a href="{{ route('admin.enrollments.index', $subject) }}" class="ac-act" title="Student List"><i class="bi bi-people" aria-hidden="true"></i> Student List</a>
                             <a href="{{ route('admin.class-schedules.index', ['subject_id' => $subject->id]) }}" class="ac-act" title="Schedule"><i class="bi bi-clock" aria-hidden="true"></i><span class="visually-hidden">Schedule of {{ $subject->code }}</span></a>
                             @can('administer', \App\Models\ClassStudentAssistant::class)
                             <a href="{{ route('admin.subjects.assistants.index', $subject) }}" class="ac-act" title="Student assistants"><i class="bi bi-person-badge" aria-hidden="true"></i><span class="visually-hidden">Student assistants of {{ $subject->code }}</span></a>

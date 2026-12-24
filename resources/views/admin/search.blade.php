@@ -47,7 +47,7 @@
                                 <div style="font-weight: 600;">{{ $subject->name }}</div>
                                 <div class="small text-muted">{{ $subject->code }} &bull; Year {{ $subject->year_level }} &bull; Sem {{ $subject->semester }}</div>
                             </div>
-                            <a href="{{ route('admin.enrollments.index', $subject) }}" class="saas-btn saas-btn-secondary" style="padding: 4px 8px; font-size: 0.8rem;">View Roster</a>
+                            <a href="{{ route('admin.enrollments.index', $subject) }}" class="saas-btn saas-btn-secondary" style="padding: 4px 8px; font-size: 0.8rem;">View Student List</a>
                         </li>
                     @empty
                         <li class="list-group-item text-center py-4 text-muted" style="background: transparent; border: none;">No matching subjects found.</li>
