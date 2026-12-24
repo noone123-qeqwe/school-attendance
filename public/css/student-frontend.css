@@ -4258,8 +4258,12 @@ body.sf-scanner-mode .presence-guardian-float {
         grid-column: 1 / -1;
     }
     .sf-cmd-trigger {
-        min-width: 150px;
+        min-width: 0;
+        width: auto;
+        padding: 0 9px;
     }
+    .sf-cmd-trigger-left span,
+    .sf-cmd-trigger .sf-kbd-group { display: none; }
 }
 
 @media (max-width: 767.98px) {
@@ -4662,10 +4666,11 @@ body.sf-scanner-mode .presence-guardian-float {
         min-height: 44px;
     }
 
-    .scal-nav-btn {
-        min-width: 34px;
-        min-height: 34px;
-    }
+    /* desktop-content.css sets smaller sizes for a mouse, so these name the page. */
+    body.sf-body .sf-content :is(.sf-btn, .sf-btn-sm, .sf-filter-pill, .scal-nav-btn, .scal-nav-today) { min-height: 40px; }
+    body.sf-body .sf-content .scal-nav-btn { min-width: 40px; }
+    body.sf-body .sf-content :is(.sf-link, .sf-profile-id-pill) { position: relative; }
+    body.sf-body .sf-content :is(.sf-link, .sf-profile-id-pill)::after { content: ""; position: absolute; inset: -11px -6px; }
 
     /* Keep mobile topbar controls visually sleek (36px) with full 44x44px hit slop */
     .sf-topbar .sf-icon-btn,

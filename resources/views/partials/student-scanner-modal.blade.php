@@ -1238,6 +1238,12 @@ function showOutsideRangePopup(data) {
     document.getElementById('outsideRangeAllowedRadius').textContent = radius + 'm';
     if (data.message) document.getElementById('outsideRangeMessage').textContent = data.message;
     modal.style.display = 'flex';
+    modal.querySelector('button')?.focus({ preventScroll: true });
+    modal.onkeydown = (event) => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        closeOutsideRangePopup();
+    };
 }
 
 function closeOutsideRangePopup() {

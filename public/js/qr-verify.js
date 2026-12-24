@@ -1422,6 +1422,8 @@ function showOutsideRangePopup(data) {
     }
 
     modal.style.display = 'flex';
+    modal.querySelector?.('button')?.focus({ preventScroll: true });
+    modal.onkeydown = (event) => { if (event.key === 'Escape') closeOutsideRangePopup(); };
     if (window.triggerHaptic) window.triggerHaptic('error');
 }
 

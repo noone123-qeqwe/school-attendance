@@ -12,7 +12,7 @@
         <form action="{{ route('logout') }}" method="POST" style="margin:0;">
             @csrf
             <button type="submit"
-                    style="padding:5px 11px;border-radius:8px;border:1px solid rgba(251,191,36,0.38);background:rgba(251,191,36,0.14);color:#fde68a;font-size:12px;font-weight:700;cursor:pointer;">
+                    style="min-height:40px;padding:5px 12px;border-radius:8px;border:1px solid rgba(251,191,36,0.38);background:rgba(251,191,36,0.14);color:#fde68a;font-size:12px;font-weight:700;cursor:pointer;">
                 Log Out
             </button>
         </form>

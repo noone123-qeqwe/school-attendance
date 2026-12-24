@@ -50,7 +50,7 @@
     border-top: 1px solid #63434a;
     overflow-wrap: anywhere;
 }
-.device-usage-dialog .device-secondary {
+.device-usage-dialog button.device-secondary[type="button"] {
     background: transparent;
     border: 1px solid #986069;
     color: #f7eeeb;

@@ -105,7 +105,7 @@
                      data-is-unread="{{ $isUnread ? 'true' : 'false' }}"
                      style="{{ $isUnread ? 'background:var(--sf-brand-soft);' : '' }}">
                 <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                    <div style="flex:1;min-width:0;">
+                    <div style="flex:1 1 260px;min-width:0;">
                         <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px;">
                             <span class="sf-pill {{ $vis['pill'] }}">{{ $vis['label'] }}</span>
                             @if($isUnread)

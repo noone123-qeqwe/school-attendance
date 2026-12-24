@@ -608,7 +608,8 @@
             document.body.classList.remove('sf-modal-open');
         }
         if (wasOpen && drawerPrevFocus && typeof drawerPrevFocus.focus === 'function' && document.contains(drawerPrevFocus)) {
-            setTimeout(() => drawerPrevFocus.focus({ preventScroll: true }), 20);
+            const prev = drawerPrevFocus;
+            setTimeout(() => prev.focus({ preventScroll: true }), 20);
         }
         drawerPrevFocus = null;
     };

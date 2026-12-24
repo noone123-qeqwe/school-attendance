@@ -12,7 +12,7 @@ Statuses: Not Started, In Progress, Issues Found, Improvements Implemented, Veri
 | Admin | Pass | Pass | Pass | Pass | Pass | Verified |
 | Auditor (view-only admin) | Pass | Pass | Pass | Pass | Pass | Verified |
 | Teacher | Pass | Pass | Pass | Pass | Pass | Verified |
-| Student and student assistant | | | | | | Not Started |
+| Student and student assistant | Pass | Pass | Pass | Pass | Pass | Verified |
 | Parent / Guardian | | | | | | Not Started |
 | Sign-in and public pages | | | | | | Not Started |
 
@@ -60,3 +60,19 @@ notifications, settings. An account with no classes was checked too.
 | Should | Class names, schedules and card labels cut off with "..." | They wrap |
 | Should | Empty tables pushed their message off screen | Heading row is hidden when there are no rows |
 | Should | Dialog fields were half width; dialogs, notes and checkboxes had no name for screen readers | Full width; names added |
+
+## Student and student assistant
+
+Pages: dashboard, classes and schedule, attendance and calendar, excuses and both excuse forms,
+notifications, profile, settings tabs, face and fingerprint setup, scanner, assigned classes and
+the assistant's live session. A student with no classes was checked too.
+
+| Severity | Issue | Fix |
+|---|---|---|
+| Must | Closing the search box or the course panel threw an error, so keyboard focus was lost | Focus returns to the control that opened it |
+| Should | Day filters were squeezed beside the search box on tablets | Each gets its own row |
+| Should | Notification text squeezed beside its buttons on phones | Buttons move below the text |
+| Should | Buttons, filters and calendar arrows 29 to 36px on touch screens | At least 40px |
+| Should | Phones zoomed in on the assistant's search and report fields | 16px fields |
+| Should | "Outside classroom range" ignored the keyboard | Takes focus and closes with Esc |
+| Nice | Page title cut off by the search box at 768px; two equal main buttons in Authorized devices | Search shrinks to an icon; Close is secondary |

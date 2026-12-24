@@ -518,7 +518,8 @@
             window.sfReleaseFocusTrap(overlay);
             syncModalBodyState();
             if (wasOpen && palettePrevFocus && typeof palettePrevFocus.focus === 'function' && document.contains(palettePrevFocus)) {
-                setTimeout(() => palettePrevFocus.focus({ preventScroll: true }), 20);
+                const prev = palettePrevFocus;
+                setTimeout(() => prev.focus({ preventScroll: true }), 20);
             }
             palettePrevFocus = null;
         }

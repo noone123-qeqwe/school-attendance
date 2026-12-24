@@ -211,7 +211,7 @@
     <section class="sf-settings-panel spanel" id="tab-family" data-panel-key="family">
         <div class="sf-settings-head">
             <div>
-                <h2>Guardians</h2>
+                <h1>Guardians</h1>
                 <p>Manage who can view your attendance summaries and absence notices</p>
             </div>
             <span class="sf-pill {{ $linkedParentsCount > 0 ? 'is-emerald' : '' }}">
@@ -290,7 +290,7 @@
     <section class="sf-settings-panel spanel" id="tab-credentials" data-panel-key="credentials">
         <div class="sf-settings-head">
             <div>
-                <h2>Password &amp; email</h2>
+                <h1>Password &amp; email</h1>
                 <p>Verify changes to your account email address or password with a one-time security code</p>
             </div>
         </div>
@@ -403,7 +403,7 @@
     {{-- ── PANEL 4: BIOMETRICS ── --}}
     <section class="sf-settings-panel spanel" id="tab-biometrics" data-panel-key="biometrics">
         <div class="sf-settings-head">
-            <h2>Biometrics</h2>
+            <h1>Biometrics</h1>
             <span class="sf-pill {{ $activeBioCount > 0 ? 'is-emerald' : '' }}">{{ $activeBioCount }} of 2 active</span>
             <p>Manage how you sign in and verify attendance.</p>
         </div>
@@ -461,7 +461,7 @@
     <section class="sf-settings-panel spanel" id="tab-device" data-panel-key="device">
         <div class="sf-settings-head">
             <div>
-                <h2>Attendance device</h2>
+                <h1>Attendance device</h1>
                 <p>Anti-proxy hardware binding restricts attendance check-ins to your personal device</p>
             </div>
             <span class="sf-pill {{ $deviceBinding ? ($deviceBinding->isLocked() ? 'is-danger' : 'is-emerald') : '' }}" id="deviceTabAuthorizedBadge">
@@ -640,7 +640,7 @@
     <section class="sf-settings-panel spanel" id="tab-recovery" data-panel-key="recovery">
         <div class="sf-settings-head">
             <div>
-                <h2>Recovery codes</h2>
+                <h1>Recovery codes</h1>
                 <p>Single-use security codes for borrowed-device authorization and offline account recovery</p>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -670,7 +670,7 @@
     <section class="sf-settings-panel spanel" id="tab-preferences" data-panel-key="preferences">
         <div class="sf-settings-head">
             <div>
-                <h2>Notifications &amp; app</h2>
+                <h1>Notifications &amp; app</h1>
                 <p>Manage alert channels, workspace layout, and software updates</p>
             </div>
         </div>

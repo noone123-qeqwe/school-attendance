@@ -214,3 +214,12 @@
     .assistant-class-actions { justify-items: stretch; }
     .assistant-report-form-actions > .assistant-button { width: 100%; }
 }
+
+/* Touch sizes, and 16px fields so phones do not zoom in. */
+@media (pointer: coarse) {
+    body.sf-body .sf-content :is(.assistant-button, .lam-util-btn, .lam-search-input, .lam-manual-btn) { min-height: 40px; }
+    body.sf-body .lam-qr-dock-close { min-width: 40px; min-height: 40px; }
+}
+@media (max-width: 767.98px) {
+    body.sf-body .sf-content :is(.lam-search-input, .assistant-workspace select, .assistant-workspace textarea, #assistant-report-student, #assistant-report-reason) { font-size: 16px; }
+}
