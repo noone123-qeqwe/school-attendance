@@ -10,6 +10,8 @@ enum MisImportStatus: string
     case NeedsReview = 'needs_review';
     case Failed = 'failed';
     case Rejected = 'rejected';
+    case Applied = 'applied';
+    case RolledBack = 'rolled_back';
 
     public function label(): string
     {
@@ -20,6 +22,8 @@ enum MisImportStatus: string
             self::NeedsReview => 'Ready to review',
             self::Failed => 'Could not be read',
             self::Rejected => 'Discarded',
+            self::Applied => 'Applied',
+            self::RolledBack => 'Undone',
         };
     }
 
@@ -28,10 +32,10 @@ enum MisImportStatus: string
     {
         return match ($this) {
             self::Received, self::Processing => 'info',
-            self::NeedsMapping => 'warning',
-            self::NeedsReview => 'success',
+            self::NeedsMapping, self::NeedsReview => 'warning',
+            self::Applied => 'success',
             self::Failed => 'danger',
-            self::Rejected => 'default',
+            self::Rejected, self::RolledBack => 'default',
         };
     }
 
@@ -45,9 +49,11 @@ enum MisImportStatus: string
         return in_array($next, match ($this) {
             // A job that was cut off starts again, so Processing can repeat.
             self::Received, self::Processing => [self::Processing, self::NeedsMapping, self::NeedsReview, self::Failed],
-            self::NeedsMapping, self::NeedsReview => [self::NeedsReview, self::Rejected],
+            self::NeedsMapping => [self::NeedsReview, self::Rejected],
+            self::NeedsReview => [self::NeedsReview, self::Rejected, self::Applied],
+            self::Applied => [self::RolledBack],
             self::Failed => [self::Received, self::Rejected],
-            self::Rejected => [],
+            self::Rejected, self::RolledBack => [],
         }, true);
     }
 }

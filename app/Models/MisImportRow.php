@@ -6,19 +6,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One class or one student as read from an MIS file. It is not linked to live records.
+ * One class or one student as read from an MIS file, with what an admin decided about it.
  *
  * @property array<string, array{raw: string, value: mixed, cell: string|null}> $fields
  * @property list<array{type: string, severity: string, field: string, message: string, cell: string|null}> $issues
+ * @property array<string, mixed>|null $choice
  */
 class MisImportRow extends Model
 {
     public const KIND_CLASS = 'class';
     public const KIND_STUDENT = 'student';
 
-    protected $fillable = ['batch_id', 'group_no', 'kind', 'sheet', 'row_no', 'fields', 'issues'];
+    protected $fillable = ['batch_id', 'group_no', 'kind', 'sheet', 'row_no', 'fields', 'issues', 'choice', 'chosen_by'];
 
-    protected $casts = ['group_no' => 'integer', 'row_no' => 'integer', 'fields' => 'array', 'issues' => 'array'];
+    protected $casts = ['group_no' => 'integer', 'row_no' => 'integer', 'fields' => 'array', 'issues' => 'array', 'choice' => 'array'];
 
     /** @return list<string> The class details in reading order. MySQL does not keep the order of JSON keys. */
     public function classFields(): array

@@ -1,6 +1,6 @@
 # MIS import: decisions
 
-Reasons and evidence are in [00-assessment.md](00-assessment.md). Fill in **Answer** and **Date**. The first group was answered on 2026-12-24. Phases 1 and 2 are built.
+Reasons and evidence are in [00-assessment.md](00-assessment.md). Fill in **Answer** and **Date**. Phases 1 to 3 are built.
 
 ## Already decided
 
@@ -44,19 +44,21 @@ This adds an optional term to `subjects`. Classes without a term keep working as
 **Answer:** Yes.
 **Date:** 2026-12-24
 
-## Needed before Phase 3
+## Answered for Phase 3
+
+On 2026-12-24 the project owner chose the recommended answer for every question below, except D6, which still needs a check by hand.
 
 | # | Question | Recommended | Answer / date |
 |---|---|---|---|
-| D2 | Is a master list the complete list of students in that class? When a newer list no longer has a student, should we remove them? | Treat it as complete only if the registrar confirms. Show missing students as proposed removals that an admin must approve. | |
-| D5 | May an import create classes? May it create student or teacher accounts? | Classes: yes, after approval. Accounts: no. MIS gives no email address, so list the unknown people for an admin. | |
-| D6 | Do the last 3 digits of the 10 wrong student numbers match the students' real numbers? | Check a few by hand first. If they do not match, those students will always need an admin. | |
-| D7 | May an admin link a printed teacher name to an account once, and may later imports reuse the link? | Yes. Without it, every import needs every teacher chosen again. | |
-| D10 | May the person who uploads also approve? Who may roll back? | Any admin who can make changes may upload, approve and roll back, including their own uploads. Every step is logged with the admin's name. Auditors can only view. | No `super_admin` step (2026-12-24). |
-| D12 | When does an approved change start? | At once by default, with a warning if the class meets today. No scheduled start dates in the first version. | |
-| D13 | What happens to classes already in the system for the same term? | Never replace them automatically. Show possible duplicates and let an admin link or keep them. | |
-| D14 | Our app needs one year level per class. What if the class list has mixed year levels? | Use the year level when all students share it. Otherwise an admin chooses. | |
-| D15 | May teachers still edit or delete an imported class? They can today. | No for schedule, section, code and deletion. Yes for materials, announcements and attendance. | Built this way in Phase 1. Please confirm. |
+| D2 | Is a master list the complete list of students in that class? When a newer list no longer has a student, should we remove them? | Treat it as complete only if the registrar confirms. Show missing students as proposed removals that an admin must approve. | As recommended, 2026-12-24 |
+| D5 | May an import create classes? May it create student or teacher accounts? | Classes: yes, after approval. Accounts: no. MIS gives no email address, so list the unknown people for an admin. | As recommended, 2026-12-24 |
+| D6 | Do the last 3 digits of the 10 wrong student numbers match the students' real numbers? | Check a few by hand first. If they do not match, those students will always need an admin. | Still open. The rule stays: last 3 digits + name. |
+| D7 | May an admin link a printed teacher name to an account once, and may later imports reuse the link? | Yes. Without it, every import needs every teacher chosen again. | As recommended, 2026-12-24 |
+| D10 | May the person who uploads also approve? Who may roll back? | Any admin who can make changes may upload, approve and roll back, including their own uploads. Every step is logged with the admin's name. Auditors can only view. | As recommended, 2026-12-24 |
+| D12 | When does an approved change start? | At once by default, with a warning if the class meets today. No scheduled start dates in the first version. | As recommended, 2026-12-24 |
+| D13 | What happens to classes already in the system for the same term? | Never replace them automatically. Show possible duplicates and let an admin link or keep them. | As recommended, 2026-12-24 |
+| D14 | Our app needs one year level per class. What if the class list has mixed year levels? | Use the year level when all students share it. Otherwise an admin chooses. | As recommended, 2026-12-24 |
+| D15 | May teachers still edit or delete an imported class? They can today. | No for schedule, section, code and deletion. Yes for materials, announcements and attendance. | As recommended, 2026-12-24. Built in Phase 1. |
 
 ## Needed later
 

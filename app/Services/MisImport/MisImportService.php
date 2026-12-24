@@ -22,8 +22,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Receives MIS files and stages what they say. It writes only to the mis_* tables,
- * never to accounts, classes, schedules or class lists.
+ * Receives MIS files and stages what they say. It writes only to the mis_* tables. Live classes are
+ * changed only by ImportApplier, after an admin approved the plan.
  */
 class MisImportService
 {
@@ -162,6 +162,29 @@ class MisImportService
         $batch->update(['status' => MisImportStatus::Received, 'error' => null]);
         $this->log('MIS file read again', $batch, $by);
         ProcessMisImport::dispatch($batch->id);
+    }
+
+    /** Reads a stored file again as a new import, for example after missing students registered. */
+    public function again(MisImportBatch $batch, User $by): MisImportBatch
+    {
+        if (!in_array($batch->status, [MisImportStatus::Applied, MisImportStatus::RolledBack], true)) {
+            throw new MisFileRejected("This is not possible while the import is \"{$batch->status->label()}\".");
+        }
+
+        $new = DB::transaction(function () use ($batch): MisImportBatch {
+            MisDocument::whereKey($batch->document_id)->lockForUpdate()->firstOrFail();
+            $open = MisImportBatch::where('document_id', $batch->document_id)
+                ->whereNotIn('status', [MisImportStatus::Applied, MisImportStatus::RolledBack, MisImportStatus::Rejected])->value('id');
+            if ($open !== null) {
+                throw new MisFileRejected("This file is already open in import #{$open}.");
+            }
+
+            return MisImportBatch::create(['document_id' => $batch->document_id, 'status' => MisImportStatus::Received]);
+        });
+        $this->log('MIS file imported again', $new, $by);
+        ProcessMisImport::dispatch($new->id);
+
+        return $new;
     }
 
     public function discard(MisImportBatch $batch, User $by): void

@@ -275,7 +275,7 @@
                     'device_binding' => ['Device binding', 'Require the student’s registered device when the workflow requests it.'],
                     'sms_notifications' => ['SMS notifications', 'Send supported absence alerts by text message.'],
                     'offline_attendance' => ['Offline attendance sync', 'Allow queued attendance records to sync after connectivity returns.'],
-                    'mis_import' => ['MIS imports', 'Upload class lists from MIS and check what was read. Nothing is applied to classes yet.'],
+                    'mis_import' => ['MIS imports', 'Upload class lists from MIS, check them, and apply them to classes after approval.'],
                 ];
             @endphp
             <p class="saas-text-muted" role="note" style="font-size:0.8rem; margin:12px 0 0;">

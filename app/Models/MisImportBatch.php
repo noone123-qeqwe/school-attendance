@@ -13,10 +13,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property MisImportStatus $status
  * @property list<string>|null $labels
  * @property list<array{type: string, severity: string, field: string, message: string, cell: string|null}>|null $issues
+ * @property \Illuminate\Support\Carbon|null $applied_at
+ * @property \Illuminate\Support\Carbon|null $undone_at
+ * @property list<string>|null $undo_notes
  */
 class MisImportBatch extends Model
 {
-    protected $fillable = ['document_id', 'mapping_profile_id', 'status', 'category', 'student_count', 'issue_count', 'labels', 'issues', 'error'];
+    protected $fillable = ['document_id', 'mapping_profile_id', 'status', 'category', 'student_count', 'issue_count', 'labels', 'issues', 'error',
+        'applied_by', 'applied_at', 'undone_by', 'undone_at', 'undo_notes'];
 
     protected $casts = [
         'status' => MisImportStatus::class,
@@ -24,6 +28,9 @@ class MisImportBatch extends Model
         'issue_count' => 'integer',
         'labels' => 'array',
         'issues' => 'array',
+        'applied_at' => 'datetime',
+        'undone_at' => 'datetime',
+        'undo_notes' => 'array',
     ];
 
     /** @return BelongsTo<MisDocument, $this> */
@@ -42,5 +49,23 @@ class MisImportBatch extends Model
     public function rows(): HasMany
     {
         return $this->hasMany(MisImportRow::class, 'batch_id');
+    }
+
+    /** @return HasMany<MisImportChange, $this> */
+    public function changes(): HasMany
+    {
+        return $this->hasMany(MisImportChange::class, 'batch_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function applier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'applied_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function undoer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'undone_by');
     }
 }

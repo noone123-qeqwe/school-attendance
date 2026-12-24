@@ -7,7 +7,7 @@
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">MIS imports</h1>
-        <p class="saas-text-muted" style="margin:0;">Upload class lists from MIS and check what was read. Classes, schedules and students are not changed.</p>
+        <p class="saas-text-muted" style="margin:0;">Upload class lists from MIS and check them. Classes change only after an administrator approves the import.</p>
     </div>
 </div>
 
@@ -62,6 +62,32 @@
     @if($batches->hasPages())<div class="saas-card-body" style="padding:16px 20px; border-top:1px solid var(--saas-border);">{{ $batches->links() }}</div>@endif
 </div>
 
+@if($links->isNotEmpty())
+<div class="saas-card" style="margin-bottom:24px;">
+    <div class="saas-card-header"><h2 class="saas-heading" style="font-size:1rem; margin:0;">Linked teacher names</h2></div>
+    <div class="saas-table-container" style="border:none; border-radius:0;">
+        <table class="saas-table">
+            <thead><tr><th>Name in MIS files</th><th>Teacher account</th><th style="text-align:right;">Actions</th></tr></thead>
+            <tbody>
+                @foreach($links as $link)
+                <tr>
+                    <td style="overflow-wrap:anywhere;">{{ $link->printed }}</td>
+                    <td>{{ $link->user->name ?? 'Deleted account' }}</td>
+                    <td style="text-align:right;">
+                        @if($canEdit)
+                        <form method="POST" action="{{ route('admin.mis-imports.links.remove', $link) }}" style="margin:0; display:inline-block;" data-af-confirm="The next import with this name will ask for the teacher again. Classes already imported do not change." data-af-confirm-title="Remove link" data-af-confirm-label="Remove">
+                            @csrf<button type="submit" class="saas-btn saas-btn-secondary">Remove link</button>
+                        </form>
+                        @else<span class="saas-text-muted">Read only</span>@endif
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endif
+
 @if($profiles->isNotEmpty())
 <div class="saas-card">
     <div class="saas-card-header"><h2 class="saas-heading" style="font-size:1rem; margin:0;">Saved file formats</h2></div>
@@ -90,6 +116,6 @@
 @endif
 
 @if($batches->contains(fn ($batch) => $batch->status->isBusy()))
-<script>setTimeout(() => { if (!document.getElementById('misDocuments')?.files.length) location.reload(); }, 5000);</script>
+<script nonce="{{ csp_nonce() }}">setTimeout(() => { if (!document.getElementById('misDocuments')?.files.length) location.reload(); }, 5000);</script>
 @endif
 @endsection

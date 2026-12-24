@@ -268,6 +268,7 @@ class MisImportTest extends TestCase
 
     public function test_the_review_page_shows_the_class_and_its_problems_safely(): void
     {
+        $this->makeUser('student', ['student_number' => '2411003', 'name' => 'Carla Reyes']);
         $batch = $this->batch($this->masterListPath(['H24' => '<script>alert(1)</script>, Ana']));
 
         $this->signIn($this->admin)->get(route('admin.mis-imports.show', $batch))->assertOk()

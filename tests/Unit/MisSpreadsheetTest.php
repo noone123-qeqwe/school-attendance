@@ -101,6 +101,7 @@ class MisSpreadsheetTest extends TestCase
         $this->assertSame(['duplicate:student_number', 'duplicate:class_number'], $this->issues($list['students'][1]));
         $this->assertSame(['missing:student_number'], $this->issues($list['students'][2]));
         $this->assertSame(['invalid:student_number', 'uncertain:year_level'], $this->issues($list['students'][3]));
+        $this->assertSame([3, null], [$list['students'][0]['values']['year_level']['value'], $list['students'][3]['values']['year_level']['value']]);
     }
 
     public function test_it_reads_a_second_meeting_time(): void

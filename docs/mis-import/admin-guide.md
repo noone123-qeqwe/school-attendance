@@ -1,6 +1,6 @@
 # MIS imports: guide for administrators
 
-Phase 2 reads files and shows what they say. It does not change classes, schedules, class lists or accounts.
+Upload a class list from MIS, check it, then apply it. Classes, schedules and class lists change only when an administrator approves the import. Accounts are never created or changed.
 
 ## Turn it on
 
@@ -11,7 +11,7 @@ System settings > Features & notifications > **MIS imports**. It is off by defau
 1. Choose up to 20 Excel or CSV files, 2 MB each. Use one Enrollment Master List per file.
 2. Select **Upload**. Each file is read in the background, usually within a few seconds.
 
-The same file is refused until its first import is discarded. PDF files, pictures, files with macros, passwords or links to other files are refused.
+The same file is refused until its first import is discarded. To use a file again after it was applied, open its import and select **Import again**. PDF files, pictures, files with macros, passwords or links to other files are refused.
 
 ## Check what was read
 
@@ -26,6 +26,41 @@ Open the import. Each value shows the cell it came from. Problems are listed und
 | Inconsistent | The class meets twice on one day. Attendance keeps one record per day. |
 | Conflict | A second class starts in the same sheet. Only the first was read. |
 
+## Check the plan
+
+Under each class you see what would change, now and after. Points under **To settle first** need your decision:
+
+| Point | What to do |
+|---|---|
+| Teacher not linked | Choose the teacher account. You do this once for each printed name. Similar names are listed first, but nothing is chosen for you. |
+| Term not in the system | Add it under Academic terms. |
+| Mixed year levels | Choose the year level of the class. |
+| Time or day not clear | Type what is right, or TBA. |
+| Class entered by hand | Link it to the MIS list, or keep both. |
+| Double booking | Correct the time or room, or tick that it is right. |
+
+Use **Correct something the file got wrong** for any other class detail, such as a wrong section number.
+
+Each student shows how the account was found:
+
+| Label | Meaning |
+|---|---|
+| Matched | Same number and same name. |
+| Matched by last 3 digits + name | The number in the file has a letter. Check these before you apply. |
+| Confirmed | An admin chose the account, now or in an earlier import. |
+| Not matched | No clear account, or the account is deactivated, deleted or not approved. The student is left out for now. Choose the account or type the right number. |
+| Left out | An admin chose to leave the student out. |
+
+Unmatched students do not stop the import. After they register, select **Import again** to add them.
+
+Students who are in the class but not in the file stay. Tick them only if MIS confirmed that the list is complete and the student left.
+
+## Apply and undo
+
+1. Select **Save choices** after any change.
+2. Select **Approve and apply**. All of it is written, or nothing. If something changed since you opened the page, you are asked to check again.
+3. **Undo import** puts classes, schedules and class lists back. It keeps all attendance and anything someone changed after the import, and lists what it kept. Undo the newest import of a class first, and close open attendance.
+
 ## Unknown layout
 
 If MIS renames its labels, the import shows **Unknown layout**. Select **Choose labels** and pick the text that marks each value. New files with the same labels are then read the same way. If a saved format is wrong, choose the labels again under the same name, or select **Stop using** in the list of formats.
@@ -33,4 +68,4 @@ If MIS renames its labels, the import shows **Unknown layout**. Select **Choose 
 ## Who can do what
 
 - Administrators can do everything.
-- Auditors can see imports and what was read. They cannot upload, choose labels, discard or download the original.
+- Auditors can see imports, plans and results. They cannot change anything or download the original.

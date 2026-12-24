@@ -302,7 +302,9 @@ class MasterListReader
             }
 
             $rowNumbers[] = $rowNumber;
-            $students[] = ['row' => $row, 'values' => $values, 'issues' => $this->checkStudent($values, $seen)];
+            // This also turns the year level into a number, so it runs before the values are kept.
+            $studentIssues = $this->checkStudent($values, $seen);
+            $students[] = ['row' => $row, 'values' => $values, 'issues' => $studentIssues];
         }
 
         if ($students === []) {

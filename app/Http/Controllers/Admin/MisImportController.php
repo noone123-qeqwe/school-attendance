@@ -5,12 +5,19 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\MisImportStatus;
 use App\Exceptions\MisFileRejected;
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
+use App\Models\MisAlias;
 use App\Models\MisImportBatch;
+use App\Models\MisImportChange;
 use App\Models\MisImportRow;
 use App\Models\MisMappingProfile;
 use App\Models\User;
+use App\Services\MisImport\ImportApplier;
+use App\Services\MisImport\ImportChoices;
+use App\Services\MisImport\ImportPlanner;
 use App\Services\MisImport\MasterListReader;
 use App\Services\MisImport\MisImportService;
+use App\Services\MisImport\StudentMatcher;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -21,14 +28,17 @@ use Throwable;
 
 class MisImportController extends Controller
 {
-    public function __construct(private readonly MisImportService $imports)
-    {
+    public function __construct(
+        private readonly MisImportService $imports,
+        private readonly ImportPlanner $planner,
+    ) {
     }
 
     public function index(): View
     {
         return view('admin.mis_imports.index', [
             'batches' => MisImportBatch::with('document.uploader')->latest('id')->paginate(20),
+            'links' => MisAlias::with(['user' => fn ($query) => $query->withTrashed()])->where('type', MisAlias::TEACHER)->orderBy('printed')->get(),
             'profiles' => MisMappingProfile::with('creator')->where('is_active', true)->orderBy('name')->get(),
         ]);
     }
@@ -67,18 +77,75 @@ class MisImportController extends Controller
 
     public function show(Request $request, MisImportBatch $batch): View
     {
-        $batch->load('document.uploader', 'mappingProfile');
+        $batch->load('document.uploader', 'mappingProfile', 'applier', 'undoer');
+        $plan = $batch->status === MisImportStatus::NeedsReview ? $this->planner->plan($batch) : null;
         $onlyIssues = $request->query('show') === 'issues';
         $rows = $batch->rows()->orderBy('group_no')->orderBy('row_no')->get();
 
         return view('admin.mis_imports.show', [
             'batch' => $batch,
             'onlyIssues' => $onlyIssues,
+            'plan' => $plan,
+            'teachers' => $plan !== null ? ImportPlanner::activeTeachers() : collect(),
+            ...$this->result($batch),
             'classes' => $rows->where('kind', MisImportRow::KIND_CLASS)->values(),
             'students' => $rows->where('kind', MisImportRow::KIND_STUDENT)
-                ->filter(fn (MisImportRow $row): bool => !$onlyIssues || $row->issues !== [])
+                ->filter(fn (MisImportRow $row): bool => !$onlyIssues || $row->issues !== []
+                    || ($plan !== null && $plan['classes'][$row->group_no]['students'][$row->id]['state'] !== StudentMatcher::MATCHED))
                 ->groupBy('group_no'),
         ]);
+    }
+
+    public function choices(Request $request, MisImportBatch $batch, ImportChoices $choices): RedirectResponse
+    {
+        $data = $request->validate([
+            'classes' => 'sometimes|array',
+            'classes.*' => 'array',
+            'students' => 'sometimes|array',
+            'students.*' => 'array',
+        ]);
+
+        return $this->attempt($batch, 'Your choices were saved.', function () use ($batch, $choices, $data, $request): void {
+            $choices->save($batch, $data['classes'] ?? [], $data['students'] ?? [], $this->admin($request));
+            $this->imports->log('MIS import choices saved', $batch, $this->admin($request));
+        });
+    }
+
+    public function apply(Request $request, MisImportBatch $batch, ImportApplier $applier): RedirectResponse
+    {
+        $data = $request->validate(['plan' => 'required|string|size:64']);
+
+        return $this->attempt($batch, 'The import was applied.', function () use ($applier, $batch, $data, $request): void {
+            $applier->apply($batch, $data['plan'], $this->admin($request));
+            $this->imports->log('MIS import approved and applied', $batch, $this->admin($request));
+        });
+    }
+
+    public function undo(Request $request, MisImportBatch $batch, ImportApplier $applier): RedirectResponse
+    {
+        return $this->attempt($batch, 'The import was undone.', function () use ($applier, $batch, $request): void {
+            $applier->undo($batch, $this->admin($request));
+            $this->imports->log('MIS import undone', $batch, $this->admin($request));
+        });
+    }
+
+    public function again(Request $request, MisImportBatch $batch): RedirectResponse
+    {
+        try {
+            $new = $this->imports->again($batch, $this->admin($request));
+        } catch (MisFileRejected $e) {
+            return redirect()->route('admin.mis-imports.show', $batch)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('admin.mis-imports.show', $new)->with('success', 'The file is read again as a new import.');
+    }
+
+    public function removeLink(Request $request, MisAlias $link): RedirectResponse
+    {
+        $link->delete();
+        activity('academic')->performedOn($link)->causedBy($this->admin($request))->log('MIS name link removed');
+
+        return redirect()->route('admin.mis-imports.index')->with('success', 'The link was removed. The next import will ask again.');
     }
 
     public function mapping(MisImportBatch $batch): View|RedirectResponse
@@ -137,6 +204,26 @@ class MisImportController extends Controller
         activity('academic')->performedOn($profile)->causedBy($this->admin($request))->log('MIS file format switched off');
 
         return redirect()->route('admin.mis-imports.index')->with('success', 'The format is no longer used for new files.');
+    }
+
+    /**
+     * What an applied import changed, and the attendance saved in those classes while it was in use.
+     *
+     * @return array{changes: \Illuminate\Support\Collection<int|string, \Illuminate\Database\Eloquent\Collection<int, MisImportChange>>, attendance: \Illuminate\Database\Eloquent\Collection<int, Attendance>, attendanceCount: int}
+     */
+    private function result(MisImportBatch $batch): array
+    {
+        $changes = $batch->changes()->with('subject', 'user')->orderBy('id')->get()->groupBy('subject_id');
+        $attendance = Attendance::with(['user' => fn ($query) => $query->withTrashed()])
+            ->whereIn('subject_code', $changes->map(fn ($list) => $list->first()?->subject->code)->filter()->values())
+            ->where('created_at', '>=', $batch->applied_at ?? now())
+            ->when($batch->undone_at, fn ($query, $until) => $query->where('created_at', '<=', $until));
+
+        return [
+            'changes' => $changes,
+            'attendanceCount' => $changes->isEmpty() ? 0 : (clone $attendance)->count(),
+            'attendance' => $attendance->latest('id')->limit(100)->get(),
+        ];
     }
 
     private function attempt(MisImportBatch $batch, string $success, Closure $action): RedirectResponse
