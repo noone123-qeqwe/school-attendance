@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicYear;
 use App\Models\User;
 use App\Models\Attendance;
 use App\Models\Subject;
@@ -1266,6 +1267,8 @@ class AdminController extends Controller
             $data['instructor'] = null;
         }
 
+        $data['academic_year_id'] = AcademicYear::forNewClass((int) $data['semester'])?->id;
+
         $subject = DB::transaction(function () use ($data, $request) {
             $subject = Subject::create($data);
             $this->saveSubjectSchedules($subject, $request);
@@ -1278,7 +1281,7 @@ class AdminController extends Controller
         }
         AnalyticsService::forgetAdminDashboardCache();
 
-        return redirect()->route('admin.subjects')->with('success', 'Subject added.');
+        return redirect()->route('admin.subjects')->with('success', 'Subject added.' . $subject->startsLaterNote());
     }
 
     public function editSubject(Subject $subject)
@@ -1355,6 +1358,10 @@ class AdminController extends Controller
                 } else {
                     $data['instructor'] = null;
                 }
+            }
+
+            if ($subject->academic_year_id !== null && (int) $data['semester'] !== (int) $subject->semester) {
+                $data['academic_year_id'] = AcademicYear::forNewClass((int) $data['semester'])?->id;
             }
 
             $subject->update($data);

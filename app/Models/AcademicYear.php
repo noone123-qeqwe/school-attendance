@@ -72,6 +72,23 @@ class AcademicYear extends Model
         return $cached > 0 ? $cached : null;
     }
 
+    /**
+     * The term for a class added by hand: the current term if the semester matches, or else
+     * the next term of that semester. Null when there is none, and the class then has no term.
+     */
+    public static function forNewClass(int $semester): ?self
+    {
+        $current = static::current();
+        if ($current === null || $current->semester === $semester) {
+            return $current;
+        }
+
+        return static::where('semester', $semester)
+            ->whereDate('end_date', '>=', now('Asia/Manila')->toDateString())
+            ->orderBy('start_date')
+            ->first();
+    }
+
     /** @return HasMany<Attendance, $this> */
     public function attendances(): HasMany
     {

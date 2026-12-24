@@ -102,7 +102,7 @@ class TeacherController extends Controller
             throw ValidationException::withMessages(['code' => 'A subject with this code already exists.']);
         }
 
-        DB::transaction(function () use ($request, $teacher, $normalizedCode, $normalizedSemester) {
+        $subject = DB::transaction(function () use ($request, $teacher, $normalizedCode, $normalizedSemester): Subject {
             ClassScheduleLock::acquire();
             if (Subject::whereRaw('UPPER(code) = ?', [$normalizedCode])->exists()) {
                 throw ValidationException::withMessages(['code' => 'A subject with this code already exists.']);
@@ -114,15 +114,18 @@ class TeacherController extends Controller
                 'year_level'    => (int) $request->year_level,
                 'semester'      => (int) $normalizedSemester,
                 'instructor_id' => $teacher->id,
+                'academic_year_id' => AcademicYear::forNewClass((int) $normalizedSemester)?->id,
             ]));
 
             $this->saveSubjectSchedules($subject, $request);
+
+            return $subject;
         }, 3);
 
         SidebarComposer::forgetTeacherCache((int) $teacher->id);
         AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
 
-        return redirect()->route('teacher.classroom.index')->with('success', 'Subject added successfully.');
+        return redirect()->route('teacher.classroom.index')->with('success', 'Subject added successfully.' . $subject->startsLaterNote());
     }
 
     public function storeAnnouncement(Request $request)
@@ -262,6 +265,10 @@ class TeacherController extends Controller
                 if ($hasLinkedHistory) {
                     throw ValidationException::withMessages(['code' => 'A subject with existing attendance, session, warning, or notification history cannot change its code.']);
                 }
+            }
+
+            if ($subject->academic_year_id !== null && (int) $data['semester'] !== (int) $subject->semester) {
+                $data['academic_year_id'] = AcademicYear::forNewClass((int) $data['semester'])?->id;
             }
 
             $subject->update($data);

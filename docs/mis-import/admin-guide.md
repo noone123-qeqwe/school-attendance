@@ -72,7 +72,7 @@ If MIS renames its labels, the import shows **Unknown layout**. Select **Choose 
 
 ## Give old classes a term
 
-Classes made before terms existed, and classes added by hand, have no term. They keep running in every semester, so they still mark students absent after you switch the active term.
+Classes made before terms existed have no term. They keep running in every semester, so they still mark students absent after you switch the active term.
 
 **Before you switch terms:**
 
@@ -84,3 +84,5 @@ Classes made before terms existed, and classes added by hand, have no term. They
 - Classes in a term that is not current stop right away. Attendance already recorded stays.
 - To move a class back, choose its term under **Show classes in**, then move it to **No term**.
 - Classes from MIS already have a term and are not listed.
+
+**New classes added by hand** get a term by themselves: the current term when the semester matches, or else the next term of that semester. A class for a later semester stays hidden from teachers and students until that term is active. If that term has not been added yet, the class has no term and appears in the notice. If you correct the semester of a class that has a term, its term changes too.

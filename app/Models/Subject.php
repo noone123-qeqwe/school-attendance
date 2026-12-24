@@ -100,6 +100,14 @@ class Subject extends Model
             && $day <= $term->end_date->toDateString();
     }
 
+    /** Added to the "saved" message when the class does not run yet. */
+    public function startsLaterNote(): string
+    {
+        $term = $this->academicYear;
+
+        return $term === null || $term->is_current ? '' : " It starts with {$term->semester_label} {$term->name}.";
+    }
+
     /** Classes from MIS take their students only from enrollments, never from matching profiles. */
     public function isFromMis(): bool
     {

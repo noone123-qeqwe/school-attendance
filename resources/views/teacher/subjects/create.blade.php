@@ -39,10 +39,12 @@
                 </div>
                 <div class="col-md-4">
                     <label class="tf-label" for="subjSem">Semester</label>
+                    @php($semester = old('semester', \App\Models\AcademicYear::current()?->semester))
                     <select id="subjSem" name="semester" class="tf-select" required>
                         <option value="">Select</option>
-                        <option value="1" {{ old('semester') == '1' ? 'selected' : '' }}>1st Semester</option>
-                        <option value="2" {{ old('semester') == '2' ? 'selected' : '' }}>2nd Semester</option>
+                        <option value="1" {{ $semester == '1' ? 'selected' : '' }}>1st Semester</option>
+                        <option value="2" {{ $semester == '2' ? 'selected' : '' }}>2nd Semester</option>
+                        <option value="3" {{ $semester == '3' ? 'selected' : '' }}>Summer</option>
                     </select>
                 </div>
                 <div class="col-md-4">

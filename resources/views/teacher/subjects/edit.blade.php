@@ -56,6 +56,7 @@
                     <select id="editSubjSem" name="semester" class="tf-select" required>
                         <option value="1" {{ old('semester', $subject->semester) == '1' ? 'selected' : '' }}>1st Semester</option>
                         <option value="2" {{ old('semester', $subject->semester) == '2' ? 'selected' : '' }}>2nd Semester</option>
+                        <option value="3" {{ old('semester', $subject->semester) == '3' ? 'selected' : '' }}>Summer</option>
                     </select>
                 </div>
                 <div class="col-md-4">
