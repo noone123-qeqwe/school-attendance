@@ -92,7 +92,7 @@ html[data-teacher-theme="dark"] {
     --maroon-light: var(--tf-rose);
     --tch-primary: var(--tf-rose);
 
-    --tf-sidebar-w: 240px;
+    --tf-sidebar-w: var(--oc-sidebar-w, 268px);
     --tf-sidebar-mini-w: 72px;
     --tf-sidebar-head-h: 64px;
     --tf-topbar-h: 56px;
@@ -296,20 +296,6 @@ body.tf-body ::selection {
     color: var(--tf-text-muted);
     white-space: nowrap;
     margin-top: 1px;
-}
-
-@media (max-width: 1360px) and (min-width: 1081px) {
-    :root,
-    html[data-teacher-theme="dark"] {
-        --tf-sidebar-w: 232px;
-    }
-}
-
-@media (max-width: 1080px) and (min-width: 768px) {
-    :root,
-    html[data-teacher-theme="dark"] {
-        --tf-sidebar-w: 232px;
-    }
 }
 
 .tf-sidebar-toggle {

@@ -89,7 +89,7 @@ html[data-parent-theme="dark"] {
     --ent-text-muted: var(--pf-text-muted);
     --text-secondary: var(--pf-text-secondary);
 
-    --pf-sidebar-w: 240px;
+    --pf-sidebar-w: var(--oc-sidebar-w, 268px);
     --pf-sidebar-mini-w: 72px;
     --pf-sidebar-head-h: 64px;
     --pf-topbar-h: 56px;
@@ -341,20 +341,6 @@ body.pf-body::-webkit-scrollbar-thumb:hover,
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-}
-
-@media (max-width: 1360px) and (min-width: 1081px) {
-    :root,
-    html[data-parent-theme="dark"] {
-        --pf-sidebar-w: 232px;
-    }
-}
-
-@media (max-width: 1080px) and (min-width: 768px) {
-    :root,
-    html[data-parent-theme="dark"] {
-        --pf-sidebar-w: 232px;
-    }
 }
 
 .pf-sidebar-toggle {

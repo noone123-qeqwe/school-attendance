@@ -166,22 +166,22 @@ class SidebarBrandUnificationTest extends TestCase
         $sharedCss = file_get_contents(public_path('css/portal-layout-refinements.css'));
 
         $this->assertIsString($tokensCss);
-        $this->assertStringContainsString('--ds-sidebar-width: 240px;', $tokensCss);
+        $this->assertStringContainsString('--ds-sidebar-width: 268px;', $tokensCss);
         $this->assertStringContainsString('--ds-sidebar-mini:  72px;', $tokensCss);
 
         $this->assertIsString($premiumCss);
-        $this->assertStringContainsString('--sidebar-width: var(--ds-sidebar-width, 240px);', $premiumCss);
+        $this->assertStringContainsString('--sidebar-width: var(--ds-sidebar-width, 268px);', $premiumCss);
         $this->assertStringContainsString('--sidebar-mini: var(--ds-sidebar-mini, 72px);', $premiumCss);
         $this->assertStringNotContainsString('--sidebar-mini: 80px;', $premiumCss);
 
         $this->assertIsString($sharedCss);
         $this->assertStringContainsString('@media screen and (min-width: 768.02px)', $sharedCss);
         $this->assertStringContainsString('body:is(.admin-portal, .parent-portal, .teacher-portal) .sidebar {', $sharedCss);
-        $this->assertStringContainsString('width: var(--sidebar-width, 240px) !important;', $sharedCss);
+        $this->assertStringContainsString('width: var(--sidebar-width, 268px) !important;', $sharedCss);
         $this->assertStringContainsString('width: var(--sidebar-mini, 72px) !important;', $sharedCss);
-        $this->assertStringContainsString('left: var(--sidebar-width, 240px) !important;', $sharedCss);
+        $this->assertStringContainsString('left: var(--sidebar-width, 268px) !important;', $sharedCss);
         $this->assertStringContainsString('left: var(--sidebar-mini, 72px) !important;', $sharedCss);
-        $this->assertStringContainsString('padding-left: var(--sidebar-width, 240px) !important;', $sharedCss);
+        $this->assertStringContainsString('padding-left: var(--sidebar-width, 268px) !important;', $sharedCss);
         $this->assertStringContainsString('padding-left: var(--sidebar-mini, 72px) !important;', $sharedCss);
 
         $this->flushSession();
@@ -196,15 +196,14 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/admin-frontend.js', $adminHtml);
         $adminFrontendCss = file_get_contents(public_path('css/admin-frontend.css'));
         $this->assertIsString($adminFrontendCss);
-        $this->assertStringContainsString('--af-sidebar-w: var(--oc-sidebar-w, 240px);', $adminFrontendCss);
-        $this->assertStringContainsString('--af-sidebar-w: var(--oc-sidebar-w, 232px);', $adminFrontendCss);
+        $this->assertStringContainsString('--af-sidebar-w: var(--oc-sidebar-w, 268px);', $adminFrontendCss);
         $this->assertStringContainsString('--af-sidebar-mini-w: var(--oc-sidebar-mini-w, 72px);', $adminFrontendCss);
         $this->assertStringContainsString('--af-topbar-h: 56px;', $adminFrontendCss);
 
         $portalSidebarCss = file_get_contents(public_path('css/portal-sidebar.css'));
         $this->assertIsString($portalSidebarCss);
-        $this->assertStringContainsString('--oc-sidebar-w: 240px;', $portalSidebarCss);
-        $this->assertStringContainsString('--oc-sidebar-w: 232px;', $portalSidebarCss);
+        $this->assertStringContainsString('--oc-sidebar-w: 268px;', $portalSidebarCss);
+        $this->assertSame(1, substr_count($portalSidebarCss, '--oc-sidebar-w:'), 'One width for every role and desktop size');
         $this->assertStringNotContainsString('body.af-sidebar-collapsed #sidebar.oc-sidebar .af-nav-link[data-has-badge="1"]::after', $portalSidebarCss);
 
         $this->flushSession();
@@ -214,8 +213,8 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/student-frontend.js', $studentHtml);
         $frontendCss = file_get_contents(public_path('css/student-frontend.css'));
         $this->assertIsString($frontendCss);
-        $this->assertStringContainsString('--sf-sidebar-w: 240px;', $frontendCss);
-        $this->assertStringContainsString('--sf-sidebar-w: 232px;', $frontendCss);
+        $this->assertStringContainsString('--sf-sidebar-w: var(--oc-sidebar-w, 268px);', $frontendCss);
+        $this->assertSame(1, substr_count($frontendCss, '--sf-sidebar-w:'), 'The width comes only from the shared sidebar');
         $this->assertStringContainsString('--sf-sidebar-mini-w: 72px;', $frontendCss);
         $this->assertStringContainsString('--sf-topbar-h: 56px;', $frontendCss);
 
@@ -226,8 +225,8 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/teacher-frontend.js', $teacherHtml);
         $teacherFrontendCss = file_get_contents(public_path('css/teacher-frontend.css'));
         $this->assertIsString($teacherFrontendCss);
-        $this->assertStringContainsString('--tf-sidebar-w: 240px;', $teacherFrontendCss);
-        $this->assertStringContainsString('--tf-sidebar-w: 232px;', $teacherFrontendCss);
+        $this->assertStringContainsString('--tf-sidebar-w: var(--oc-sidebar-w, 268px);', $teacherFrontendCss);
+        $this->assertSame(1, substr_count($teacherFrontendCss, '--tf-sidebar-w:'), 'The width comes only from the shared sidebar');
         $this->assertStringContainsString('--tf-sidebar-mini-w: 72px;', $teacherFrontendCss);
         $this->assertStringContainsString('--tf-topbar-h: 56px;', $teacherFrontendCss);
 
@@ -238,8 +237,8 @@ class SidebarBrandUnificationTest extends TestCase
         $this->assertStringContainsString('js/parent-frontend.js', $parentHtml);
         $parentFrontendCss = file_get_contents(public_path('css/parent-frontend.css'));
         $this->assertIsString($parentFrontendCss);
-        $this->assertStringContainsString('--pf-sidebar-w: 240px;', $parentFrontendCss);
-        $this->assertStringContainsString('--pf-sidebar-w: 232px;', $parentFrontendCss);
+        $this->assertStringContainsString('--pf-sidebar-w: var(--oc-sidebar-w, 268px);', $parentFrontendCss);
+        $this->assertSame(1, substr_count($parentFrontendCss, '--pf-sidebar-w:'), 'The width comes only from the shared sidebar');
         $this->assertStringContainsString('--pf-sidebar-mini-w: 72px;', $parentFrontendCss);
         $this->assertStringContainsString('--pf-topbar-h: 56px;', $parentFrontendCss);
     }

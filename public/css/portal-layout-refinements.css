@@ -231,15 +231,15 @@
     }
 }
 
-/* Standardized Desktop Sidebar Width & Offsets (All Roles: 240px desktop, 232px compact tablet) */
+/* Standardized Desktop Sidebar Width & Offsets (All Roles: 268px) */
 @media screen and (min-width: 768.02px) {
     :root {
-        --sidebar-width: var(--ds-sidebar-width, 240px);
+        --sidebar-width: var(--ds-sidebar-width, 268px);
         --sidebar-mini: var(--ds-sidebar-mini, 72px);
     }
 
     body:is(.admin-portal, .parent-portal, .teacher-portal) .sidebar {
-        width: var(--sidebar-width, 240px) !important;
+        width: var(--sidebar-width, 268px) !important;
         transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1), transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
@@ -248,7 +248,7 @@
     }
 
     body:is(.admin-portal, .parent-portal, .teacher-portal) .top-header:not(.guest) {
-        left: var(--sidebar-width, 240px) !important;
+        left: var(--sidebar-width, 268px) !important;
         transition: left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
@@ -257,7 +257,7 @@
     }
 
     body:is(.admin-portal, .parent-portal, .teacher-portal) .main-content:not(.guest-mode) {
-        padding-left: var(--sidebar-width, 240px) !important;
+        padding-left: var(--sidebar-width, 268px) !important;
         min-width: 0;
         transition: padding-left 0.28s cubic-bezier(0.4, 0, 0.2, 1);
     }
@@ -304,8 +304,3 @@
     }
 }
 
-@media screen and (max-width: 1080px) and (min-width: 768.02px) {
-    :root {
-        --sidebar-width: 232px;
-    }
-}

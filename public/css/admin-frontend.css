@@ -123,7 +123,7 @@ html[data-admin-theme="dark"] {
     --bs-card-border-color: var(--af-border);
     --bs-secondary-color: var(--af-text-secondary);
 
-    --af-sidebar-w: var(--oc-sidebar-w, 240px);
+    --af-sidebar-w: var(--oc-sidebar-w, 268px);
     --af-sidebar-mini-w: var(--oc-sidebar-mini-w, 72px);
     --af-sidebar-head-h: 64px;
     --af-topbar-h: 56px;
@@ -492,13 +492,6 @@ body.af-sidebar-collapsed .af-sidebar {
     -webkit-box-orient: vertical;
     white-space: normal;
     overflow: hidden;
-}
-
-@media (max-width: 1360px) and (min-width: 768px) {
-    :root,
-    html[data-admin-theme="dark"] {
-        --af-sidebar-w: var(--oc-sidebar-w, 232px);
-    }
 }
 
 .af-sidebar-collapse-btn {

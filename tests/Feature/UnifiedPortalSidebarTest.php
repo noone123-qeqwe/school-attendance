@@ -223,8 +223,7 @@ class UnifiedPortalSidebarTest extends TestCase
 
         // Single-source-of-truth Student dimensions & visual tokens.
         foreach ([
-            '--oc-sidebar-w: 240px;',
-            '--oc-sidebar-w: 232px;',
+            '--oc-sidebar-w: 268px;',
             '--oc-sidebar-mini-w: 72px;',
             '--oc-sidebar-head-h: 64px;',
             'width: 38px;',
