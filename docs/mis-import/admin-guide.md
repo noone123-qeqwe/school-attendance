@@ -55,7 +55,9 @@ Each student shows how the account was found:
 | Not matched | No clear account, or the account is deactivated, deleted or not approved. The student is left out for now. If an account may fit, it is named. Choose it or type the right number. |
 | Left out | An admin chose to leave the student out. |
 
-Unmatched students do not stop the import. After you apply, the page lists who is not in the class yet. After they register, select **Import again** to add them.
+Unmatched students do not stop the import. After you apply, the page lists who is not in the class yet. They join the class by themselves, usually within seconds, when their account is approved, corrected or reactivated and it matches by the rules above. A check every 10 minutes catches the rest. Each student who is added, also when you apply an import, gets a notification with a link to **Classes & Schedule**, unless the student turned notifications off. Select **Import again** only to choose an account yourself or type the right number.
+
+The **Student List** of the class shows who is on the MIS list but not in the class yet, and why. A student you remove there, or leave out in the review, is not added again. To put the student back, use **Add a student by hand**. The newest applied import of a class is its list.
 
 Students who are in the class but not in the file stay. Tick them only if MIS confirmed that the list is complete and the student left.
 

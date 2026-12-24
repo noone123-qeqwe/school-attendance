@@ -146,7 +146,7 @@
     </p>
     <button type="submit" form="misChoices" class="saas-btn {{ $plan['blocked'] || $errors->any() ? 'saas-btn-primary' : 'saas-btn-secondary' }}">Save choices</button>
     @unless($plan['blocked'])
-    <form method="POST" action="{{ route('admin.mis-imports.apply', $batch) }}" data-af-confirm="{{ $summary }} Teachers and students see it right away. You can undo this later." data-af-confirm-title="Approve and apply" data-af-confirm-label="Apply">
+    <form method="POST" action="{{ route('admin.mis-imports.apply', $batch) }}" data-af-confirm="{{ $summary }} Teachers and students see it right away, and added students get a notification. You can undo this later." data-af-confirm-title="Approve and apply" data-af-confirm-label="Apply">
         @csrf<input type="hidden" name="plan" value="{{ $plan['hash'] }}">
         <button type="submit" class="saas-btn saas-btn-primary" id="misApply" @disabled($errors->any())>Approve and apply</button>
     </form>

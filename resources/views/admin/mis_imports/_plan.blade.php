@@ -43,7 +43,7 @@
             {{ count($class['enroll']) }} {{ count($class['enroll']) === 1 ? 'student' : 'students' }} will be added.
             @if($class['remove']){{ count($class['remove']) }} will be removed.@endif
             @if($class['enrolled']){{ $class['enrolled'] - count($class['remove']) }} already in the class {{ $class['enrolled'] - count($class['remove']) === 1 ? 'stays' : 'stay' }}.@endif
-            @if($open){{ $open === 1 ? 'The student' : "The {$open} students" }} without an account {{ $open === 1 ? 'does' : 'do' }} not stop the import. After they register, use <strong>Import again</strong>.@endif
+            @if($open){{ $open === 1 ? 'The student' : "The {$open} students" }} without an account {{ $open === 1 ? 'does' : 'do' }} not stop the import. They join by themselves when their account is approved.@endif
         </p>
     </div>
 

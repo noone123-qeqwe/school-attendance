@@ -10,6 +10,7 @@ Reasons and evidence are in [00-assessment.md](00-assessment.md). Fill in **Answ
 | Valid number (`1234567`) | Must match exactly. If it is not found, or the name is clearly different, report it. | Project owner | 2026-12-24 |
 | Number with a letter (`123A567`) | Match by the last 3 digits **and** the name. One student fits: matched and shown in review. None or several: an admin chooses. | Project owner | 2026-12-24 |
 | No super admin | The `super_admin` role is gone from the whole app. Every administrator has the same full access, including the import. Auditors can only view. | Project owner | 2026-12-24 |
+| Students who register later | They join the class of their applied MIS list automatically, once an administrator approved the account. Same matching rules as an import. Chosen while building: a student an admin left out or removed stays out. | Project owner | 2026-12-25 |
 
 ## Answered for Phase 1
 

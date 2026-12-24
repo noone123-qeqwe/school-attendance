@@ -323,7 +323,7 @@ class MisApplyTest extends TestCase
         $this->assertSame([$this->ana->id, $this->jose->id, $this->carla->id], $this->classList($subject));
         $this->assertFalse($subject->hasStudent($lookalike));
         $this->assertSame($users, DB::table('users')->orderBy('id')->get()->toJson());
-        $this->assertSame(0, DB::table('notifications')->count());
+        $this->assertEqualsCanonicalizing([$this->ana->id, $this->jose->id, $this->carla->id], DB::table('notifications')->pluck('user_id')->all(), 'Only the students who were added are told.');
         $this->assertSame($this->admin->id, (int) $batch->applied_by);
         $this->signIn()->get(route('admin.mis-imports.show', $batch))->assertOk()->assertSee('WPD-1404')->assertSee('Undo import');
     }

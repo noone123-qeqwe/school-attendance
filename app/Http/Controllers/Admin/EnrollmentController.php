@@ -7,6 +7,7 @@ use App\Models\ClassStudentAssistant;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\AnalyticsService;
+use App\Services\MisImport\MisClassLists;
 use App\Services\StudentAssistantAssignmentService;
 use App\View\Composers\SidebarComposer;
 use Illuminate\Http\Request;
@@ -20,9 +21,12 @@ class EnrollmentController extends Controller
     /**
      * Display a listing of students enrolled in a subject.
      */
-    public function index(Subject $subject)
+    public function index(Subject $subject, MisClassLists $lists)
     {
         $subject->load('enrolledStudents');
+        $misList = $lists->waiting($subject);
+        // A class entered by hand also has every student whose profile fits it.
+        $byProfile = $subject->isFromMis() ? 0 : $subject->getAllStudents()->whereNotIn('id', $subject->enrolledStudents->pluck('id'))->count();
 
         // Get all active, approved students not explicitly enrolled in this subject
         $availableStudents = User::where('role', 'student')
@@ -32,13 +36,13 @@ class EnrollmentController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('admin.enrollments.index', compact('subject', 'availableStudents'));
+        return view('admin.enrollments.index', compact('subject', 'availableStudents', 'misList', 'byProfile'));
     }
 
     /**
      * Store a newly created enrollment in storage.
      */
-    public function store(Request $request, Subject $subject)
+    public function store(Request $request, Subject $subject, MisClassLists $lists)
     {
         $validated = $request->validate([
             'student_id' => [
@@ -57,7 +61,7 @@ class EnrollmentController extends Controller
             ->where('student_registration_pending', false)
             ->findOrFail((int) $validated['student_id']);
 
-        $inserted = DB::transaction(function () use ($subject, $student): int {
+        $inserted = DB::transaction(function () use ($subject, $student, $lists): int {
             $lockedSubject = Subject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
 
             $rowsInserted = (int) DB::table('enrollments')->insertOrIgnore([
@@ -68,6 +72,7 @@ class EnrollmentController extends Controller
             ]);
 
             if ($rowsInserted > 0) {
+                $lists->setLeftOut($lockedSubject, $student, false, User::findOrFail(Auth::id()));
                 activity('academic')
                     ->causedBy(Auth::user())
                     ->performedOn($lockedSubject)
@@ -90,11 +95,11 @@ class EnrollmentController extends Controller
     /**
      * Remove the specified enrollment from storage.
      */
-    public function destroy(Subject $subject, User $student, StudentAssistantAssignmentService $assistantService)
+    public function destroy(Subject $subject, User $student, StudentAssistantAssignmentService $assistantService, MisClassLists $lists)
     {
         abort_unless($student->role === 'student', 404);
 
-        DB::transaction(function () use ($subject, $student, $assistantService) {
+        DB::transaction(function () use ($subject, $student, $assistantService, $lists) {
             $lockedSubject = Subject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
             $detached = $lockedSubject->enrolledStudents()->detach($student->id);
 
@@ -117,6 +122,7 @@ class EnrollmentController extends Controller
             }
 
             if ($detached > 0) {
+                $lists->setLeftOut($lockedSubject, $student, true, User::findOrFail(Auth::id()));
                 activity('academic')
                     ->causedBy(Auth::user())
                     ->performedOn($lockedSubject)

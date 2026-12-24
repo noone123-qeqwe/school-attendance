@@ -23,6 +23,9 @@
         if (str_contains($type, 'excuse')) {
             return ['pill' => 'is-sky', 'label' => 'Excuse Update'];
         }
+        if ($type === 'class_added') {
+            return ['pill' => 'is-emerald', 'label' => 'New class'];
+        }
         return ['pill' => 'is-rose', 'label' => 'Notice'];
     };
 @endphp
@@ -128,6 +131,9 @@
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">
                         @if($notification->type === 'absence' || str_contains((string) $notification->type, 'warning'))
                             <a href="{{ route('excuses') }}" class="sf-btn sf-btn-secondary sf-btn-sm">Submit Excuse</a>
+                        @endif
+                        @if($notification->type === 'class_added' && auth()->user()->isStudent())
+                            <a href="{{ route('student.classes') }}" class="sf-btn sf-btn-secondary sf-btn-sm">See schedule</a>
                         @endif
                         @if($isUnread)
                             <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" id="btnMarkRead_{{ $notification->id }}" onclick="markSingleNotificationRead({{ $notification->id }})">

@@ -5,6 +5,7 @@
 @section('content')
 @php
     $canMutate = auth()->user()->canMutateAsAdmin();
+    $waiting = $misList['students'] ?? [];
 @endphp
 <div class="saas-container">
     <x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="entity" />
@@ -15,8 +16,21 @@
         </div>
     </div>
 
+    @if($misList)
+    <div class="mis-note" style="margin-bottom:24px;">
+        <strong><i class="bi bi-magic" aria-hidden="true"></i> Students join by themselves</strong>
+        <p>This class follows its MIS list. A student on the list joins as soon as the account is approved. <a class="mis-link" style="margin-left:0;" href="{{ route('admin.mis-imports.show', $misList['batch']) }}">Open import #{{ $misList['batch']->id }}</a></p>
+    </div>
+    @elseif(!$subject->isFromMis())
+    <div class="mis-note" style="margin-bottom:24px;">
+        <strong><i class="bi bi-magic" aria-hidden="true"></i> Students join by themselves</strong>
+        <p>Every approved student with the same year level, semester{{ $subject->course ? ', course' : '' }}{{ $subject->section ? ', section' : '' }} belongs to this class: {{ $byProfile }} now. Add a student below only when the profile is different.</p>
+    </div>
+    @endif
+
     @if($canMutate)
-    <div class="saas-card" style="margin-bottom:24px;">
+    <details class="saas-card mis-hand" style="margin-bottom:24px;">
+        <summary>Add a student by hand</summary>
         <form action="{{ route('admin.enrollments.store', $subject) }}" method="POST" class="mis-add">
             @csrf
             <div>
@@ -30,7 +44,7 @@
             </div>
             <button type="submit" class="saas-btn saas-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add to class</button>
         </form>
-    </div>
+    </details>
     @endif
 
     <section class="saas-card" aria-labelledby="rosterTitle">
@@ -56,11 +70,32 @@
                         @endif
                     </tr>
                     @empty
-                    <tr><td colspan="{{ $canMutate ? 4 : 3 }}"><div class="ac-empty"><strong>No students in this class yet</strong></div></td></tr>
+                    <tr><td colspan="{{ $canMutate ? 4 : 3 }}"><div class="ac-empty"><strong>No students {{ $byProfile ? 'were added by hand' : 'in this class yet' }}</strong></div></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
     </section>
+
+    @if($waiting)
+    <section class="saas-card" style="margin-top:24px;" aria-labelledby="waitingTitle">
+        <div class="saas-card-header mis-head"><div><h2 id="waitingTitle">On the MIS list, not in the class yet</h2></div><span class="ac-count">{{ count($waiting) }}</span></div>
+        <div class="saas-table-container" style="border:none; border-radius:0;">
+            <table class="saas-table ac-table">
+                <thead><tr><th>Student in the file</th><th>Student number</th><th>Why</th></tr></thead>
+                <tbody>
+                    @foreach($waiting as $match)
+                    @php($noAccount = $match['state'] === 'unresolved' && !$match['candidates'] && \App\Rules\ValidStudentId::isValid($match['row']->display('student_number')))
+                    <tr>
+                        <td class="ac-lead"><div class="ac-title">{{ $match['row']->display('student_name') ?: 'No name' }}</div></td>
+                        <td data-label="Student number">{{ $match['row']->display('student_number') ?: 'No number' }}</td>
+                        <td data-label="Why">{{ $match['user'] ? 'Joins in a few minutes.' : ($noAccount ? 'No account yet.' : $match['message']) }}</td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+    @endif
 </div>
 @endsection

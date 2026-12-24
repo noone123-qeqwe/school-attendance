@@ -440,3 +440,5 @@ body.af-body .mis-find .ac-filters { flex: 1 1 320px; width: auto; }
     body.af-body .mis-head:has(.mis-filter) { flex-wrap: wrap; }
     .mis-find { padding: 14px 16px; }
 }
+.mis-hand > summary { padding: 14px 20px; font-weight: 600; color: var(--af-text); cursor: pointer; }
+.mis-hand > .mis-add { padding-top: 0; }

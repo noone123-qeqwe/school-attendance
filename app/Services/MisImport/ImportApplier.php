@@ -10,6 +10,7 @@ use App\Models\ClassStudentAssistant;
 use App\Models\MisAlias;
 use App\Models\MisImportBatch;
 use App\Models\MisImportChange;
+use App\Models\Notification;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\AnalyticsService;
@@ -30,6 +31,9 @@ use Illuminate\Support\Facades\DB;
  */
 class ImportApplier
 {
+    /** The type of the message to a student who joined a class. */
+    public const NOTICE = 'class_added';
+
     /** @var array<string, array<int, true>> Accounts and classes whose saved pages must be refreshed */
     private array $touched = [];
 
@@ -63,6 +67,47 @@ class ImportApplier
         $batch->refresh();
     }
 
+    /**
+     * Adds students whose account became ready after their list was applied. Part of that import, so its undo takes them out again.
+     *
+     * @param list<int> $userIds
+     * @return int How many joined
+     */
+    public function addListed(MisImportBatch $batch, Subject $subject, array $userIds): int
+    {
+        $this->touched = [];
+        $added = DB::transaction(function () use ($batch, $subject, $userIds): int {
+            $locked = MisImportBatch::whereKey($batch->id)->lockForUpdate()->first();
+            $class = Subject::whereKey($subject->id)->lockForUpdate()->first();
+            if ($locked?->status !== MisImportStatus::Applied || $class === null) {
+                return 0;
+            }
+
+            $added = [];
+            foreach (User::whereIn('id', $userIds)->orderBy('id')->get() as $student) {
+                $now = now()->toDateTimeString();
+                if (StudentMatcher::problem($student) !== null || DB::table('enrollments')->insertOrIgnore([
+                    'subject_id' => $class->id, 'user_id' => $student->id, 'created_at' => $now, 'updated_at' => $now,
+                ]) === 0) {
+                    continue;
+                }
+                $this->journal($locked, $class, MisImportChange::STUDENT, 'added', null, ['created_at' => $now], (int) $student->id);
+                activity('academic')->causedByAnonymous()->performedOn($class)
+                    ->withProperties(['student_id' => $student->id, 'import' => $locked->id])
+                    ->log("Added student {$student->name} to {$class->code} from its MIS class list");
+                $added[] = (int) $student->id;
+            }
+            $this->tellStudents($class, $added);
+            $this->touch('subject', $class->id);
+            $this->touch('teacher', $class->instructor_id);
+
+            return count($added);
+        }, 3);
+        $this->refreshPages();
+
+        return $added;
+    }
+
     public function undo(MisImportBatch $batch, User $by): void
     {
         $this->touched = [];
@@ -72,10 +117,13 @@ class ImportApplier
             $changes = $locked->changes()->orderBy('id')->get()->groupBy('subject_id');
             $subjects = Subject::withTrashed()->whereIn('id', $changes->keys())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
-            $newer = MisImportChange::whereIn('subject_id', $changes->keys())->where('id', '>', (int) $locked->changes()->max('id'))
-                ->whereHas('batch', fn ($query) => $query->where('status', MisImportStatus::Applied))->min('batch_id');
-            if ($newer !== null) {
-                throw new MisFileRejected("Import #{$newer} changed the same class later. Undo that one first.");
+            // Per class: students can still join one class of this import after another class got a newer list.
+            foreach ($changes as $subjectId => $list) {
+                $newer = MisImportChange::where('subject_id', $subjectId)->where('id', '>', (int) $list->max('id'))
+                    ->whereHas('batch', fn ($query) => $query->where('status', MisImportStatus::Applied))->min('batch_id');
+                if ($newer !== null) {
+                    throw new MisFileRejected("Import #{$newer} changed the same class later. Undo that one first.");
+                }
             }
             $open = AttendanceSession::whereIn('subject_code', $subjects->pluck('code'))->where('active', true)->value('subject_code');
             if ($open !== null) {
@@ -142,6 +190,7 @@ class ImportApplier
             DB::table('enrollments')->insert(['subject_id' => $subject->id, 'user_id' => $userId, 'created_at' => $now, 'updated_at' => $now]);
             $this->journal($batch, $subject, MisImportChange::STUDENT, 'added', null, ['created_at' => $now], $userId);
         }
+        $this->tellStudents($subject, $class['enroll']);
         foreach ($class['remove'] as $userId) {
             $old = DB::table('enrollments')->where('subject_id', $subject->id)->where('user_id', $userId)->first();
             DB::table('enrollments')->where('subject_id', $subject->id)->where('user_id', $userId)->delete();
@@ -203,6 +252,9 @@ class ImportApplier
                 }
             }
         }
+
+        // A student who has not read it yet should not look for a class that is gone.
+        Notification::whereIn('user_id', $removed)->where('type', self::NOTICE)->where('subject_code', $subject->code)->where('is_read', false)->delete();
 
         $scheduleSame = $schedule === null || $this->slotList($schedule->after ?? []) === $this->slotList(ImportPlanner::slots($subject));
         if ($class !== null && $class->action !== 'updated') {
@@ -278,6 +330,31 @@ class ImportApplier
         $subject->schedules()->delete();
         foreach ($slots as $slot) {
             $subject->schedules()->create($slot);
+        }
+    }
+
+    /**
+     * Tells students that they joined a class and where to see it. Those who turned notifications off get none.
+     *
+     * @param list<int> $userIds
+     */
+    private function tellStudents(Subject $subject, array $userIds): void
+    {
+        $term = $subject->academicYear()->first();
+        $where = match (true) {
+            $term !== null && !$term->is_current => "You will see it under Classes & Schedule when {$term->semester_label} {$term->name} starts.",
+            $subject->schedules()->doesntExist() => 'The day and time are not set yet.',
+            default => 'See the day, time, room and teacher under Classes & Schedule.',
+        };
+        foreach (User::whereIn('id', $userIds)->get(['id', 'notification_preferences']) as $student) {
+            $prefs = is_array($student->notification_preferences) ? $student->notification_preferences : [];
+            if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) === false) {
+                continue;
+            }
+            Notification::create([
+                'user_id' => $student->id, 'type' => self::NOTICE, 'subject_code' => $subject->code, 'is_read' => false,
+                'message' => "You were added to {$subject->code}, {$subject->name}. {$where}",
+            ]);
         }
     }
 

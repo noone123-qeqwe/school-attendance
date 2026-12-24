@@ -72,6 +72,18 @@ class ImportPlanner
     }
 
     /**
+     * @param Collection<int, AcademicYear> $terms
+     * @param array<array-key, mixed> $value The semester and school year from a file
+     */
+    public static function findTerm(Collection $terms, array $value): ?AcademicYear
+    {
+        $digits = (string) preg_replace('/\D/', '', (string) $value['school_year']);
+
+        return $terms->first(fn (AcademicYear $term): bool => (int) $term->semester === (int) $value['semester']
+            && preg_replace('/\D/', '', $term->name) === $digits);
+    }
+
+    /**
      * Teachers whose name looks like the printed one. A hint for the admin, never an assignment.
      *
      * @param Collection<int, User> $teachers
@@ -92,7 +104,7 @@ class ImportPlanner
     {
         $blocks = [];
         $warnings = [];
-        $value = fn (string $field): mixed => $row->choice['fields'][$field]['value'] ?? $row->fields[$field]['value'] ?? null;
+        $value = $row->value(...);
         $section = trim((string) $value('section'));
         $misCode = strtoupper(trim((string) $value('subject_code')));
         $title = trim((string) $value('title'));
@@ -168,9 +180,7 @@ class ImportPlanner
             return null;
         }
 
-        $digits = (string) preg_replace('/\D/', '', (string) $value['school_year']);
-        $term = AcademicYear::where('semester', $value['semester'])->get()
-            ->first(fn (AcademicYear $year): bool => preg_replace('/\D/', '', $year->name) === $digits);
+        $term = self::findTerm(AcademicYear::where('semester', $value['semester'])->get(), $value);
         if ($term === null) {
             $name = [1 => '1st Semester', 2 => '2nd Semester', 3 => 'Summer Term'][$value['semester']] ?? '';
             $blocks[] = "{$name} {$value['school_year']} is not in the system. Add it under Academic terms first.";

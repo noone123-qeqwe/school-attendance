@@ -32,6 +32,12 @@ class MisImportRow extends Model
         return array_values(array_filter($names, fn (string $name): bool => array_key_exists($name, $this->fields)));
     }
 
+    /** What counts for this field: the correction of an admin, or else what the file says. */
+    public function value(string $field): mixed
+    {
+        return $this->choice['fields'][$field]['value'] ?? $this->fields[$field]['value'] ?? null;
+    }
+
     /** The value as text for a page. Empty when the file did not say it clearly. */
     public function display(string $field): string
     {

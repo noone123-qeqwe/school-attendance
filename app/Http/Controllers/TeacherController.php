@@ -1164,7 +1164,8 @@ class TeacherController extends Controller
                   })
                   ->orWhere(function ($classScoped) use ($subjectCodes) {
                       $classScoped->whereIn('subject_code', $subjectCodes)
-                          ->where('type', '!=', 'faculty_excuse')
+                          // One row per student of a new class list would bury the rest.
+                          ->whereNotIn('type', ['faculty_excuse', \App\Services\MisImport\ImportApplier::NOTICE])
                           ->whereHas('user', fn ($u) => $u->where('role', 'student'));
                   });
             })

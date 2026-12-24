@@ -28,7 +28,7 @@
         <div class="mis-note">
             <strong>Not in the class yet: {{ count($leftOut) }} {{ count($leftOut) === 1 ? 'student' : 'students' }}</strong>
             <ul>@foreach($leftOut as $match)<li>{{ $match['row']->display('student_name') }} ({{ $match['row']->display('student_number') ?: 'no number' }}): {{ $match['message'] }}</li>@endforeach</ul>
-            @if($isDone)<p>When their accounts are ready, select <strong>Import again</strong>. The rest of the class stays as it is.</p>@endif
+            @if($isDone)<p>They join by themselves when their account is approved. Select <strong>Import again</strong> only to choose an account yourself or type the right number.</p>@endif
         </div>
         @endif
         @if($batch->undo_notes)

@@ -11,6 +11,10 @@ Schedule::call(function () {
         ->update(['status' => 'expired', 'failure_reason' => 'expired', 'consumed_at' => now()]);
 })->everyMinute()->name('peer-snap-expire')->onOneServer()->withoutOverlapping();
 
+// Students on an approved MIS class list join when their account is ready. This catches what the account change itself missed.
+Schedule::call(fn () => app(\App\Services\MisImport\MisClassLists::class)->addRegistered())
+    ->everyTenMinutes()->name('mis-class-lists')->onOneServer()->withoutOverlapping();
+
 // Auto-close expired QR sessions and mark absent students (every minute)
 Schedule::command('attendance:auto-close')->everyMinute()->onOneServer()->withoutOverlapping();
 

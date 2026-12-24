@@ -58,6 +58,14 @@ class User extends Authenticatable
                 }
             }
         });
+
+        // A student on an MIS class list joins the class once the account is ready.
+        static::saved(function (User $user): void {
+            if ($user->role === 'student' && !$user->student_registration_pending && $user->isActive()
+                && ($user->wasRecentlyCreated || $user->wasChanged(['name', 'student_number', 'role', 'is_active', 'student_registration_pending', 'deleted_at']))) {
+                \App\Services\MisImport\MisClassLists::addLater();
+            }
+        });
     }
 
     /**
