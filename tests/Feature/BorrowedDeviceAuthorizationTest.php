@@ -289,6 +289,63 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         $this->get(route('home'))->assertOk()->assertSee('Temporary Session Active');
     }
 
+    public function test_frames_checked_early_are_used_by_the_final_face_check(): void
+    {
+        config(['device_usage.require_code_after_face' => false]);
+        $student = $this->createEnrolledStudent('Early Frames', '2026-1099', 'early.frames@gmail.com', '09170001199', 'EarlyPass123!');
+        $this->startBorrowedLogin($student, 'EarlyPass123!');
+        $cached = null;
+        $this->mock(LiveProfileFaceMatcher::class, function (MockInterface $mock) use (&$cached): void {
+            $mock->shouldReceive('attendanceReady')->andReturn(true);
+            $mock->shouldReceive('extractAttendanceChunk')->once()->andReturn([
+                'ok' => true,
+                'samples' => ['0' => ['score' => 0.9], '1' => ['score' => 0.8]],
+                'hashes' => [0 => str_repeat('a', 64), 1 => str_repeat('b', 64)],
+            ]);
+            $mock->shouldReceive('verifyAttendanceChunked')->once()
+                ->andReturnUsing(function (User $user, array $frames, array $samples) use (&$cached): array {
+                    $cached = $samples;
+
+                    return ['match' => true, 'liveness_passed' => true, 'similarity' => 0.82, 'code' => 'MATCH', 'message' => 'Yes'];
+                });
+        });
+        $frames = $this->sampleFrames();
+        $id = (string) $this->postJson(route('device.auth.face.options'))->assertOk()->json('face_challenge.id');
+        $this->postJson(route('device.auth.face.chunk'), [
+            'face_challenge' => $id, 'frames_by_index' => array_slice($frames, 0, 2, true),
+        ])->assertOk()->assertJsonPath('stored', [0, 1]);
+        $this->travel(4)->seconds();
+
+        $this->postJson(route('device.auth.face.verify'), [
+            'face_challenge' => $id, 'frames_by_index' => array_slice($frames, 2, null, true),
+        ])->assertOk()->assertJsonPath('redirect', route('home'));
+
+        $this->assertSame([0, 1], array_keys($cached));
+        $this->assertSame(0.9, $cached[0]['sample']['score']);
+        $this->assertAuthenticatedAs($student);
+    }
+
+    public function test_too_many_failed_face_checks_show_how_long_to_wait(): void
+    {
+        $student = $this->createEnrolledStudent('Locked Face', '2026-1098', 'locked.face@gmail.com', '09170001198', 'LockedPass123!');
+        $this->startBorrowedLogin($student, 'LockedPass123!');
+        $this->mock(LiveProfileFaceMatcher::class)->shouldReceive('attendanceReady')->andReturn(true);
+        $limiter = app(\App\Services\FaceVerificationAttemptLimiter::class);
+        for ($i = 0; $i < $limiter::MAX_ATTEMPTS; $i++) {
+            $limiter->recordFailure($student, 0);
+        }
+
+        $options = $this->postJson(route('device.auth.face.options'));
+        $verify = $this->postJson(route('device.auth.face.verify'), [
+            'face_challenge' => str_repeat('a', 64), 'live_frames' => $this->sampleFrames(),
+        ]);
+        foreach ([$options, $verify] as $response) {
+            $response->assertStatus(429)->assertJsonPath('code', 'TOO_MANY_ATTEMPTS')
+                ->assertJsonPath('message', 'Too many verification attempts. Please wait 15 minute(s) before trying again.');
+        }
+        $this->assertGuest();
+    }
+
     public function test_01b_borrowed_device_full_authorization_with_email_otp(): void
     {
         $john = $this->createEnrolledStudent('John Email', '2026-1003', 'john.email@gmail.com', '09170001111', 'JohnPass123!');

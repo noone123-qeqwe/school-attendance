@@ -87,7 +87,7 @@ class BorrowedDeviceAuthorizationController extends Controller
 
         $limiter = app(FaceVerificationAttemptLimiter::class);
         if ($limiter->isLocked($user, 0)) {
-            $seconds = max(1, $limiter->remainingSeconds($user, 0));
+            $seconds = max(1, $limiter->secondsUntilRetry($user, 0));
             $minutes = max(1, (int) ceil($seconds / 60));
             return $this->json([
                 'success' => false,
@@ -202,7 +202,7 @@ class BorrowedDeviceAuthorizationController extends Controller
 
         $limiter = app(FaceVerificationAttemptLimiter::class);
         if ($limiter->isLocked($user, 0)) {
-            $seconds = max(1, $limiter->remainingSeconds($user, 0));
+            $seconds = max(1, $limiter->secondsUntilRetry($user, 0));
             $minutes = max(1, (int) ceil($seconds / 60));
             return $this->json([
                 'success' => false,
@@ -269,7 +269,7 @@ class BorrowedDeviceAuthorizationController extends Controller
                 if ($turnFailure !== null) {
                     $result = $turnFailure;
                 } elseif ($useChunked && $binding !== null) {
-                    $cached = $chunkStore->pullAll((int) $user->id, $binding, $challengeId);
+                    $cached = $chunkStore->peekAll((int) $user->id, $binding, $challengeId);
                     $remaining = [];
                     foreach ($rawIndexed as $k => $v) {
                         if (is_int($k) && is_string($v) && $k >= 0 && $k < FaceAttendanceChallenge::FRAME_COUNT) {
