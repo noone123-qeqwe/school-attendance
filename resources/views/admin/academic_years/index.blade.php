@@ -178,7 +178,7 @@
                     </select>
                 </div>
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+                <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; margin-bottom:16px;">
                     <div>
                         <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">Start Date</label>
                         <input type="date" name="start_date" class="saas-input" required style="width:100%;">
@@ -231,7 +231,7 @@
                     </select>
                 </div>
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+                <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; margin-bottom:16px;">
                     <div>
                         <label class="saas-label" style="font-weight:600; font-size:0.85rem; color:var(--af-text); margin-bottom:6px; display:block;">Start Date</label>
                         <input type="date" id="edit_start_date" name="start_date" class="saas-input" required style="width:100%;">

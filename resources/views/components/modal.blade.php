@@ -62,7 +62,7 @@
                     type="button"
                     onclick="closeDsModal('{{ $id }}')"
                     aria-label="Close dialog"
-                    style="background: transparent; border: none; color: var(--ds-text-muted, #A39683); font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; transition: background 0.15s ease, color 0.15s ease;"
+                    style="background: transparent; border: none; color: var(--ds-text-muted, #A39683); font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 8px; transition: background 0.15s ease, color 0.15s ease;"
                     onmouseover="this.style.background='rgba(255,255,255,0.06)'; this.style.color='#fff';"
                     onmouseout="this.style.background='transparent'; this.style.color='var(--ds-text-muted, #A39683)';"
                 >

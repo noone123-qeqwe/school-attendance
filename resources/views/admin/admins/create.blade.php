@@ -7,14 +7,14 @@
 
 <div class="adm-card" style="max-width:680px;">
     <div class="adm-card-head">
-        <div class="adm-card-title">
-            <div class="adm-card-icon" style="background:#f0fdf4;color:#16a34a;"><i class="bi bi-person-plus-fill"></i></div>
+        <h1 class="adm-card-title">
+            <span class="adm-card-icon"><i class="bi bi-person-plus-fill"></i></span>
             Add Admin
-        </div>
+        </h1>
     </div>
     <div style="padding:24px;">
         @if($errors->any())
-        <div style="background:rgba(220,38,38,0.14);border:1px solid rgba(220,38,38,0.3);color:#fca5a5;border-radius:12px;padding:12px 16px;margin-bottom:18px;font-size:0.875rem;">
+        <div class="af-flash-banner is-error" role="alert" style="margin-bottom:16px;">
             <i class="bi bi-exclamation-circle-fill me-2"></i>{{ $errors->first() }}
         </div>
         @endif
@@ -23,34 +23,34 @@
             @csrf
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Full Name</label>
+                    <label class="adm-form-label">Full Name</label>
                     <input type="text" name="name" class="adm-input" value="{{ old('name') }}" required style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Employee ID</label>
+                    <label class="adm-form-label">Employee ID</label>
                     <input type="text" name="employee_id" class="adm-input" value="{{ old('employee_id') }}" required style="width:100%;">
                 </div>
                 <div class="col-md-12">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Email</label>
+                    <label class="adm-form-label">Email</label>
                     <input type="email" name="email" class="adm-input" value="{{ old('email') }}" required style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Department</label>
+                    <label class="adm-form-label">Department</label>
                     <input type="text" name="department" class="adm-input" value="{{ old('department') }}" style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Position</label>
+                    <label class="adm-form-label">Position</label>
                     <input type="text" name="position" class="adm-input" value="{{ old('position') }}" style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Password</label>
+                    <label class="adm-form-label" for="a_pw1">Password</label>
                     <div style="position: relative;">
                         <input type="password" name="password" id="a_pw1" class="adm-input" required minlength="12" style="width:100%; padding-right: 42px;">
                         <button type="button" class="eye-btn" onclick="togglePassword('a_pw1', this, event)" data-toggle-password="a_pw1" aria-controls="a_pw1" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
                     </div>
                 </div>
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Confirm Password</label>
+                    <label class="adm-form-label" for="a_pw2">Confirm Password</label>
                     <div style="position: relative;">
                         <input type="password" name="password_confirmation" id="a_pw2" class="adm-input" required style="width:100%; padding-right: 42px;">
                         <button type="button" class="eye-btn" onclick="togglePassword('a_pw2', this, event)" data-toggle-password="a_pw2" aria-controls="a_pw2" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>

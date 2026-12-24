@@ -24,7 +24,7 @@
     <form method="GET" action="{{ route('admin.roles.index') }}" class="saas-card-header" style="gap:16px; flex-wrap:wrap; display:flex;">
         <div class="saas-search" style="width:280px;">
             <i class="bi bi-search"></i>
-            <input type="text" name="search" class="saas-search-input" placeholder="Search name, email, or ID..." value="{{ request('search') }}">
+            <input type="text" name="search" aria-label="Search users" class="saas-search-input" placeholder="Search name, email, or ID..." value="{{ request('search') }}">
         </div>
 
         <div style="display:flex; gap:12px; align-items:center;">
@@ -116,8 +116,8 @@
                     <td style="text-align:right;">
                         <button type="button"
                             class="saas-btn saas-btn-secondary js-edit-role-btn"
-                            style="padding:4px 8px;"
                             title="Edit Roles"
+                            aria-label="Edit role of {{ $user->name }}"
                             data-user-id="{{ $user->id }}"
                             data-user-role="{{ $user->role }}"
                             data-user-sub-role="{{ $user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR ? 'auditor' : 'admin' }}"
@@ -156,7 +156,7 @@
     <div class="saas-card" style="width:100%; max-width:500px; transform:scale(0.95); transition:transform 0.2s;">
         <div class="saas-card-header">
             <div class="saas-heading saas-heading-sm">Edit Role for <span id="editRoleUserName"></span></div>
-            <button onclick="closeModal('editRoleModal')" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg"></i></button>
+            <button type="button" aria-label="Close" onclick="closeModal('editRoleModal')" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg"></i></button>
         </div>
         <form data-guard-unsaved id="editRoleForm" method="POST" data-biometric-reauth="change this role" data-biometric-reauth-scope="admin.sensitive" action="">
             @csrf

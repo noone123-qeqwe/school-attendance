@@ -111,7 +111,7 @@
                     <span>View backups</span>
                     <span class="badge-count-pill">{{ $totalBackupCount }}</span>
                 </button>
-                <button type="button" class="saas-btn saas-btn-gold hero-btn-scan" onclick="triggerHealthScan()" id="quickScanBtn" title="Run diagnostic scan">
+                <button type="button" class="saas-btn saas-btn-secondary hero-btn-secondary hero-btn-scan" onclick="triggerHealthScan()" id="quickScanBtn" title="Run diagnostic scan">
                     <i class="bi bi-radar me-1"></i>
                     <span>Check health</span>
                 </button>

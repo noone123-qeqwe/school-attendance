@@ -6,15 +6,15 @@
 
 <div class="adm-card" style="max-width:680px;">
     <div class="adm-card-head">
-        <div class="adm-card-title">
-            <div class="adm-card-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-pencil-fill"></i></div>
+        <h1 class="adm-card-title">
+            <span class="adm-card-icon"><i class="bi bi-pencil-fill"></i></span>
             Edit — {{ $subject->code }}
-        </div>
+        </h1>
     </div>
     <div style="padding:24px;">
 
         @if($errors->any())
-        <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;border-radius:10px;padding:10px 14px;font-size:.85rem;margin-bottom:16px;">
+        <div class="af-flash-banner is-error" role="alert" style="margin-bottom:16px;">
             <ul style="margin:0;padding-left:16px;">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -40,21 +40,21 @@
             <div class="row g-3">
 
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Subject Code</label>
+                    <label class="adm-form-label">Subject Code</label>
                     <input type="text" name="code" class="adm-input"
                         value="{{ old('code', $subject->code) }}"
                         required style="width:100%;">
                 </div>
 
                 <div class="col-md-8">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Subject Name</label>
+                    <label class="adm-form-label">Subject Name</label>
                     <input type="text" name="name" class="adm-input"
                         value="{{ old('name', $subject->name) }}"
                         required style="width:100%;">
                 </div>
 
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Year Level</label>
+                    <label class="adm-form-label">Year Level</label>
                     <select name="year_level" class="adm-input" required style="width:100%;">
                         @foreach([1,2,3,4,5] as $y)
                             <option value="{{ $y }}" {{ old('year_level', $subject->year_level) == $y ? 'selected' : '' }}>Year {{ $y }}</option>
@@ -63,7 +63,7 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Semester</label>
+                    <label class="adm-form-label">Semester</label>
                     <select name="semester" class="adm-input" required style="width:100%;">
                         <option value="1" {{ old('semester', $subject->semester) == '1' ? 'selected' : '' }}>1st Semester</option>
                         <option value="2" {{ old('semester', $subject->semester) == '2' ? 'selected' : '' }}>2nd Semester</option>
@@ -72,7 +72,7 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Course</label>
+                    <label class="adm-form-label">Course</label>
                     <select name="course" class="adm-input" required style="width:100%;">
                         <option value="">Select Course</option>
                         @foreach(($courses ?? collect(['BSCS','BSIT','BSIS'])) as $c)
@@ -82,36 +82,36 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Units</label>
+                    <label class="adm-form-label">Units</label>
                     <input type="number" name="units" class="adm-input"
                         value="{{ old('units', $subject->units) }}"
                         min="1" max="6" style="width:100%;">
                 </div>
 
                 <div class="col-md-4">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Days (MWF, TTH, S)</label>
+                    <label class="adm-form-label">Days (MWF, TTH, S)</label>
                     <input type="text" name="days" class="adm-input" @disabled($hasClassSchedules || $subject->isFromMis())
                         value="{{ old('days', $existingDays) }}"
-                        style="width:100%;background:white;" placeholder="e.g. MWF, TTHS"
+                        style="width:100%;" placeholder="e.g. MWF, TTHS"
                         maxlength="15">
                 </div>
 
                 <div class="col-md-2">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Start Time</label>
+                    <label class="adm-form-label">Start Time</label>
                     <input type="time" name="start_time" class="adm-input" @disabled($hasClassSchedules || $subject->isFromMis())
                         value="{{ old('start_time', $existingStart) }}"
                         style="width:100%;">
                 </div>
 
                 <div class="col-md-2">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">End Time</label>
+                    <label class="adm-form-label">End Time</label>
                     <input type="time" name="end_time" class="adm-input" @disabled($hasClassSchedules || $subject->isFromMis())
                         value="{{ old('end_time', $existingEnd) }}"
                         style="width:100%;">
                 </div>
 
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Instructor</label>
+                    <label class="adm-form-label">Instructor</label>
                     <select name="instructor_id" class="adm-input" style="width:100%;" @disabled($hasClassSchedules)>
                         <option value="">Select Instructor</option>
                         @foreach($teachers as $teacher)
@@ -123,18 +123,18 @@
                 </div>
 
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Section</label>
+                    <label class="adm-form-label">Section</label>
                     <input type="text" name="section" class="adm-input"
                         value="{{ old('section', $subject->section) }}"
                         style="width:100%;" placeholder="e.g. A, B, 1001, CS-1A">
                 </div>
 
                 @if($subject->isFromMis())
-                    <div class="col-12" style="color:#b39b82;font-size:.85rem;">
+                    <div class="col-12" style="color:var(--af-text-secondary);font-size:.85rem;">
                         This class comes from MIS. Its code, semester, section, and meeting times cannot be changed here.
                     </div>
                 @elseif($hasClassSchedules)
-                    <div class="col-12" style="color:#b39b82;font-size:.85rem;">
+                    <div class="col-12" style="color:var(--af-text-secondary);font-size:.85rem;">
                         Instructor, cohort, code, and meeting times are fixed while class schedules exist. Edit or remove those schedules before changing these details.
                     </div>
                 @endif

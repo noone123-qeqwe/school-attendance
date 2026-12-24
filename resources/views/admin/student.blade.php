@@ -20,7 +20,7 @@
                 {{ mb_strtoupper(mb_substr($student->name, 0, 2)) }}
             @endif
         </span>
-        <div style="flex:1;min-width:0;">
+        <div style="flex:1 1 260px;min-width:0;overflow-wrap:anywhere;">
             <h1 class="student-name" style="margin:0;font-size:1.35rem;font-weight:700;color:var(--af-text);">{{ $student->name }}</h1>
             <div class="student-email" style="color:var(--af-text-secondary);font-size:0.86rem;">{{ $student->email }}</div>
             <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
@@ -35,28 +35,13 @@
             </div>
         </div>
         <!-- Mini stats -->
-        <div style="display:flex;gap:12px;flex-wrap:wrap;">
-            <div style="text-align:center;background:var(--af-surface-2);border:1px solid var(--af-border);border-radius:12px;padding:12px 18px;">
-                <div class="student-stat-value">{{ $total }}</div>
-                <div class="student-stat-label">Total</div>
-            </div>
-            <div style="text-align:center;background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.28);border-radius:12px;padding:12px 18px;">
-                <div style="font-size:1.4rem;font-weight:800;color:#34d399;">{{ $totalPresent }}</div>
-                <div style="font-size:.68rem;font-weight:600;color:#6ee7b7;text-transform:uppercase;">Present</div>
-            </div>
-            <div style="text-align:center;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.28);border-radius:12px;padding:12px 18px;">
-                <div style="font-size:1.4rem;font-weight:800;color:#fbbf24;">{{ $totalLate }}</div>
-                <div style="font-size:.68rem;font-weight:600;color:#fcd34d;text-transform:uppercase;">Late</div>
-            </div>
-            <div style="text-align:center;background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.28);border-radius:12px;padding:12px 18px;">
-                <div style="font-size:1.4rem;font-weight:800;color:#f87171;">{{ $totalAbsent }}</div>
-                <div style="font-size:.68rem;font-weight:600;color:#fca5a5;text-transform:uppercase;">Absent</div>
-            </div>
-            <div style="text-align:center;background:var(--af-surface-2);border:1px solid var(--af-border);border-radius:12px;padding:12px 18px;">
-                <div style="font-size:1.4rem;font-weight:800;color:{{ $rate>=75?'#34d399':'#f87171' }};">{{ $rate }}%</div>
-                <div style="font-size:.68rem;font-weight:600;color:var(--af-text-muted);text-transform:uppercase;">Rate</div>
-            </div>
-        </div>
+        <dl class="student-stats">
+            <div><dt>Total</dt><dd>{{ $total }}</dd></div>
+            <div class="is-present"><dt>Present</dt><dd>{{ $totalPresent }}</dd></div>
+            <div class="is-late"><dt>Late</dt><dd>{{ $totalLate }}</dd></div>
+            <div class="is-absent"><dt>Absent</dt><dd>{{ $totalAbsent }}</dd></div>
+            <div class="{{ $rate >= 75 ? 'is-present' : 'is-absent' }}"><dt>Rate</dt><dd>{{ $rate }}%</dd></div>
+        </dl>
         @if($canMutate)
         <!-- Warning Button -->
         <button type="button" onclick="openWarningModal()"
@@ -81,7 +66,7 @@
 <div class="adm-card" style="margin-bottom:24px;">
     <div class="adm-card-head" style="display:flex;justify-content:space-between;align-items:center;">
         <div class="adm-card-title">
-            <div class="adm-card-icon" style="background:rgba(96,165,250,0.14);color:#60a5fa;"><i class="bi bi-shield-lock-fill"></i></div>
+            <div class="adm-card-icon"><i class="bi bi-shield-lock-fill"></i></div>
             Bound Attendance Device
         </div>
         @if($student->deviceBinding)
@@ -252,7 +237,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
 <div class="adm-card" style="margin-bottom:24px;">
     <div class="adm-card-head" style="display:flex;justify-content:space-between;align-items:center;">
         <div class="adm-card-title">
-            <div class="adm-card-icon" style="background:rgba(245,158,11,0.14);color:#fbbf24;"><i class="bi bi-people-fill"></i></div>
+            <div class="adm-card-icon"><i class="bi bi-people-fill"></i></div>
             Linked Parents &amp; Guardians
         </div>
         <div style="display:flex;align-items:center;gap:10px;">
@@ -260,7 +245,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                 {{ $student->parents->count() }} Connected
             </span>
             @if($canMutate)
-            <button type="button" onclick="openLinkParentModal()" class="af-btn af-btn-primary" style="font-size:0.8rem;padding:6px 14px;background:linear-gradient(135deg, #cfa46f 0%, #a67c43 100%);color:#140703;font-weight:700;border:none;">
+            <button type="button" onclick="openLinkParentModal()" class="af-btn af-btn-primary" style="font-size:0.8rem;padding:6px 14px;">
                 <i class="bi bi-person-plus-fill me-1"></i> Link Parent Account
             </button>
             @endif
@@ -271,7 +256,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
         <div style="display:flex;flex-direction:column;gap:12px;">
             @foreach($student->parents as $parent)
             <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--af-surface-2);border:1px solid var(--af-border);border-radius:12px;gap:12px;flex-wrap:wrap;">
-                <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
+                <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 240px;overflow-wrap:anywhere;">
                     <img src="{{ $parent->profile_photo_url }}" alt="{{ $parent->name }}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid var(--af-border);">
                     <div style="min-width:0;flex:1;">
                         <div style="font-weight:700;color:var(--af-text);font-size:0.95rem;">{{ $parent->name }}</div>
@@ -314,7 +299,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
 <div class="adm-card">
     <div class="adm-card-head">
         <div class="adm-card-title">
-            <div class="adm-card-icon" style="background:#f0fdf4;color:#16a34a;"><i class="bi bi-shield-check-fill"></i></div>
+            <div class="adm-card-icon"><i class="bi bi-shield-check-fill"></i></div>
             Attendance History
         </div>
         <span style="font-size:.78rem;color:#94a3b8;">{{ $total }} total records</span>
@@ -366,21 +351,21 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
 </div>
 
 @if($canMutate)
-<div class="modal fade" id="warningModal" tabindex="-1">
+<div class="modal fade" id="warningModal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="warningModalTitle">
     <div class="modal-dialog">
         <div class="modal-content" style="border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: rgba(26,14,11,0.95); box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.05);">
-                <h5 class="modal-title" style="color: #f3e7cd;">
+                <h5 class="modal-title" id="warningModalTitle" style="color: var(--af-text);">
                     <i class="bi bi-exclamation-triangle" style="color: #dc2626;"></i>
                     Send Warning to {{ $student->name }}
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form data-guard-unsaved id="warningForm" method="POST" action="{{ route('admin.student.warn', $student) }}">
                 @csrf
                 <div class="modal-body" style="padding: 20px;">
                     <div class="mb-3">
-                        <label class="form-label" style="color: #b39b82; font-size: 0.85rem; font-weight: 600;">Subject</label>
+                        <label class="adm-form-label">Subject</label>
                         <select name="subject_code" class="adm-input" required>
                             <option value="">Select Subject</option>
                             @php
@@ -393,7 +378,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                     </div>
                     
                     <div class="mb-3">
-                        <label class="form-label" style="color: #b39b82; font-size: 0.85rem; font-weight: 600;">Warning Type</label>
+                        <label class="adm-form-label">Warning Type</label>
                         <select name="type" class="adm-input" required onchange="toggleCustomMessage()">
                             <option value="warning_2">2 Consecutive Absences</option>
                             <option value="warning_3">3+ Absences (Final Notice)</option>
@@ -403,7 +388,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                     </div>
                     
                     <div class="mb-3" id="customMessageDiv" style="display: none;">
-                        <label class="form-label" style="color: #b39b82; font-size: 0.85rem; font-weight: 600;">Custom Message</label>
+                        <label class="adm-form-label">Custom Message</label>
                         <textarea name="message" class="adm-input" rows="3" placeholder="Enter your custom warning message..."></textarea>
                     </div>
                 </div>
@@ -419,21 +404,21 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
 </div>
 
 <!-- Link Parent Account Modal -->
-<div class="modal fade" id="linkParentModal" tabindex="-1">
+<div class="modal fade" id="linkParentModal" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="linkParentModalTitle">
     <div class="modal-dialog">
         <div class="modal-content" style="border-radius: 14px; border: 1px solid rgba(255,255,255,0.1); background: rgba(26,14,11,0.95); box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
             <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.05);">
-                <h5 class="modal-title" style="color: #f3e7cd;">
+                <h5 class="modal-title" id="linkParentModalTitle" style="color: var(--af-text);">
                     <i class="bi bi-person-plus-fill text-gold me-2"></i>
                     Link Parent to {{ $student->name }}
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="linkParentForm" method="POST" action="{{ route('admin.student.link_parent', $student) }}">
                 @csrf
                 <div class="modal-body" style="padding: 20px;">
                     <div class="mb-3">
-                        <label class="form-label" style="color: #b39b82; font-size: 0.85rem; font-weight: 600;">
+                        <label class="adm-form-label">
                             Select Parent / Guardian Account
                         </label>
                         @if(isset($availableParents) && $availableParents->isNotEmpty())
@@ -457,7 +442,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                 <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.05); padding: 16px 20px;">
                     <button type="button" class="af-btn af-btn-ghost" data-bs-dismiss="modal">Cancel</button>
                     @if(isset($availableParents) && $availableParents->isNotEmpty())
-                    <button type="submit" class="af-btn af-btn-primary" style="background: linear-gradient(135deg, #cfa46f 0%, #a67c43 100%); color:#140703; font-weight:700; border:none;">
+                    <button type="submit" class="af-btn af-btn-primary">
                         <i class="bi bi-link-45deg me-1"></i> Confirm &amp; Link Parent
                     </button>
                     @endif

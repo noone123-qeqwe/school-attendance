@@ -23,6 +23,23 @@
         if (event.target.closest('[data-close-cmd-palette]')) window.closeCommandPalette?.();
     });
 
+    /* ── Dialog names ─────────────────────────────────────────────────────── */
+    // Screen readers announce a dialog by its title, and a field by its label.
+    document.querySelectorAll('.modal').forEach((modal, index) => {
+        const title = modal.querySelector('.modal-title');
+        if (title && !modal.hasAttribute('aria-label') && !modal.hasAttribute('aria-labelledby')) {
+            if (!title.id) title.id = `modalTitle${index}`;
+            modal.setAttribute('aria-labelledby', title.id);
+        }
+        modal.querySelectorAll('.btn-close:not([aria-label])').forEach((close) => close.setAttribute('aria-label', 'Close'));
+        modal.querySelectorAll('label:not([for])').forEach((label, position) => {
+            const field = label.nextElementSibling;
+            if (!field?.matches('input:not([type="hidden"]), select, textarea')) return;
+            if (!field.id) field.id = `modalField${index}-${position}`;
+            label.htmlFor = field.id;
+        });
+    });
+
     /* ── Unsaved changes ──────────────────────────────────────────────────── */
     const ask = document.getElementById('unsavedChangesDialog');
     const forms = [...document.querySelectorAll('form[data-guard-unsaved]')];

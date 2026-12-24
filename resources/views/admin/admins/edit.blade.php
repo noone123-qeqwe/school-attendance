@@ -7,14 +7,14 @@
 
 <div class="adm-card" style="max-width:680px;">
     <div class="adm-card-head">
-        <div class="adm-card-title">
-            <div class="adm-card-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-pencil-fill"></i></div>
+        <h1 class="adm-card-title">
+            <span class="adm-card-icon"><i class="bi bi-pencil-fill"></i></span>
             Edit Admin
-        </div>
+        </h1>
     </div>
     <div style="padding:24px;">
         @if($errors->any())
-        <div style="background:rgba(220,38,38,0.14);border:1px solid rgba(220,38,38,0.3);color:#fca5a5;border-radius:12px;padding:12px 16px;margin-bottom:18px;font-size:0.875rem;">
+        <div class="af-flash-banner is-error" role="alert" style="margin-bottom:16px;">
             <i class="bi bi-exclamation-circle-fill me-2"></i>{{ $errors->first() }}
         </div>
         @endif
@@ -23,23 +23,23 @@
             @csrf @method('PUT')
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Full Name</label>
+                    <label class="adm-form-label">Full Name</label>
                     <input type="text" name="name" class="adm-input" value="{{ old('name', $admin->name) }}" required style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Employee ID</label>
+                    <label class="adm-form-label">Employee ID</label>
                     <input type="text" name="employee_id" class="adm-input" value="{{ old('employee_id', $admin->employee_id) }}" required style="width:100%;">
                 </div>
                 <div class="col-md-12">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Email</label>
+                    <label class="adm-form-label">Email</label>
                     <input type="email" name="email" class="adm-input" value="{{ old('email', $admin->email) }}" required style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Department</label>
+                    <label class="adm-form-label">Department</label>
                     <input type="text" name="department" class="adm-input" value="{{ old('department', $admin->department) }}" style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Position</label>
+                    <label class="adm-form-label">Position</label>
                     <input type="text" name="position" class="adm-input" value="{{ old('position', $admin->position) }}" style="width:100%;">
                 </div>
                 <div class="col-12" style="margin-top:16px;">

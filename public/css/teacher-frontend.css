@@ -2159,6 +2159,13 @@ body.tf-body .tch-filter-grid {
     gap: 12px;
     align-items: end;
 }
+body.tf-body .tc-filter-field { min-width: 0; }
+body.tf-body .tc-filter-field > :is(input, select) { width: 100%; }
+body.tf-body .text-muted { color: var(--tf-text-muted) !important; }
+body.tf-body .form-check-input { width: 17px; height: 17px; }
+body.tf-body .tch-stat-lbl { overflow-wrap: anywhere; }
+body.tf-body .modal-body :is(.tch-input, .ds-input, .ds-select) { width: 100%; min-width: 0; }
+body.tf-body .modal .btn-close { flex: none; width: 40px; height: 40px; padding: 0; margin: -6px -6px -6px auto; background-size: 14px; }
 body.tf-body .tc-filter-actions,
 body.tf-body .tch-filter-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 body.tf-body .tc-table-scroll { width: 100%; overflow-x: auto; }
@@ -3820,7 +3827,39 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
         font-size: 16px;
     }
 
-    /* Real Mobile Stacked Card Tables for .tf-table / .tch-table / .adm-table with data-label */
+    /* Mobile Dashboard Transformations */
+    .tf-hero { padding: 15px 16px; border-radius: 16px; gap: 0; }
+    .tf-hero-left,
+    .tf-hero-actions { display: none; }
+    .tf-hero-mobile-head {
+        display: flex !important;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    .tf-mobile-kpi-grid { display: grid; }
+
+    .tf-schedule-row {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 14px;
+        gap: 10px;
+    }
+    .tf-schedule-actions {
+        padding-top: 10px;
+        border-top: 1px solid var(--tf-border);
+        justify-content: space-between;
+    }
+
+    body.tf-body .texc-row-2 { grid-template-columns: 1fr; }
+    body.tf-body :is(.tf-mc-kpi-label, .tf-mc-kpi-sub, .tf-mc-meta-row > span) { white-space: normal; }
+    body.tf-body :is(.tf-mc-search-input, .tf-mc-select, .lam-search-input) { font-size: 16px; }
+}
+
+@media (max-width: 1099.98px) {
+    /* Tables whose cells carry a data-label become cards: on phones, and beside a
+       tablet's sidebar, where the last columns would be cut off. */
     .tf-table-wrap,
     body.tf-body .tc-table-scroll {
         overflow-x: visible;
@@ -3843,7 +3882,7 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
     body.tf-body .tch-table:has(td[data-label]) tbody tr,
     body.tf-body .adm-table:has(td[data-label]) tbody tr {
         display: block;
-        margin: 10px 12px;
+        margin: 0;
         border: 1px solid var(--tf-border);
         border-radius: 14px;
         background: var(--tf-surface-2);
@@ -3884,33 +3923,34 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
         letter-spacing: 0.06em;
         color: var(--tf-text-muted);
     }
-
-    /* Mobile Dashboard Transformations */
-    .tf-hero { padding: 15px 16px; border-radius: 16px; gap: 0; }
-    .tf-hero-left,
-    .tf-hero-actions { display: none; }
-    .tf-hero-mobile-head {
-        display: flex !important;
-        width: 100%;
-        align-items: center;
-        justify-content: space-between;
+    :is(.tf-table, body.tf-body .tch-table, body.tf-body .adm-table):has(td[data-label]) tbody {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
         gap: 10px;
+        padding: 10px 12px;
     }
-    .tf-mobile-kpi-grid { display: grid; }
+    :is(.tf-table, body.tf-body .tch-table, body.tf-body .adm-table):has(td[data-label]) tbody tr:has(> td[colspan]) { grid-column: 1 / -1; }
+    body.tf-body :is(.tc-filter-actions, .tch-filter-actions) { grid-column: 1 / -1; }
+    /* An empty table shows its message, not a row of headings wider than the card. */
+    body.tf-body .tf-content table:has(td.empty-state):not(:has(td[data-label])) thead { display: none; }
+    body.tf-body .tf-content table:has(td.empty-state):not(:has(td[data-label])) :is(td.empty-state, tbody, tr) { display: block; }
+    body.tf-body .tf-content table:has(td.empty-state):not(:has(td[data-label])) { display: block; min-width: 0; }
+}
 
-    .tf-schedule-row {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 14px;
+/* Beside the sidebar: label left, value right, and room for each filter. */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):not(.ac-log):has(td[data-label]) tbody td[data-label] {
+        flex-direction: row;
+        justify-content: flex-end;
         gap: 10px;
+        padding: 9px 14px;
+        text-align: right !important;
+        overflow-wrap: anywhere;
     }
-    .tf-schedule-actions {
-        padding-top: 10px;
-        border-top: 1px solid var(--tf-border);
-        justify-content: space-between;
-    }
-
-    body.tf-body .texc-row-2 { grid-template-columns: 1fr; }
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):not(.ac-log) td[data-label]::before { flex: none; margin-right: auto; line-height: 1.7; }
+    body.tf-body .tf-content form.row > [class*="col-md-"] { flex: 1 1 200px; width: auto; }
+    body.tf-body .tf-card-body > .row > :is(.col-md-5, .col-md-7) { width: 100%; }
+    body.tf-body :is(.tf-mc-kpi-label, .tf-mc-kpi-sub, .tf-mc-meta-row > span) { white-space: normal; }
 }
 
 @media (max-width: 575.98px) {
@@ -4004,6 +4044,11 @@ html.oc-kb-open .tf-content {
         position: absolute;
         inset: -4px;
     }
+    body.tf-body :is(.tf-content, .tf-modal) :is(.tf-btn, .tch-btn, .ent-btn, .btn-action, .tf-input, .tf-select, .tch-input, .ds-input, .ds-select, .tf-mc-pill, .tf-mc-select, .tf-mc-search-input, .tf-mc-view-btn, .tf-mc-more-btn, .tf-cal-nav-btn, .tf-cal-nav-today, .tf-cal-filter-pill, .texc-reason-chip, .lam-util-btn, .lam-search-input, .lam-kpi-extend-btn, .lam-code-pill, .lam-manual-btn, .portal-panel-link, .tf-mc-btn, .action-view, .action-approve, .action-reject, .btn-sm) { min-height: 40px; }
+    body.tf-body .tf-content :is(.tf-mc-more-btn, .tf-cal-nav-btn) { min-width: 40px; }
+    body.tf-body :is(.tf-content .excuse-row-checkbox, #selectAllCheckbox, .modal input[type="checkbox"]) { width: 22px; height: 22px; flex: none; }
+    body.tf-body .tf-content details > summary { min-height: 40px; align-content: center; }
+    body.tf-body :is(.tf-mc-menu, .tf-mc-dropdown) :is(a, button) { min-height: 40px; }
     .tf-btn-sm,
     .tf-notif-dd-mark,
     body.tf-body .tc-tab-btn,
@@ -6451,6 +6496,7 @@ html.oc-kb-open .tf-content {
     flex-shrink: 0;
 }
 
+.tf-dash-banner > .tf-btn { flex: none; }
 .tf-dash-banner-copy {
     flex: 1 1 auto;
     min-width: 0;

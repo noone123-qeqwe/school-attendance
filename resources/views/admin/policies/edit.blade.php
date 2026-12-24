@@ -149,9 +149,18 @@
         color: #86efac;
         border: 1px solid rgba(34, 197, 94, 0.4);
     }
+    @media (max-width: 991.98px) {
+        .policy-page { padding: 0 !important; }
+        .policy-admin-header { padding: 18px 16px; }
+        .policy-admin-body { padding: 18px 16px; }
+        .policy-admin-tabs { padding: 0 8px; }
+        .policy-tab-btn { flex: 1 1 0; flex-wrap: wrap; justify-content: center; min-height: 48px; padding: 12px 6px; }
+        .policy-tab-btn .badge-status { margin: 0 !important; }
+        .policy-editor-textarea { min-height: 360px; padding: 14px; }
+    }
 </style>
 
-<div class="container-fluid px-4 py-3">
+<div class="container-fluid px-4 py-3 policy-page">
     @if($errors->any())
         <x-alert-banner class="alert alert-danger" style="background:var(--af-danger-bg); border-color:var(--af-danger-border); color:var(--af-danger); border-radius:14px;" role="alert" data-alert-transient>
             <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ $errors->first() }}

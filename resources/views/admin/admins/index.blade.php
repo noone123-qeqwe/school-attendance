@@ -22,13 +22,13 @@
 
 <div class="saas-card" style="margin-bottom:24px;">
     <form method="GET" action="{{ route('admin.admins') }}" class="saas-card-header" style="gap:16px; flex-wrap:wrap; display:flex;">
-        <div class="saas-search" style="width:250px;">
+        <div class="saas-search" style="flex:1 1 220px;max-width:340px;">
             <i class="bi bi-search"></i>
-            <input type="text" name="search" class="saas-search-input" placeholder="Name or Employee ID" value="{{ request('search') }}">
+            <input type="text" name="search" class="saas-search-input" placeholder="Name or Employee ID" aria-label="Search administrators" value="{{ request('search') }}">
         </div>
 
         <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
-            <select name="department" class="saas-input saas-select" style="width:140px; padding:6px 30px 6px 12px;">
+            <select name="department" aria-label="Department" class="saas-input saas-select" style="width:180px;">
                 <option value="">All Departments</option>
                 <option value="CS" {{ request('department')=='CS'?'selected':'' }}>Computer Science</option>
                 <option value="IT" {{ request('department')=='IT'?'selected':'' }}>Information Tech</option>
@@ -50,7 +50,7 @@
         <table class="saas-table">
             <thead>
                 <tr>
-                    <th style="width:40px;"><input type="checkbox" style="accent-color:var(--saas-primary);" onclick="document.querySelectorAll('.admin-checkbox').forEach(c => c.checked = this.checked)"></th>
+                    <th style="width:40px;"><input type="checkbox" aria-label="Select all administrators" style="accent-color:var(--saas-primary);" onclick="document.querySelectorAll('.admin-checkbox').forEach(c => c.checked = this.checked)"></th>
                     <th>Admin</th>
                     <th>Employee ID</th>
                     <th>Department</th>
@@ -60,7 +60,7 @@
             <tbody>
                 @forelse($admins as $admin)
                 <tr>
-                    <td><input type="checkbox" class="admin-checkbox" name="selected_admins[]" value="{{ $admin->id }}" style="accent-color:var(--saas-primary);"></td>
+                    <td><input type="checkbox" class="admin-checkbox" aria-label="Select {{ $admin->name }}" name="selected_admins[]" value="{{ $admin->id }}" style="accent-color:var(--saas-primary);"></td>
                     <td>
                         <div style="display:flex;align-items:center;gap:12px;">
                             <span class="af-avatar" style="width:36px;height:36px;font-size:11px;">
@@ -82,16 +82,16 @@
                     </td>
                     <td style="text-align:right;">
                         <div style="display:flex; gap:6px; justify-content:flex-end;">
-                            <a href="{{ route('admin.activity.log', ['search' => $admin->name]) }}" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" title="Activity History">
+                            <a href="{{ route('admin.activity.log', ['search' => $admin->name]) }}" class="saas-btn saas-btn-secondary" title="Activity History" aria-label="Activity history of {{ $admin->name }}">
                                 <i class="bi bi-clock-history"></i>
                             </a>
-                            <a href="{{ route('admin.admin.edit', $admin) }}" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" title="Edit">
+                            <a href="{{ route('admin.admin.edit', $admin) }}" class="saas-btn saas-btn-secondary" title="Edit" aria-label="Edit {{ $admin->name }}">
                                 <i class="bi bi-pencil"></i>
                             </a>
                             @if(auth()->id() !== $admin->id)
                             <form action="{{ route('admin.admin.destroy', $admin) }}" method="POST" data-biometric-reauth="delete this administrator" data-biometric-reauth-scope="admin.sensitive" data-af-confirm="Delete administrator {{ $admin->name }}?" data-af-confirm-title="Delete administrator" data-af-confirm-label="Delete" data-af-confirm-tone="danger" style="margin:0;">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="saas-btn saas-btn-secondary" style="padding:4px 8px; color:var(--saas-danger);" title="Delete">
+                                <button type="submit" class="saas-btn saas-btn-secondary" style="color:var(--saas-danger);" title="Delete" aria-label="Delete {{ $admin->name }}">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </form>

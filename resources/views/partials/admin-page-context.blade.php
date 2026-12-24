@@ -49,6 +49,7 @@
             showOpenTabs();
             // The tabs get wider once the fonts are in.
             window.addEventListener('load', showOpenTabs);
+            window.addEventListener('resize', showOpenTabs);
         })();
     </script>
 @elseif($crumbLabel)

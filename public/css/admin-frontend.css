@@ -1078,7 +1078,9 @@ body.af-sidebar-collapsed .af-main-wrap {
     max-width: 1440px;
     margin: 0 auto;
     padding: 16px 22px 38px;
-    animation: afViewFade 200ms var(--af-ease) both;
+    /* Not "both": a transform kept afterwards would pin every full-screen dialog
+       inside this scrolling area instead of the window. */
+    animation: afViewFade 200ms var(--af-ease) backwards;
 }
 
 .af-stack {
@@ -1910,9 +1912,21 @@ a.af-kpi-card:hover {
     width: 19px;
     height: 19px;
 }
-.af-bn-item.active {
-    color: var(--af-rose);
-    font-weight: 600;
+.af-bn-item > i.bi { display: block; height: 19px; line-height: 19px; }
+/* The bar's links need this much weight to beat "body.af-body a". */
+body.af-body .af-bn-item:not(.active, .is-fab) { color: var(--af-text-muted); }
+body.af-body .af-bn-item.active {
+    color: var(--af-text);
+    font-weight: 700;
+}
+.af-bn-item.active:not(.is-fab)::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    width: 26px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--af-rose);
 }
 
 .af-bn-item.is-fab {
@@ -2331,6 +2345,156 @@ body.af-body .form-label,
 body.af-body label {
     color: var(--af-text-soft);
 }
+
+/* Add and edit forms */
+body.af-body .adm-card-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--af-text);
+}
+body.af-body .adm-card-title.is-danger { color: var(--af-danger); }
+body.af-body .adm-card-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--af-brand-pill-border);
+    border-radius: 10px;
+    background: var(--af-brand-pill-bg);
+    color: var(--af-rose);
+    font-size: 15px;
+}
+body.af-body .is-danger .adm-card-icon {
+    background: var(--af-danger-bg);
+    border-color: var(--af-danger-border);
+    color: var(--af-danger);
+}
+.adm-form-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+body.af-body :is(.adm-input, .ent-input) {
+    min-width: 0;
+    min-height: 42px;
+    padding: 9px 12px;
+    font-size: 13.5px;
+}
+body.af-body :is(.adm-input, .ent-input, .form-control):is(:disabled, [readonly]) {
+    background-color: var(--af-surface-3);
+    color: var(--af-text-secondary);
+    cursor: not-allowed;
+    opacity: 1;
+}
+body.af-body .eye-btn {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--af-text-muted);
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+body.af-body .eye-btn:hover { color: var(--af-text); }
+body.af-body .ppm-badge-btn { color: var(--af-cta-text); }
+
+body.af-body #mainContent input[type="checkbox"]:not([role="switch"], .form-check-input) {
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+
+/* Dialogs built from cards */
+body.af-body .saas-modal-backdrop { padding: 16px; }
+body.af-body .saas-modal-backdrop > * { max-height: 100%; margin: 0 !important; overflow-y: auto; }
+body.af-body .saas-modal-backdrop code { color: var(--af-rose); }
+body.af-body .saas-modal-backdrop .saas-card-header {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+body.af-body .saas-modal-backdrop .saas-card-header > button,
+body.af-body .modal .btn-close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 9px;
+}
+body.af-body .saas-modal-backdrop .saas-card-header + form > .saas-card-body:last-child { padding: 14px 24px; }
+body.af-body .hcal-modal { display: flex; flex-direction: column; max-height: 100%; }
+body.af-body .hcal-modal > form { display: contents; }
+body.af-body .hcal-modal-body { flex: 0 1 auto; min-height: 0; }
+body.af-body :is(.adm-input, .ent-input) { max-width: 100%; }
+body.af-body .modal-body .adm-input { width: 100%; }
+body.af-body input[type="file"]::file-selector-button {
+    border: 0;
+    background: var(--af-surface-3);
+    color: var(--af-text);
+}
+
+body.af-body .ent-section {
+    margin-bottom: 16px;
+    border-color: var(--af-border) !important;
+    border-radius: 16px !important;
+    background: var(--af-surface) !important;
+}
+body.af-body #mainContent .form-check-input:not([role="switch"]) {
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--af-border-strong);
+    background-color: var(--af-surface-3);
+}
+body.af-body #mainContent .form-check-input:checked:not([role="switch"]) {
+    border-color: var(--af-rose);
+    background-color: var(--af-brand);
+}
+
+/* Attendance totals on the student page */
+.student-stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(64px, 1fr));
+    gap: 10px;
+    flex: 0 1 auto;
+    margin: 0;
+}
+.student-stats > div {
+    display: flex;
+    flex-direction: column-reverse;
+    padding: 10px 14px;
+    border: 1px solid var(--af-border);
+    border-radius: 12px;
+    background: var(--af-surface-2);
+    text-align: center;
+}
+.student-stats dt { font-size: 12px; font-weight: 500; color: var(--af-text-secondary); }
+.student-stats dd {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--af-text);
+    font-variant-numeric: tabular-nums;
+}
+.student-stats .is-present dd { color: var(--af-emerald); }
+.student-stats .is-late dd { color: var(--af-amber-text); }
+.student-stats .is-absent dd { color: var(--af-danger); }
 
 /* Tables across all Admin views */
 body.af-body .table {
@@ -3484,8 +3648,11 @@ body.af-body .sch-form-label {
         width: 100%;
         justify-content: flex-end;
     }
+}
 
-    /* Stacked Mobile Record Cards for All Admin Data Tables */
+@media (max-width: 1099.98px) {
+    /* Record cards for all admin data tables. Beside the sidebar a tablet has no
+       room for the columns either, so this reaches further than the phone styles. */
     body.af-body .admin-record-wrap,
     body.af-body .af-table-wrap {
         overflow-x: visible;
@@ -3508,8 +3675,8 @@ body.af-body .sch-form-label {
     }
     body.af-body table.admin-record-table tbody,
     body.af-body table.af-table tbody {
-        display: flex;
-        flex-direction: column;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
         gap: 10px;
     }
     body.af-body table.admin-record-table tbody tr,
@@ -3580,9 +3747,38 @@ body.af-body .sch-form-label {
     body.af-body .audit-date-group-row td::before {
         content: none !important;
     }
+    body.af-body :is(table.admin-record-table, table.af-table) tbody tr:has(> :is(td, th)[colspan]) {
+        grid-column: 1 / -1;
+    }
 }
 
 /* ── Touch Ergonomics (44x44px Minimum Targets on Coarse Pointers) ───────── */
+@media (max-width: 1099.98px) {
+    .student-stats { flex: 1 1 100%; }
+    .student-stats > div { padding-inline: 6px; }
+}
+@media (max-width: 767.98px) {
+    .student-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .student-stats > div { grid-column: span 2; padding: 10px 6px; }
+    .student-stats > div:nth-child(n + 4) { grid-column: span 3; }
+    .adm-card > div[style*="padding:24px"] { padding: 18px 16px !important; }
+    /* Below 16px, phones zoom the whole page in when a field gets focus. */
+    body.af-body #mainContent :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"]), select, textarea) {
+        font-size: 16px !important;
+    }
+}
+@media (pointer: coarse) {
+    body.af-body #mainContent :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select) {
+        min-height: 44px;
+    }
+    body.af-body #mainContent :is(.saas-btn, .btn:not(.btn-close), .pagination .page-link) { min-width: 40px; min-height: 40px; }
+    body.af-body .pagination .page-link { display: inline-flex; align-items: center; justify-content: center; }
+    body.af-body #mainContent .ac-act { min-width: 40px; height: 40px; }
+    body.af-body #mainContent input[type="checkbox"]:not([role="switch"], .form-check-input) { width: 20px !important; height: 20px !important; }
+    body.af-body .hcal-modal-close { width: 40px; height: 40px; }
+    .admin-breadcrumb a, .academic-workspace-title, .af-link { min-height: 40px; display: inline-flex; align-items: center; }
+    body.af-body #mainContent details > summary { min-height: 40px; align-content: center; }
+}
 @media (pointer: coarse) {
     .af-icon-btn,
     .af-mobile-avatar-btn,
@@ -3647,7 +3843,7 @@ body.af-body .sch-form-label {
 /* ── Keyframes ───────────────────────────────────────────────────────────── */
 @keyframes afViewFade {
     from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: translateY(0); }
+    to { opacity: 1; transform: none; }
 }
 @keyframes afFadeIn {
     from { opacity: 0; }

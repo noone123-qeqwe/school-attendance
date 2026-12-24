@@ -381,7 +381,7 @@
                     <p class="adm-sec-help">
                         Recovery codes can be used to log in if you lose access to your email or device biometrics.
                     </p>
-                    <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="adm-save-btn" style="background:linear-gradient(135deg,#d97706,#b45309);border-color:rgba(251,191,36,0.4);color:#ffffff;">
+                    <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="adm-save-btn" style="background:linear-gradient(135deg,#b45309,#92400e);border-color:rgba(251,191,36,0.4);color:#ffffff;">
                         <i class="bi bi-key-fill me-2"></i>Generate Recovery Codes
                     </button>
 

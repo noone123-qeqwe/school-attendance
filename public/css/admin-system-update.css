@@ -67,6 +67,16 @@
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
+/* Share the row evenly instead of cutting the labels. */
+@media (max-width: 991.98px) {
+    .maintenance-tabs-nav { gap: 4px; padding: 6px; }
+    .maintenance-tab-btn { flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; gap: 6px; padding: 8px 6px; }
+}
+@media (max-width: 479.98px) {
+    .maintenance-tab-btn { font-size: 13px; }
+    .maintenance-tab-btn .tab-icon { display: none; }
+}
+
 .tab-icon {
     font-size: 1.1rem;
     transition: transform 0.2s ease;

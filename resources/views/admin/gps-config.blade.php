@@ -110,6 +110,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     let marker = L.marker([currentLat, currentLng], {
         draggable: true,
+        title: 'Campus location. Drag to move.',
         // The default pin is an image from a site the security policy blocks.
         icon: L.divIcon({ className: 'gps-pin', html: '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i>', iconSize: [36, 36], iconAnchor: [18, 34] })
     }).addTo(map);

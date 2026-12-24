@@ -86,8 +86,8 @@
                         $rateColor = $attendanceRate >= 75 ? 'var(--tf-emerald)' : 'var(--tf-danger)';
                     @endphp
                     <tr>
-                        <td class="tf-mono" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
-                        <td>
+                        <td data-label="No." class="tf-mono" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
+                        <td data-label="Student">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="tf-avatar">{{ mb_strtoupper(mb_substr($student->name, 0, 2)) }}</span>
                                 <div>
@@ -96,12 +96,12 @@
                                 </div>
                             </div>
                         </td>
-                        <td><span class="tf-code-pill">{{ $student->course }}</span></td>
-                        <td><span class="tf-pill tf-pill-muted">Year {{ $student->year_level }}</span></td>
-                        <td class="tf-mono" style="font-weight:650;">{{ $totalRecords }}</td>
-                        <td class="tf-mono" style="color:var(--tf-emerald);font-weight:650;">{{ $presentRecords }}</td>
-                        <td class="tf-mono" style="color:var(--tf-danger);font-weight:650;">{{ $absentRecords }}</td>
-                        <td style="min-width:130px;">
+                        <td data-label="Course"><span class="tf-code-pill">{{ $student->course }}</span></td>
+                        <td data-label="Year"><span class="tf-pill tf-pill-muted">Year {{ $student->year_level }}</span></td>
+                        <td data-label="Total" class="tf-mono" style="font-weight:650;">{{ $totalRecords }}</td>
+                        <td data-label="Present" class="tf-mono" style="color:var(--tf-emerald);font-weight:650;">{{ $presentRecords }}</td>
+                        <td data-label="Absent" class="tf-mono" style="color:var(--tf-danger);font-weight:650;">{{ $absentRecords }}</td>
+                        <td data-label="Attendance Rate" style="min-width:130px;">
                             <div class="d-flex align-items-center gap-2">
                                 <div style="flex:1;height:6px;background:var(--tf-surface-2);border-radius:999px;overflow:hidden;max-width:78px;">
                                     <div style="height:100%;width:{{ $attendanceRate }}%;background:{{ $rateColor }};border-radius:999px;"></div>

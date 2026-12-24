@@ -74,6 +74,16 @@
     function togglePasswordVisibility(inputTarget, btnElement, event) {
         if (event) {
             if (event._pwToggled) return;
+            // The press already toggled it: the click that follows, which a button's own
+            // onclick passes here first, must not turn it straight back.
+            if (event.type === 'click' && btnElement?._suppressNextClick) {
+                btnElement._suppressNextClick = false;
+                clearTimeout(btnElement._suppressClickTimer);
+                event._pwToggled = true;
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+            }
             event._pwToggled = true;
             if (event.preventDefault) event.preventDefault();
             if (event.stopPropagation) event.stopPropagation();

@@ -80,7 +80,7 @@
             @csrf
             <input type="hidden" name="student_id" value="{{ $student->id }}">
             <div class="mb-2">
-                <textarea name="note" class="tf-textarea" rows="3" placeholder="Add a private note about this student..." required></textarea>
+                <textarea name="note" aria-label="Private note" class="tf-textarea" rows="3" placeholder="Add a private note about this student..." required></textarea>
             </div>
             <button type="submit" class="tf-btn tf-btn-primary tf-btn-sm">Save Note</button>
         </form>

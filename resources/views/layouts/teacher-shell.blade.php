@@ -517,7 +517,7 @@
         <div class="tf-cmd-card">
             <div class="tf-cmd-input-row">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input type="text" id="cmdPaletteInput" class="tf-cmd-input" placeholder="Search classes, students, or faculty actions..." autocomplete="off" spellcheck="false">
+                <input type="text" id="cmdPaletteInput" class="tf-cmd-input" aria-label="Search classes, students or actions" placeholder="Search classes, students, or faculty actions..." autocomplete="off" spellcheck="false">
                 <kbd class="tf-kbd d-none d-md-inline-flex">ESC</kbd>
                 <button type="button" class="nav-search-close" data-close-cmd-palette aria-label="Close search" title="Close search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             </div>

@@ -6,36 +6,36 @@
 
 <div class="adm-card" style="max-width:700px;">
     <div class="adm-card-head">
-        <div class="adm-card-title">
-            <div class="adm-card-icon" style="background:#f0fdf4;color:#16a34a;"><i class="bi bi-person-plus-fill"></i></div>
+        <h1 class="adm-card-title">
+            <span class="adm-card-icon"><i class="bi bi-person-plus-fill"></i></span>
             Add New Student
-        </div>
+        </h1>
     </div>
     <div style="padding:24px;">
         @if($errors->any())
-        <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;border-radius:10px;padding:10px 14px;font-size:.85rem;margin-bottom:16px;">
+        <div class="af-flash-banner is-error" role="alert" style="margin-bottom:16px;">
             {{ $errors->first() }}
         </div>
         @endif
 
         @if(session('created_student_id'))
-        <div style="background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1.5px solid #34d399; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.12);">
+        <div style="background: var(--af-emerald-bg); border: 1px solid var(--af-emerald-border); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;">
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 40px; height: 40px; border-radius: 50%; background: #10b981; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                    <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--af-emerald-bg); color: var(--af-emerald); display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
                         <i class="bi bi-check2"></i>
                     </div>
                     <div>
-                        <div style="font-weight: 700; color: #065f46; font-size: 0.95rem;">
-                            ✅ Student Created Successfully
+                        <div style="font-weight: 700; color: var(--af-text); font-size: 0.95rem;">
+                            Student created
                         </div>
-                        <div style="color: #047857; font-size: 0.85rem; margin-top: 2px;">
+                        <div style="color: var(--af-text-secondary); font-size: 0.85rem; margin-top: 2px;">
                             {{ session('created_student_name') }} has been assigned:
                         </div>
                     </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 10px; background: #ffffff; padding: 6px 14px; border-radius: 8px; border: 1px solid #a7f3d0;">
-                    <span style="font-family: 'Courier New', monospace; font-weight: 800; font-size: 1.25rem; color: #065f46; letter-spacing: 1px;" id="copyIdCreate">{{ session('created_student_id') }}</span>
+                <div style="display: flex; align-items: center; gap: 10px; background: var(--af-surface-2); padding: 6px 14px; border-radius: 8px; border: 1px solid var(--af-border);">
+                    <span style="font-family: 'Courier New', monospace; font-weight: 800; font-size: 1.25rem; color: var(--af-text); letter-spacing: 1px;" id="copyIdCreate">{{ session('created_student_id') }}</span>
                     <button type="button" class="af-btn af-btn-primary" style="padding: 4px 10px; font-size: 0.75rem;" onclick="navigator.clipboard.writeText('{{ session('created_student_id') }}'); this.innerText='Copied!';">
                         <i class="bi bi-clipboard me-1"></i>Copy
                     </button>
@@ -55,7 +55,7 @@
                 </div>
                 
                 <div class="col-12">
-                    <label style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">
+                    <label class="adm-form-label">
                         Full Name *
                     </label>
                     <input type="text" 
@@ -75,20 +75,20 @@
                 </div>
                 
                 <div class="col-md-4">
-                    <label style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">
+                    <label class="adm-form-label">
                         Course
                     </label>
                     <input type="text" 
                            class="adm-input" 
                            value="BSCS (BS Computer Science)" 
                            readonly 
-                           style="width: 100%; background: #f8fafc; color: #475569; font-weight: 600; cursor: not-allowed;" 
+                           style="width:100%;" 
                            title="BSCS is automatically registered as the course for all students">
                     <input type="hidden" name="course" value="BSCS">
                 </div>
                 
                 <div class="col-md-4">
-                    <label style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">
+                    <label class="adm-form-label">
                         Year Level *
                     </label>
                     <select name="year_level" 
@@ -103,7 +103,7 @@
                 </div>
                 
                 <div class="col-md-4">
-                    <label style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">
+                    <label class="adm-form-label">
                         Semester *
                     </label>
                     <select name="semester" 
@@ -117,7 +117,7 @@
                 </div>
 
                 <div class="col-md-6">
-                    <label style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">
+                    <label class="adm-form-label">
                         Class Section *
                     </label>
                     <select name="section_id" id="new_student_section" class="adm-input" required style="width:100%;">
@@ -130,9 +130,9 @@
                         </option>
                         @endforeach
                     </select>
-                    <small style="display:block;color:#64748b;margin-top:5px;">This determines which section timetable the student receives.</small>
+                    <small style="display:block;color:var(--af-text-secondary);margin-top:5px;">This determines which section timetable the student receives.</small>
                     @if($sections->isEmpty())
-                    <small style="display:block;color:#b91c1c;margin-top:5px;">Create a BSCS section under Sections before adding students.</small>
+                    <small style="display:block;color:var(--af-danger);margin-top:5px;">Create a BSCS section under Sections before adding students.</small>
                     @endif
                 </div>
 
@@ -144,7 +144,7 @@
                 </div>
                 
                 <div class="col-md-8">
-                    <label style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">
+                    <label class="adm-form-label" for="emailInput">
                         Email Address *
                     </label>
                     <div style="display:flex;gap:10px;align-items:center;">
@@ -166,7 +166,7 @@
                 </div>
 
                 <div id="emailOtpVerifySection" class="col-md-4" style="display:none;">
-                    <label style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">
+                    <label class="adm-form-label" for="emailOtpInput">
                         Enter OTP Code
                     </label>
                     <div style="display:flex;gap:10px;align-items:center;">
@@ -187,7 +187,7 @@
                 <input type="hidden" id="emailVerifiedInput" name="email_verified" value="">
                 
                 <div class="col-md-6">
-                    <label style="font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px;">
+                    <label class="adm-form-label" for="s_pw1">
                         Password *
                     </label>
                     <div style="position: relative;">
@@ -204,9 +204,9 @@
                 </div>
 
                 <!-- Submit Section -->
-                <div class="col-12" style="margin-top:30px;padding-top:20px;border-top:1px solid #e5e7eb;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                        <p style="margin:0;font-size:0.85rem;color:#6b7280;">
+                <div class="col-12" style="margin-top:30px;padding-top:20px;border-top:1px solid var(--af-border);">
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                        <p style="margin:0;flex:1 1 260px;font-size:0.85rem;color:var(--af-text-secondary);">
                             <i class="bi bi-info-circle me-1"></i>
                             Email verification is required before adding the student.
                         </p>

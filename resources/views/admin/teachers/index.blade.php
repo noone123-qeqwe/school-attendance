@@ -250,29 +250,29 @@ document.addEventListener('keydown', function(e) {
 
 @if($canMutate)
 <!-- Import CSV Modal -->
-<div class="saas-modal-backdrop" id="teacherImportModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); backdrop-filter:blur(6px); z-index:9999; align-items:center; justify-content:center; padding:16px;">
-    <div style="background:#1e1414; border:1px solid rgba(207,164,111,0.35); border-radius:16px; width:100%; max-width:520px; padding:28px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.7); color:#f3e7cd; position:relative;">
+<div class="saas-modal-backdrop" id="teacherImportModal" style="display:none; position:fixed; inset:0; background:var(--af-overlay); backdrop-filter:blur(6px); z-index:2100; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:var(--af-surface); border:1px solid var(--af-border-strong); border-radius:16px; width:100%; max-width:520px; padding:24px; box-shadow:var(--af-shadow-modal); color:var(--af-text); position:relative;">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h4 style="margin:0; font-weight:700; color:var(--gold); display:flex; align-items:center; gap:10px; font-size:1.25rem;">
-                <i class="bi bi-file-earmark-arrow-up"></i> Bulk Import Instructors
+            <h4 style="margin:0; font-weight:700; color:var(--af-text); display:flex; align-items:center; gap:10px; font-size:1.15rem;">
+                <i class="bi bi-file-earmark-arrow-up" style="color:var(--af-rose);"></i> Bulk Import Instructors
             </h4>
-            <button type="button" onclick="closeTeacherImportModal()" style="background:none; border:none; color:#b39b82; font-size:1.3rem; cursor:pointer; line-height:1;">
-                <i class="bi bi-x-lg"></i>
+            <button type="button" onclick="closeTeacherImportModal()" class="af-modal-close" aria-label="Close">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
         </div>
 
-        <p style="font-size:0.875rem; color:#b39b82; margin-bottom:18px; line-height:1.5;">
+        <p style="font-size:0.85rem; color:var(--af-text-secondary); margin-bottom:16px; line-height:1.5;">
             Upload a CSV file containing instructor records. Existing instructors (matched by Employee ID or Email) will be updated, and new instructors will be registered automatically.
         </p>
 
-        <div style="background:rgba(207,164,111,0.08); border:1px dashed rgba(207,164,111,0.35); border-radius:10px; padding:14px; margin-bottom:22px; font-size:0.825rem;">
+        <div style="background:var(--af-surface-2); border:1px dashed var(--af-border-strong); border-radius:10px; padding:14px; margin-bottom:20px; font-size:0.82rem;">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <span><strong>Required headers:</strong> <code>Name</code>, <code>Email</code></span>
-                <a href="{{ route('admin.teachers.template') }}" class="btn btn-sm btn-outline" style="border-color:rgba(207,164,111,0.4); color:var(--gold); font-size:0.75rem; padding:2px 8px;">
-                    <i class="bi bi-download me-1"></i> Get CSV Template
+                <a href="{{ route('admin.teachers.template') }}" class="af-btn af-btn-ghost is-sm">
+                    <i class="bi bi-download" aria-hidden="true"></i> Get CSV Template
                 </a>
             </div>
-            <div style="color:#b39b82; margin-top:6px; font-size:0.775rem;">
+            <div style="color:var(--af-text-muted); margin-top:6px; font-size:0.775rem;">
                 <strong>Optional headers:</strong> <code>Employee ID</code>, <code>Department</code>, <code>Position</code>, <code>Specialization</code>, <code>Password</code>
             </div>
         </div>
@@ -280,18 +280,17 @@ document.addEventListener('keydown', function(e) {
         <form action="{{ route('admin.teachers.import') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <div class="mb-4">
-                <label for="teacher_csv_file" class="form-label" style="font-size:0.875rem; font-weight:600; color:#f3e7cd; margin-bottom:8px;">Select CSV File</label>
+                <label for="teacher_csv_file" class="form-label" style="font-size:0.85rem; font-weight:600; color:var(--af-text); margin-bottom:8px;">Select CSV File</label>
                 <input type="file" name="csv_file" id="teacher_csv_file" accept=".csv,text/csv,text/plain" required
-                       class="form-control"
-                       style="background:rgba(0,0,0,0.35); border:1px solid rgba(207,164,111,0.3); color:#f3e7cd; padding:10px 12px; border-radius:8px;">
+                       class="form-control">
             </div>
 
             <div class="d-flex justify-content-end gap-2">
-                <button type="button" class="btn btn-outline" style="border-color:rgba(255,255,255,0.2); color:#b39b82; padding:8px 16px;" onclick="closeTeacherImportModal()">
+                <button type="button" class="af-btn af-btn-ghost" onclick="closeTeacherImportModal()">
                     Cancel
                 </button>
-                <button type="submit" class="btn btn-primary" style="background:var(--gold); color:#1a0808; font-weight:700; border:none; padding:8px 20px;">
-                    <i class="bi bi-upload me-1"></i> Upload &amp; Import
+                <button type="submit" class="af-btn af-btn-primary">
+                    <i class="bi bi-upload" aria-hidden="true"></i> Upload &amp; Import
                 </button>
             </div>
         </form>

@@ -206,7 +206,7 @@
 
 <!-- Absent Excuse Modal -->
 <div class="modal fade" id="absentExcuseModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700;">
@@ -236,7 +236,7 @@
 
 <!-- Absent Warning Modal -->
 <div class="modal fade" id="absentWarningModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700;">

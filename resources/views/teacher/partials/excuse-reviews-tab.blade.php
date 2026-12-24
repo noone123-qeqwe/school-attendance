@@ -255,7 +255,7 @@
             <thead>
                 <tr>
                     <th style="width: 44px; text-align: center;">
-                        <input type="checkbox" id="selectAllCheckbox" class="form-check-input" style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); cursor: pointer;" title="Select all pending excuses">
+                        <input type="checkbox" id="selectAllCheckbox" class="form-check-input" style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); cursor: pointer;" title="Select all pending excuses" aria-label="Select all pending excuses">
                     </th>
                     <th>Student</th>
                     <th>Subject</th>
@@ -270,7 +270,7 @@
                 @forelse($excuseSubmissions as $excuse)
                     <tr data-excuse-id="{{ $excuse->id }}">
                         <td style="width: 44px; text-align: center;" data-label="Select">
-                            <input type="checkbox" class="excuse-row-checkbox form-check-input" value="{{ $excuse->id }}" data-status="{{ $excuse->status }}" {{ $excuse->status !== 'pending' ? 'disabled' : '' }} style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); cursor: pointer;">
+                            <input type="checkbox" class="excuse-row-checkbox form-check-input" value="{{ $excuse->id }}" aria-label="Select excuse from {{ $excuse->user?->name ?? 'archived student' }}" data-status="{{ $excuse->status }}" {{ $excuse->status !== 'pending' ? 'disabled' : '' }} style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); cursor: pointer;">
                         </td>
                         <td data-label="Student">
                             @php
@@ -394,7 +394,7 @@
 
 <!-- Approve Excuse Modal -->
 <div class="modal fade" id="approveExcuseModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
@@ -435,7 +435,7 @@
 
 <!-- Bulk Approve Modal -->
 <div class="modal fade" id="bulkApproveModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
@@ -473,7 +473,7 @@
 
 <!-- Bulk Reject Modal -->
 <div class="modal fade" id="bulkRejectModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
@@ -522,7 +522,7 @@
 
 <!-- Reject Excuse Modal -->
 <div class="modal fade" id="rejectExcuseModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
@@ -672,9 +672,7 @@ function viewExcuse(excuseId) {
 
                     <div>
                         <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Detailed Description</h6>
-                        <div style="padding: 12px; background: var(--tf-surface-2); border-radius: 10px; border: 1px solid var(--tf-border); white-space: pre-wrap; line-height: 1.6; min-height: 60px; color: var(--tf-text-soft);">
-                            ${description}
-                        </div>
+                        <div style="padding: 12px; background: var(--tf-surface-2); border-radius: 10px; border: 1px solid var(--tf-border); white-space: pre-wrap; line-height: 1.6; min-height: 60px; color: var(--tf-text-soft);">${description}</div>
                     </div>
 
                     ${attachments.length > 0 ? `
@@ -756,7 +754,7 @@ function viewExcuse(excuseId) {
                         </div>
                         <form action="${escapeExcuseHtml(teacherExcuseBaseUrl)}/${Number(raw.id)}/comment" method="POST" style="margin-top: 12px; display: flex; gap: 8px;">
                             <input type="hidden" name="_token" value="${escapeExcuseHtml(document.querySelector('meta[name="csrf-token"]')?.content || '')}">
-                            <input type="text" name="body" class="tch-input" style="flex: 1;" placeholder="Type a comment..." required>
+                            <input type="text" name="body" class="tch-input" aria-label="Comment" style="flex: 1;" placeholder="Type a comment..." required>
                             <button type="submit" class="tch-btn tch-btn-primary">Send</button>
                         </form>
                     </div>

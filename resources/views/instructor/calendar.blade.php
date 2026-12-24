@@ -34,6 +34,7 @@
 </style>
 
 <div class="tf-cal-page" id="tfCalendarApp">
+    <h1 class="visually-hidden">School Calendar</h1>
     {{-- Main Split Workspace: Precision Monthly Matrix + Balanced Day Agenda & Schedule --}}
     <div class="tf-cal-layout">
         {{-- Left: Integrated Command Header + Filter Rail + 1px Hairline Calendar Matrix --}}
