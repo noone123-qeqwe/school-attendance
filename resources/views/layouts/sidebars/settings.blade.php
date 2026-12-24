@@ -62,7 +62,6 @@
     'toggleId' => 'burgerBtn',
     'toggleOnClick' => $isStudentUser ? 'window.toggleSidebar?.()' : null,
     'toggleDataAction' => $isParentUser ? 'toggle-sidebar' : null,
-    'subLabel' => 'Settings',
 ])
 
 @include('layouts.sidebars.partials.nav-items', [

@@ -83,7 +83,6 @@
     'headExtraClass' => 'parent-sidebar-brand',
     'toggleId' => 'burgerBtn',
     'toggleDataAction' => 'toggle-sidebar',
-    'subLabel' => 'Settings',
 ])
 
 @include('layouts.sidebars.partials.nav-items', [
