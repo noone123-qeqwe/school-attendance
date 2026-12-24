@@ -82,11 +82,11 @@ try {
         else await sleep(950);
         assert.deepEqual(await evaluate(`(() => {
             const cb = document.getElementById('rememberDevice');
-            const hint = document.getElementById('temporarySession');
+            const status = document.getElementById('loginDeviceStatus');
             const row = document.querySelector('.login-forgot-row');
-            return [!!cb.offsetWidth, cb.checked, cb.disabled, !!hint.offsetWidth, row.scrollWidth <= row.clientWidth + 1,
+            return [!!cb.offsetWidth, cb.checked, cb.disabled, !!status.offsetWidth, row.scrollWidth <= row.clientWidth + 1,
                 !!localStorage.getItem('attendance_saved_identifier')];
-        })()`), [recognized, false, !recognized, !recognized, true, false]);
+        })()`), [recognized, false, !recognized, recognized, true, false]);
     };
     const signIn = async (account, mode, remember = false) => {
         await evaluate(`(() => {

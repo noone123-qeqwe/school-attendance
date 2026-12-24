@@ -73,7 +73,6 @@
     const identifier = form.elements.identifier;
     const checkbox = form.elements.remember;
     const ticket = form.elements.device_ticket;
-    const hint = document.getElementById('temporarySession');
     const choice = document.getElementById('rememberChoice');
     const statusBox = document.getElementById('loginDeviceStatus');
     const statusIcon = document.getElementById('loginDeviceStatusIcon');
@@ -95,8 +94,6 @@
 
     const ICONS = {
         personal: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
-        temporary: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>',
-        unavailable: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
     };
 
     function clearAuthorizationCredentials() {
@@ -133,8 +130,6 @@
             choice.hidden = false;
             checkbox.disabled = false;
             checkbox.checked = false;
-            hint.textContent = 'Temporary Session';
-            hint.hidden = true;
             if (statusBox) {
                 statusBox.dataset.deviceState = 'idle';
                 statusBox.hidden = true;
@@ -142,15 +137,15 @@
             return;
         }
 
-        if (nextState === 'checking') {
+        // Only automatic sign-in has progress worth showing. Checks while typing stay quiet.
+        if (nextState === 'checking' && customTitle) {
             clearAuthorizationCredentials();
             choice.hidden = true;
-            hint.hidden = true;
             if (statusBox) {
                 statusBox.dataset.deviceState = 'checking';
                 if (statusIcon) statusIcon.innerHTML = '';
-                if (statusTitle) statusTitle.textContent = customTitle || 'Checking Device';
-                if (statusDesc) statusDesc.textContent = customDesc || 'Verifying whether this device is authorized under your account…';
+                if (statusTitle) statusTitle.textContent = customTitle;
+                if (statusDesc) statusDesc.textContent = customDesc || '';
                 statusBox.hidden = false;
             }
             return;
@@ -161,7 +156,6 @@
             checkbox.disabled = false;
             checkbox.checked = desiredRemember;
             ticket.disabled = false;
-            hint.hidden = true;
             if (statusBox) {
                 statusBox.dataset.deviceState = 'personal';
                 if (statusIcon) statusIcon.innerHTML = ICONS.personal;
@@ -172,34 +166,14 @@
             return;
         }
 
-        if (nextState === 'unavailable') {
-            clearAuthorizationCredentials();
-            choice.hidden = true;
-            hint.textContent = 'Temporary Session';
-            hint.hidden = false;
-            if (statusBox) {
-                statusBox.dataset.deviceState = 'unavailable';
-                if (statusIcon) statusIcon.innerHTML = ICONS.unavailable;
-                if (statusTitle) statusTitle.textContent = 'Device Check Unavailable';
-                if (statusDesc) statusDesc.textContent = 'Could not verify device authorization status. Remember me is disabled and your session will be temporary.';
-                statusBox.hidden = false;
-            }
-            return;
-        }
-
-        // Default fail-closed state: unrecognized / borrowed device
+        // Checking, temporary or unavailable: Remember me is off and nothing is announced.
+        // The server answers the same for an unknown account and an unregistered device, so a
+        // warning here could be wrong. A temporary session is announced after sign-in instead.
         clearAuthorizationCredentials();
         choice.hidden = true;
-        hint.textContent = 'Temporary Session';
-        hint.hidden = false;
         if (statusBox) {
-            statusBox.dataset.deviceState = 'temporary';
-            if (statusIcon) statusIcon.innerHTML = ICONS.temporary;
-            if (statusTitle) statusTitle.textContent = 'Temporary Session — Unrecognized Device';
-            if (statusDesc) {
-                statusDesc.textContent = "You're using a device that is not registered under your account. Your session will be temporary. Remember to log out after using this device. Additional verification is required before accessing your account.";
-            }
-            statusBox.hidden = false;
+            statusBox.dataset.deviceState = nextState;
+            statusBox.hidden = true;
         }
     }
 

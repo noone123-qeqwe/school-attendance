@@ -916,12 +916,10 @@ class BorrowedDeviceAuthorizationTest extends TestCase
             ->assertSee('id="loginDeviceStatusTitle"', false)
             ->assertSee('id="loginDeviceStatusDesc"', false)
             ->assertSee('id="rememberChoice">', false)
-            ->assertSee('id="temporarySession" hidden', false);
+            ->assertDontSee('id="temporarySession"', false);
 
         $css = (string) file_get_contents(public_path('css/auth-login.css'));
         $this->assertStringContainsString('[data-device-state="checking"]', $css);
         $this->assertStringContainsString('[data-device-state="personal"]', $css);
-        $this->assertStringContainsString('[data-device-state="temporary"]', $css);
-        $this->assertStringContainsString('[data-device-state="unavailable"]', $css);
     }
 }

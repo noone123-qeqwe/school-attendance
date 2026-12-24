@@ -2216,24 +2216,6 @@ html.login-page .login-footer { flex-shrink: 0; }
     background: rgba(16, 185, 129, 0.2);
     color: #34d399;
 }
-.login-device-status[data-device-state="temporary"] {
-    border-color: rgba(251, 191, 36, 0.38);
-    background: rgba(245, 158, 11, 0.1);
-}
-.login-device-status[data-device-state="temporary"] .login-device-status-title { color: #fde68a; }
-.login-device-status[data-device-state="temporary"] .login-device-status-icon {
-    background: rgba(245, 158, 11, 0.2);
-    color: #fbbf24;
-}
-.login-device-status[data-device-state="unavailable"] {
-    border-color: rgba(248, 113, 113, 0.35);
-    background: rgba(239, 68, 68, 0.09);
-}
-.login-device-status[data-device-state="unavailable"] .login-device-status-title { color: #fecaca; }
-.login-device-status[data-device-state="unavailable"] .login-device-status-icon {
-    background: rgba(239, 68, 68, 0.2);
-    color: #f87171;
-}
 @keyframes loginDeviceSpin {
     to { transform: rotate(360deg); }
 }

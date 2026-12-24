@@ -113,9 +113,6 @@ function createHarness({ storedKey = null, failDb = false, secureContext = true,
         _token: csrf,
     };
 
-    const hint = new MockElement('temporarySession', 'span');
-    hint.textContent = 'Temporary Session';
-    hint.hidden = true;
     const choice = new MockElement('rememberChoice', 'label');
     choice.hidden = false;
     const statusBox = new MockElement('loginDeviceStatus', 'div');
@@ -134,7 +131,6 @@ function createHarness({ storedKey = null, failDb = false, secureContext = true,
         ['idInput', identifier],
         ['loginPassword', password],
         ['rememberDevice', remember],
-        ['temporarySession', hint],
         ['rememberChoice', choice],
         ['loginDeviceStatus', statusBox],
         ['loginDeviceStatusIcon', statusIcon],
@@ -214,7 +210,6 @@ function createHarness({ storedKey = null, failDb = false, secureContext = true,
         identifier,
         remember,
         ticket,
-        hint,
         choice,
         statusBox,
         statusTitle,
@@ -227,7 +222,7 @@ function createHarness({ storedKey = null, failDb = false, secureContext = true,
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-test('dynamically switches Remember Me <-> Temporary Session when switching Kevin and John without page refresh', async () => {
+test('dynamically offers Remember Me only to the recognized account when switching Kevin and John without page refresh', async () => {
     const kevinKey = await generateNonExtractablePair();
     const kevinTicket = 'a'.repeat(64);
     const recognizeCalls = [];
@@ -247,22 +242,18 @@ test('dynamically switches Remember Me <-> Temporary Session when switching Kevi
         },
     });
 
-    // Initial idle state: Remember me is the default visible option, Temporary Session & status box are hidden.
+    // Initial idle state: Remember me is the default visible option, and the status box is hidden.
     assert.equal(h.window.LoginDevice.state(), 'idle');
     assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, false);
-    assert.equal(h.hint.hidden, true);
     assert.equal(h.statusBox.hidden, true);
 
-    // 1. Kevin enters his student ID on Kevin's phone -> immediately shows Checking Device (no wrong option shown).
+    // 1. Kevin enters his student ID on Kevin's phone -> checked quietly (no wrong option shown).
     h.identifier.value = '2026-1001';
     h.identifier.dispatchEvent({ type: 'input' });
     assert.equal(h.window.LoginDevice.state(), 'checking');
     assert.equal(h.choice.hidden, true);
-    assert.equal(h.hint.hidden, true);
-    assert.equal(h.statusBox.hidden, false);
-    assert.equal(h.statusBox.dataset.deviceState, 'checking');
-    assert.equal(h.statusTitle.textContent, 'Checking Device');
+    assert.equal(h.statusBox.hidden, true);
 
     // Wait for debounce + async RSA sign & backend recognize.
     await wait(350);
@@ -301,12 +292,7 @@ test('dynamically switches Remember Me <-> Temporary Session when switching Kevi
     assert.equal(h.window.LoginDevice.state(), 'temporary');
     assert.equal(h.choice.hidden, true);
     assert.equal(h.remember.disabled, true);
-    assert.equal(h.hint.hidden, false);
-    assert.equal(h.hint.textContent, 'Temporary Session');
-    assert.equal(h.statusBox.dataset.deviceState, 'temporary');
-    assert.equal(h.statusTitle.textContent, 'Temporary Session — Unrecognized Device');
-    assert.match(h.statusDesc.textContent, /not registered under your account/i);
-    assert.match(h.statusDesc.textContent, /Remember to log out after using this device/i);
+    assert.equal(h.statusBox.hidden, true);
 
     // 3. Switch back to Kevin's ID -> Personal Device & Remember me reappear automatically.
     h.identifier.value = '2026-1001';
@@ -323,7 +309,6 @@ test('dynamically switches Remember Me <-> Temporary Session when switching Kevi
     assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, false);
     assert.equal(h.remember.checked, false);
-    assert.equal(h.hint.hidden, true);
     assert.equal(h.ticket.value, '');
     assert.equal(h.statusBox.hidden, true);
     assert.deepEqual(recognizeCalls, ['2026-1001', '2026-1002', '2026-1001']);
@@ -368,7 +353,7 @@ test('disregards out-of-order delayed response when student switches accounts mi
     assert.equal(h.ticket.value, '');
 });
 
-test('shows Device Check Unavailable and disables Remember Me on network error or missing WebCrypto', async () => {
+test('quietly disables Remember Me on network error or missing WebCrypto', async () => {
     const kevinKey = await generateNonExtractablePair();
 
     // Case 1: Backend returns 503.
@@ -380,7 +365,7 @@ test('shows Device Check Unavailable and disables Remember Me on network error o
     hErr.identifier.dispatchEvent({ type: 'change' });
     await wait(120);
     assert.equal(hErr.window.LoginDevice.state(), 'unavailable');
-    assert.equal(hErr.statusTitle.textContent, 'Device Check Unavailable');
+    assert.equal(hErr.statusBox.hidden, true);
     assert.equal(hErr.choice.hidden, true);
     assert.equal(hErr.remember.disabled, true);
 
@@ -398,7 +383,7 @@ test('shows Device Check Unavailable and disables Remember Me on network error o
     assert.equal(hInsecure.remember.disabled, true);
 });
 
-test('treats browser without registered keypair as Temporary Session and strips tampered Remember Me on submit', async () => {
+test('treats browser without registered keypair as temporary and strips tampered Remember Me on submit', async () => {
     const h = createHarness({
         storedKey: null,
         fetchImpl: async () => { throw new Error('should not query server without device key'); },
@@ -409,7 +394,7 @@ test('treats browser without registered keypair as Temporary Session and strips 
     await wait(80);
 
     assert.equal(h.window.LoginDevice.state(), 'temporary');
-    assert.equal(h.statusTitle.textContent, 'Temporary Session — Unrecognized Device');
+    assert.equal(h.statusBox.hidden, true);
     assert.equal(h.choice.hidden, true);
     assert.equal(h.remember.disabled, true);
 
@@ -467,4 +452,27 @@ test('preserves Remember me choice from default idle state for recognized owner,
     assert.equal(h.choice.hidden, true);
     assert.equal(h.remember.disabled, true);
     assert.equal(h.remember.checked, false);
+});
+
+test('typing never shows a device warning, because the page cannot know whether the account exists', async () => {
+    for (const secureContext of [true, false]) {
+        const h = createHarness({
+            storedKey: null,
+            secureContext,
+            fetchImpl: async () => { throw new Error('should not query server without device key'); },
+        });
+        for (const typed of ['a', 'ad', 'nobody@example.test']) {
+            h.identifier.value = typed;
+            h.identifier.dispatchEvent({ type: 'input' });
+            assert.equal(h.statusBox.hidden, true, `while checking "${typed}"`);
+            await wait(300);
+            assert.equal(h.statusBox.hidden, true, `after checking "${typed}"`);
+        }
+        h.identifier.dispatchEvent({ type: 'blur' });
+        await wait(40);
+        assert.equal(h.statusBox.hidden, true);
+        // The session still counts as temporary, so Remember me stays off.
+        assert.equal(h.remember.disabled, true);
+        assert.deepEqual({ ...h.window.LoginDevice.options('nobody@example.test') }, { remember: false });
+    }
 });
