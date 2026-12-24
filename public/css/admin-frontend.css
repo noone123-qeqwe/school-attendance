@@ -2879,6 +2879,136 @@ body.af-body .admin-empty-state {
     margin: 0;
 }
 
+/* Admin account settings */
+body.af-body .adm-settings-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    margin: 16px 0 20px;
+    padding: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border: 1px solid var(--af-border);
+    border-radius: 14px;
+    background: var(--af-surface-card);
+    scrollbar-width: thin;
+}
+body.af-body .adm-settings-nav a {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: var(--af-text-secondary);
+    font-size: 0.82rem;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+body.af-body .adm-settings-nav a:hover {
+    color: var(--af-text);
+    background: var(--af-surface-2);
+    border-color: var(--af-border);
+}
+body.af-body .adm-settings-nav a:focus-visible {
+    outline: 2px solid var(--af-rose);
+    outline-offset: 2px;
+}
+body.af-body .adm-profile-header .adm-profile-member {
+    margin-top: 6px;
+    color: var(--af-text-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+body.af-body .adm-security-card .adm-info-card-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 14px;
+    padding: 16px 20px 20px;
+}
+body.af-body .adm-security-card .adm-sec-block {
+    min-width: 0;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--af-border);
+    border-radius: 12px;
+    background: var(--af-surface-2);
+}
+body.af-body .adm-security-card .adm-sec-heading {
+    margin: 0 0 12px;
+    color: var(--af-text);
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+    text-transform: none;
+}
+body.af-body .adm-security-card .adm-sec-help,
+body.af-body .adm-security-card .adm-field-hint {
+    color: var(--af-text-secondary);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+body.af-body .adm-security-card .adm-field-hint {
+    margin: 6px 0 0;
+}
+body.af-body .adm-security-card .adm-input,
+body.af-body .adm-security-card .adm-form-input {
+    min-height: 44px;
+}
+body.af-body .adm-security-card .adm-save-btn,
+body.af-body .adm-security-card .adm-cancel-btn {
+    min-height: 44px;
+}
+body.af-body .adm-security-card .adm-email-chip {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+body.af-body #admProfileSection,
+body.af-body #admSecuritySection,
+body.af-body #admEmailSection,
+body.af-body #admPasswordSection,
+body.af-body #admPasskeysSection,
+body.af-body #admRecoverySection {
+    scroll-margin-top: 92px;
+}
+
+@media (max-width: 1100px) {
+    body.af-body .adm-security-card .adm-info-card-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 767.98px) {
+    body.af-body .adm-settings-nav {
+        margin: 14px 0 16px;
+        border-radius: 12px;
+        scrollbar-width: none;
+    }
+    body.af-body .adm-settings-nav::-webkit-scrollbar { display: none; }
+    body.af-body .adm-settings-nav a { min-height: 44px; }
+    body.af-body .adm-security-card .adm-info-card-body {
+        padding: 14px;
+    }
+    body.af-body .adm-security-card .adm-sec-block {
+        padding: 14px;
+    }
+    body.af-body #admProfileSection,
+    body.af-body #admSecuritySection,
+    body.af-body #admEmailSection,
+    body.af-body #admPasswordSection,
+    body.af-body #admPasskeysSection,
+    body.af-body #admRecoverySection {
+        scroll-margin-top: 76px;
+    }
+}
+
 /* System Settings Layout */
 body.af-body .admin-settings-layout {
     display: grid;

@@ -130,6 +130,12 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('af-cal-overview', $calendarHtml);
         $this->assertStringContainsString('af-cal-board', $calendarHtml);
         $this->assertStringContainsString('af-cal-agenda', $calendarHtml);
+        $this->assertStringContainsString('af-cal-filterbar', $calendarHtml);
+        $this->assertStringContainsString('data-hcal-filter="holiday"', $calendarHtml);
+        $this->assertStringContainsString('data-hcal-filter="school_event"', $calendarHtml);
+        $this->assertStringContainsString('data-hcal-filter="announcement"', $calendarHtml);
+        $this->assertStringContainsString('function applyHcalFilter(category)', $calendarHtml);
+        $this->assertStringContainsString('aria-live="polite">Showing all', $calendarHtml);
         $this->assertStringContainsString('Faculty Planning Day', $calendarHtml);
         $this->assertStringContainsString('hcal_year=', $calendarHtml);
         $this->assertStringContainsString('aria-label="Monthly calendar"', $calendarHtml);
@@ -138,6 +144,16 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('aria-current="date"', $calendarHtml);
         $this->assertStringContainsString('class="af-cal-today-pill"', $calendarHtml);
         $this->assertSame(1, preg_match_all('/<h1\b/', $calendarHtml), 'Calendar should have exactly one <h1>.');
+
+        $holidayDate = now()->addMonth()->startOfMonth()->addDays(4);
+        $holidayMonthHtml = $this->actingAs($admin)
+            ->withSession(['admin_2fa_verified' => true])
+            ->get(route('admin.calendar', ['hcal_year' => $holidayDate->year, 'hcal_month' => $holidayDate->month]))
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('data-hcal-item-category="holiday"', $holidayMonthHtml);
+        $this->assertStringContainsString('data-hcal-category-counts=', $holidayMonthHtml);
+        $this->assertStringContainsString('aria-label="Filter calendar by item type"', $holidayMonthHtml);
 
         $maintenanceHtml = $this->actingAs($admin)
             ->withSession(['admin_2fa_verified' => true])

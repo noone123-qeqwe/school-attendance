@@ -155,7 +155,7 @@ class UnifiedPortalSidebarTest extends TestCase
     {
         $studentToggleChevronPath = 'm16 15-3-3 3-3';
 
-        // Student, Teacher, Parent, and Admin settings modes all use the unified sidebar & Settings subtitle.
+        // Student, Teacher, Parent, and Admin settings modes all use the unified sidebar. Admin has no Settings subtitle.
         $settingsCases = [
             ['student', 'settings', 'sf', true],
             ['teacher', 'teacher.profile', 'tf', false],
@@ -176,7 +176,10 @@ class UnifiedPortalSidebarTest extends TestCase
 
             $sb = $this->extractSidebar($html);
             $this->assertStringContainsString('oc-sidebar', $sb['node']->getAttribute('class'));
-            $this->assertStringContainsString("<span class=\"{$prefix}-brand-sub\">Settings</span>", $sb['html']);
+            $subtitle = "<span class=\"{$prefix}-brand-sub\">Settings</span>";
+            $role === 'admin'
+                ? $this->assertStringNotContainsString($subtitle, $sb['html'])
+                : $this->assertStringContainsString($subtitle, $sb['html']);
             $this->assertStringContainsString($studentToggleChevronPath, $sb['html']);
             $this->assertStringContainsString('<span>Log out</span>', $sb['html']);
 

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page-title', 'Calendar & Events')
+@section('page-title', 'School Calendar')
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/attendance-calendar.css') }}?v={{ filemtime(public_path('css/attendance-calendar.css')) }}">
@@ -259,6 +259,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
+        flex-wrap: wrap;
         margin-bottom: 14px;
     }
     .af-cal-month-meta { min-width: 0; text-align: center; }
@@ -289,6 +290,78 @@
         font-variant-numeric: tabular-nums;
     }
     .af-cal-month-count { margin-top: 2px; color: var(--af-text-muted); font-size: 11px; }
+    .af-cal-filterbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 0 0 12px;
+        padding: 10px 11px;
+        border: 1px solid var(--af-border);
+        border-radius: 11px;
+        background: rgba(255, 255, 255, 0.025);
+    }
+    .af-cal-filter-copy { min-width: 0; }
+    .af-cal-filter-label {
+        display: block;
+        color: var(--af-text);
+        font-size: 11px;
+        font-weight: 700;
+    }
+    .af-cal-filter-status {
+        display: block;
+        margin-top: 2px;
+        color: var(--af-text-muted);
+        font-size: 10px;
+        line-height: 1.35;
+    }
+    .af-cal-filter-pills {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        flex: 0 1 auto;
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+    .af-cal-filter-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 40px;
+        padding: 0 9px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--af-text-secondary);
+        font: inherit;
+        font-size: 10.5px;
+        font-weight: 650;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .af-cal-filter-pill:hover { border-color: var(--af-border-strong); background: var(--af-surface-2); color: var(--af-text); }
+    .af-cal-filter-pill[aria-pressed="true"] { border-color: var(--af-brand-pill-border); background: var(--af-brand-pill-bg); color: var(--af-text); }
+    .af-cal-filter-pill:focus-visible { outline: 2px solid var(--af-rose); outline-offset: 2px; }
+    .af-cal-filter-count {
+        min-width: 18px;
+        padding: 2px 5px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.07);
+        color: inherit;
+        font-size: 9px;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+    }
+    .af-cal-tile.is-filtered-out { opacity: .38; }
+    .af-cal-tile.is-filtered-out:hover,
+    .af-cal-tile.is-filtered-out:focus-visible { opacity: .72; }
+    .af-cal-tile-pill[hidden], .af-cal-dot[hidden], .af-cal-tile-more[hidden], .af-cal-agenda-item[hidden], .af-cal-agenda-filter-empty[hidden] { display: none; }
+    .af-cal-agenda-filter-empty { margin-top: 8px; }
     /* Nocturne Chronicle 1px Hairline Matrix Frame */
     .af-cal-matrix-frame {
         border-radius: 12px;
@@ -500,6 +573,9 @@
     .af-cal-dot.t-no_class { background: #A78BFA; }
     .af-cal-dot.t-announcement { background: var(--af-sky); }
     .af-cal-dot.t-school_event { background: var(--af-emerald); }
+    .af-cal-dot.t-filter-holiday { background: var(--af-danger); }
+    .af-cal-dot.t-filter-announcement { background: var(--af-sky); }
+    .af-cal-dot.t-filter-school_event { background: var(--af-emerald); }
 
     .af-cal-legend {
         display: flex;
@@ -643,6 +719,9 @@
         .af-cal-agenda-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 767.98px) {
+        .af-cal-filterbar { align-items: stretch; flex-direction: column; gap: 8px; }
+        .af-cal-filter-pills { width: 100%; padding: 1px 1px 3px; }
+        .af-cal-filter-pill { min-height: 44px; }
         .af-cal-overview { gap: 8px; }
         .af-cal-stat { align-items: flex-start; gap: 8px; padding: 11px 9px; }
         .af-cal-stat-icon { width: 31px; height: 31px; flex-basis: 31px; border-radius: 9px; font-size: 13px; }
@@ -697,6 +776,15 @@
     $hcalMonthItemCount = $hcalMonthItems->count();
     $hcalHolidayCount = $hcalMonthItems->where('source', 'holiday')->count();
     $hcalSchoolEventCount = $hcalMonthItems->where('type', 'school_event')->count();
+    $hcalCategoryFor = static function (array $item): string {
+        $type = (string) ($item['type'] ?? '');
+        $source = (string) ($item['source'] ?? '');
+        if ($source === 'holiday' || in_array($type, ['national', 'local', 'school', 'no_class', 'holiday'], true)) {
+            return 'holiday';
+        }
+        return $source === 'announcement' || $type === 'announcement' ? 'announcement' : 'school_event';
+    };
+    $hcalCategoryCounts = $hcalMonthItems->countBy($hcalCategoryFor);
     $hcalUpcomingPreview = collect($hcalUpcoming ?? [])->take(8);
 @endphp
 
@@ -707,7 +795,7 @@
                 <i class="bi bi-calendar3" aria-hidden="true"></i>
                 School Calendar
             </h1>
-            <p class="af-cal-sub">One view for school holidays, campus events, and announcements.</p>
+            <p class="af-cal-sub">Browse holidays, campus events, and announcements. Select a day to review its details.</p>
         </div>
 
         <div class="af-cal-actions">
@@ -760,6 +848,27 @@
             </a>
         </div>
 
+        <div class="af-cal-filterbar">
+            <div class="af-cal-filter-copy">
+                <span class="af-cal-filter-label">Filter calendar</span>
+                <span class="af-cal-filter-status" id="hcalFilterStatus" aria-live="polite">Showing all {{ $hcalMonthItemCount }} {{ \Illuminate\Support\Str::plural('item', $hcalMonthItemCount) }} this month.</span>
+            </div>
+            <div class="af-cal-filter-pills" role="group" aria-label="Filter calendar by item type">
+                <button type="button" class="af-cal-filter-pill" data-hcal-filter="all" aria-pressed="true">
+                    All <span class="af-cal-filter-count">{{ $hcalMonthItemCount }}</span>
+                </button>
+                <button type="button" class="af-cal-filter-pill" data-hcal-filter="holiday" aria-pressed="false">
+                    Holidays <span class="af-cal-filter-count">{{ $hcalCategoryCounts->get('holiday', 0) }}</span>
+                </button>
+                <button type="button" class="af-cal-filter-pill" data-hcal-filter="school_event" aria-pressed="false">
+                    School events <span class="af-cal-filter-count">{{ $hcalCategoryCounts->get('school_event', 0) }}</span>
+                </button>
+                <button type="button" class="af-cal-filter-pill" data-hcal-filter="announcement" aria-pressed="false">
+                    Announcements <span class="af-cal-filter-count">{{ $hcalCategoryCounts->get('announcement', 0) }}</span>
+                </button>
+            </div>
+        </div>
+
         <div class="af-cal-matrix-frame">
             <div class="af-cal-weekdays">
                 @foreach(['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as $idx => $dayLbl)
@@ -790,6 +899,7 @@
                         $isSaturday = $dt->dayOfWeek === 6;
                         $dayEvents = $hcalEventsMap[$dateKey] ?? [];
                         $hasEvents = count($dayEvents) > 0;
+                        $dayCategoryCounts = collect($dayEvents)->countBy($hcalCategoryFor);
                         $isHoliday = collect($dayEvents)->where('source', 'holiday')->isNotEmpty();
                         $primaryType = $hasEvents ? ($dayEvents[0]['type'] ?? 'national') : null;
 
@@ -800,7 +910,7 @@
                         if ($hasEvents) $cls .= ' has-event has-type-' . $primaryType;
                         if ($isHoliday) $cls .= ' holiday-day';
                     @endphp
-                    <button type="button" class="af-cal-tile{{ $cls }}" @if($isToday) aria-current="date" @endif onclick="openHcalDateDetails('{{ $dateKey }}', '{{ $formattedDate }}')" aria-label="{{ $formattedDate }}{{ $isToday ? ', today' : '' }}{{ $hasEvents ? ', ' . count($dayEvents) . ' scheduled ' . \Illuminate\Support\Str::plural('item', count($dayEvents)) : ', no scheduled events' }}" title="{{ $hasEvents ? collect($dayEvents)->pluck('name')->join(', ') : 'View or add events' }}">
+                    <button type="button" class="af-cal-tile{{ $cls }}" data-hcal-category-counts='@json($dayCategoryCounts)' data-hcal-event-count="{{ count($dayEvents) }}" @if($isToday) aria-current="date" @endif onclick="openHcalDateDetails('{{ $dateKey }}', '{{ $formattedDate }}')" aria-label="{{ $formattedDate }}{{ $isToday ? ', today' : '' }}{{ $hasEvents ? ', ' . count($dayEvents) . ' scheduled ' . \Illuminate\Support\Str::plural('item', count($dayEvents)) : ', no scheduled events' }}" title="{{ $hasEvents ? collect($dayEvents)->pluck('name')->join(', ') : 'View or add events' }}">
                         <span class="af-cal-tile-head">
                             <span class="af-cal-day-num">{{ $d }}</span>
                             @if($isToday)
@@ -809,16 +919,17 @@
                         </span>
                         @if($hasEvents)
                             <span class="af-cal-pills-stack">
-                                @foreach(array_slice($dayEvents, 0, 2) as $evt)
-                                    <span class="af-cal-tile-pill t-{{ $evt['type'] ?? 'national' }}">{{ $evt['name'] ?? 'Event' }}</span>
+                                @foreach($dayEvents as $evt)
+                                    <span class="af-cal-tile-pill t-{{ $evt['type'] ?? 'national' }}" data-hcal-item-category="{{ $hcalCategoryFor($evt) }}" @if($loop->iteration > 2) hidden @endif>{{ $evt['name'] ?? 'Event' }}</span>
                                 @endforeach
-                                @if(count($dayEvents) > 2)
-                                    <span class="af-cal-tile-more">+{{ count($dayEvents) - 2 }} more</span>
-                                @endif
+                                <span class="af-cal-tile-more" data-hcal-more @if(count($dayEvents) <= 2) hidden @endif>{{ count($dayEvents) > 2 ? '+' . (count($dayEvents) - 2) . ' more' : '' }}</span>
                             </span>
                             <span class="af-cal-dots">
                                 @foreach(collect($dayEvents)->unique('type')->take(3) as $evt)
-                                    <span class="af-cal-dot t-{{ $evt['type'] ?? 'national' }}"></span>
+                                    <span class="af-cal-dot t-{{ $evt['type'] ?? 'national' }}" data-hcal-item-category="{{ $hcalCategoryFor($evt) }}"></span>
+                                @endforeach
+                                @foreach($dayCategoryCounts->keys() as $dayCategory)
+                                    <span class="af-cal-dot t-filter-{{ $dayCategory }}" data-hcal-filter-dot="{{ $dayCategory }}" hidden></span>
                                 @endforeach
                             </span>
                         @endif
@@ -864,16 +975,18 @@
                     @php
                         $upcomingDate = \Carbon\Carbon::parse($upcomingItem->date);
                         $upcomingUrl = route('admin.calendar', ['hcal_year' => $upcomingDate->year, 'hcal_month' => $upcomingDate->month]);
+                        $upcomingCategory = $hcalCategoryFor(['type' => $upcomingItem->type ?? '', 'source' => $upcomingItem->source ?? '']);
                         $daysDiff = (int) round($hcalNow->copy()->startOfDay()->diffInDays(\Carbon\Carbon::parse($upcomingDate->toDateString(), 'Asia/Manila'), false));
                         $relLabel = $daysDiff === 0 ? 'Today' : ($daysDiff === 1 ? 'Tomorrow' : ($daysDiff > 1 ? 'In ' . $daysDiff . 'd' : abs($daysDiff) . 'd ago'));
                     @endphp
-                    <a class="af-cal-agenda-item t-{{ $upcomingItem->type ?? 'national' }}" href="{{ $upcomingUrl }}" title="View {{ $upcomingItem->name }} on {{ $upcomingDate->format('F j, Y') }}">
+                    <a class="af-cal-agenda-item t-{{ $upcomingItem->type ?? 'national' }}" data-hcal-agenda-category="{{ $upcomingCategory }}" href="{{ $upcomingUrl }}" title="View {{ $upcomingItem->name }} on {{ $upcomingDate->format('F j, Y') }}">
                         <span class="af-cal-agenda-date"><span class="af-cal-agenda-month">{{ $upcomingDate->format('M') }}</span><span class="af-cal-agenda-day">{{ $upcomingDate->format('j') }}</span></span>
                         <span class="af-cal-agenda-copy"><span class="af-cal-agenda-name">{{ $upcomingItem->name }}</span><span class="af-cal-agenda-type">{{ $upcomingItem->type_label }}</span></span>
                         <span class="af-cal-agenda-rel{{ $daysDiff === 0 ? ' is-today' : '' }}">{{ $relLabel }}</span>
                     </a>
                 @endforeach
             </div>
+            <div class="af-cal-agenda-empty af-cal-agenda-filter-empty" data-hcal-filter-empty hidden>No upcoming dates match this filter.</div>
         @else
             <div class="af-cal-agenda-empty"><i class="bi bi-calendar2-check d-block mb-2" aria-hidden="true"></i>No upcoming school dates are scheduled.</div>
         @endif
@@ -1058,6 +1171,69 @@ function escapeJs(str) {
     if (!str) return '';
     return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
 }
+
+function applyHcalFilter(category) {
+    const filterButtons = Array.from(document.querySelectorAll('[data-hcal-filter]'));
+    const selectedButton = filterButtons.find(button => button.dataset.hcalFilter === category);
+    if (!selectedButton) return;
+
+    filterButtons.forEach(button => {
+        const selected = button === selectedButton;
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('.af-cal-tile[data-hcal-category-counts]').forEach(tile => {
+        let counts = {};
+        try { counts = JSON.parse(tile.dataset.hcalCategoryCounts || '{}'); } catch (_) {}
+        const matchingCount = category === 'all'
+            ? Number(tile.dataset.hcalEventCount || 0)
+            : Number(counts[category] || 0);
+
+        tile.classList.toggle('is-filtered-out', category !== 'all' && Number(tile.dataset.hcalEventCount || 0) > 0 && matchingCount === 0);
+
+        let shownNames = 0;
+        tile.querySelectorAll('.af-cal-tile-pill[data-hcal-item-category]').forEach(pill => {
+            const matches = category === 'all' || pill.dataset.hcalItemCategory === category;
+            pill.hidden = !matches || shownNames >= 2;
+            if (matches) shownNames += 1;
+        });
+        tile.querySelectorAll('.af-cal-dot[data-hcal-item-category]').forEach(dot => {
+            dot.hidden = category !== 'all';
+        });
+        tile.querySelectorAll('.af-cal-dot[data-hcal-filter-dot]').forEach(dot => {
+            dot.hidden = category === 'all' || dot.dataset.hcalFilterDot !== category;
+        });
+
+        const more = tile.querySelector('[data-hcal-more]');
+        if (more) {
+            const hiddenCount = Math.max(0, matchingCount - 2);
+            more.hidden = hiddenCount === 0;
+            more.textContent = `+${hiddenCount} more`;
+        }
+    });
+
+    const agendaItems = Array.from(document.querySelectorAll('[data-hcal-agenda-category]'));
+    let visibleAgendaItems = 0;
+    agendaItems.forEach(item => {
+        const visible = category === 'all' || item.dataset.hcalAgendaCategory === category;
+        item.hidden = !visible;
+        if (visible) visibleAgendaItems += 1;
+    });
+    const agendaEmpty = document.querySelector('[data-hcal-filter-empty]');
+    if (agendaEmpty) agendaEmpty.hidden = visibleAgendaItems > 0;
+
+    const status = document.getElementById('hcalFilterStatus');
+    if (status) {
+        const count = selectedButton.querySelector('.af-cal-filter-count')?.textContent.trim() || '0';
+        const label = category === 'all' ? 'calendar item' : category === 'school_event' ? 'school event' : category;
+        status.textContent = `Showing ${count} ${label}${count === '1' ? '' : 's'} in ${document.querySelector('.af-cal-month-title')?.textContent.trim() || 'this month'}.`;
+    }
+}
+
+document.querySelectorAll('[data-hcal-filter]').forEach(button => {
+    button.addEventListener('click', () => applyHcalFilter(button.dataset.hcalFilter));
+});
+applyHcalFilter('all');
 
 function openHcalModal(prefillDate = null) {
     document.getElementById('hcalModalTitle').textContent = 'Add Holiday / Event';

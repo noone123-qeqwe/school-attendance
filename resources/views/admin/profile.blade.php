@@ -214,7 +214,7 @@
         <p>Manage your profile details, sign-in methods, and account security.</p>
     </div>
 </header>
-<div class="adm-profile-header">
+<section class="adm-profile-header" id="admProfileSection" aria-label="Profile">
     <div class="adm-avatar-wrapper">
         <x-profile-photo-manager :user="$user" :size="96" avatar-id="adminAvatarDisplay" />
     </div>
@@ -224,60 +224,33 @@
         <div>
             <div class="adm-profile-name">{{ $user->name }}</div>
             <div class="adm-profile-email">{{ $user->email }}</div>
+            <div class="adm-profile-member">Member since {{ $user->created_at->format('F j, Y') }}</div>
         </div>
         <div class="adm-role-badge">
             <i class="bi bi-shield-fill" aria-hidden="true"></i> {{ $adminRoleLabel }}
         </div>
     </div>
-</div>
+</section>
 
-<!-- Grid -->
-<div class="row g-3">
+<nav class="adm-settings-nav" aria-label="Account settings sections">
+    <a href="#admProfileSection"><i class="bi bi-person-circle" aria-hidden="true"></i><span>Profile</span></a>
+    <a href="#admEmailSection"><i class="bi bi-envelope" aria-hidden="true"></i><span>Email</span></a>
+    <a href="#admPasswordSection"><i class="bi bi-key" aria-hidden="true"></i><span>Password</span></a>
+    <a href="#admPasskeysSection"><i class="bi bi-fingerprint" aria-hidden="true"></i><span>Biometrics</span></a>
+    <a href="#admRecoverySection"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Recovery codes</span></a>
+</nav>
 
-    <!-- LEFT: Account Info -->
-    <div class="col-lg-7">
-        <div class="adm-info-card">
-            <div class="adm-info-card-head">
-                <div class="adm-info-card-icon"><i class="bi bi-person-fill" aria-hidden="true"></i></div>
-                <div>
-                    <div class="adm-info-card-title">Account Information</div>
-                    <div class="adm-info-card-sub">Your admin account details</div>
-                </div>
-            </div>
-            <div class="adm-info-card-body">
-                <div class="adm-info-row">
-                    <div class="adm-info-icon"><i class="bi bi-person-fill" aria-hidden="true"></i></div>
-                    <div><div class="adm-info-lbl">Full Name</div><div class="adm-info-val">{{ $user->name }}</div></div>
-                </div>
-                <div class="adm-info-row">
-                    <div class="adm-info-icon"><i class="bi bi-envelope-fill" aria-hidden="true"></i></div>
-                    <div><div class="adm-info-lbl">Email Address</div><div class="adm-info-val">{{ $user->email }}</div></div>
-                </div>
-                <div class="adm-info-row">
-                    <div class="adm-info-icon"><i class="bi bi-shield-fill" aria-hidden="true"></i></div>
-                    <div><div class="adm-info-lbl">Role</div><div class="adm-info-val">{{ $adminRoleLabel }}</div></div>
-                </div>
-                <div class="adm-info-row">
-                    <div class="adm-info-icon"><i class="bi bi-calendar3" aria-hidden="true"></i></div>
-                    <div><div class="adm-info-lbl">Member Since</div><div class="adm-info-val">{{ $user->created_at->format('F j, Y') }}</div></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- RIGHT: Update Security -->
-    <div class="col-lg-5">
-        @include('partials.device-usage-settings')
-        <div class="adm-info-card">
+@include('partials.device-usage-settings')
+<section class="adm-info-card adm-security-card" id="admSecuritySection" aria-labelledby="admSecuritySectionTitle">
             <div class="adm-info-card-head">
                 <div class="adm-info-card-icon"><i class="bi bi-shield-lock-fill"></i></div>
-                <div><div class="adm-info-card-title">Security & Contact</div><div class="adm-info-card-sub">Update email and password</div></div>
+                <div><h2 class="adm-info-card-title" id="admSecuritySectionTitle">Sign-in &amp; security</h2><div class="adm-info-card-sub">Update your sign-in email, password, and recovery methods</div></div>
             </div>
-            <div class="adm-info-card-body" style="padding-top:16px;">
+            <div class="adm-info-card-body adm-security-card-grid">
 
                 <!-- Change Email via OTP -->
-                <div class="adm-sec-block">
-                    <div class="adm-sec-heading">Email Address</div>
+                <section class="adm-sec-block" id="admEmailSection" aria-labelledby="admEmailSectionTitle">
+                    <h3 class="adm-sec-heading" id="admEmailSectionTitle">Email address</h3>
 
                     <div id="admEmailStep1">
                         <div class="adm-email-chip">
@@ -297,17 +270,18 @@
                     </div>
 
                     <div id="admEmailStep2" style="display:none;">
-                        <div class="adm-otp-notice">
+                        <div class="adm-otp-notice" role="status" aria-live="polite">
                             <i class="bi bi-envelope-check me-2"></i>OTP sent to <strong id="admEmailSentDest">{{ $user->email }}</strong>
                         </div>
                         <form action="{{ route('otp.email.change') }}" method="POST">
                             @csrf
-                            <label class="adm-form-label">Enter OTP</label>
-                            <div class="adm-otp-grid">
+                            <label class="adm-form-label" for="aed1">Enter 6-digit code</label>
+                            <div class="adm-otp-grid" role="group" aria-label="Email verification code">
                                 @for($j=1;$j<=6;$j++)
-                                <input type="text" class="adm-email-otp-digit" maxlength="1" inputmode="numeric" id="aed{{$j}}" aria-label="Email verification code digit {{$j}}">
+                                <input type="text" class="adm-email-otp-digit" maxlength="{{ $j === 1 ? 6 : 1 }}" inputmode="numeric" autocomplete="{{ $j === 1 ? 'one-time-code' : 'off' }}" id="aed{{$j}}" aria-label="Email verification code digit {{$j}}">
                                 @endfor
                             </div>
+                            <p class="adm-field-hint">Enter the code from your email. You can paste all 6 digits.</p>
                             <input type="hidden" name="otp" id="admEmailOtpHidden">
                             <div class="mb-3">
                                 <label class="adm-form-label" for="admConfirmNewEmailInput">New Email Address</label>
@@ -323,11 +297,11 @@
                             </div>
                         </form>
                     </div>
-                </div>
+                </section>
 
                 <!-- OTP Password Change -->
-                <div class="adm-sec-block">
-                    <div class="adm-sec-heading">Change Password</div>
+                <section class="adm-sec-block" id="admPasswordSection" aria-labelledby="admPasswordSectionTitle">
+                    <h3 class="adm-sec-heading" id="admPasswordSectionTitle">Password</h3>
                     <div id="admOtpStep1">
                         <p class="adm-sec-help">
                             We'll send a 6-digit OTP to <strong>{{ $user->email }}</strong> to verify it's you.
@@ -337,17 +311,18 @@
                         </button>
                     </div>
                     <div id="admOtpStep2" style="display:none;">
-                        <div class="adm-otp-notice">
-                            <i class="bi bi-check-circle me-2"></i>OTP sent to {{ $user->email }}
+                        <div class="adm-otp-notice" role="status" aria-live="polite">
+                            <i class="bi bi-check-circle me-2" aria-hidden="true"></i>OTP sent to {{ $user->email }}
                         </div>
                         <form action="{{ route('otp.change') }}" method="POST">
                             @csrf
-                            <label class="adm-form-label">Enter OTP</label>
-                            <div class="adm-otp-grid">
+                            <label class="adm-form-label" for="ad1">Enter 6-digit code</label>
+                            <div class="adm-otp-grid" role="group" aria-label="Password verification code">
                                 @for($i=1;$i<=6;$i++)
-                                <input type="text" class="adm-otp-digit" maxlength="1" inputmode="numeric" id="ad{{$i}}" aria-label="Password verification code digit {{$i}}">
+                                <input type="text" class="adm-otp-digit" maxlength="{{ $i === 1 ? 6 : 1 }}" inputmode="numeric" autocomplete="{{ $i === 1 ? 'one-time-code' : 'off' }}" id="ad{{$i}}" aria-label="Password verification code digit {{$i}}">
                                 @endfor
                             </div>
+                            <p class="adm-field-hint">Enter the code from your email. You can paste all 6 digits.</p>
                             <input type="hidden" name="otp" id="admOtpHidden">
                             <div class="mb-3">
                                 <label class="adm-form-label" for="apw1">New Password</label>
@@ -355,6 +330,7 @@
                                     <input type="password" name="password" id="apw1" class="adm-form-input" placeholder="12+ chars, mixed case, number, symbol" minlength="12" required>
                                     <button type="button" class="eye-btn" onclick="togglePw('apw1',this,event)" data-toggle-password="apw1" aria-controls="apw1" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
                                 </div>
+                                <p class="adm-field-hint">Use at least 12 characters, including uppercase and lowercase letters, a number, and a symbol.</p>
                             </div>
                             <div class="mb-4">
                                 <label class="adm-form-label" for="apw2">Confirm Password</label>
@@ -369,11 +345,11 @@
                             </div>
                         </form>
                     </div>
-                </div>
+                </section>
 
                 <!-- Device biometrics -->
-                <div class="adm-sec-block">
-                    <div class="adm-sec-heading">Fingerprint &amp; face registration</div>
+                <section class="adm-sec-block" id="admPasskeysSection" aria-labelledby="admPasskeysSectionTitle">
+                    <h3 class="adm-sec-heading" id="admPasskeysSectionTitle">Fingerprint &amp; face registration</h3>
 
                     <div id="webauthnUnsupported" role="status" style="display:none;background:var(--af-danger-bg);border:1px solid var(--af-danger-border);color:var(--af-danger);border-radius:12px;padding:13px 16px;font-size:.84rem;margin-bottom:14px;">
                         <div style="display:flex;align-items:flex-start;gap:10px;">
@@ -397,11 +373,11 @@
                         <i class="bi bi-shield-lock me-2"></i>Register device biometrics
                     </button>
                     <div id="fpMessage" style="margin-top:12px;font-size:.82rem;display:none;"></div>
-                </div>
+                </section>
 
                 <!-- Recovery Codes -->
-                <div>
-                    <div class="adm-sec-heading">Recovery Codes</div>
+                <section class="adm-sec-block adm-recovery-settings-card" id="admRecoverySection" aria-labelledby="admRecoverySectionTitle">
+                    <h3 class="adm-sec-heading" id="admRecoverySectionTitle">Recovery codes</h3>
                     <p class="adm-sec-help">
                         Recovery codes can be used to log in if you lose access to your email or device biometrics.
                     </p>
@@ -417,13 +393,10 @@
                             <!-- Codes will be injected here -->
                         </div>
                     </div>
-                </div>
+                </section>
 
             </div>
-        </div>
-    </div>
-
-</div>
+        </section>
 
 @include('partials.profile-device-passkey-capability')
 <script @cspNonce>
@@ -465,17 +438,42 @@ function togglePw(id, btn, e) {
     } catch (err) {}
 }
 
-// Admin OTP digit handling
+// Keep segmented OTP entry, paste, and mobile one-time-code autofill in sync.
+function admBindOtpDigits(digits, syncHidden) {
+    const fillFrom = (start, value) => {
+        const clean = String(value || '').replace(/\D/g, '').slice(0, digits.length - start);
+        clean.split('').forEach((digit, offset) => {
+            digits[start + offset].value = digit;
+        });
+        if (clean.length) digits[Math.min(start + clean.length, digits.length - 1)].focus();
+        syncHidden();
+    };
+
+    digits.forEach((input, idx) => {
+        input.addEventListener('input', (event) => {
+            const clean = event.target.value.replace(/\D/g, '');
+            if (clean.length > 1) {
+                fillFrom(idx, clean);
+                return;
+            }
+            event.target.value = clean.slice(0, 1);
+            if (event.target.value && idx < digits.length - 1) digits[idx + 1].focus();
+            syncHidden();
+        });
+        input.addEventListener('paste', (event) => {
+            const pasted = event.clipboardData?.getData('text');
+            if (!pasted) return;
+            event.preventDefault();
+            fillFrom(idx, pasted);
+        });
+        input.addEventListener('keydown', (event) => {
+            if (event.key === 'Backspace' && !event.target.value && idx > 0) digits[idx - 1].focus();
+        });
+    });
+}
+
 const admDigits = document.querySelectorAll('.adm-otp-digit');
-admDigits.forEach((input, idx) => {
-    input.addEventListener('input', (e) => {
-        e.target.value = e.target.value.replace(/\D/g, '');
-        if (e.target.value && idx < admDigits.length - 1) admDigits[idx + 1].focus();
-    });
-    input.addEventListener('keydown', (e) => {
-        if (e.key === 'Backspace' && !e.target.value && idx > 0) admDigits[idx - 1].focus();
-    });
-});
+admBindOtpDigits(admDigits, () => admCollectOtp());
 
 function admCollectOtp() {
     document.getElementById('admOtpHidden').value = Array.from(admDigits).map(d => d.value).join('');
@@ -525,15 +523,7 @@ function admCancelOtp() {
 
 // Admin Email OTP
 const admEmailDigits = document.querySelectorAll('.adm-email-otp-digit');
-admEmailDigits.forEach((input, idx) => {
-    input.addEventListener('input', (e) => {
-        e.target.value = e.target.value.replace(/\D/g, '');
-        if (e.target.value && idx < admEmailDigits.length - 1) admEmailDigits[idx + 1].focus();
-    });
-    input.addEventListener('keydown', (e) => {
-        if (e.key === 'Backspace' && !e.target.value && idx > 0) admEmailDigits[idx - 1].focus();
-    });
-});
+admBindOtpDigits(admEmailDigits, () => admCollectEmailOtp());
 
 function admCollectEmailOtp() {
     document.getElementById('admEmailOtpHidden').value = Array.from(admEmailDigits).map(d => d.value).join('');

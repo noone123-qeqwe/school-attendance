@@ -156,7 +156,6 @@
     'homeUrl' => route('admin.dashboard'),
     'brandExtraClass' => 'admin-sidebar-brand',
     'toggleId' => 'afSidebarToggleBtn',
-    'subLabel' => $isSettingsMode ? 'Settings' : null,
 ])
 
 @include('layouts.sidebars.partials.nav-items', [

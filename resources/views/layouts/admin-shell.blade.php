@@ -112,6 +112,12 @@
     <link rel="stylesheet" href="{{ asset('css/command-palette.css') }}?v={{ filemtime(public_path('css/command-palette.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin-frontend.css') }}?v={{ filemtime(public_path('css/admin-frontend.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
+    @if(request()->routeIs('admin.settings*'))
+        <link rel="stylesheet" href="{{ asset('css/settings-polish.css') }}?v={{ filemtime(public_path('css/settings-polish.css')) }}">
+    @endif
+    @if(request()->routeIs('admin.profile*', 'admin.settings*'))
+        <link rel="stylesheet" href="{{ asset('css/settings-content-ux.css') }}?v={{ filemtime(public_path('css/settings-content-ux.css')) }}">
+    @endif
     <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
     @if($reverbEnabled && !$isGateRoute)
         @vite(['resources/js/app.js'])
