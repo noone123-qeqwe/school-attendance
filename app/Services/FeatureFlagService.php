@@ -16,6 +16,7 @@ class FeatureFlagService
         'feature.device_binding' => true,
         'feature.sms_notifications' => false,
         'feature.offline_attendance' => true,
+        'feature.mis_import' => false,
     ];
 
     private const CACHE_KEY = 'application_feature_flags';

@@ -30,7 +30,8 @@ class BackfillEnrollments extends Command
     {
         $this->info('Starting enrollment backfill...');
         
-        $subjects = Subject::all();
+        // Classes from MIS already have their exact student list.
+        $subjects = Subject::whereNull('mis_section_no')->get();
         $totalEnrolled = 0;
         
         foreach ($subjects as $subject) {

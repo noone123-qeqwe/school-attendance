@@ -90,7 +90,7 @@
 
                 <div class="col-md-4">
                     <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Days (MWF, TTH, S)</label>
-                    <input type="text" name="days" class="adm-input" @disabled($hasClassSchedules)
+                    <input type="text" name="days" class="adm-input" @disabled($hasClassSchedules || $subject->isFromMis())
                         value="{{ old('days', $existingDays) }}"
                         style="width:100%;background:white;" placeholder="e.g. MWF, TTHS"
                         maxlength="15">
@@ -98,14 +98,14 @@
 
                 <div class="col-md-2">
                     <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">Start Time</label>
-                    <input type="time" name="start_time" class="adm-input" @disabled($hasClassSchedules)
+                    <input type="time" name="start_time" class="adm-input" @disabled($hasClassSchedules || $subject->isFromMis())
                         value="{{ old('start_time', $existingStart) }}"
                         style="width:100%;">
                 </div>
 
                 <div class="col-md-2">
                     <label style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;">End Time</label>
-                    <input type="time" name="end_time" class="adm-input" @disabled($hasClassSchedules)
+                    <input type="time" name="end_time" class="adm-input" @disabled($hasClassSchedules || $subject->isFromMis())
                         value="{{ old('end_time', $existingEnd) }}"
                         style="width:100%;">
                 </div>
@@ -129,7 +129,11 @@
                         style="width:100%;" placeholder="e.g. A, B, 1001, CS-1A">
                 </div>
 
-                @if($hasClassSchedules)
+                @if($subject->isFromMis())
+                    <div class="col-12" style="color:#b39b82;font-size:.85rem;">
+                        This class comes from MIS. Its code, semester, section, and meeting times cannot be changed here.
+                    </div>
+                @elseif($hasClassSchedules)
                     <div class="col-12" style="color:#b39b82;font-size:.85rem;">
                         Instructor, cohort, code, and meeting times are fixed while class schedules exist. Edit or remove those schedules before changing these details.
                     </div>

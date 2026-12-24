@@ -28,6 +28,7 @@ use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Warning;
 use App\Services\AnalyticsService;
+use App\Services\SubjectScheduleService;
 use App\Services\AttendanceReportService;
 use App\Services\ClassScheduleLock;
 use App\Services\SubjectRosterService;
@@ -159,6 +160,13 @@ class TeacherController extends Controller
         return redirect()->back()->with('success', 'Announcement posted successfully.');
     }
 
+    /** An imported class is changed through MIS or by an administrator. */
+    private function misClassLocked(): \Illuminate\Http\RedirectResponse
+    {
+        return redirect()->route('teacher.classroom.index')
+            ->with('error', 'This class comes from MIS. Ask an administrator to change its details or schedule.');
+    }
+
     public function editSubject(Subject $subject)
     {
         $teacher = Auth::user();
@@ -166,6 +174,10 @@ class TeacherController extends Controller
         // Verify teacher owns this subject
         if ((int) $subject->instructor_id !== (int) $teacher->id) {
             abort(403, 'Unauthorized access to this subject.');
+        }
+
+        if ($subject->isFromMis()) {
+            return $this->misClassLocked();
         }
 
         $subject->load('schedules');
@@ -180,6 +192,10 @@ class TeacherController extends Controller
         // Verify teacher owns this subject
         if ((int) $subject->instructor_id !== (int) $teacher->id) {
             abort(403, 'Unauthorized access to this subject.');
+        }
+
+        if ($subject->isFromMis()) {
+            return $this->misClassLocked();
         }
 
         $rawSemester = trim((string) $request->input('semester', ''));
@@ -267,6 +283,10 @@ class TeacherController extends Controller
         // Verify teacher owns this subject
         if ((int) $subject->instructor_id !== (int) $teacher->id) {
             abort(403, 'Unauthorized access to this subject.');
+        }
+
+        if ($subject->isFromMis()) {
+            return $this->misClassLocked();
         }
 
         $blockedBySchedule = false;
@@ -391,65 +411,10 @@ class TeacherController extends Controller
         return redirect()->back()->with('success', 'Material deleted successfully.');
     }
 
-    private function saveSubjectSchedules(Subject $subject, Request $request)
+    private function saveSubjectSchedules(Subject $subject, Request $request): void
     {
         if ($request->has('days') || $request->has('start_time') || $request->has('end_time')) {
-            // Clear existing schedules
-            $subject->schedules()->delete();
-
-            if ($request->filled('days') && $request->filled('start_time') && $request->filled('end_time')) {
-                $rawDays = strtoupper(trim((string) $request->days));
-                $fullDayAliases = [
-                    'MONDAY' => 'Monday', 'MON' => 'Monday',
-                    'TUESDAY' => 'Tuesday', 'TUE' => 'Tuesday', 'TUES' => 'Tuesday',
-                    'WEDNESDAY' => 'Wednesday', 'WED' => 'Wednesday',
-                    'THURSDAY' => 'Thursday', 'THU' => 'Thursday', 'THUR' => 'Thursday', 'THURS' => 'Thursday',
-                    'FRIDAY' => 'Friday', 'FRI' => 'Friday',
-                    'SATURDAY' => 'Saturday', 'SAT' => 'Saturday',
-                    'SUNDAY' => 'Sunday', 'SUN' => 'Sunday',
-                ];
-
-                $days = [];
-                $tokens = preg_split('/[\s,\/&]+/', $rawDays, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-                $matchedNamedToken = false;
-
-                foreach ($tokens as $token) {
-                    if (isset($fullDayAliases[$token])) {
-                        $days[] = $fullDayAliases[$token];
-                        $matchedNamedToken = true;
-                    }
-                }
-
-                if (!$matchedNamedToken) {
-                    $compact = preg_replace('/[^A-Z]/', '', $rawDays) ?? '';
-                    $dayMap = [
-                        'M' => 'Monday', 'T' => 'Tuesday', 'W' => 'Wednesday',
-                        'F' => 'Friday', 'S' => 'Saturday',
-                    ];
-
-                    foreach (['SUN' => 'Sunday', 'SAT' => 'Saturday', 'TH' => 'Thursday'] as $multi => $dayName) {
-                        if (str_contains($compact, $multi)) {
-                            $days[] = $dayName;
-                            $compact = str_replace($multi, '', $compact);
-                        }
-                    }
-
-                    for ($i = 0; $i < strlen($compact); $i++) {
-                        $char = $compact[$i];
-                        if (isset($dayMap[$char])) {
-                            $days[] = $dayMap[$char];
-                        }
-                    }
-                }
-
-                foreach (array_unique($days) as $day) {
-                    $subject->schedules()->create([
-                        'day' => $day,
-                        'start_time' => $request->start_time,
-                        'end_time' => $request->end_time,
-                    ]);
-                }
-            }
+            SubjectScheduleService::replace($subject, $request->input('days'), $request->input('start_time'), $request->input('end_time'));
         }
     }
 
@@ -2800,6 +2765,7 @@ class TeacherController extends Controller
     {
         $teacher = Auth::user();
         $query = Subject::where('instructor_id', $teacher->id)
+            ->inCurrentTerm()
             ->with('schedules');
 
         if (is_string($request->input('search')) && trim($request->input('search')) !== '') {

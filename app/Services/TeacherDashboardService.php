@@ -60,6 +60,7 @@ class TeacherDashboardService
         // 1. Assigned classes & schedules for THIS teacher only
         $teacherSubjects = Subject::query()
             ->where('instructor_id', $teacher->id)
+            ->inCurrentTerm()
             ->with('schedules')
             ->orderBy('year_level')
             ->orderBy('semester')

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Actions\Auth\ResolveAuthenticatedUserAction;
-use App\Http\Controllers\AdminController;
 use App\Http\Middleware\AdminTwoFactor;
 use App\Http\Middleware\ResolveClientIpFromTrustedHeader;
 use App\Models\AcademicYear;
@@ -38,7 +37,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
-use ReflectionMethod;
 use Tests\TestCase;
 
 class AllRolesBackendSecurityAuditTest extends TestCase
@@ -835,12 +833,9 @@ class AllRolesBackendSecurityAuditTest extends TestCase
         $inactiveSuper = $this->createUser('admin', ['admin_sub_role' => 'super_admin', 'is_active' => false]);
         $this->assertFalse($inactiveSuper->isSuperAdmin());
 
-        // 4. AdminController::parseScheduleDays parses TUE/THU/TUESDAY/WEDNESDAY accurately
-        $method = new ReflectionMethod(AdminController::class, 'parseScheduleDays');
-        $method->setAccessible(true);
-        $controller = app(AdminController::class);
-        $this->assertSame(['Tuesday', 'Thursday'], $method->invoke($controller, 'TUE/THU'));
-        $this->assertSame(['Tuesday', 'Wednesday', 'Thursday'], $method->invoke($controller, 'TUESDAY, WEDNESDAY, THURSDAY'));
+        // 4. Schedule day text parses TUE/THU/TUESDAY/WEDNESDAY accurately
+        $this->assertSame(['Tuesday', 'Thursday'], \App\Support\ScheduleDays::parse('TUE/THU'));
+        $this->assertSame(['Tuesday', 'Wednesday', 'Thursday'], \App\Support\ScheduleDays::parse('TUESDAY, WEDNESDAY, THURSDAY'));
 
         // 5. Summer semester normalization matches subject.semester=3 with user.semester='Summer'
         $summerSubject = $this->createSubject($teacher, ['semester' => 3, 'year_level' => 2]);

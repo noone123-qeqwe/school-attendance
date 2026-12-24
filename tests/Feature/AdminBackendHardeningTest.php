@@ -729,12 +729,9 @@ class AdminBackendHardeningTest extends TestCase
             ->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private');
 
-        // parseScheduleDays('SUN') must map to ['Sunday'] only (not Saturday).
-        $parser = new ReflectionMethod(\App\Http\Controllers\AdminController::class, 'parseScheduleDays');
-        $parser->setAccessible(true);
-        $controller = app(\App\Http\Controllers\AdminController::class);
-        $this->assertSame(['Sunday'], $parser->invoke($controller, 'SUN'));
-        $this->assertSame(['Monday', 'Wednesday', 'Friday'], $parser->invoke($controller, 'MWF'));
+        // 'SUN' must map to ['Sunday'] only (not Saturday).
+        $this->assertSame(['Sunday'], \App\Support\ScheduleDays::parse('SUN'));
+        $this->assertSame(['Monday', 'Wednesday', 'Friday'], \App\Support\ScheduleDays::parse('MWF'));
     }
 
     public function test_calendar_entity_type_prevents_holiday_event_pk_collision_and_validates_time_range(): void

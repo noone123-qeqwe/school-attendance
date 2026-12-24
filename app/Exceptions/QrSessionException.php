@@ -22,6 +22,15 @@ class QrSessionException extends AppException
         return new static('Subject not found.', 'SUBJECT_NOT_FOUND', ['subject_code' => $code], 404);
     }
 
+    public static function classNotInCurrentTerm(string $code): static
+    {
+        return new static(
+            'This class belongs to a term that is not current. Attendance cannot be started.',
+            'CLASS_NOT_IN_CURRENT_TERM',
+            ['subject_code' => $code]
+        );
+    }
+
     public static function sessionExpired(): static
     {
         return new static('The QR attendance session has expired.', 'QR_SESSION_EXPIRED', [], 410);

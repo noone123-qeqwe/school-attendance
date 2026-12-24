@@ -289,6 +289,7 @@ class OfflineAttendanceController extends Controller
         }
 
         $subjects = Subject::where('instructor_id', $teacher->id)
+            ->inCurrentTerm()
             ->with('schedules')
             ->get()
             ->toBase()

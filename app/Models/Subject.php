@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -33,6 +35,9 @@ class Subject extends Model
         'instructor',
         'instructor_id',
         'section',
+        'academic_year_id',
+        'mis_section_no',
+        'mis_subject_code',
     ];
 
     /** @return BelongsTo<User, $this> */
@@ -45,6 +50,60 @@ class Subject extends Model
     public function instructor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'instructor_id');
+    }
+
+    /**
+     * The term this class belongs to. Classes without one always run.
+     *
+     * @return BelongsTo<AcademicYear, $this>
+     */
+    public function academicYear(): BelongsTo
+    {
+        return $this->belongsTo(AcademicYear::class);
+    }
+
+    /**
+     * Classes of the current term, plus classes without a term.
+     *
+     * @param Builder<self> $query
+     */
+    public function scopeInCurrentTerm(Builder $query): void
+    {
+        $currentId = AcademicYear::currentId();
+
+        $query->where(function (Builder $q) use ($currentId): void {
+            $q->whereNull('subjects.academic_year_id');
+            if ($currentId !== null) {
+                $q->orWhere('subjects.academic_year_id', $currentId);
+            }
+        });
+    }
+
+    public function isInCurrentTerm(): bool
+    {
+        return $this->academic_year_id === null || (bool) $this->academicYear?->is_current;
+    }
+
+    /** Whether the class runs on this date: its term is current and the date is inside the term. */
+    public function runsOn(CarbonInterface $date): bool
+    {
+        if ($this->academic_year_id === null) {
+            return true;
+        }
+
+        $term = $this->academicYear;
+        $day = $date->toDateString();
+
+        return $term !== null
+            && $term->is_current
+            && $day >= $term->start_date->toDateString()
+            && $day <= $term->end_date->toDateString();
+    }
+
+    /** Classes from MIS take their students only from enrollments, never from matching profiles. */
+    public function isFromMis(): bool
+    {
+        return $this->mis_section_no !== null;
     }
 
     /** @return HasMany<Schedule, $this> */
@@ -104,6 +163,10 @@ class Subject extends Model
 
     public function matchesStudentProfile(User $student): bool
     {
+        if ($this->isFromMis()) {
+            return false;
+        }
+
         $subjectSem = self::normalizeSemesterValue($this->semester);
         $studentSem = self::normalizeSemesterValue($student->semester);
         $semesterMatches = ($subjectSem !== null && $studentSem !== null)
@@ -142,6 +205,10 @@ class Subject extends Model
             ->where('student_registration_pending', false)
             ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
             ->get();
+
+        if ($this->isFromMis()) {
+            return $explicit;
+        }
 
         $query = User::where('role', 'student')
             ->where('student_registration_pending', false)

@@ -196,12 +196,12 @@ class MarkAbsentStudents extends Command
             ->map(fn ($id) => (int) $id)
             ->flip();
 
-        $classSchedules = ClassSchedule::with(['subject', 'section.course'])
+        $classSchedules = ClassSchedule::with(['subject.academicYear', 'section.course'])
             ->where('day_of_week', $dayName)
             ->get();
 
         foreach ($classSchedules as $cs) {
-            if (!$cs->subject || empty($cs->start_time) || empty($cs->end_time)) {
+            if (!$cs->subject?->runsOn($slotDate) || empty($cs->start_time) || empty($cs->end_time)) {
                 continue;
             }
             $start = Carbon::parse($slotDateStr . ' ' . $cs->start_time, 'Asia/Manila');
@@ -223,13 +223,13 @@ class MarkAbsentStudents extends Command
             }
         }
 
-        $legacySchedules = \App\Models\Schedule::with('subject')
+        $legacySchedules = \App\Models\Schedule::with('subject.academicYear')
             ->where('day', $dayName)
             ->get();
 
         foreach ($legacySchedules as $schedule) {
             $subject = $schedule->subject;
-            if (!$subject || $subjectsWithClassSchedules->has((int) $subject->id)) {
+            if (!$subject?->runsOn($slotDate) || $subjectsWithClassSchedules->has((int) $subject->id)) {
                 continue;
             }
             if (empty($schedule->start_time) || empty($schedule->end_time)) {

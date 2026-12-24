@@ -806,6 +806,69 @@
     @endif
 </div>
 
+@if($misSlots->isNotEmpty())
+<div class="sch-card" style="margin-top: 24px;">
+    <div class="sch-card-header">
+        <div>
+            <h2 style="font-size:1rem;font-weight:700;color:#FCF8F2;margin:0 0 5px;">Classes from MIS</h2>
+            <p style="font-size:.84rem;color:#A39683;margin:0;line-height:1.5;">These schedules come from MIS documents and cannot be edited here.</p>
+        </div>
+    </div>
+    <div class="sch-table-wrap">
+        <table class="sch-table">
+            <thead>
+                <tr>
+                    <th style="min-width: 240px;">Subject &amp; Curriculum</th>
+                    <th style="min-width: 140px;">MIS Section</th>
+                    <th style="min-width: 180px;">Instructor</th>
+                    <th style="min-width: 200px;">Weekly Time Slot</th>
+                    <th style="min-width: 130px;">Assigned Room</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($misSlots as $slot)
+                <tr>
+                    <td>
+                        <div class="sch-badge-code">{{ $slot->subject->code }}</div>
+                        <div style="font-size: 0.88rem; font-weight: 600; color: #FCF8F2;">{{ $slot->subject->name }}</div>
+                    </td>
+                    <td>
+                        <span class="sch-badge-section">
+                            <i class="bi bi-diagram-3-fill"></i> {{ $slot->subject->mis_section_no }}
+                        </span>
+                        @if($slot->subject->academicYear)
+                            <div style="font-size: 0.72rem; color: #A39683; margin-top: 3px;">{{ $slot->subject->academicYear->name }}, {{ $slot->subject->academicYear->semester_label }}</div>
+                        @endif
+                    </td>
+                    <td>
+                        @if($slot->subject->instructorUser)
+                            <span style="font-size: 0.86rem; font-weight: 600; color: #FCF8F2;">{{ $slot->subject->instructorUser->name }}</span>
+                        @else
+                            <span style="font-size: 0.8rem; color: #A39683; font-style: italic;">Unassigned</span>
+                        @endif
+                    </td>
+                    <td>
+                        <div style="margin-bottom: 3px;">
+                            <span class="sch-badge-day"><i class="bi bi-calendar-event"></i> {{ $slot->day }}</span>
+                        </div>
+                        <div style="font-weight: 600; font-size: 0.86rem; color: #FCF8F2;">
+                            {{ \Carbon\Carbon::parse($slot->start_time)->format('h:i A') }} &ndash; {{ \Carbon\Carbon::parse($slot->end_time)->format('h:i A') }}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="sch-badge-room"><i class="bi bi-door-closed-fill"></i> {{ $slot->room ?: 'TBA' }}</span>
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    @if($misSlots->hasPages())
+    <div style="padding: 16px 24px; border-top: 1px solid rgba(212, 175, 55, 0.15);">{{ $misSlots->links() }}</div>
+    @endif
+</div>
+@endif
+
 <!-- Add Schedule Modal -->
 <div id="addScheduleModal" class="sch-modal-backdrop" onclick="if(event.target === this) closeModal('addScheduleModal')">
     <div class="sch-modal-card">

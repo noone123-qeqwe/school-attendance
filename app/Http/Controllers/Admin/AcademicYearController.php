@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
 use App\Models\Setting;
+use App\Models\Subject;
 use App\Rules\ValidAcademicYear;
 use App\Services\AnalyticsService;
 use Illuminate\Http\Request;
@@ -240,6 +241,10 @@ class AcademicYearController extends Controller
 
             if ($locked->attendances()->withTrashed()->exists()) {
                 return 'Cannot delete this academic year because attendance records are associated with it.';
+            }
+
+            if (Subject::withTrashed()->where('academic_year_id', $locked->id)->exists()) {
+                return 'Cannot delete this academic year because classes belong to it.';
             }
 
             $name = "{$locked->name} ({$locked->semester_label})";

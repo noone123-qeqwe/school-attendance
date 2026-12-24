@@ -132,7 +132,8 @@ class SectionController extends Controller
                     ->whereRaw('LOWER(TRIM(section)) = ?', [$oldSectionName])
                     ->update(['section' => $validated['name']]);
 
-                Subject::where('year_level', (int) $locked->year_level)
+                Subject::whereNull('mis_section_no')
+                    ->where('year_level', (int) $locked->year_level)
                     ->whereRaw('LOWER(TRIM(course)) = ?', [$oldCourseCode])
                     ->whereRaw('LOWER(TRIM(section)) = ?', [$oldSectionName])
                     ->update(['section' => $validated['name']]);

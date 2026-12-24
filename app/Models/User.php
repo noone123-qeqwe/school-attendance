@@ -1071,6 +1071,7 @@ class User extends Authenticatable
         $yearLevelInt = is_numeric($this->year_level) ? (int) $this->year_level : null;
 
         $subjects = Subject::query()
+            ->inCurrentTerm()
             ->where(function ($outer) use ($sectionNormalized, $semesterInt, $yearLevelInt) {
                 $outer->whereExists(function ($sub) {
                     $sub->selectRaw('1')
@@ -1081,7 +1082,8 @@ class User extends Authenticatable
 
                 if ($yearLevelInt !== null && $semesterInt !== null) {
                     $outer->orWhere(function ($query) use ($sectionNormalized, $semesterInt, $yearLevelInt) {
-                        $query->where('year_level', $yearLevelInt)
+                        $query->whereNull('mis_section_no')
+                            ->where('year_level', $yearLevelInt)
                             ->where('semester', $semesterInt)
                             ->where(function ($q) {
                                 $q->whereNull('course')

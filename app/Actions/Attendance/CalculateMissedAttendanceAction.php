@@ -259,7 +259,7 @@ class CalculateMissedAttendanceAction
         }
 
         if ($subjects instanceof EloquentCollection && $subjects->isNotEmpty()) {
-            $subjects->loadMissing('schedules');
+            $subjects->loadMissing(['schedules', 'academicYear']);
         }
 
         return $subjects;
@@ -387,7 +387,7 @@ class CalculateMissedAttendanceAction
                 $cursorDayName = $cursor->format('l');
                 $cursorDateStr = $cursor->toDateString();
 
-                if (!isset($holidaySet[$cursorDateStr]) && isset($schedulesByDay[$cursorDayName])) {
+                if (!isset($holidaySet[$cursorDateStr]) && isset($schedulesByDay[$cursorDayName]) && $subj->runsOn($cursor)) {
                     foreach ($schedulesByDay[$cursorDayName] as $sched) {
                         if (empty($sched->start_time) || empty($sched->end_time)) {
                             continue;

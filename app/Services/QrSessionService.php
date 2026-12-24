@@ -19,6 +19,9 @@ class QrSessionService
         if (!$subject) {
             throw QrSessionException::subjectNotFound((string) $subjectCode);
         }
+        if (!$subject->isInCurrentTerm()) {
+            throw QrSessionException::classNotInCurrentTerm($subject->code);
+        }
 
         $now = now('Asia/Manila');
         $todayName = $now->format('l');

@@ -2,13 +2,19 @@
 
 namespace App\Rules;
 
+use App\Models\AcademicYear;
 use App\Models\ClassSchedule;
+use App\Models\Schedule;
+use App\Models\Subject;
 use Closure;
 use DateTimeImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Schema;
 
-/** Validate a class slot against the canonical class_schedules table. */
+/**
+ * Validate a class slot against class_schedules, and against classes of the same term
+ * whose times are stored only in schedules, such as classes from MIS.
+ */
 class ValidScheduleSlot implements ValidationRule
 {
     public function __construct(
@@ -19,6 +25,7 @@ class ValidScheduleSlot implements ValidationRule
         private readonly ?string $room = null,
         private readonly ?int $excludeScheduleId = null,
         private readonly ?int $sectionId = null,
+        private readonly ?Subject $subject = null,
     ) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
@@ -90,6 +97,39 @@ class ValidScheduleSlot implements ValidationRule
         }
 
         if ($room !== '' && $overlapping->contains(fn (ClassSchedule $s) => mb_strtolower(trim((string) $s->room)) === $roomLower)) {
+            $fail('This room is already booked during this time slot on ' . $this->day . '.');
+
+            return;
+        }
+
+        $this->checkClassesWithoutBlock($start, $end, $roomLower, $fail);
+    }
+
+    private function checkClassesWithoutBlock(string $start, string $end, string $roomLower, Closure $fail): void
+    {
+        $termId = $this->subject->academic_year_id ?? AcademicYear::currentId();
+        if ($termId === null) {
+            return;
+        }
+
+        $overlapping = Schedule::query()
+            ->with('subject:id,instructor_id')
+            ->where('day', $this->day)
+            ->whereHas('subject', fn ($q) => $q
+                ->where('academic_year_id', $termId)
+                ->when($this->subject !== null, fn ($own) => $own->whereKeyNot($this->subject->id))
+                ->whereNotIn('subjects.id', ClassSchedule::query()->select('subject_id')))
+            ->get()
+            ->filter(fn (Schedule $slot) => self::normalizeTime((string) $slot->start_time) < $end
+                && self::normalizeTime((string) $slot->end_time) > $start);
+
+        if ($this->teacherId !== null && $overlapping->contains(fn (Schedule $s) => (int) $s->subject?->instructor_id === $this->teacherId)) {
+            $fail('This teacher already has a class scheduled during this time slot on ' . $this->day . '.');
+
+            return;
+        }
+
+        if ($roomLower !== '' && $overlapping->contains(fn (Schedule $s) => mb_strtolower(trim((string) $s->room)) === $roomLower)) {
             $fail('This room is already booked during this time slot on ' . $this->day . '.');
         }
     }

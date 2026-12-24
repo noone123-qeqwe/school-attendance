@@ -48,6 +48,9 @@ final class SubjectRosterService
         // Deduplicate implicit cohort matching criteria across all subjects
         $cohorts = [];
         foreach ($subjects as $subject) {
+            if ($subject->isFromMis()) {
+                continue;
+            }
             $yearLevel = $subject->year_level;
             $semester = $subject->semester;
             $course = !empty($subject->course) ? (string) $subject->course : null;
@@ -145,6 +148,9 @@ final class SubjectRosterService
         // Deduplicate implicit cohort matching criteria across all subjects
         $cohorts = [];
         foreach ($subjects as $subject) {
+            if ($subject->isFromMis()) {
+                continue;
+            }
             $yearLevel = $subject->year_level;
             $semester = $subject->semester;
             $course = !empty($subject->course) ? (string) $subject->course : null;

@@ -206,7 +206,8 @@ class AnalyticsService
             ->whereHas('section')
             ->select('subject_id', 'section_id')
             ->distinct();
-        $activeClassCount = DB::query()->fromSub($scheduledClasses, 'scheduled_classes')->count();
+        $activeClassCount = DB::query()->fromSub($scheduledClasses, 'scheduled_classes')->count()
+            + Subject::whereNotNull('mis_section_no')->inCurrentTerm()->whereHas('schedules')->count();
 
         $recentSchedules = ClassSchedule::query()
             ->whereHas('subject')
@@ -485,6 +486,7 @@ class AnalyticsService
         $resolver = function () use ($teacher, $targetDate) {
             // Get subjects taught by this teacher
             $teacherSubjects = Subject::where('instructor_id', $teacher->id)
+                ->inCurrentTerm()
                 ->with('schedules')
                 ->get();
 

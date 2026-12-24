@@ -25,6 +25,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use App\Http\Middleware\AdminTwoFactor;
 use App\Http\Middleware\EnsureAdminIpWhitelisted;
 use App\Services\AnalyticsService;
+use App\Services\SubjectScheduleService;
 use App\Services\ClassScheduleLock;
 use App\Services\LocationIntegrityService;
 use App\Rules\ValidCoordinate;
@@ -1314,6 +1315,16 @@ class AdminController extends Controller
                 'code', 'name', 'year_level', 'semester', 'course', 'units', 'instructor_id', 'section',
             ]);
 
+            if ($subject->isFromMis()) {
+                foreach (['code', 'semester', 'section'] as $field) {
+                    if (array_key_exists($field, $data) && (string) ($data[$field] ?? '') !== (string) $subject->{$field}) {
+                        throw ValidationException::withMessages([
+                            $field => 'This class comes from MIS, so its code, semester, and section cannot be changed here.',
+                        ]);
+                    }
+                }
+            }
+
             $hasClassSchedules = ClassSchedule::where('subject_id', $subject->id)->exists();
             if ($hasClassSchedules) {
                 foreach (['code', 'year_level', 'semester', 'course', 'section', 'instructor_id'] as $field) {
@@ -1348,7 +1359,7 @@ class AdminController extends Controller
 
             $subject->update($data);
             $updatedInstructorId = $subject->instructor_id;
-            if (!$hasClassSchedules) {
+            if (!$hasClassSchedules && !$subject->isFromMis()) {
                 $this->saveSubjectSchedules($subject, $request);
             }
         }, 3);
@@ -1415,79 +1426,9 @@ class AdminController extends Controller
         return redirect()->route('admin.subjects')->with('success', 'Subject deleted.');
     }
 
-    private function saveSubjectSchedules(Subject $subject, Request $request)
+    private function saveSubjectSchedules(Subject $subject, Request $request): void
     {
-        // Always delete existing schedules first
-        $subject->schedules()->delete();
-
-        $daysInput = $request->input('days');
-        
-        if ($daysInput && $request->filled('start_time') && $request->filled('end_time')) {
-            $days = $this->parseScheduleDays($daysInput);
-            
-            foreach ($days as $day) {
-                $subject->schedules()->create([
-                    'day'        => $day,
-                    'start_time' => $request->input('start_time'),
-                    'end_time'   => $request->input('end_time'),
-                ]);
-            }
-        }
-    }
-
-    private function parseScheduleDays(string $days): array
-    {
-        $days = trim(strtoupper($days));
-        if ($days === '') {
-            return [];
-        }
-
-        $tokens = [
-            'WEDNESDAY' => 'Wednesday',
-            'THURSDAY'  => 'Thursday',
-            'SATURDAY'  => 'Saturday',
-            'TUESDAY'   => 'Tuesday',
-            'MONDAY'    => 'Monday',
-            'FRIDAY'    => 'Friday',
-            'SUNDAY'    => 'Sunday',
-            'MON'       => 'Monday',
-            'TUE'       => 'Tuesday',
-            'WED'       => 'Wednesday',
-            'THU'       => 'Thursday',
-            'FRI'       => 'Friday',
-            'SAT'       => 'Saturday',
-            'SUN'       => 'Sunday',
-            'TH'        => 'Thursday',
-            'M'         => 'Monday',
-            'T'         => 'Tuesday',
-            'W'         => 'Wednesday',
-            'F'         => 'Friday',
-            'S'         => 'Saturday',
-            'U'         => 'Sunday',
-        ];
-
-        $result = [];
-        $i = 0;
-        $len = strlen($days);
-
-        while ($i < $len) {
-            $matched = false;
-            foreach ($tokens as $prefix => $dayName) {
-                $prefixLen = strlen($prefix);
-                if ($i + $prefixLen <= $len && substr($days, $i, $prefixLen) === $prefix) {
-                    $result[] = $dayName;
-                    $i += $prefixLen;
-                    $matched = true;
-                    break;
-                }
-            }
-
-            if (!$matched) {
-                $i++;
-            }
-        }
-
-        return array_values(array_unique($result));
+        SubjectScheduleService::replace($subject, $request->input('days'), $request->input('start_time'), $request->input('end_time'));
     }
 
     // ─────────────────────────────────────────

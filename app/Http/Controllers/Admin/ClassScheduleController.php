@@ -17,6 +17,7 @@ use App\Services\SchedulePublicationService;
 use App\View\Composers\SidebarComposer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -65,6 +66,7 @@ class ClassScheduleController extends Controller
         }
 
         $schedules = $query->paginate(15)->withQueryString();
+        $misSlots = $this->misSlots($filters);
         $subjects = Subject::orderBy('code')->get();
         $sections = Section::with('course')->orderBy('name')->get();
         $teachers = User::where('role', 'teacher')
@@ -88,9 +90,36 @@ class ClassScheduleController extends Controller
             && hash_equals($publication->schedule_hash, $publicationStatus['hash']);
 
         return view('admin.class_schedules.index', compact(
-            'schedules', 'subjects', 'sections', 'teachers', 'stats',
+            'schedules', 'misSlots', 'subjects', 'sections', 'teachers', 'stats',
             'academicYear', 'publication', 'publicationStatus', 'isSchedulePublished',
         ));
+    }
+
+    /**
+     * Meeting times of classes from MIS. They have no student block, so they are not in class_schedules.
+     *
+     * @param array<string, mixed> $filters
+     * @return LengthAwarePaginator<int, Schedule>
+     */
+    private function misSlots(array $filters): LengthAwarePaginator
+    {
+        $search = addcslashes(trim((string) ($filters['search'] ?? '')), '%_\\');
+
+        return Schedule::query()
+            ->with(['subject.instructorUser', 'subject.academicYear'])
+            ->whereHas('subject', fn ($q) => $q->whereNotNull('mis_section_no'))
+            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
+                ->whereLike('room', "%{$search}%", caseSensitive: false)
+                ->orWhereHas('subject', fn ($sq) => $sq->where(fn ($any) => $any
+                    ->whereLike('code', "%{$search}%", caseSensitive: false)
+                    ->orWhereLike('name', "%{$search}%", caseSensitive: false)
+                    ->orWhereHas('instructorUser', fn ($tq) => $tq->whereLike('name', "%{$search}%", caseSensitive: false))))))
+            ->when(!empty($filters['day']), fn ($query) => $query->where('day', $filters['day']))
+            ->when(!empty($filters['subject_id']), fn ($query) => $query->where('subject_id', (int) $filters['subject_id']))
+            ->when(!empty($filters['section_id']), fn ($query) => $query->whereRaw('1 = 0'))
+            ->latest('id')
+            ->paginate(15, ['*'], 'mis_page')
+            ->withQueryString();
     }
 
     public function publish(Request $request, SchedulePublicationService $publicationService)
@@ -238,6 +267,7 @@ class ClassScheduleController extends Controller
                     is_scalar($request->input('room')) ? (string) $request->input('room') : '',
                     $current?->id,
                     $request->filled('section_id') && is_scalar($request->input('section_id')) ? (int) $request->input('section_id') : null,
+                    is_scalar($request->input('subject_id')) ? Subject::find((int) $request->input('subject_id')) : null,
                 ),
             ],
         ]);

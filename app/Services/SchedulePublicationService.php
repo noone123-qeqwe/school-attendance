@@ -17,8 +17,7 @@ final class SchedulePublicationService
 {
     /**
      * Return the current schedule fingerprint and the counts shown to administrators.
-     * Subjects are semester-based in the current data model; they do not yet carry an
-     * academic-year foreign key.
+     * Subjects without a term are matched by semester only.
      *
      * @return array{hash: string, subject_count: int, schedule_count: int}
      */
@@ -31,6 +30,7 @@ final class SchedulePublicationService
             'subject_count' => $snapshot['subjects']->count(),
             'schedule_count' => $snapshot['classSchedules']->isNotEmpty()
                 ? $snapshot['classSchedules']->count()
+                    + $snapshot['subjects']->filter(fn (Subject $subject) => $subject->isFromMis())->sum(fn (Subject $subject) => $subject->schedules->count())
                 : $snapshot['subjects']->sum(fn (Subject $subject) => $subject->schedules->count()),
         ];
     }
@@ -153,6 +153,7 @@ final class SchedulePublicationService
     {
         $subjects = Subject::query()
             ->where('semester', (int) $academicYear->semester)
+            ->where(fn ($query) => $query->whereNull('academic_year_id')->orWhere('academic_year_id', $academicYear->id))
             ->with(['schedules' => fn ($query) => $query->orderBy('day')->orderBy('start_time')->orderBy('end_time')])
             ->orderBy('id')
             ->get();

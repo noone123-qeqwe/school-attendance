@@ -43,9 +43,11 @@
                 <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary">
                     <i class="bi bi-qr-code-scan" aria-hidden="true"></i> Start QR Session
                 </a>
+                @unless($subject->isFromMis())
                 <a href="{{ route('teacher.subjects.edit', $subject->id) }}" class="ent-btn ent-btn-secondary">
                     <i class="bi bi-gear" aria-hidden="true"></i> Edit Class
                 </a>
+                @endunless
             </div>
         </div>
 
