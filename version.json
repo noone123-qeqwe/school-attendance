@@ -1,33 +1,33 @@
 {
-    "version": "9.1.250",
-    "installed_version": "9.1.250",
-    "release_id": "20261224.014",
-    "build": "20261224.014",
-    "commit": "f46cbf2",
+    "version": "9.1.251",
+    "installed_version": "9.1.251",
+    "release_id": "20261224.015",
+    "build": "20261224.015",
+    "commit": "ccb4bbc",
     "release_date": "2026-12-24",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.250",
+        "version": "9.1.251",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "fix(login): stop showing the temporary session warning while typing"
+            "Rename admin subject Roster button and titles to Student List"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.250",
-            "build": "20261224.014",
+            "version": "9.1.251",
+            "build": "20261224.015",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.250",
-            "build": "20261224.014",
-            "sw_version": "v20261224014",
+            "version": "9.1.251",
+            "build": "20261224.015",
+            "sw_version": "v20261224015",
             "min_supported_version": null
         },
         "android": {
