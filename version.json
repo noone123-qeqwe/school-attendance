@@ -1,33 +1,33 @@
 {
-    "version": "9.1.246",
-    "installed_version": "9.1.246",
-    "release_id": "20261224.010",
-    "build": "20261224.010",
-    "commit": "94cea41",
+    "version": "9.1.247",
+    "installed_version": "9.1.247",
+    "release_id": "20261224.011",
+    "build": "20261224.011",
+    "commit": "04f5069",
     "release_date": "2026-12-24",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.246",
+        "version": "9.1.247",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "feat(admin): redesign the Academic Management pages and let admins delete unapplied MIS imports"
+            "fix(ui): give the sidebar one balanced width in every role"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.246",
-            "build": "20261224.010",
+            "version": "9.1.247",
+            "build": "20261224.011",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.246",
-            "build": "20261224.010",
-            "sw_version": "v20261224010",
+            "version": "9.1.247",
+            "build": "20261224.011",
+            "sw_version": "v20261224011",
             "min_supported_version": null
         },
         "android": {
