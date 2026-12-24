@@ -9,13 +9,14 @@ System settings > Features & notifications > **MIS imports**. It is off by defau
 ## Upload
 
 1. Choose up to 20 Excel or CSV files, 2 MB each. Use one Enrollment Master List per file.
-2. Select **Upload**. Each file is read in the background, usually within a few seconds.
+2. Select **Upload**. Each file is read in the background, usually within a few seconds. One file opens by itself; with several files, open each from the list.
+3. If a file still waits after about 20 seconds, open it and select **Read it now**.
 
-The same file is refused until its first import is discarded. To use a file again after it was applied, open its import and select **Import again**. PDF files, pictures, files with macros, passwords or links to other files are refused.
+The same file is refused until its first import is discarded or deleted. To use a file again after it was applied, open its import and select **Import again**. PDF files, pictures, files with macros, passwords or links to other files are refused.
 
 ## Check what was read
 
-Open the import. Each value shows the cell it came from. Problems are listed under **To check**:
+Open the import. The top shows how many students are **Ready**, how many have **No account found** and how many you left out. Students who need you come first; **To check** shows only them. Open **What the file says** to see each value and the cell it came from. Problems have one of these labels:
 
 | Label | Meaning |
 |---|---|
@@ -32,7 +33,7 @@ Under each class you see what would change, now and after. Points under **To set
 
 | Point | What to do |
 |---|---|
-| Teacher not linked | Choose the teacher account. You do this once for each printed name. Similar names are listed first, but nothing is chosen for you. |
+| Teacher not linked | Choose the teacher account. You do this once for each printed name. Similar names are listed first, but nothing is chosen for you. If the file says TBA, your choice counts for this import only. |
 | Term not in the system | Add it under Academic terms. |
 | Mixed year levels | Choose the year level of the class. |
 | Time or day not clear | Type what is right, or TBA. |
@@ -46,12 +47,13 @@ Each student shows how the account was found:
 | Label | Meaning |
 |---|---|
 | Matched | Same number and same name. |
+| Same number, name differs a little | The number is the same, but a first name, middle initial or Jr. differs. The student is added. If it is another person, choose **Leave out**. |
 | Matched by last 3 digits + name | The number in the file has a letter. Check these before you apply. |
 | Confirmed | An admin chose the account, now or in an earlier import. |
 | Not matched | No clear account, or the account is deactivated, deleted or not approved. The student is left out for now. Choose the account or type the right number. |
 | Left out | An admin chose to leave the student out. |
 
-Unmatched students do not stop the import. After they register, select **Import again** to add them.
+Unmatched students do not stop the import. After you apply, the page lists who is not in the class yet. After they register, select **Import again** to add them.
 
 Students who are in the class but not in the file stay. Tick them only if MIS confirmed that the list is complete and the student left.
 
@@ -65,7 +67,7 @@ Students who are in the class but not in the file stay. Tick them only if MIS co
 
 Select **Delete** in the list or on the import page. This removes the import, what was read from it and its saved file, and cannot be undone. No class changes, and linked teacher names stay. The audit log keeps who deleted it.
 
-Imports that were applied stay, also after an undo, because they record what changed in your classes. Use **Discard** instead if you want to keep the file in the history.
+Imports that were applied stay, also after an undo, because they record what changed in your classes. Use **Discard, keep file** instead if you want to keep the file in the history.
 
 ## Unknown layout
 

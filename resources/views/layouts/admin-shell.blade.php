@@ -66,6 +66,9 @@
         request()->routeIs('admin.admin.*') => route('admin.admins'),
         request()->routeIs('admin.subjects.*', 'admin.enrollments.*') => route('admin.subjects'),
         request()->routeIs('admin.attendance.preview') => route('admin.attendance'),
+        request()->routeIs('admin.class-terms.index') => route('admin.subjects'),
+        request()->routeIs('admin.mis-imports.show') => route('admin.mis-imports.index'),
+        request()->routeIs('admin.mis-imports.mapping') => route('admin.mis-imports.show', request()->route('batch')),
         $isAcademicRoute && !request()->routeIs('admin.academic.overview') => route('admin.academic.overview'),
         default => route('admin.dashboard'),
     };
@@ -466,6 +469,7 @@
     <script @cspNonce src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
     <script @cspNonce src="{{ asset('js/admin-frontend.js') }}?v={{ filemtime(public_path('js/admin-frontend.js')) }}"></script>
     <script @cspNonce src="{{ asset('js/admin-workspace.js') }}?v={{ filemtime(public_path('js/admin-workspace.js')) }}"></script>
+    @include('partials.navigation-controls')
     @include('partials.pwa-body')
     @yield('scripts')
     @stack('scripts')

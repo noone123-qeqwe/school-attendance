@@ -207,7 +207,7 @@
         <div class="policy-admin-body">
             <!-- TAB 1: Privacy Policy Form -->
             <div id="tab-privacy" style="display: {{ $activeTab === 'privacy' ? 'block' : 'none' }};">
-                <form action="{{ route('admin.policies.update') }}" method="POST" id="formPrivacy">
+                <form data-guard-unsaved action="{{ route('admin.policies.update') }}" method="POST" id="formPrivacy">
                     @csrf
                     <input type="hidden" name="policy_type" value="privacy">
 
@@ -260,7 +260,7 @@
 
             <!-- TAB 2: Terms & Conditions Form -->
             <div id="tab-terms" style="display: {{ $activeTab === 'terms' ? 'block' : 'none' }};">
-                <form action="{{ route('admin.policies.update') }}" method="POST" id="formTerms">
+                <form data-guard-unsaved action="{{ route('admin.policies.update') }}" method="POST" id="formTerms">
                     @csrf
                     <input type="hidden" name="policy_type" value="terms">
 

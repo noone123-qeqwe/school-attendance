@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="mb-3">
-    <x-back-link :href="route('teacher.classroom.index')" variant="teacher-ghost" />
+    <x-back-link :href="route('teacher.classroom.index')" variant="teacher-ghost" data-back-previous />
 </div>
 
 <div class="tf-card" style="max-width:720px;">
@@ -24,7 +24,7 @@
             </div>
         @endif
 
-        <form action="{{ route('teacher.subjects.update', $subject->id) }}" method="POST">
+        <form data-guard-unsaved action="{{ route('teacher.subjects.update', $subject->id) }}" method="POST">
             @csrf @method('PUT')
             @php
                 $schedules = $subject->schedules;
@@ -86,7 +86,7 @@
                 @endif
                 <div class="col-12 pt-2 d-flex gap-2">
                     <button type="submit" class="tf-btn tf-btn-primary">Save Changes</button>
-                    <a href="{{ route('teacher.classroom.index') }}" class="tf-btn tf-btn-ghost">Cancel</a>
+                    <a href="{{ route('teacher.classroom.index') }}" class="tf-btn tf-btn-ghost" data-back-previous>Cancel</a>
                 </div>
             </div>
         </form>

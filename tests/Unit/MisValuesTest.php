@@ -64,6 +64,10 @@ class MisValuesTest extends TestCase
             'first' => ['First  Semester 2026 - 2027', ['semester' => 1, 'school_year' => '2026-2027']],
             'second' => ['2nd Sem. 2026-2027', ['semester' => 2, 'school_year' => '2026-2027']],
             'summer' => ['Summer 2027 - 2028', ['semester' => 3, 'school_year' => '2027-2028']],
+            'short, as in the file name' => ['1st  Sem 2026 - 27', ['semester' => 1, 'school_year' => '2026-2027']],
+            'year first' => ['S.Y. 2026-2027, Second Semester', ['semester' => 2, 'school_year' => '2026-2027']],
+            'short years that do not follow' => ['1st Sem 2026-28', null],
+            'a student number is not a year' => ['First 2412209', null],
             'years that do not follow' => ['First Semester 2026 - 2029', null],
             'no year' => ['First Semester', null],
         ];

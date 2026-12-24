@@ -215,7 +215,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form id="absentExcuseForm" method="POST">
+            <form data-guard-unsaved id="absentExcuseForm" method="POST">
                 @csrf
                 <div class="modal-body" style="padding: 20px;">
                     <div class="mb-3">
@@ -245,7 +245,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form id="absentWarningForm" method="POST">
+            <form data-guard-unsaved id="absentWarningForm" method="POST">
                 @csrf
                 <div class="modal-body" style="padding: 20px;">
                     <div class="mb-3">

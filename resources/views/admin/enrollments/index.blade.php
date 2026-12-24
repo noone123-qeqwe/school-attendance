@@ -10,90 +10,57 @@
     <x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="entity" />
     <div class="admin-page-heading">
         <div>
-            <h1 class="ent-section-title" style="margin-bottom:4px; font-size:1.5rem;">Manage Roster: {{ $subject->code }}</h1>
-            <p class="ent-text-muted" style="margin:0;">{{ $subject->name }} | {{ $subject->year_level }} Year, {{ $subject->semester }}{{ (int)$subject->semester === 1 ? 'st' : 'nd' }} Sem</p>
+            <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Class list: {{ $subject->code }}</h1>
+            <p class="saas-text-muted" style="margin:0;">{{ $subject->name }} · Year {{ $subject->year_level }} · {{ [1 => '1st Semester', 2 => '2nd Semester', 3 => 'Summer Term'][(int) $subject->semester] ?? 'No semester' }}</p>
         </div>
     </div>
 
     @if($canMutate)
-    <x-card type="section" title="Enroll a Student" class="ent-mb-lg">
-        <form action="{{ route('admin.enrollments.store', $subject) }}" method="POST" style="display:flex;gap:15px;align-items:flex-end; flex-wrap:wrap;">
+    <div class="saas-card" style="margin-bottom:24px;">
+        <form action="{{ route('admin.enrollments.store', $subject) }}" method="POST" class="mis-add">
             @csrf
-            <div style="flex:1; min-width: 250px;">
-                <label class="ent-label" style="display:block; margin-bottom:8px;">Select Student</label>
-                <select name="student_id" class="ent-input" required style="width: 100%;">
-                    <option value="">-- Select Student --</option>
+            <div>
+                <label class="saas-label" for="rosterStudent">Add a student</label>
+                <select id="rosterStudent" name="student_id" class="saas-input" required>
+                    <option value="">Choose a student</option>
                     @foreach($availableStudents as $student)
                         <option value="{{ $student->id }}">{{ $student->name }} ({{ $student->student_number ?? 'No ID' }})</option>
                     @endforeach
                 </select>
             </div>
-            <div>
-                <button type="submit" class="ent-btn ent-btn-primary">
-                    <i class="bi bi-plus-lg"></i> Enroll Student
-                </button>
-            </div>
+            <button type="submit" class="saas-btn saas-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add to class</button>
         </form>
-    </x-card>
+    </div>
     @endif
 
-    <x-card type="section" title="Enrolled Students ({{ $subject->enrolledStudents->count() }})">
-        <div class="ent-scroll-x" style="margin: -20px;">
-            <table class="ent-table" style="min-width: 600px; margin-bottom: 0;">
-                <thead>
-                    <tr>
-                        <th>Student Name</th>
-                        <th>Student Number</th>
-                        <th>Course</th>
-                        @if($canMutate)
-                        <th style="text-align:right;">Actions</th>
-                        @endif
-                    </tr>
-                </thead>
+    <section class="saas-card" aria-labelledby="rosterTitle">
+        <div class="saas-card-header mis-head"><h2 id="rosterTitle">Enrolled students</h2><span class="ac-count">{{ $subject->enrolledStudents->count() }}</span></div>
+        <div class="saas-table-container" style="border:none; border-radius:0;">
+            <table class="saas-table ac-table">
+                <thead><tr><th>Student</th><th>Student number</th><th>Course</th>@if($canMutate)<th class="ac-last" style="text-align:right;">Actions</th>@endif</tr></thead>
                 <tbody>
                     @forelse($subject->enrolledStudents as $student)
                     <tr>
-                        <td data-label="Student Name">
-                            <div style="display:flex;align-items:center;gap:12px;">
-                                @if($student->profile_image)
-                                    <img src="{{ filter_var($student->profile_image, FILTER_VALIDATE_URL) ? $student->profile_image : public_storage_url($student->profile_image) }}" alt="{{ $student->name }}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">
-                                @else
-                                    <div class="ent-avatar ent-avatar-round" style="width:32px;height:32px;font-size:0.8rem;">
-                                        {{ substr($student->name, 0, 2) }}
-                                    </div>
-                                @endif
-                                <div style="font-weight:600;color:var(--ent-text);">{{ $student->name }}</div>
-                            </div>
-                        </td>
-                        <td data-label="Student Number">{{ $student->student_number ?? '—' }}</td>
+                        <td class="ac-lead"><div class="ac-title">{{ $student->name }}</div></td>
+                        <td data-label="Student number">{{ $student->student_number ?? '—' }}</td>
                         <td data-label="Course">{{ $student->course ?? '—' }}</td>
                         @if($canMutate)
-                        <td data-label="Actions" style="text-align:right;">
-                            <form action="{{ route('admin.enrollments.destroy', [$subject, $student]) }}" method="POST" data-af-confirm="Remove this student from the roster?" data-af-confirm-title="Remove student" data-af-confirm-label="Remove" data-af-confirm-tone="danger">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="ent-btn ent-btn-xs ent-btn-ghost text-danger" title="Remove from Roster">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-                            </form>
+                        <td class="ac-last">
+                            <div class="ac-actions">
+                                <form action="{{ route('admin.enrollments.destroy', [$subject, $student]) }}" method="POST" data-af-confirm="Remove {{ $student->name }} from this class? Attendance already recorded stays." data-af-confirm-title="Remove student" data-af-confirm-label="Remove" data-af-confirm-tone="danger">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="ac-act is-danger" title="Remove"><i class="bi bi-person-dash" aria-hidden="true"></i> Remove</button>
+                                </form>
+                            </div>
                         </td>
                         @endif
                     </tr>
                     @empty
-                    <tr>
-                        <td colspan="{{ $canMutate ? 4 : 3 }}">
-                            <div class="ent-empty" style="padding:48px 20px;">
-                                <div class="ent-empty-icon" style="width:64px;height:64px;font-size:2rem; margin-bottom:16px;">
-                                    <i class="bi bi-people"></i>
-                                </div>
-                                <div class="ent-empty-text">No students enrolled in this subject yet.</div>
-                            </div>
-                        </td>
-                    </tr>
+                    <tr><td colspan="{{ $canMutate ? 4 : 3 }}"><div class="ac-empty"><strong>No students in this class yet</strong></div></td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-    </x-card>
+    </section>
 </div>
 @endsection

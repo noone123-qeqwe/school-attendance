@@ -51,7 +51,7 @@
                 <h2 class="pf-card-title">Excuse Letter Details</h2>
             </div>
 
-            <form id="excuseForm" method="POST" action="{{ route('parent.excuse.store') }}" enctype="multipart/form-data" class="pf-stack">
+            <form data-guard-unsaved id="excuseForm" method="POST" action="{{ route('parent.excuse.store') }}" enctype="multipart/form-data" class="pf-stack">
                 @csrf
                 <input type="hidden" name="attendance_id" value="{{ $attendance->id }}">
 

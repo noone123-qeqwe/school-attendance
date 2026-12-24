@@ -5,334 +5,182 @@
 @section('page-sub', 'Attendance summaries and downloads')
 
 @section('content')
-<header class="admin-section-masthead">
-    <div>
-        <h1>Reports &amp; analytics</h1>
-        <p>Review attendance by period, subject, class, or student. Downloads use the filters on this page.</p>
-    </div>
-    <details class="admin-action-menu">
-        <summary><i class="bi bi-download" aria-hidden="true"></i> Export report <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
-        <div class="admin-action-menu-items">
-            <a href="{{ route('admin.reports.xlsx', request()->query()) }}" download class="btn"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>
-            <a href="{{ route('admin.reports.csv', request()->query()) }}" download class="btn"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> CSV</a>
-            <a href="{{ route('admin.reports.pdf', request()->query()) }}" download class="btn"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</a>
-        </div>
-    </details>
-</header>
-
 @php
     $reportTypes = [
-        'daily' => ['label' => 'Daily', 'icon' => 'calendar-day'],
-        'weekly' => ['label' => 'Weekly', 'icon' => 'calendar2-week'],
-        'monthly' => ['label' => 'Monthly', 'icon' => 'calendar-month'],
-        'range' => ['label' => 'Date Range', 'icon' => 'calendar-range'],
-        'late' => ['label' => 'Late List', 'icon' => 'clock-history'],
-        'absent' => ['label' => 'Absent students', 'icon' => 'person-x'],
-        'class_summary' => ['label' => 'Class Summary', 'icon' => 'building'],
-        'subject_summary' => ['label' => 'Subject Summary', 'icon' => 'book'],
-        'percentage' => ['label' => 'Student attendance percentage', 'icon' => 'pie-chart'],
+        'daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'range' => 'Date range',
+        'late' => 'Late', 'absent' => 'Absent',
+        'class_summary' => 'By section', 'subject_summary' => 'By subject', 'percentage' => 'By student',
     ];
+    $text = fn (string $key) => is_string(request($key)) ? trim(request($key)) : '';
+    $datesFor = fn (string $for) => match ($for) { 'daily', 'weekly' => ['date'], 'monthly' => ['month'], default => ['start_date', 'end_date'] };
+    $course = $text('course');
+    $subject = $text('subject');
+    // Changing the report type keeps the course, the subject and the dates that still apply.
+    $urlFor = fn (string $for, array $dates = []) => route('admin.reports', array_filter(
+        ['type' => $for, 'course' => $course, 'subject' => $subject] + $dates + collect($datesFor($for))->mapWithKeys(fn ($key) => [$key => $text($key)])->all(),
+        fn ($value) => $value !== ''
+    ));
+    $step = match ($type) {
+        'daily' => ['date', \Carbon\Carbon::parse($date), 'Day', 'Y-m-d'],
+        'weekly' => ['date', \Carbon\Carbon::parse($date), 'Week', 'Y-m-d'],
+        'monthly' => ['month', \Carbon\Carbon::parse($month . '-01'), 'Month', 'Y-m'],
+        default => null,
+    };
+    // Without dates the report by student counts every record, so no dates are shown either.
+    $allTime = $type === 'percentage' && !($text('start_date') !== '' && $text('end_date') !== '');
+    $isRecords = in_array($type, ['daily', 'weekly', 'monthly', 'range', 'late', 'absent'], true);
+    $rateTone = fn ($rate) => $rate >= 80 ? 'is-good' : ($rate >= 70 ? 'is-warn' : 'is-bad');
 @endphp
-
-<form method="GET" action="{{ route('admin.reports') }}" class="admin-report-picker">
-    @foreach(request()->except(['type', 'page']) as $key => $value)
-        @if(is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif
-    @endforeach
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
-        <label for="adminReportType">Report type</label>
-        <select id="adminReportType" name="type" class="saas-input">
-            @foreach($reportTypes as $key => $meta)<option value="{{ $key }}" @selected($type === $key)>{{ $meta['label'] }}</option>@endforeach
-        </select>
+        <h1 class="saas-heading saas-heading-lg mb-1">Reports &amp; analytics</h1>
+        <p class="saas-text-muted m-0">Pick a report, then narrow it down. Downloads contain what you see here.</p>
     </div>
-    <button type="submit" class="saas-btn saas-btn-secondary">Show report</button>
-</form>
+    <div class="d-flex gap-2 flex-wrap directory-page-actions">
+        <details class="admin-action-menu">
+            <summary><i class="bi bi-download" aria-hidden="true"></i> Download <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+            <div class="admin-action-menu-items">
+                <a href="{{ route('admin.reports.xlsx', request()->query()) }}" download class="btn"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel</a>
+                <a href="{{ route('admin.reports.csv', request()->query()) }}" download class="btn"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> CSV</a>
+                <a href="{{ route('admin.reports.pdf', request()->query()) }}" download class="btn"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</a>
+            </div>
+        </details>
+    </div>
+</div>
 
-<!-- Filter Bar -->
-<div class="saas-card" style="margin-bottom:24px;">
-    <div class="saas-card-header" style="background:rgba(0,0,0,0.15); padding:16px 20px;">
-        <form class="admin-filter-toolbar" method="GET" action="{{ route('admin.reports') }}" style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; width:100%;">
+<nav class="admin-view-tabs directory-status-tabs" aria-label="Report type">
+    @foreach($reportTypes as $key => $label)
+        <a href="{{ $urlFor($key) }}" @if($type === $key) aria-current="page" @endif>{{ $label }}</a>
+    @endforeach
+</nav>
+
+<div class="saas-card">
+    <div class="saas-card-header">
+        <form class="ac-filters" method="GET" action="{{ route('admin.reports') }}">
             <input type="hidden" name="type" value="{{ $type }}">
-
             @if($type === 'daily' || $type === 'weekly')
-            <div class="saas-form-group" style="margin:0;">
-                <label class="saas-label" style="font-size:0.75rem; color:#f3e7cd; margin-bottom:4px; display:block;">Select Date</label>
-                <input type="date" name="date" class="saas-input" value="{{ $date }}" style="width:160px;">
-            </div>
+            <div class="is-pick"><label class="saas-label" for="reportDate">{{ $type === 'daily' ? 'Date' : 'Any day of the week' }}</label><input type="date" id="reportDate" name="date" class="saas-input" value="{{ $date }}"></div>
             @elseif($type === 'monthly')
-            <div class="saas-form-group" style="margin:0;">
-                <label class="saas-label" style="font-size:0.75rem; color:#f3e7cd; margin-bottom:4px; display:block;">Select Month</label>
-                <input type="month" name="month" class="saas-input" value="{{ $month }}" style="width:160px;">
-            </div>
+            <div class="is-pick"><label class="saas-label" for="reportMonth">Month</label><input type="month" id="reportMonth" name="month" class="saas-input" value="{{ $month }}"></div>
             @else
-            <div class="saas-form-group" style="margin:0;">
-                <label class="saas-label" style="font-size:0.75rem; color:#f3e7cd; margin-bottom:4px; display:block;">Start Date</label>
-                <input type="date" name="start_date" class="saas-input" value="{{ $start_date }}" style="width:150px;">
-            </div>
-            <div class="saas-form-group" style="margin:0;">
-                <label class="saas-label" style="font-size:0.75rem; color:#f3e7cd; margin-bottom:4px; display:block;">End Date</label>
-                <input type="date" name="end_date" class="saas-input" value="{{ $end_date }}" style="width:150px;">
-            </div>
+            <div class="is-pick"><label class="saas-label" for="reportStart">From</label><input type="date" id="reportStart" name="start_date" class="saas-input" value="{{ $allTime ? '' : $start_date }}"></div>
+            <div class="is-pick"><label class="saas-label" for="reportEnd">To</label><input type="date" id="reportEnd" name="end_date" class="saas-input" value="{{ $allTime ? '' : $end_date }}"></div>
             @endif
-
-            <div class="saas-form-group" style="margin:0;">
-                <label class="saas-label" style="font-size:0.75rem; color:#f3e7cd; margin-bottom:4px; display:block;">Course</label>
-                <select name="course" class="saas-input saas-select" style="width:130px;">
-                    <option value="">All Courses</option>
-                    @foreach($courses ?? [] as $c)
-                        <option value="{{ $c->code }}" {{ request('course') == $c->code ? 'selected' : '' }}>{{ $c->code }}</option>
-                    @endforeach
+            <div class="is-pick">
+                <label class="saas-label" for="reportCourse">Course</label>
+                <select id="reportCourse" name="course" class="saas-input saas-select">
+                    <option value="">All courses</option>
+                    @foreach($courses as $c)<option value="{{ $c->code }}" @selected($course === $c->code)>{{ $c->code }}</option>@endforeach
                 </select>
             </div>
-
-            <div class="saas-form-group" style="margin:0;">
-                <label class="saas-label" style="font-size:0.75rem; color:#f3e7cd; margin-bottom:4px; display:block;">Subject</label>
-                <select name="subject" class="saas-input saas-select" style="width:140px;">
-                    <option value="">All Subjects</option>
-                    @foreach($subjects ?? [] as $sub)
-                        <option value="{{ $sub->code }}" {{ request('subject') == $sub->code ? 'selected' : '' }}>{{ $sub->code }}</option>
-                    @endforeach
+            <div class="is-pick">
+                <label class="saas-label" for="reportSubject">Subject</label>
+                <select id="reportSubject" name="subject" class="saas-input saas-select">
+                    <option value="">All subjects</option>
+                    @foreach($subjects as $sub)<option value="{{ $sub->code }}" @selected($subject === $sub->code)>{{ $sub->code }} · {{ $sub->name }}</option>@endforeach
                 </select>
             </div>
-
-            <button type="submit" class="saas-btn saas-btn-primary" style="padding:8px 16px;">
-                <i class="bi bi-funnel-fill me-1"></i> Apply Filter
-            </button>
-
-            @if(request()->hasAny(['course', 'subject', 'start_date', 'end_date', 'date', 'month']))
-            <a href="{{ route('admin.reports', ['type' => $type]) }}" class="saas-btn saas-btn-secondary" style="color:#f87171; border-color:rgba(239,68,68,0.3); text-decoration:none;">
-                Reset
-            </a>
-            @endif
+            <button type="submit" class="saas-btn saas-btn-primary">Show</button>
+            @if(request()->hasAny(['course', 'subject', 'start_date', 'end_date', 'date', 'month']))<a href="{{ route('admin.reports', ['type' => $type]) }}" class="saas-btn saas-btn-secondary">Reset</a>@endif
         </form>
     </div>
 
-    <!-- Overview Metric Cards -->
-    @if(in_array($type, ['daily', 'weekly', 'monthly', 'range', 'late', 'absent']))
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px; padding:16px 20px; background:rgba(0,0,0,0.08); border-bottom:1px solid rgba(207,164,111,0.15);">
-        <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); border-radius:10px; padding:12px 14px;">
-            <div class="saas-text-muted" style="font-size:0.75rem; font-weight:600; text-transform:uppercase;">Total Punches</div>
-            <div style="font-size:1.35rem; font-weight:800; color:#f3e7cd;">{{ number_format($stats['total'] ?? 0) }}</div>
+    <div class="pg-report-head">
+        <h2>{{ $title }}</h2>
+        @if($allTime)<span class="ac-count">All records so far</span>@endif
+        @if($step)
+        @php
+            [$param, $at, $unit, $format] = $step;
+            $move = fn (int $by) => ($unit === 'Month' ? $at->copy()->addMonthsNoOverflow($by) : $at->copy()->addDays($unit === 'Week' ? 7 * $by : $by))->format($format);
+        @endphp
+        <div class="pg-step">
+            <a class="ac-act" href="{{ $urlFor($type, [$param => $move(-1)]) }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</a>
+            @if($move(1) <= now('Asia/Manila')->format($format) || $unit === 'Week' && $at->copy()->endOfWeek()->lt(now('Asia/Manila')))
+            <a class="ac-act" href="{{ $urlFor($type, [$param => $move(1)]) }}">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            @endif
         </div>
-        <div style="background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.2); border-radius:10px; padding:12px 14px;">
-            <div class="saas-text-muted" style="font-size:0.75rem; font-weight:600; text-transform:uppercase; color:#34d399;">Present</div>
-            <div style="font-size:1.35rem; font-weight:800; color:#34d399;">{{ number_format($stats['present'] ?? 0) }}</div>
-        </div>
-        <div style="background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.2); border-radius:10px; padding:12px 14px;">
-            <div class="saas-text-muted" style="font-size:0.75rem; font-weight:600; text-transform:uppercase; color:#fbbf24;">Late</div>
-            <div style="font-size:1.35rem; font-weight:800; color:#fbbf24;">{{ number_format($stats['late'] ?? 0) }}</div>
-        </div>
-        <div style="background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.2); border-radius:10px; padding:12px 14px;">
-            <div class="saas-text-muted" style="font-size:0.75rem; font-weight:600; text-transform:uppercase; color:#f87171;">Absent</div>
-            <div style="font-size:1.35rem; font-weight:800; color:#f87171;">{{ number_format($stats['absent'] ?? 0) }}</div>
-        </div>
-        <div style="background:rgba(59,130,246,0.06); border:1px solid rgba(59,130,246,0.2); border-radius:10px; padding:12px 14px;">
-            <div class="saas-text-muted" style="font-size:0.75rem; font-weight:600; text-transform:uppercase; color:#60a5fa;">Excused</div>
-            <div style="font-size:1.35rem; font-weight:800; color:#60a5fa;">{{ number_format($stats['excused'] ?? 0) }}</div>
-        </div>
-        <div style="background:rgba(207,164,111,0.08); border:1px solid rgba(207,164,111,0.25); border-radius:10px; padding:12px 14px;">
-            <div class="saas-text-muted" style="font-size:0.75rem; font-weight:600; text-transform:uppercase; color:#cfa46f;">Attendance Rate</div>
-            <div style="font-size:1.35rem; font-weight:800; color:#cfa46f;">{{ $stats['rate'] ?? 0 }}%</div>
-        </div>
-    </div>
-    @endif
-
-    <div class="saas-table-container" style="border:none; border-radius:0;">
-        @if($type === 'percentage')
-        <!-- STUDENT PERCENTAGE RANKING -->
-        <table class="saas-table">
-            <thead>
-                <tr>
-                    <th style="width:40px;">#</th>
-                    <th>Student Name</th>
-                    <th>Student ID</th>
-                    <th>Course & Section</th>
-                    <th>Total Scheduled</th>
-                    <th>Present / Late</th>
-                    <th>Absences</th>
-                    <th>Attendance %</th>
-                    <th>Performance</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($percentageData as $i => $row)
-                <tr>
-                    <td class="saas-text-muted">{{ $i + 1 }}</td>
-                    <td style="font-weight:700; color:#f3e7cd;">{{ $row['student']->name }}</td>
-                    <td><span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $row['student']->student_number ?? 'N/A' }}</span></td>
-                    <td><span class="saas-badge saas-badge-info">{{ $row['student']->course ?? 'N/A' }} {{ $row['student']->section ? '- ' . $row['student']->section : '' }}</span></td>
-                    <td><strong style="color:#f3e7cd;">{{ $row['total'] }}</strong></td>
-                    <td><span style="color:#34d399; font-weight:600;">{{ $row['present'] }}</span> / <span style="color:#fbbf24; font-weight:600;">{{ $row['late'] }}</span></td>
-                    <td><span style="color:#f87171; font-weight:600;">{{ $row['absent'] }}</span> @if($row['excused'] > 0)<small style="color:#60a5fa;">({{ $row['excused'] }} exc)</small>@endif</td>
-                    <td>
-                        <div style="display:flex; align-items:center; gap:8px;">
-                            <span style="font-family:monospace; font-weight:800; font-size:0.95rem; color:{{ $row['rate'] >= 80 ? '#34d399' : ($row['rate'] >= 70 ? '#fbbf24' : '#f87171') }};">{{ $row['rate'] }}%</span>
-                            <div style="flex:1; height:6px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden; max-width:80px;">
-                                <div style="height:100%; width:{{ $row['rate'] }}%; background:{{ $row['rate'] >= 80 ? '#34d399' : ($row['rate'] >= 70 ? '#fbbf24' : '#f87171') }};"></div>
-                            </div>
-                        </div>
-                    </td>
-                    <td>
-                        @if($row['rate'] >= 80)
-                            <span class="saas-badge saas-badge-success">Good Standing</span>
-                        @elseif($row['rate'] >= 70)
-                            <span class="saas-badge saas-badge-warning">At Risk</span>
-                        @else
-                            <span class="saas-badge" style="background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3);">Critical Warning</span>
-                        @endif
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="9" style="text-align:center; padding:48px 20px; color:#a38b7d;">
-                        <i class="bi bi-people" style="font-size:2rem; display:block; margin-bottom:8px; opacity:0.5;"></i>
-                        No student attendance metrics found for the selected criteria.
-                    </td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-
-        @elseif($type === 'class_summary')
-        <!-- CLASS / SECTION SUMMARY -->
-        <table class="saas-table">
-            <thead>
-                <tr>
-                    <th>Course</th>
-                    <th>Year Level</th>
-                    <th>Section</th>
-                    <th>Total Records</th>
-                    <th>Present</th>
-                    <th>Late</th>
-                    <th>Absent</th>
-                    <th>Excused</th>
-                    <th>Attendance Rate</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($summaryData as $row)
-                <tr>
-                    <td style="font-weight:700; color:#60a5fa;">{{ $row->course }}</td>
-                    <td>Year {{ $row->year_level }}</td>
-                    <td><span class="saas-badge saas-badge-default" style="font-weight:700;">{{ $row->section }}</span></td>
-                    <td><strong>{{ number_format($row->total_records) }}</strong></td>
-                    <td style="color:#34d399; font-weight:600;">{{ number_format($row->present_count) }}</td>
-                    <td style="color:#fbbf24; font-weight:600;">{{ number_format($row->late_count) }}</td>
-                    <td style="color:#f87171; font-weight:600;">{{ number_format($row->absent_count) }}</td>
-                    <td style="color:#60a5fa; font-weight:600;">{{ number_format($row->excused_count) }}</td>
-                    <td>
-                        <span style="font-weight:800; color:{{ $row->rate >= 80 ? '#34d399' : ($row->rate >= 70 ? '#fbbf24' : '#f87171') }};">
-                            {{ $row->rate }}%
-                        </span>
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="9" style="text-align:center; padding:48px 20px; color:#a38b7d;">
-                        No class records found for the selected period.
-                    </td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-
-        @elseif($type === 'subject_summary')
-        <!-- SUBJECT SUMMARY -->
-        <table class="saas-table">
-            <thead>
-                <tr>
-                    <th>Subject Code</th>
-                    <th>Subject Name</th>
-                    <th>Total Logs</th>
-                    <th>Present</th>
-                    <th>Late</th>
-                    <th>Absent</th>
-                    <th>Attendance Rate</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($summaryData as $row)
-                <tr>
-                    <td style="font-weight:800; color:#60a5fa; font-family:monospace;">{{ $row->subject_code }}</td>
-                    <td style="font-weight:600; color:#f3e7cd;">{{ $row->subject_name }}</td>
-                    <td><strong>{{ number_format($row->total_records) }}</strong></td>
-                    <td style="color:#34d399; font-weight:600;">{{ number_format($row->present_count) }}</td>
-                    <td style="color:#fbbf24; font-weight:600;">{{ number_format($row->late_count) }}</td>
-                    <td style="color:#f87171; font-weight:600;">{{ number_format($row->absent_count) }}</td>
-                    <td>
-                        <span style="font-weight:800; color:{{ $row->rate >= 80 ? '#34d399' : ($row->rate >= 70 ? '#fbbf24' : '#f87171') }};">
-                            {{ $row->rate }}%
-                        </span>
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="7" style="text-align:center; padding:48px 20px; color:#a38b7d;">
-                        No subject summaries available for the selected period.
-                    </td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
-
-        @else
-        <!-- STANDARD RECORDS VIEW (Daily, Weekly, Monthly, Range, Late, Absent) -->
-        <table class="saas-table">
-            <thead>
-                <tr>
-                    <th style="width:40px;">#</th>
-                    <th>Date & Time</th>
-                    <th>Student Name</th>
-                    <th>Student ID</th>
-                    <th>Subject</th>
-                    <th>Status</th>
-                    <th>Method</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($records as $i => $att)
-                <tr>
-                    <td class="saas-text-muted">{{ $i + 1 }}</td>
-                    <td>
-                        <div style="font-weight:700; color:#f3e7cd;">{{ $att->date ? (is_string($att->date) ? $att->date : $att->date->format('M d, Y')) : 'N/A' }}</div>
-                        <div style="font-size:0.75rem; color:#cfa46f;"><i class="bi bi-clock me-1"></i>{{ $att->time_in ?? 'No punch time' }}</div>
-                    </td>
-                    <td>
-                        <div style="font-weight:700; color:#f3e7cd;">{{ $att->user?->name ?? 'Unknown' }}</div>
-                        <div style="font-size:0.75rem; color:#b39b82;">{{ $att->user?->course ?? '' }} {{ $att->user?->section ? '• Sec ' . $att->user->section : '' }}</div>
-                    </td>
-                    <td><span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $att->user?->student_number ?? 'N/A' }}</span></td>
-                    <td>
-                        <span style="font-weight:700; color:#60a5fa;">{{ $att->subject_code }}</span>
-                        <div style="font-size:0.75rem; color:#b39b82;">{{ $att->subject?->name ?? '' }}</div>
-                    </td>
-                    <td>
-                        @if($att->excused)
-                            <span class="saas-badge" style="background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.3);">Excused</span>
-                        @elseif($att->status === 'Present')
-                            <span class="saas-badge saas-badge-success">Present</span>
-                        @elseif($att->status === 'Late')
-                            <span class="saas-badge saas-badge-warning">Late</span>
-                        @else
-                            <span class="saas-badge" style="background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3);">Absent</span>
-                        @endif
-                    </td>
-                    <td>
-                        <span class="saas-badge saas-badge-default" style="font-size:0.75rem;">
-                            {{ strtoupper($att->method ?? 'QR') }}
-                        </span>
-                    </td>
-                </tr>
-                @empty
-                <tr>
-                    <td colspan="7" style="text-align:center; padding:48px 20px; color:#a38b7d;">
-                        <i class="bi bi-journal-x" style="font-size:2.5rem; display:block; margin-bottom:12px; opacity:0.5;"></i>
-                        No attendance records found matching this report criteria.
-                    </td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
         @endif
     </div>
+
+    @if($isRecords && ($stats['total'] ?? 0) > 0)
+    <dl class="pg-stats">
+        <div class="is-rate"><dt>Attendance rate</dt><dd>{{ $stats['rate'] }}%</dd><small>present and late</small></div>
+        <div><dt>Records</dt><dd>{{ number_format($stats['total']) }}</dd></div>
+        @foreach(['present' => 'Present', 'late' => 'Late', 'absent' => 'Absent', 'excused' => 'Excused'] as $key => $label)
+        <div class="is-{{ $key }}"><dt>{{ $label }}</dt><dd>{{ number_format($stats[$key] ?? 0) }}</dd></div>
+        @endforeach
+    </dl>
+    @endif
+
+    @php $rows = $isRecords ? $records : ($type === 'percentage' ? $percentageData : $summaryData); @endphp
+    @if($rows->isEmpty())
+        <div class="ac-empty">
+            <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+            <strong>{{ $type === 'late' ? 'No late students' : ($type === 'absent' ? 'No absent students' : 'No records') }}</strong>
+            <p>Nothing was recorded for these dates and filters.</p>
+            @if($type === 'daily')<a class="saas-btn saas-btn-secondary" href="{{ $urlFor('weekly') }}">See the whole week</a>@endif
+        </div>
+    @else
+    <div class="saas-table-container ac-flush">
+        <table class="saas-table ac-table pg-numbers">
+        @if($type === 'percentage')
+            <thead><tr><th>Student</th><th>Course and section</th><th>Records</th><th>Present</th><th>Late</th><th>Absent</th><th>Excused</th><th>Attendance</th></tr></thead>
+            <tbody>
+            @foreach($percentageData as $row)
+            <tr>
+                <td class="ac-lead"><div class="ac-title">{{ $row['student']->name }}</div><div class="ac-sub">{{ $row['student']->student_number ?? 'No student ID' }}</div></td>
+                <td data-label="Course and section">{{ trim(($row['student']->course ?? '') . ' ' . ($row['student']->section ?? '')) ?: '—' }}</td>
+                <td data-label="Records">{{ number_format($row['total']) }}</td>
+                <td data-label="Present">{{ number_format($row['present']) }}</td>
+                <td data-label="Late">{{ number_format($row['late']) }}</td>
+                <td data-label="Absent">{{ number_format($row['absent']) }}</td>
+                <td data-label="Excused">{{ number_format($row['excused']) }}</td>
+                <td data-label="Attendance">
+                    @if($row['total'] === 0)<span class="ac-none">No records yet</span>
+                    @else<span class="pg-rate {{ $rateTone($row['rate']) }}"><b>{{ $row['rate'] }}%</b><small>{{ $row['rate'] >= 80 ? 'Good' : ($row['rate'] >= 70 ? 'At risk' : 'Critical') }}</small></span>@endif
+                </td>
+            </tr>
+            @endforeach
+            </tbody>
+        @elseif(!$isRecords)
+            @php $byClass = $type === 'class_summary'; @endphp
+            <thead><tr><th>{{ $byClass ? 'Section' : 'Subject' }}</th><th>Records</th><th>Present</th><th>Late</th><th>Absent</th><th>Excused</th><th>Attendance</th></tr></thead>
+            <tbody>
+            @foreach($summaryData as $row)
+            <tr>
+                <td class="ac-lead">
+                    @if($byClass)<div class="ac-title">{{ $row->course }} {{ $row->section }}</div><div class="ac-sub">{{ $row->year_level ? 'Year ' . $row->year_level : 'No year level' }}</div>
+                    @else<div class="ac-title">{{ $row->subject_name }}</div><div class="ac-code">{{ $row->subject_code }}</div>@endif
+                </td>
+                <td data-label="Records">{{ number_format($row->total_records) }}</td>
+                <td data-label="Present">{{ number_format($row->present_count) }}</td>
+                <td data-label="Late">{{ number_format($row->late_count) }}</td>
+                <td data-label="Absent">{{ number_format($row->absent_count) }}</td>
+                <td data-label="Excused">{{ number_format($row->excused_count) }}</td>
+                <td data-label="Attendance"><span class="pg-rate {{ $rateTone($row->rate) }}"><b>{{ $row->rate }}%</b></span></td>
+            </tr>
+            @endforeach
+            </tbody>
+        @else
+            <thead><tr><th>Student</th><th>Subject</th><th>Date and time</th><th>Status</th><th>Taken by</th></tr></thead>
+            <tbody>
+            @foreach($records as $att)
+            <tr>
+                <td class="ac-lead"><div class="ac-title">{{ $att->user?->name ?? 'Unknown student' }}</div><div class="ac-sub">{{ collect([$att->user?->student_number, trim(($att->user?->course ?? '') . ' ' . ($att->user?->section ?? ''))])->filter()->join(' · ') }}</div></td>
+                <td data-label="Subject"><div><span class="ac-code">{{ $att->subject_code }}</span><div class="ac-sub">{{ $att->subject?->name }}</div></div></td>
+                <td data-label="Date and time"><div><div>{{ $att->date ? \Carbon\Carbon::parse($att->date)->format('D, M j, Y') : 'No date' }}</div><div class="ac-sub">{{ $att->time_in ? rescue(fn () => \Carbon\Carbon::parse($att->time_in)->format('g:i A'), $att->time_in, false) : 'No time' }}</div></div></td>
+                <td data-label="Status">
+                    @php $isExcused = $att->excused || $att->status === 'Excused'; @endphp
+                    <span class="saas-badge {{ $isExcused ? 'saas-badge-info' : match($att->status) { 'Present' => 'saas-badge-success', 'Late' => 'saas-badge-warning', default => 'saas-badge-danger' } }}">{{ $isExcused ? 'Excused' : ($att->status ?: 'Absent') }}</span>
+                </td>
+                <td data-label="Taken by">{{ $att->method ? \Illuminate\Support\Str::of($att->method)->replace('_', ' ')->lower()->ucfirst()->replaceMatches('/\b(qr|gps|pin)\b/i', fn ($m) => strtoupper($m[0])) : 'QR' }}</td>
+            </tr>
+            @endforeach
+            </tbody>
+        @endif
+        </table>
+    </div>
+    <div class="ac-foot"><span>{{ number_format($rows->count()) }} {{ \Illuminate\Support\Str::plural('row', $rows->count()) }}</span></div>
+    @endif
 </div>
 @endsection

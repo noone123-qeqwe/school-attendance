@@ -129,3 +129,17 @@
     .af-operations .af-shortcuts i { display: none; }
     .af-operations .af-day .af-trend-val { letter-spacing: -.04em; }
 }
+
+/* ── Added with the main page redesign ────────────────────────────────────── */
+.af-rate.is-none strong { font-size: 22px; letter-spacing: -.02em; }
+.af-operations .af-backup {
+    display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 6px; padding: 6px 12px;
+    border: 1px solid var(--af-amber-border); border-radius: 10px; background: var(--af-amber-bg);
+    color: var(--af-text-soft); font-size: 13px; text-decoration: none;
+}
+.af-operations .af-backup:hover { border-color: var(--af-amber-text); color: var(--af-text); }
+.af-operations .af-backup span { flex: 1; }
+.af-operations .af-backup b { font-weight: 600; color: var(--af-amber-text); }
+.af-operations .af-backup.is-good { border-color: var(--af-emerald-border); background: var(--af-emerald-bg); }
+.af-operations .af-backup.is-good b { color: var(--af-emerald); }
+.af-operations .af-backup .bi-chevron-right { font-size: 12px; }

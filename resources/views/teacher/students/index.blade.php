@@ -177,7 +177,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="warningForm" method="POST">
+            <form data-guard-unsaved id="warningForm" method="POST">
                 @csrf
                 <div class="modal-body p-4">
                     <div class="mb-3">

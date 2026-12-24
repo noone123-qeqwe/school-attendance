@@ -26,7 +26,7 @@
 
     <!-- Main Settings Form -->
     <div class="admin-settings-form">
-        <form id="settingsForm" action="{{ route('admin.settings.update') }}" method="POST">
+        <form data-guard-unsaved id="settingsForm" action="{{ route('admin.settings.update') }}" method="POST">
             @csrf
 
             <details class="admin-settings-section" open>

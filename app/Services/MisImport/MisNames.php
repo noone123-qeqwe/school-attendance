@@ -15,6 +15,7 @@ final class MisNames
     public const DIFFERENT = 'different';
 
     private const SUFFIXES = ['jr', 'sr', 'ii', 'iii', 'iv'];
+    private const NOBODY = ['', 'tba', 'tbd', 'na', 'none', 'staff', 'unknown', 'vacant', 'tobeannounced', 'tobeassigned', 'noteacher'];
     private const TITLES = ['mr', 'mrs', 'ms', 'miss', 'dr', 'dra', 'engr', 'prof', 'atty', 'arch', 'sir', 'maam'];
 
     /** @return self::SAME|self::UNCLEAR|self::DIFFERENT */
@@ -46,6 +47,14 @@ final class MisNames
         $accountMiddle = $rest[count($first)] ?? null;
 
         return $middle === null || $accountMiddle === null || $accountMiddle[0] === $middle ? self::SAME : self::UNCLEAR;
+    }
+
+    /** The printed teacher. Empty when the file says that there is none yet, so "TBA" never becomes a person. */
+    public static function teacher(mixed $printed): string
+    {
+        $name = trim(is_scalar($printed) ? (string) $printed : '');
+
+        return in_array(MisValues::key($name), self::NOBODY, true) ? '' : $name;
     }
 
     /** The same text for the same printed teacher, with or without a title. */

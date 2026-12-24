@@ -2,7 +2,7 @@
 @section('page-title', 'Add Teacher')
 
 @section('content')
-<x-back-link :href="route('admin.teachers')" variant="admin" style="margin-bottom:20px;" />
+<x-back-link :href="route('admin.teachers')" label="Back to Teachers" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:680px;">
     <div class="adm-card-head">
@@ -18,7 +18,7 @@
         </div>
         @endif
 
-        <form method="POST" action="{{ route('admin.teacher.store') }}">
+        <form data-guard-unsaved method="POST" action="{{ route('admin.teacher.store') }}">
             @csrf
             <div class="row g-3">
                 <div class="col-md-6">
@@ -56,7 +56,8 @@
                     </div>
                 </div>
                 <div class="col-12" style="margin-top:16px;">
-                    <button type="submit" class="adm-btn adm-btn-primary"><i class="bi bi-person-plus me-2"></i>Add Teacher</button>
+                    <button type="submit" class="af-btn af-btn-primary"><i class="bi bi-person-plus me-2"></i>Add Teacher</button>
+                    <a href="{{ route('admin.teachers') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>
                 </div>
             </div>
         </form>

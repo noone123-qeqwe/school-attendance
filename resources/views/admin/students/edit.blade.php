@@ -2,7 +2,7 @@
 @section('page-title', 'Edit Student')
 
 @section('content')
-<x-back-link :href="route('admin.students')" variant="admin" style="margin-bottom:20px;" />
+<x-back-link :href="route('admin.students')" label="Back to Students" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:640px;">
     <div class="adm-card-head">
@@ -15,7 +15,7 @@
         @if($errors->any())
         <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;border-radius:10px;padding:10px 14px;font-size:.85rem;margin-bottom:16px;">{{ $errors->first() }}</div>
         @endif
-        <form action="{{ route('admin.student.update', $student->id) }}" method="POST">
+        <form data-guard-unsaved action="{{ route('admin.student.update', $student->id) }}" method="POST">
             @csrf @method('PUT')
             <div class="row g-3">
                 <div class="col-md-6">
@@ -71,7 +71,8 @@
                     <input type="email" name="email" class="adm-input" value="{{ old('email', $student->email) }}" required style="width:100%;">
                 </div>
                 <div class="col-12" style="margin-top:8px;">
-                    <button type="submit" class="adm-btn adm-btn-primary"><i class="bi bi-save me-2"></i>Save Changes</button>
+                    <button type="submit" class="af-btn af-btn-primary"><i class="bi bi-save me-2"></i>Save Changes</button>
+                    <a href="{{ route('admin.students') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>
                 </div>
             </div>
         </form>
@@ -132,7 +133,7 @@
                     </div>
                 </div>
                 <div class="col-12" style="margin-top:16px;">
-                    <button type="submit" class="adm-btn" style="background-color:#ef4444; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:600; cursor:pointer;"><i class="bi bi-exclamation-triangle me-2"></i>Reset Password</button>
+                    <button type="submit" class="af-btn" style="background-color:#ef4444; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:600; cursor:pointer;"><i class="bi bi-exclamation-triangle me-2"></i>Reset Password</button>
                 </div>
             </div>
         </form>

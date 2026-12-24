@@ -60,7 +60,7 @@
         @if($canMutate)
         <!-- Warning Button -->
         <button type="button" onclick="openWarningModal()"
-                class="adm-btn" style="background: #b91c1c; color: #fff; display: flex; align-items: center; gap: 8px;">
+                class="af-btn" style="background: #b91c1c; color: #fff; display: flex; align-items: center; gap: 8px;">
             <i class="bi bi-exclamation-triangle"></i> Send Warning
         </button>
         @endif
@@ -131,14 +131,14 @@
                 @if($student->deviceBinding->isLocked())
                 <form action="{{ route('admin.student.unlock_device', $student->id) }}" method="POST" style="margin:0;">
                     @csrf
-                    <button type="submit" class="adm-btn" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.32);font-size:0.8rem;padding:7px 12px;">
+                    <button type="submit" class="af-btn" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.32);font-size:0.8rem;padding:7px 12px;">
                         <i class="bi bi-unlock-fill me-1"></i>Unlock Device
                     </button>
                 </form>
                 @else
                 <form action="{{ route('admin.student.lock_device', $student->id) }}" method="POST" data-af-confirm="Freeze attendance for {{ $student->name }}?" data-af-confirm-title="Lock device" data-af-confirm-label="Freeze attendance" data-af-confirm-tone="danger" style="margin:0;">
                     @csrf
-                    <button type="submit" class="adm-btn" style="background:rgba(245,158,11,0.14);color:#fcd34d;border:1px solid rgba(245,158,11,0.32);font-size:0.8rem;padding:7px 12px;">
+                    <button type="submit" class="af-btn" style="background:rgba(245,158,11,0.14);color:#fcd34d;border:1px solid rgba(245,158,11,0.32);font-size:0.8rem;padding:7px 12px;">
                         <i class="bi bi-lock-fill me-1"></i>Lock Device
                     </button>
                 </form>
@@ -146,7 +146,7 @@
 
                 <form action="{{ route('admin.student.reset_device', $student->id) }}" method="POST" data-af-confirm="Reset the device binding for {{ $student->name }}? The student will be prompted to bind their current device upon next sign in." data-af-confirm-title="Reset device binding" data-af-confirm-label="Reset binding" data-af-confirm-tone="primary" style="margin:0;">
                     @csrf
-                    <button type="submit" class="adm-btn" style="background:rgba(248,113,113,0.14);color:#fca5a5;border:1px solid rgba(248,113,113,0.32);font-size:0.8rem;padding:7px 12px;">
+                    <button type="submit" class="af-btn" style="background:rgba(248,113,113,0.14);color:#fca5a5;border:1px solid rgba(248,113,113,0.32);font-size:0.8rem;padding:7px 12px;">
                         <i class="bi bi-phone-flip me-1"></i>Reset Binding
                     </button>
                 </form>
@@ -209,7 +209,7 @@
             <form method="POST" data-biometric-reauth="withdraw camera attendance consent" data-biometric-reauth-scope="admin.student.face-attendance-consent.destroy:{{ $student->getKey() }}" action="{{ route('admin.student.face-attendance-consent.destroy', $student) }}">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="adm-btn adm-btn-ghost">Withdraw consent</button>
+                <button type="submit" class="af-btn af-btn-ghost">Withdraw consent</button>
             </form>
         @else
             <p>Confirm that the student or guardian received the camera attendance notice and freely agreed to this use. For minors, record verified guardian consent.</p>
@@ -223,7 +223,7 @@
                     </select>
                 </label>
                 <label><input type="checkbox" name="documented" value="1" required> The school has verified and documented consent.</label>
-                <div><button type="submit" class="adm-btn adm-btn-primary">Record consent</button></div>
+                <div><button type="submit" class="af-btn af-btn-primary">Record consent</button></div>
             </form>
         @endif
     </div>
@@ -260,7 +260,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                 {{ $student->parents->count() }} Connected
             </span>
             @if($canMutate)
-            <button type="button" onclick="openLinkParentModal()" class="adm-btn adm-btn-primary" style="font-size:0.8rem;padding:6px 14px;background:linear-gradient(135deg, #cfa46f 0%, #a67c43 100%);color:#140703;font-weight:700;border:none;">
+            <button type="button" onclick="openLinkParentModal()" class="af-btn af-btn-primary" style="font-size:0.8rem;padding:6px 14px;background:linear-gradient(135deg, #cfa46f 0%, #a67c43 100%);color:#140703;font-weight:700;border:none;">
                 <i class="bi bi-person-plus-fill me-1"></i> Link Parent Account
             </button>
             @endif
@@ -290,7 +290,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                 <form action="{{ route('admin.student.unlink_parent', [$student, $parent]) }}" method="POST" data-af-confirm="Unlink parent {{ $parent->name }} from this student?" data-af-confirm-title="Unlink parent" data-af-confirm-label="Unlink" data-af-confirm-tone="danger" style="margin:0;">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="adm-btn" style="background:rgba(248,113,113,0.14);color:#fca5a5;border:1px solid rgba(248,113,113,0.32);font-size:0.8rem;padding:6px 12px;">
+                    <button type="submit" class="af-btn" style="background:rgba(248,113,113,0.14);color:#fca5a5;border:1px solid rgba(248,113,113,0.32);font-size:0.8rem;padding:6px 12px;">
                         <i class="bi bi-link-45deg me-1"></i>Unlink
                     </button>
                 </form>
@@ -376,7 +376,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form id="warningForm" method="POST" action="{{ route('admin.student.warn', $student) }}">
+            <form data-guard-unsaved id="warningForm" method="POST" action="{{ route('admin.student.warn', $student) }}">
                 @csrf
                 <div class="modal-body" style="padding: 20px;">
                     <div class="mb-3">
@@ -408,8 +408,8 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                     </div>
                 </div>
                 <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.05); padding: 16px 20px;">
-                    <button type="button" class="adm-btn adm-btn-ghost" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="adm-btn adm-btn-primary" style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); border-color: #b91c1c;">
+                    <button type="button" class="af-btn af-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="af-btn af-btn-primary" style="background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%); border-color: #b91c1c;">
                         <i class="bi bi-send"></i> Send Warning
                     </button>
                 </div>
@@ -455,9 +455,9 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                     </div>
                 </div>
                 <div class="modal-footer" style="border-top: 1px solid rgba(255,255,255,0.05); padding: 16px 20px;">
-                    <button type="button" class="adm-btn adm-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="af-btn af-btn-ghost" data-bs-dismiss="modal">Cancel</button>
                     @if(isset($availableParents) && $availableParents->isNotEmpty())
-                    <button type="submit" class="adm-btn adm-btn-primary" style="background: linear-gradient(135deg, #cfa46f 0%, #a67c43 100%); color:#140703; font-weight:700; border:none;">
+                    <button type="submit" class="af-btn af-btn-primary" style="background: linear-gradient(135deg, #cfa46f 0%, #a67c43 100%); color:#140703; font-weight:700; border:none;">
                         <i class="bi bi-link-45deg me-1"></i> Confirm &amp; Link Parent
                     </button>
                     @endif

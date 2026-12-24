@@ -1,0 +1,179 @@
+/* Back links that keep the list's filters, and one question before typed changes are lost. */
+(() => {
+    'use strict';
+
+    /* ── Back ─────────────────────────────────────────────────────────────── */
+    let previous = null;
+    try { previous = document.referrer ? new URL(document.referrer) : null; } catch { /* no usable address */ }
+    if (previous && previous.origin === window.location.origin && previous.pathname !== window.location.pathname) {
+        // The same list, but with the filters and page the person had open.
+        document.querySelectorAll('a.ui-back-link, a.mobile-back-btn, a[data-cancel]').forEach((link) => {
+            const parent = new URL(link.href);
+            const sameList = parent.pathname === previous.pathname && !parent.hash
+                && [...parent.searchParams].every(([key, value]) => previous.searchParams.get(key) === value);
+            if (sameList) link.href = previous.href;
+        });
+        // Pages that can be opened from anywhere, such as the privacy policy.
+        if (!['/privacy', '/terms', '/login', '/logout'].includes(previous.pathname)) {
+            document.querySelectorAll('a[data-back-previous]').forEach((link) => { link.href = previous.href; });
+        }
+    }
+
+    document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-close-cmd-palette]')) window.closeCommandPalette?.();
+    });
+
+    /* ── Unsaved changes ──────────────────────────────────────────────────── */
+    const ask = document.getElementById('unsavedChangesDialog');
+    const forms = [...document.querySelectorAll('form[data-guard-unsaved]')];
+    if (!ask || !forms.length) return;
+
+    const OVERLAY = 'dialog, .modal, [role="dialog"], [class*="modal-backdrop"], [class*="modal-overlay"]';
+    const CLOSER = '[data-close-dialog], [data-bs-dismiss], [data-admin-close-dialog], [data-close-modal], .btn-close';
+    const started = new WeakMap();
+    const sent = new WeakSet();
+    let passing = false;
+    let leaving = false;
+
+    // Some fields have no name because a script sends them, so FormData would miss them.
+    const read = (form) => JSON.stringify([...form.elements]
+        .filter((field) => field.name !== '_token' && !['button', 'submit', 'reset', 'fieldset'].includes(field.type))
+        .map((field) => {
+            if (field.type === 'checkbox' || field.type === 'radio') return field.checked;
+            if (field.type === 'file') return [...field.files].map((file) => file.name + file.size);
+            if (field.type === 'select-multiple') return [...field.selectedOptions].map((option) => option.value);
+            return field.value;
+        }));
+    const shown = (element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden';
+    const overlayOf = (form) => form.parentElement?.closest(OVERLAY) ?? null;
+    // A form that came back with an error still holds typing that was never saved.
+    const cameBack = (form) => {
+        const overlay = overlayOf(form);
+        if (overlay) return overlay.hasAttribute('data-open-on-load');
+        return ask.hasAttribute('data-rejected') && forms.filter((other) => !overlayOf(other)).length === 1;
+    };
+    const isDirty = (form) => {
+        if (!form.isConnected || sent.has(form)) return false;
+        const overlay = overlayOf(form);
+        if (overlay && !shown(overlay)) return false;
+        if (cameBack(form) && !started.has(form)) return true;
+        return started.has(form) && started.get(form) !== read(form);
+    };
+    const remember = (event) => {
+        const form = event.target.closest?.('form[data-guard-unsaved]');
+        if (form && !started.has(form) && !cameBack(form)) started.set(form, read(form));
+    };
+    document.addEventListener('focusin', remember, true);
+    document.addEventListener('pointerdown', remember, true);
+    ['input', 'change'].forEach((type) => document.addEventListener(type, (event) => {
+        const form = event.target.form;
+        if (form) sent.delete(form);
+    }, true));
+    document.addEventListener('submit', (event) => sent.add(event.target), true);
+
+    // A pop-up that closed starts fresh the next time.
+    forms.forEach((form) => {
+        const overlay = overlayOf(form);
+        if (!overlay) return;
+        new MutationObserver(() => {
+            if (shown(overlay)) return;
+            started.delete(form);
+            sent.delete(form);
+            overlay.removeAttribute('data-open-on-load');
+        }).observe(overlay, { attributes: true, attributeFilter: ['class', 'style', 'open'] });
+    });
+
+    // Answers on the press itself: the browser may send a dialog's close event late.
+    const confirmDiscard = () => new Promise((resolve) => {
+        const done = (discard) => {
+            ask.removeEventListener('click', pick);
+            ask.removeEventListener('close', keep);
+            if (ask.open) ask.close();
+            resolve(discard);
+        };
+        const keep = () => { if (!ask.open) done(false); };
+        const pick = (event) => {
+            const button = event.target.closest('button');
+            if (button) done(button.value === 'discard');
+        };
+        ask.addEventListener('click', pick);
+        ask.addEventListener('close', keep);
+        ask.showModal();
+    });
+
+    const stop = (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    };
+    const closeOverlay = async (overlay, control) => {
+        const dirty = forms.filter((form) => overlayOf(form) === overlay && isDirty(form));
+        if (!await confirmDiscard()) return;
+        dirty.forEach((form) => { form.reset(); started.delete(form); });
+        overlay.removeAttribute('data-open-on-load');
+        passing = true;
+        control.click();
+        passing = false;
+    };
+    const isCloser = (button) => button.type !== 'submit' && (button.matches(CLOSER)
+        || /^(close|cancel)\b/i.test((button.getAttribute('aria-label') || button.textContent).trim())
+        || /close/i.test(button.getAttribute('onclick') || ''));
+    const closerOf = (overlay) => [...overlay.querySelectorAll('button')].find(isCloser);
+    const dirtyOverlay = () => forms.filter(isDirty).map(overlayOf).filter(Boolean).pop();
+
+    window.addEventListener('click', (event) => {
+        if (passing || ask.open || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (!(event.target instanceof Element)) return;
+
+        const overlay = dirtyOverlay();
+        if (overlay?.contains(event.target)) {
+            const button = event.target.closest('button');
+            // Cards that ignore a click beside them stay open, so there is nothing to ask.
+            const beside = event.target === overlay && !overlay.matches('.saas-modal-backdrop, [data-bs-backdrop="static"]');
+            if (beside || (button && isCloser(button))) {
+                stop(event);
+                closeOverlay(overlay, button ?? overlay);
+                return;
+            }
+        }
+
+        const link = event.target.closest('a[href]');
+        if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+        const to = new URL(link.href, window.location.href);
+        const samePage = to.pathname + to.search === window.location.pathname + window.location.search && to.hash;
+        if (!/^https?:$/.test(to.protocol) || samePage || link.getAttribute('href').startsWith('#') || !forms.some(isDirty)) return;
+        stop(event);
+        confirmDiscard().then((ok) => {
+            if (!ok) return;
+            leaving = true;
+            // In case the link only opens something on this page.
+            setTimeout(() => { leaving = false; }, 1500);
+            passing = true;
+            link.click();
+            passing = false;
+        });
+    }, true);
+
+    window.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || ask.open) return;
+        const overlay = dirtyOverlay();
+        const control = overlay && closerOf(overlay);
+        if (!control) return;
+        stop(event);
+        closeOverlay(overlay, control);
+    }, true);
+    // The back gesture on Android closes a <dialog> without a key press.
+    document.addEventListener('cancel', (event) => {
+        if (event.target === ask) return;
+        const overlay = dirtyOverlay();
+        const control = overlay === event.target && closerOf(overlay);
+        if (!control) return;
+        stop(event);
+        closeOverlay(overlay, control);
+    }, true);
+
+    // Reload, the browser's own back button and closing the tab.
+    window.addEventListener('beforeunload', (event) => {
+        if (!leaving && forms.some(isDirty)) event.preventDefault();
+    });
+    window.addEventListener('pageshow', () => { leaving = false; });
+})();

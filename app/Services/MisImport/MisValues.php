@@ -20,18 +20,24 @@ final class MisValues
     /** @return array{semester: int, school_year: string}|null */
     public static function term(string $text): ?array
     {
-        if (!preg_match('/\b(first|1st|second|2nd|summer)\b[^\d]*?(\d{4})\s*[-–]\s*(\d{4})/iu', $text, $m)
-            || (int) $m[3] !== (int) $m[2] + 1) {
+        // "First Semester 2026 - 2027", "1st Sem 2026-27" and "S.Y. 2026-2027, First Semester".
+        $name = '\b(?<name>first|1st|second|2nd|summer)\b';
+        $years = '\b(?<from>\d{4})\s*[-–]\s*(?<to>\d{4}|\d{2})\b';
+        if (!preg_match("/{$name}[^\d]*?{$years}/iu", $text, $m) && !preg_match("/{$years}[^\d]*?{$name}/iu", $text, $m)) {
+            return null;
+        }
+        $next = (string) ((int) $m['from'] + 1);
+        if ($m['to'] !== $next && $m['to'] !== substr($next, -2)) {
             return null;
         }
 
-        $semester = match (strtolower($m[1])) {
+        $semester = match (strtolower($m['name'])) {
             'first', '1st' => 1,
             'second', '2nd' => 2,
             default => 3,
         };
 
-        return ['semester' => $semester, 'school_year' => "{$m[2]}-{$m[3]}"];
+        return ['semester' => $semester, 'school_year' => "{$m['from']}-{$next}"];
     }
 
     /**

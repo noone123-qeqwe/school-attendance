@@ -184,7 +184,7 @@ class ImportChoices
      */
     private function linkTeacher(MisImportRow $row, \Illuminate\Database\Eloquent\Collection $teachers, User $by): void
     {
-        $name = trim((string) ($row->choice['fields']['teacher']['value'] ?? $row->fields['teacher']['value'] ?? ''));
+        $name = MisNames::teacher($row->choice['fields']['teacher']['value'] ?? $row->fields['teacher']['value'] ?? '');
         $teacher = $row->choice['teacher'] ?? null;
         if (!is_int($teacher) || $name === '' || $this->errors !== []) {
             return;

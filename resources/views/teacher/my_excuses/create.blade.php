@@ -59,7 +59,7 @@
                 </div>
             </div>
 
-            <form action="{{ route('teacher.excuses.store') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
+            <form data-guard-unsaved action="{{ route('teacher.excuses.store') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
                 @csrf
 
                 <div class="texc-card-body">

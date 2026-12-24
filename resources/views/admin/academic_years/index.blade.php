@@ -160,7 +160,7 @@
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
-        <form action="{{ route('admin.academic-years.store') }}" method="POST">
+        <form data-guard-unsaved action="{{ route('admin.academic-years.store') }}" method="POST">
             @csrf
             <div style="padding:20px;">
                 <div style="margin-bottom:16px;">
@@ -213,7 +213,7 @@
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
-        <form id="editAcademicYearForm" method="POST">
+        <form data-guard-unsaved id="editAcademicYearForm" method="POST">
             @csrf
             @method('PUT')
             <div style="padding:20px;">

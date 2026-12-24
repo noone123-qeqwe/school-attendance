@@ -340,7 +340,7 @@
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
-        <form action="{{ route('admin.class-schedules.store') }}" method="POST">
+        <form data-guard-unsaved action="{{ route('admin.class-schedules.store') }}" method="POST">
             @csrf
             <div class="sch-modal-body">
                 <div class="sch-form-pair">
@@ -429,7 +429,7 @@
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
-        <form id="editScheduleForm" method="POST" action="">
+        <form data-guard-unsaved id="editScheduleForm" method="POST" action="">
             @csrf
             @method('PUT')
             <div class="sch-modal-body">

@@ -41,7 +41,7 @@
             </div>
         </div>
 
-        <form action="{{ route('excuses.store') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
+        <form data-guard-unsaved action="{{ route('excuses.store') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
             @csrf
             <input type="hidden" name="attendance_id" value="{{ $attendance->id }}">
             <input type="hidden" name="date" value="{{ \Carbon\Carbon::parse($attendance->date)->format('Y-m-d') }}">

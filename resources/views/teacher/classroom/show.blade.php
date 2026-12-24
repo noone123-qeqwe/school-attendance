@@ -28,6 +28,7 @@
 @endphp
 
 <div class="tc-workspace" id="classWorkspace" data-subject-code="{{ $subject->code }}" data-base-url="{{ route('teacher.classroom.show', $subject->code) }}">
+    <x-back-link :href="route('teacher.classroom.index')" label="Back to Classes" variant="teacher-ghost" class="mb-3" />
     <header class="tc-header">
         <div class="tc-header-top">
             <div class="tc-header-copy">
@@ -328,7 +329,7 @@
 <!-- Attendance Correction Modal -->
 <div class="modal fade" id="classAttendanceCorrectionModal" tabindex="-1" aria-labelledby="correctionModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form id="classAttendanceCorrectionForm" class="modal-content">
+        <form data-guard-unsaved id="classAttendanceCorrectionForm" class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title fs-5" id="correctionModalTitle">Correct Attendance Record</h2>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>

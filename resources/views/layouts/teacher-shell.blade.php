@@ -158,7 +158,8 @@
         request()->routeIs('teacher.attendance.preview') => request('subject')
             ? route('teacher.classroom.show', ['subjectCode' => request('subject'), 'tab' => 'records'])
             : route('teacher.classroom.index', ['task' => 'records']),
-        request()->routeIs('teacher.qr*', 'teacher.classroom.show', 'teacher.classroom.assistant-attendance.*', 'teacher.subjects.*') => route('teacher.classroom.index'),
+        request()->routeIs('teacher.qr', 'teacher.classroom.assistant-attendance.*') && request()->route('subjectCode') => route('teacher.classroom.show', request()->route('subjectCode')),
+        request()->routeIs('teacher.qr*', 'teacher.classroom.show', 'teacher.subjects.*') => route('teacher.classroom.index'),
         default => route('teacher.dashboard'),
     };
 @endphp
@@ -277,7 +278,7 @@
                         </a>
                     @elseif($showMobileBack)
                         <a href="{{ $mobileBackUrl }}"
-                           class="mobile-back-btn d-md-none"
+                           class="mobile-back-btn d-md-none" @if(request()->routeIs('teacher.subjects.edit')) data-back-previous @endif
                            aria-label="Go back">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
                         </a>
@@ -517,7 +518,8 @@
             <div class="tf-cmd-input-row">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <input type="text" id="cmdPaletteInput" class="tf-cmd-input" placeholder="Search classes, students, or faculty actions..." autocomplete="off" spellcheck="false">
-                <kbd class="tf-kbd">ESC</kbd>
+                <kbd class="tf-kbd d-none d-md-inline-flex">ESC</kbd>
+                <button type="button" class="nav-search-close" data-close-cmd-palette aria-label="Close search" title="Close search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             </div>
             <div class="tf-cmd-body" id="cmdPaletteBody">
                 <div class="tf-cmd-group-label" id="cmdPaletteGroupLabel">Quick Navigation &amp; Actions</div>
@@ -580,6 +582,7 @@
 
     @yield('scripts')
     @stack('scripts')
+    @include('partials.navigation-controls')
     @include('partials.pwa-body')
 </body>
 </html>

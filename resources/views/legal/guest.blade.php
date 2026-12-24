@@ -21,6 +21,7 @@
     <main id="mainContent" tabindex="-1">
         @yield('content')
     </main>
+    @include('partials.navigation-controls')
     @include('partials.pwa-body')
 </body>
 </html>

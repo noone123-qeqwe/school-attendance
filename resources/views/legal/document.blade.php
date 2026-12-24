@@ -10,6 +10,7 @@
 
 @section('content')
 <div class="legal-wrapper">
+    <x-back-link :href="auth()->check() ? route('home') : route('login')" :label="auth()->check() ? 'Back' : 'Back to sign in'" variant="plain" :hideOnMobile="auth()->user()?->isAdmin() ?? false" class="legal-back" data-back-previous />
     <nav class="legal-tabs" aria-label="Legal documents">
         <a href="{{ route('privacy') }}" @if(request()->routeIs('privacy')) aria-current="page" @endif>Privacy Policy</a>
         <a href="{{ route('terms') }}" @if(request()->routeIs('terms')) aria-current="page" @endif>Terms &amp; Conditions</a>

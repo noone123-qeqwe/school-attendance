@@ -2,7 +2,7 @@
 @section('page-title', 'Add Student')
 
 @section('content')
-<x-back-link :href="route('admin.students')" variant="admin" style="margin-bottom:20px;" />
+<x-back-link :href="route('admin.students')" label="Back to Students" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:700px;">
     <div class="adm-card-head">
@@ -36,7 +36,7 @@
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px; background: #ffffff; padding: 6px 14px; border-radius: 8px; border: 1px solid #a7f3d0;">
                     <span style="font-family: 'Courier New', monospace; font-weight: 800; font-size: 1.25rem; color: #065f46; letter-spacing: 1px;" id="copyIdCreate">{{ session('created_student_id') }}</span>
-                    <button type="button" class="adm-btn adm-btn-primary" style="padding: 4px 10px; font-size: 0.75rem;" onclick="navigator.clipboard.writeText('{{ session('created_student_id') }}'); this.innerText='Copied!';">
+                    <button type="button" class="af-btn af-btn-primary" style="padding: 4px 10px; font-size: 0.75rem;" onclick="navigator.clipboard.writeText('{{ session('created_student_id') }}'); this.innerText='Copied!';">
                         <i class="bi bi-clipboard me-1"></i>Copy
                     </button>
                 </div>
@@ -44,7 +44,7 @@
         </div>
         @endif
 
-        <form action="{{ route('admin.student.store') }}" method="POST" id="addStudentForm">
+        <form data-guard-unsaved action="{{ route('admin.student.store') }}" method="POST" id="addStudentForm">
             @csrf
             <div class="row g-3">
                 <!-- Basic Information -->
@@ -158,7 +158,7 @@
                                style="flex:1;">
                         <button id="sendStudentEmailOtpBtn" 
                                 type="button" 
-                                class="adm-btn adm-btn-ghost">
+                                class="af-btn af-btn-ghost">
                             Send OTP
                         </button>
                     </div>
@@ -178,7 +178,7 @@
                                style="flex:1;">
                         <button id="verifyStudentEmailOtpBtn" 
                                 type="button" 
-                                class="adm-btn adm-btn-primary">
+                                class="af-btn af-btn-primary">
                             Verify
                         </button>
                     </div>
@@ -212,10 +212,11 @@
                         </p>
                         <button id="addStudentBtn" 
                                 type="submit" 
-                                class="adm-btn adm-btn-primary"
+                                class="af-btn af-btn-primary"
                                 disabled>
                             <i class="bi bi-check2 me-2"></i>Add Student
                         </button>
+                        <a href="{{ route('admin.students') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>
                     </div>
                 </div>
             </div>

@@ -33,11 +33,21 @@ class MisImportBatch extends Model
         'undo_notes' => 'array',
     ];
 
+    /** Nothing reads the file: no queue worker is running, or the reading was cut off. */
+    public function isStuck(): bool
+    {
+        // The job itself stops after 80 seconds.
+        $limit = $this->status === MisImportStatus::Processing ? 100 : 20;
+
+        return $this->status->isBusy() && $this->updated_at?->lt(now()->subSeconds($limit)) === true;
+    }
+
     /** An applied or undone import stays, because it records what changed in the classes. */
     public function canBeDeleted(): bool
     {
         return $this->applied_at === null
-            && !in_array($this->status, [MisImportStatus::Processing, MisImportStatus::Applied, MisImportStatus::RolledBack], true);
+            && ($this->status !== MisImportStatus::Processing || $this->isStuck())
+            && !in_array($this->status, [MisImportStatus::Applied, MisImportStatus::RolledBack], true);
     }
 
     /** @return BelongsTo<MisDocument, $this> */

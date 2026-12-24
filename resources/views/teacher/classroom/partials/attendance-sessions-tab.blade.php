@@ -71,7 +71,7 @@
 
         <div class="tc-panel-body">
             <div id="oaOfflineBannerSlot"></div>
-            <form method="POST" action="{{ route('teacher.classroom.attendance.store', $subject->code) }}" id="manualAttendanceForm">
+            <form data-guard-unsaved method="POST" action="{{ route('teacher.classroom.attendance.store', $subject->code) }}" id="manualAttendanceForm">
                 @csrf
                 <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-3">
                     <div class="ds-form-group mb-0" style="min-width: 210px;">

@@ -65,6 +65,7 @@ class ParentManagementController extends Controller
             'active' => User::where('role', 'parent')->where('is_active', true)->count(),
             'linked' => User::where('role', 'parent')->has('children')->count(),
             'unlinked' => User::where('role', 'parent')->doesntHave('children')->count(),
+            'inactive' => User::where('role', 'parent')->where('is_active', false)->count(),
         ];
 
         // All active, approved students for linking modal

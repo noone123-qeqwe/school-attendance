@@ -127,7 +127,8 @@ class AdminPortalRedesignTest extends TestCase
             ->assertOk()
             ->getContent();
         $this->assertStringContainsString('School Calendar', $calendarHtml);
-        $this->assertStringContainsString('af-cal-overview', $calendarHtml);
+        // The stat boxes only repeated the numbers in the filters, so they are gone.
+        $this->assertStringNotContainsString('af-cal-overview', $calendarHtml);
         $this->assertStringContainsString('af-cal-board', $calendarHtml);
         $this->assertStringContainsString('af-cal-agenda', $calendarHtml);
         $this->assertStringContainsString('af-cal-filterbar', $calendarHtml);

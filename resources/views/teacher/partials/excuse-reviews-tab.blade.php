@@ -481,7 +481,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="bulkRejectForm">
+            <form data-guard-unsaved id="bulkRejectForm">
                 @csrf
                 <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
                     <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are declining <strong id="bulkRejectCountText" style="color: var(--tf-text);">0</strong> pending excuse letters.</p>
@@ -531,7 +531,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="rejectExcuseForm" method="POST">
+            <form data-guard-unsaved id="rejectExcuseForm" method="POST">
                 @csrf
                 <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
                     <div class="mb-3">

@@ -225,7 +225,7 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
         </div>
-        <form id="tfRescheduleForm">
+        <form data-guard-unsaved id="tfRescheduleForm">
             @csrf
             <input type="hidden" id="tfRescheduleEventId" name="event_id">
             <div class="tf-modal-body" style="display:flex;flex-direction:column;gap:12px;">

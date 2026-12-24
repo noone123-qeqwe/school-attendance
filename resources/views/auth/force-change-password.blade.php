@@ -80,6 +80,7 @@
                 Update Password
             </button>
         </form>
+        @include('partials.gate-sign-out')
     </section>
 </div>
 
@@ -179,6 +180,7 @@
                 Update Password
             </button>
         </form>
+        @include('partials.gate-sign-out')
     </section>
 </div>
 
@@ -277,6 +279,7 @@
                 Update Password
             </button>
         </form>
+        @include('partials.gate-sign-out')
     </section>
 </div>
 
@@ -375,6 +378,7 @@
                 Update Password
             </button>
         </form>
+        @include('partials.gate-sign-out')
     </section>
 </div>
 
@@ -443,6 +447,7 @@
                         Update Password
                     </button>
                 </form>
+                @include('partials.gate-sign-out')
             </div>
         </div>
     </div>

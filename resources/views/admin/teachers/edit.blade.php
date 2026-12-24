@@ -2,7 +2,7 @@
 @section('page-title', 'Edit Teacher')
 
 @section('content')
-<x-back-link :href="route('admin.teachers')" variant="admin" style="margin-bottom:20px;" />
+<x-back-link :href="route('admin.teachers')" label="Back to Teachers" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:680px;">
     <div class="adm-card-head">
@@ -18,7 +18,7 @@
         </div>
         @endif
 
-        <form method="POST" action="{{ route('admin.teacher.update', $teacher) }}">
+        <form data-guard-unsaved method="POST" action="{{ route('admin.teacher.update', $teacher) }}">
             @csrf @method('PUT')
             <div class="row g-3">
                 <div class="col-md-6">
@@ -42,7 +42,8 @@
                     <input type="text" name="position" class="adm-input" value="{{ old('position', $teacher->position) }}" style="width:100%;">
                 </div>
                 <div class="col-12" style="margin-top:16px;">
-                    <button type="submit" class="adm-btn adm-btn-primary"><i class="bi bi-save me-2"></i>Save Changes</button>
+                    <button type="submit" class="af-btn af-btn-primary"><i class="bi bi-save me-2"></i>Save Changes</button>
+                    <a href="{{ route('admin.teachers') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>
                 </div>
             </div>
         </form>
@@ -78,7 +79,7 @@
                     </div>
                 </div>
                 <div class="col-12" style="margin-top:16px;">
-                    <button type="submit" class="adm-btn" style="background-color:#ef4444; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:600; cursor:pointer;"><i class="bi bi-exclamation-triangle me-2"></i>Reset Password</button>
+                    <button type="submit" class="af-btn" style="background-color:#ef4444; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:600; cursor:pointer;"><i class="bi bi-exclamation-triangle me-2"></i>Reset Password</button>
                 </div>
             </div>
         </form>

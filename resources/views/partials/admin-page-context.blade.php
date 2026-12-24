@@ -2,16 +2,20 @@
     $routeName = request()->route()?->getName();
     $academic = \App\Support\AdminNavigation::academicContext($routeName, auth()->user());
     $adminGroup = $academic ? null : \App\Support\AdminNavigation::currentGroup(auth()->user(), $routeName);
+    // The pages behind the sidebar items: the lit sidebar item already says where you are.
+    $isMainPage = request()->routeIs('admin.reports', 'admin.calendar', 'admin.announcements.index', 'admin.parents.index', 'admin.activity.log');
     $crumbLabel = null;
-    if ($adminGroup && !request()->routeIs('admin.dashboard')) {
+    if ($adminGroup && !$isMainPage && !request()->routeIs('admin.dashboard')) {
         $ctx = \App\Support\AdminNavigation::context(auth()->user(), $routeName);
         $crumbLabel = strcasecmp((string) $adminGroup['label'], 'School operations') === 0
             ? ($ctx['title'] ?? $adminGroup['label'])
             : $adminGroup['label'];
     }
 @endphp
-@if($academic)
+@if($academic || $isMainPage)
     <link rel="stylesheet" href="{{ asset('css/admin-academic.css') }}?v={{ filemtime(public_path('css/admin-academic.css')) }}">
+@endif
+@if($academic)
     <div class="academic-workspace">
         <div class="academic-workspace-top">
             <a class="academic-workspace-title" href="{{ route('admin.academic.overview') }}">

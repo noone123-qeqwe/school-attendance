@@ -118,9 +118,9 @@
     }).observe(main, { childList: true, subtree: true });
 
     // Supply keyboard behavior for the app's custom dialogs, using their own close buttons.
-    const dialogs = main.querySelectorAll('.saas-modal-backdrop, .sch-modal-backdrop, .par-modal-backdrop, .ann-modal-backdrop, .hcal-modal-overlay, .audit-modal-backdrop');
+    const dialogs = main.querySelectorAll('.saas-modal-backdrop, .custom-modal-overlay, .sch-modal-backdrop, .par-modal-backdrop, .ann-modal-backdrop, .hcal-modal-overlay, .audit-modal-backdrop');
     dialogs.forEach(dialog => {
-        const close = dialog.querySelector('button[onclick*="close"], [class$="modal-close"], [data-admin-close-dialog]');
+        const close = dialog.querySelector('button[onclick*="close"], [class$="modal-close"], .modal-close-btn, [data-admin-close-dialog]');
         if (!close) return;
         dialog.setAttribute('role', 'dialog');
         dialog.setAttribute('aria-modal', 'true');
@@ -130,6 +130,7 @@
             dialog.setAttribute('aria-labelledby', heading.id);
         }
         if (!close.hasAttribute('aria-label')) close.setAttribute('aria-label', 'Close dialog');
+        if (!close.title) close.title = 'Close';
         let opened = false;
         let trigger = null;
         const visible = () => getComputedStyle(dialog).display !== 'none' && getComputedStyle(dialog).visibility !== 'hidden';

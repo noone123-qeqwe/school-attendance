@@ -13,6 +13,7 @@
         @endphp
         <div>
             <strong>{{ $subject->code }}</strong> {{ $subject->name }}
+            @unless($subject->trashed())<a class="mis-link" href="{{ route('admin.enrollments.index', $subject) }}">Open the class list</a>@endunless
             <ul style="margin:6px 0 0; padding-left:20px;">
                 @if($record)<li>{{ ['created' => 'Class created', 'restored' => 'Deleted class brought back', 'updated' => 'Class details changed'][$record->action] }}</li>@endif
                 @if($list->firstWhere('kind', 'schedule'))<li>Schedule set</li>@endif
@@ -23,6 +24,13 @@
         @empty
         <p style="margin:0;">Nothing. The class was already the same as the file.</p>
         @endforelse
+        @if($leftOut)
+        <div class="mis-note">
+            <strong>Not in the class yet: {{ count($leftOut) }} {{ count($leftOut) === 1 ? 'student' : 'students' }}</strong>
+            <ul>@foreach($leftOut as $match)<li>{{ $match['row']->display('student_name') }} ({{ $match['row']->display('student_number') ?: 'no number' }}): {{ $match['message'] }}</li>@endforeach</ul>
+            @if($isDone)<p>When their accounts are ready, select <strong>Import again</strong>. The rest of the class stays as it is.</p>@endif
+        </div>
+        @endif
         @if($batch->undo_notes)
         <div>
             <strong>Not undone</strong>

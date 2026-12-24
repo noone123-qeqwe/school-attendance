@@ -7,7 +7,7 @@
     $canEdit = auth()->user()->canMutateAsAdmin();
     $canMap = $canEdit && !$batch->status->isBusy() && $batch->status->canBecome(\App\Enums\MisImportStatus::NeedsReview);
     $canDiscard = $canEdit && $batch->status->canBecome(\App\Enums\MisImportStatus::Rejected);
-    $canRetry = $canEdit && $batch->status === \App\Enums\MisImportStatus::Failed;
+    $canRetry = $canEdit && ($batch->status === \App\Enums\MisImportStatus::Failed || $batch->isStuck());
     $canChoose = $canEdit && $plan !== null;
     $isDone = $canEdit && in_array($batch->status, [\App\Enums\MisImportStatus::Applied, \App\Enums\MisImportStatus::RolledBack], true);
     $columns = ['student_number' => 'Student number', 'student_name' => 'Name', 'year_level' => 'Year', 'class_number' => 'Class no.', 'course' => 'Course'];
@@ -24,7 +24,7 @@
         <a class="saas-btn saas-btn-secondary" href="{{ route('admin.mis-imports.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> All imports</a>
         @if($canEdit)<a class="saas-btn saas-btn-secondary" href="{{ route('admin.mis-imports.original', $batch) }}"><i class="bi bi-download" aria-hidden="true"></i> Original</a>@endif
         @if($canMap)<a class="saas-btn {{ $batch->status === \App\Enums\MisImportStatus::NeedsMapping ? 'saas-btn-primary' : 'saas-btn-secondary' }}" href="{{ route('admin.mis-imports.mapping', $batch) }}"><i class="bi bi-signpost-split" aria-hidden="true"></i> Choose labels</a>@endif
-        @if($canRetry)<form method="POST" action="{{ route('admin.mis-imports.retry', $batch) }}" style="margin:0;">@csrf<button type="submit" class="saas-btn saas-btn-primary">Try again</button></form>@endif
+        @if($canRetry)<form method="POST" action="{{ route('admin.mis-imports.retry', $batch) }}" style="margin:0;">@csrf<button type="submit" class="saas-btn saas-btn-primary">{{ $batch->isStuck() ? 'Read it now' : 'Try again' }}</button></form>@endif
         @if($isDone)<form method="POST" action="{{ route('admin.mis-imports.again', $batch) }}" style="margin:0;">@csrf<button type="submit" class="saas-btn saas-btn-secondary">Import again</button></form>@endif
         @if($isDone && $batch->status === \App\Enums\MisImportStatus::Applied)
         <form method="POST" action="{{ route('admin.mis-imports.undo', $batch) }}" style="margin:0;" data-af-confirm="Classes, schedules and class lists go back to how they were. Later changes by others and all attendance stay." data-af-confirm-title="Undo import" data-af-confirm-label="Undo import" data-af-confirm-tone="danger">
@@ -38,15 +38,20 @@
         @endif
         @if($canDiscard)
         <form method="POST" action="{{ route('admin.mis-imports.discard', $batch) }}" style="margin:0;" data-af-confirm="The file and what was read stay in the history, but the import can no longer be used." data-af-confirm-title="Discard import" data-af-confirm-label="Discard" data-af-confirm-tone="danger">
-            @csrf<button type="submit" class="saas-btn saas-btn-secondary" style="color:var(--saas-danger);">Discard</button>
+            @csrf<button type="submit" class="saas-btn saas-btn-secondary" style="color:var(--saas-danger);">Discard, keep file</button>
         </form>
         @endif
     </div>
 </div>
 
 @if($batch->status->isBusy())
-<div class="saas-card"><div class="saas-card-body" role="status" style="padding:20px;">The file is being read. This page updates by itself.</div></div>
-<script nonce="{{ csp_nonce() }}">setTimeout(() => location.reload(), 4000);</script>
+<div class="saas-card"><div class="saas-card-body" role="status" style="padding:20px;">@if($batch->isStuck())Reading takes longer than usual.@if($canRetry) Select <strong>Read it now</strong>.@endif @else The file is being read. This page updates by itself.@endif</div></div>
+<script nonce="{{ csp_nonce() }}">
+    // Never in the middle of a request or a question to the admin.
+    let sent = false;
+    document.addEventListener('submit', () => { sent = true; });
+    setInterval(() => { if (!sent && !document.querySelector('dialog[open], .af-modal-backdrop.open')) location.reload(); }, {{ $batch->isStuck() ? 15000 : 4000 }});
+</script>
 @elseif($batch->error)
 <div class="saas-card"><div class="saas-card-body" role="alert" style="padding:20px;">{{ $batch->error }}</div></div>
 @elseif($batch->status === \App\Enums\MisImportStatus::NeedsMapping)
@@ -66,47 +71,59 @@
 @if($batch->applied_at)@include('admin.mis_imports._result')@endif
 
 @if($classes->isNotEmpty())
-<p class="saas-text-muted">
-    {{ $batch->student_count }} students read, {{ $batch->issue_count }} {{ $batch->issue_count === 1 ? "thing" : "things" }} to check.
-    @if($onlyIssues)<a style="text-decoration:underline;" href="{{ route('admin.mis-imports.show', $batch) }}">Show all students</a>
-    @elseif($batch->issue_count)<a style="text-decoration:underline;" href="{{ route('admin.mis-imports.show', [$batch, 'show' => 'issues']) }}">Show only students to check</a>@endif
-    @if($batch->mappingProfile) Read with the format "{{ $batch->mappingProfile->name }}", version {{ $batch->mappingProfile->version }}.@endif
-</p>
+<div class="mis-bar">
+    <nav class="mis-filter" aria-label="Students shown">
+        <a href="{{ route('admin.mis-imports.show', $batch) }}" @if(!$onlyIssues) aria-current="page" @endif>All students <b>{{ $batch->student_count }}</b></a>
+        <a href="{{ route('admin.mis-imports.show', [$batch, 'show' => 'issues']) }}" @if($onlyIssues) aria-current="page" @endif>To check <b>{{ $toCheck }}</b></a>
+    </nav>
+    @if($batch->mappingProfile)<span class="saas-text-muted">Read with the format "{{ $batch->mappingProfile->name }}", version {{ $batch->mappingProfile->version }}.</span>@endif
+</div>
 @endif
 
-@if($canChoose)<form method="POST" action="{{ route('admin.mis-imports.choices', $batch) }}" id="misChoices">@csrf @endif
+@if($canChoose)<form method="POST" data-guard-unsaved action="{{ route('admin.mis-imports.choices', [$batch] + ($onlyIssues ? ['show' => 'issues'] : [])) }}" id="misChoices">@csrf @endif
 @foreach($classes as $class)
 <section class="saas-card" style="margin-bottom:24px;" aria-labelledby="misClass{{ $class->id }}">
-    <div class="saas-card-header"><h2 class="saas-heading" id="misClass{{ $class->id }}" style="font-size:1.1rem; margin:0;">{{ $class->display('subject_code') ?: 'No subject code' }}, section {{ $class->display('section') ?: 'missing' }}</h2></div>
-    <div class="saas-card-body" style="padding:20px;">
-        <dl style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:16px; margin:0;">
+    <div class="saas-card-header mis-head"><div>
+        <h2 id="misClass{{ $class->id }}">{{ $class->display('subject_code') ?: 'No subject code' }}, section {{ $class->display('section') ?: 'missing' }}</h2>
+        <p>{{ collect(['title', 'term', 'teacher'])->map(fn ($name) => $class->display($name))->filter()->implode(' · ') }}</p>
+    </div></div>
+    @if($plan)@include('admin.mis_imports._plan', ['row' => $class, 'class' => $plan['classes'][$class->group_no]])@endif
+    <details class="mis-more mis-source" @if(!$plan || $class->issues) open @endif>
+        <summary>What the file says</summary>
+        <dl class="mis-fields">
             @foreach($class->classFields() as $name)
             @php($field = $class->fields[$name])
             @php(preg_match('/^(\D+)(\d*)$/', $name, $part))
             <div>
-                <dt class="saas-text-muted" style="font-size:0.8rem; font-weight:500;">{{ $name === 'term' ? 'Term' : (\App\Services\MisImport\MasterListReader::FIELD_NAMES[$part[1]] ?? $name) }}{{ (int) $part[2] > 1 ? ' ' . $part[2] : '' }}</dt>
-                <dd style="margin:2px 0 0; overflow-wrap:anywhere;">{{ $class->display($name) !== '' ? $class->display($name) : 'Missing or unclear' }}
-                    @if($field['cell'])<div class="saas-text-muted" style="font-size:0.75rem;">{{ $field['cell'] }}: {{ $field['raw'] }}</div>@endif
+                <dt>{{ $name === 'term' ? 'Term' : (\App\Services\MisImport\MasterListReader::FIELD_NAMES[$part[1]] ?? $name) }}{{ (int) $part[2] > 1 ? ' ' . $part[2] : '' }}</dt>
+                <dd>{{ $class->display($name) !== '' ? $class->display($name) : 'Missing or unclear' }}
+                    @if($field['cell'])<small>{{ $field['cell'] }}: {{ $field['raw'] }}</small>@endif
                 </dd>
             </div>
             @endforeach
         </dl>
-        @if($class->issues)<div style="margin-top:16px;">@include('admin.mis_imports._issues', ['issues' => $class->issues])</div>@endif
-    </div>
-    @if($plan)@include('admin.mis_imports._plan', ['row' => $class, 'class' => $plan['classes'][$class->group_no]])@endif
+        @if($class->issues)@include('admin.mis_imports._issues', ['issues' => $class->issues])@endif
+    </details>
     <div class="saas-table-container" style="border:none; border-radius:0;">
-        <table class="saas-table">
-            <thead><tr><th>Row</th>@foreach($columns as $label)<th>{{ $label }}</th>@endforeach @if($plan)<th>Account</th>@endif<th>To check</th></tr></thead>
+        <table class="saas-table ac-table mis-students">
+            <thead><tr><th>Student in the file</th><th>Year and course</th>@if($plan)<th>Account in the system</th>@else<th>To check</th>@endif</tr></thead>
             <tbody>
                 @forelse($students->get($class->group_no, collect()) as $student)
-                <tr>
-                    <td class="saas-text-muted">{{ $student->row_no }}</td>
-                    @foreach($columns as $name => $label)<td>{{ $student->display($name) }}</td>@endforeach
-                    @if($plan)<td>@include('admin.mis_imports._student', ['match' => $plan['classes'][$class->group_no]['students'][$student->id]])</td>@endif
-                    <td>@if($student->issues)@include('admin.mis_imports._issues', ['issues' => $student->issues])@else<span class="saas-text-muted">Nothing</span>@endif</td>
+                @php($match = $plan ? $plan['classes'][$class->group_no]['students'][$student->id] : null)
+                {{-- A wrong number is settled once its account was found. --}}
+                @php($issues = array_values(array_filter($student->issues, fn ($issue) => !($match && $match['user'] && $issue['type'] === 'invalid'))))
+                <tr @class(['is-open' => $match && $match['state'] === 'unresolved'])>
+                    <td class="ac-lead"><div class="ac-title">{{ $student->display('student_name') ?: 'No name' }}</div><div class="ac-sub">{{ $student->display('student_number') ?: 'No number' }} · row {{ $student->row_no }}</div></td>
+                    <td data-label="Year and course"><div>{{ $student->display('year_level') ? 'Year ' . $student->display('year_level') : 'No year' }}<div class="ac-sub">{{ $student->display('course') }}</div></div></td>
+                    <td data-label="{{ $plan ? 'Account' : 'To check' }}">
+                        <div class="mis-match">
+                            @if($match)@include('admin.mis_imports._student')@endif
+                            @if($issues)@include('admin.mis_imports._issues', ['issues' => $issues])@elseif(!$match)<span class="saas-text-muted">Nothing</span>@endif
+                        </div>
+                    </td>
                 </tr>
                 @empty
-                <tr><td colspan="{{ $plan ? 8 : 7 }}" class="saas-text-muted" style="text-align:center; padding:24px;">{{ $onlyIssues ? 'No students to check.' : 'No students were read.' }}</td></tr>
+                <tr><td colspan="3"><div class="ac-empty"><strong>{{ $onlyIssues ? 'No students to check' : 'No students were read' }}</strong></div></td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -115,23 +132,26 @@
 @endforeach
 @if($canChoose)
 </form>
-<div class="saas-card"><div class="saas-card-body" style="padding:20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-    <button type="submit" form="misChoices" class="saas-btn {{ $plan['blocked'] ? 'saas-btn-primary' : 'saas-btn-secondary' }}">Save choices</button>
-    @if($plan['blocked'])
-    <span class="saas-text-muted">Settle the points marked "To settle first". Nothing changes in the classes until then.</span>
-    @else
-    <form method="POST" action="{{ route('admin.mis-imports.apply', $batch) }}" style="margin:0;" data-af-confirm="The classes, schedules and class lists shown here change now. You can undo this later." data-af-confirm-title="Approve and apply" data-af-confirm-label="Apply">
+<div class="mis-finish">
+    <p id="misState" role="status">
+        @if($errors->any())Not saved yet. Correct the points at the top of the page.
+        @elseif($plan['blocked'])Settle the points marked "To settle first", then save. No class changes until you approve.
+        @else Everything is settled. Check the plan, then approve it. You can undo it later.@endif
+    </p>
+    <button type="submit" form="misChoices" class="saas-btn {{ $plan['blocked'] || $errors->any() ? 'saas-btn-primary' : 'saas-btn-secondary' }}">Save choices</button>
+    @unless($plan['blocked'])
+    <form method="POST" action="{{ route('admin.mis-imports.apply', $batch) }}" data-af-confirm="The classes, schedules and class lists shown here change now. You can undo this later." data-af-confirm-title="Approve and apply" data-af-confirm-label="Apply">
         @csrf<input type="hidden" name="plan" value="{{ $plan['hash'] }}">
-        <button type="submit" class="saas-btn saas-btn-primary" id="misApply">Approve and apply</button>
+        <button type="submit" class="saas-btn saas-btn-primary" id="misApply" @disabled($errors->any())>Approve and apply</button>
     </form>
-    <span class="saas-text-muted" id="misUnsaved" role="status" hidden>Save your choices first.</span>
-    <script nonce="{{ csp_nonce() }}">
-        document.getElementById('misChoices').addEventListener('input', () => {
-            document.getElementById('misApply').disabled = true;
-            document.getElementById('misUnsaved').hidden = false;
-        });
-    </script>
-    @endif
-</div></div>
+    @endunless
+</div>
+<script nonce="{{ csp_nonce() }}">
+    document.getElementById('misChoices').addEventListener('input', () => {
+        const apply = document.getElementById('misApply');
+        if (apply) apply.disabled = true;
+        document.getElementById('misState').textContent = 'You have changes that are not saved. Save your choices first.';
+    });
+</script>
 @endif
 @endsection

@@ -4,7 +4,7 @@
             <h2 class="saas-heading saas-heading-sm m-0">Edit {{ $recordType }}</h2>
             <button type="button" class="saas-btn saas-btn-secondary" data-admin-close-dialog aria-label="Close dialog"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
-        <form method="POST" data-admin-record-form>
+        <form data-guard-unsaved method="POST" data-admin-record-form>
             @csrf
             @method('PUT')
             <div class="saas-card-body">

@@ -62,7 +62,7 @@
                     </td>
                     <td data-label="Uploaded"><div>{{ $batch->created_at->format('M j, Y') }}<div class="ac-sub">{{ $batch->created_at->format('g:i A') }} · {{ $batch->document->uploader->name ?? 'Deleted account' }}</div></div></td>
                     <td data-label="Students">{{ $batch->student_count }}</td>
-                    <td data-label="To check"><span @class(['mis-check' => $toReview && $batch->issue_count > 0])>{{ $batch->issue_count }}</span></td>
+                    <td data-label="To check">@if($batch->status === \App\Enums\MisImportStatus::NeedsReview)<span @class(['mis-check' => $toReview && $batch->issue_count > 0])>{{ $batch->issue_count }}</span>@else<span class="ac-sub" aria-label="Not open">–</span>@endif</td>
                     <td data-label="Status"><span class="saas-badge saas-badge-{{ $batch->status->badge() }}">{{ $batch->status->label() }}</span></td>
                     <td class="ac-last"><div class="ac-actions">
                         <a @class(['ac-act', 'is-main' => $toReview]) href="{{ route('admin.mis-imports.show', $batch) }}" aria-label="{{ $toReview ? 'Review' : 'Open' }} import {{ $batch->id }}">{{ $toReview ? 'Review' : 'Open' }}</a>
@@ -174,6 +174,6 @@
 </script>
 @endif
 @if($batches->contains(fn ($batch) => $batch->status->isBusy()))
-<script nonce="{{ csp_nonce() }}">setTimeout(() => { if (!document.getElementById('misDocuments')?.files.length) location.reload(); }, 5000);</script>
+<script nonce="{{ csp_nonce() }}">setInterval(() => { if (!document.getElementById('misDocuments')?.files.length && !document.querySelector('dialog[open], .af-modal-backdrop.open')) location.reload(); }, 5000);</script>
 @endif
 @endsection

@@ -151,7 +151,7 @@
             <div class="sf-card-head">
                 <h3 class="sf-card-title">Contact details</h3>
             </div>
-            <form action="{{ route('settings.update') }}" method="POST" id="personalInfoForm">
+            <form data-guard-unsaved action="{{ route('settings.update') }}" method="POST" id="personalInfoForm">
                 @csrf
                 <div class="sf-card-body">
                     <dl class="sf-contact-details">

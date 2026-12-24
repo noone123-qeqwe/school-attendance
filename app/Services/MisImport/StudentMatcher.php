@@ -11,14 +11,15 @@ use Illuminate\Support\Collection;
 /**
  * Finds the account of each student in an MIS list.
  *
- * A valid number needs the same number and name. A number with a letter needs the same last 3 digits
- * and the same name. Everything else waits for an admin. Accounts are never created or changed.
+ * A valid number needs the same number and a name that is not clearly different. A number with a letter
+ * needs the same last 3 digits and the same name. Everything else waits for an admin. Accounts are never created or changed.
  *
  * @phpstan-type StudentPlan array{row: MisImportRow, state: string, user: User|null, candidates: list<User>, message: string}
  */
 class StudentMatcher
 {
     public const MATCHED = 'matched';
+    public const SIMILAR = 'similar';
     public const BY_DIGITS = 'by_digits';
     public const CHOSEN = 'chosen';
     public const SKIPPED = 'skipped';
@@ -112,6 +113,9 @@ class StudentMatcher
             return $this->accept($row, self::CHOSEN, $this->accounts->get($link->user_id), 'Confirmed by an admin in an earlier import.');
         }
 
+        if ($sameNumber !== null && MisNames::compare($name, (string) $sameNumber->name) === MisNames::UNCLEAR) {
+            return $this->accept($row, self::SIMILAR, $sameNumber, 'Same number, name differs a little.');
+        }
         if ($sameNumber !== null) {
             return $this->result($row, self::UNRESOLVED, null, [$sameNumber],
                 'The account with this number has another name: ' . $sameNumber->name . '.');
@@ -120,7 +124,11 @@ class StudentMatcher
             return $this->result($row, self::UNRESOLVED, null, $this->sameName($name), "Number {$number} was not found in the system.");
         }
 
-        if (preg_match('/[a-z]/i', $number) && preg_match('/\d{3}$/', $number)) {
+        if (!preg_match('/[a-z]/i', $number)) {
+            return $this->result($row, self::UNRESOLVED, null, $this->sameName($name),
+                $number === '' ? 'The file has no number for this student.' : "\"{$number}\" is not a 7-digit number.");
+        }
+        if (preg_match('/\d{3}$/', $number)) {
             $near = $this->byLastDigits[substr($number, -3)] ?? [];
             $fits = array_values(array_filter($near, fn (User $account): bool => MisNames::compare($name, (string) $account->name) === MisNames::SAME));
             if (count($fits) === 1) {

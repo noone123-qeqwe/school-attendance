@@ -208,9 +208,11 @@
         <nav class="lam-utility-bar" aria-label="Attendance session utilities">
             <div class="lam-utility-left">
                 <div class="lam-breadcrumb" aria-label="Breadcrumb">
-                    <a href="{{ route('teacher.subjects') }}" class="lam-breadcrumb-link">Subjects</a>
+                    <a href="{{ route('teacher.classroom.index') }}" class="lam-breadcrumb-link">My Classes</a>
                     <span class="lam-breadcrumb-sep" aria-hidden="true">/</span>
-                    <span class="lam-breadcrumb-current">{{ $subject->code }}</span>
+                    <a href="{{ route('teacher.classroom.show', $subject->code) }}" class="lam-breadcrumb-link">{{ $subject->code }}</a>
+                    <span class="lam-breadcrumb-sep" aria-hidden="true">/</span>
+                    <span class="lam-breadcrumb-current" aria-current="page">Live QR</span>
                 </div>
                 @if($assistantNames !== '')
                     <span class="lam-context-chip is-muted" title="Assigned Student Assistants">

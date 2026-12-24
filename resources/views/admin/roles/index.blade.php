@@ -158,7 +158,7 @@
             <div class="saas-heading saas-heading-sm">Edit Role for <span id="editRoleUserName"></span></div>
             <button onclick="closeModal('editRoleModal')" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg"></i></button>
         </div>
-        <form id="editRoleForm" method="POST" data-biometric-reauth="change this role" data-biometric-reauth-scope="admin.sensitive" action="">
+        <form data-guard-unsaved id="editRoleForm" method="POST" data-biometric-reauth="change this role" data-biometric-reauth-scope="admin.sensitive" action="">
             @csrf
             @method('PUT')
             <div class="saas-card-body" style="padding:24px;">

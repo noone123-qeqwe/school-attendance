@@ -16,7 +16,7 @@
     @endif
 
     <section class="sf-card">
-        <form action="{{ route('excuses.store_general') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
+        <form data-guard-unsaved action="{{ route('excuses.store_general') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
             @csrf
 
             <div class="sf-card-body" style="display:flex;flex-direction:column;gap:18px;">

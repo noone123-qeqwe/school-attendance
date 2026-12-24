@@ -48,7 +48,8 @@ class MisImportService
             $earlier = MisImportBatch::where('status', '!=', MisImportStatus::Rejected)
                 ->whereHas('document', fn ($query) => $query->where('sha256', $hash))->first();
             if ($earlier !== null) {
-                throw new MisFileRejected("This file was already uploaded on {$earlier->created_at?->format('M j, Y')} (import #{$earlier->id}).");
+                throw new MisFileRejected("This file was already uploaded on {$earlier->created_at?->format('M j, Y')} (import #{$earlier->id})."
+                    . (in_array($earlier->status, [MisImportStatus::Applied, MisImportStatus::RolledBack], true) ? ' Open that import and select Import again.' : ' Open that import to continue.'));
             }
 
             $disk = $this->privateStorage->diskName();
@@ -159,10 +160,27 @@ class MisImportService
 
     public function retry(MisImportBatch $batch, User $by): void
     {
+        if ($batch->isStuck()) {
+            $this->readNow($batch, $by);
+
+            return;
+        }
         $this->mustBecome($batch, MisImportStatus::Received);
         $batch->update(['status' => MisImportStatus::Received, 'error' => null]);
         $this->log('MIS file read again', $batch, $by);
         ProcessMisImport::dispatch($batch->id);
+    }
+
+    /** Reads a file that nothing on the queue picked up. A job that comes later finds it done and stops. */
+    private function readNow(MisImportBatch $batch, User $by): void
+    {
+        $this->log('MIS file read again', $batch, $by);
+        try {
+            $this->process($batch);
+        } catch (Throwable $e) {
+            report($e);
+            $batch->update(['status' => MisImportStatus::Failed, 'error' => 'The saved file could not be opened. Try again.']);
+        }
     }
 
     /** Reads a stored file again as a new import, for example after missing students registered. */

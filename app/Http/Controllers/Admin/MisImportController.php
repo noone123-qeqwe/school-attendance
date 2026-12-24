@@ -54,12 +54,11 @@ class MisImportController extends Controller
             'documents.*.max' => 'Each file can be up to 2 MB.',
         ]);
 
-        $saved = 0;
+        $saved = [];
         $errors = [];
         foreach ($request->file('documents') as $file) {
             try {
-                $this->imports->upload($file, $this->admin($request));
-                $saved++;
+                $saved[] = $this->imports->upload($file, $this->admin($request));
             } catch (MisFileRejected $e) {
                 $errors[] = $file->getClientOriginalName() . ': ' . $e->getMessage();
             } catch (Throwable $e) {
@@ -68,10 +67,13 @@ class MisImportController extends Controller
             }
         }
 
+        if (count($saved) === 1 && $errors === []) {
+            return redirect()->route('admin.mis-imports.show', $saved[0])->with('success', 'File uploaded.');
+        }
         $back = redirect()->route('admin.mis-imports.index')->with('mis_upload_errors', $errors);
 
-        return $saved > 0
-            ? $back->with('success', $saved . ($saved === 1 ? ' file' : ' files') . ' uploaded.')
+        return $saved !== []
+            ? $back->with('success', count($saved) . (count($saved) === 1 ? ' file' : ' files') . ' uploaded.')
             : $back->with('error', 'No file was uploaded.');
     }
 
@@ -81,6 +83,11 @@ class MisImportController extends Controller
         $plan = $batch->status === MisImportStatus::NeedsReview ? $this->planner->plan($batch) : null;
         $onlyIssues = $request->query('show') === 'issues';
         $rows = $batch->rows()->orderBy('group_no')->orderBy('row_no')->get();
+        $students = $rows->where('kind', MisImportRow::KIND_STUDENT);
+        $state = fn (MisImportRow $row): string => $plan === null ? '' : $plan['classes'][$row->group_no]['students'][$row->id]['state'];
+        // Those that need the admin come first. Without a plan the order of the file stays.
+        $order = array_flip([StudentMatcher::UNRESOLVED, StudentMatcher::SIMILAR, StudentMatcher::BY_DIGITS, StudentMatcher::SKIPPED, StudentMatcher::CHOSEN, StudentMatcher::MATCHED]);
+        $toCheck = $students->filter(fn (MisImportRow $row): bool => $row->issues !== [] || !in_array($state($row), ['', StudentMatcher::MATCHED], true));
 
         return view('admin.mis_imports.show', [
             'batch' => $batch,
@@ -89,10 +96,9 @@ class MisImportController extends Controller
             'teachers' => $plan !== null ? ImportPlanner::activeTeachers() : collect(),
             ...$this->result($batch),
             'classes' => $rows->where('kind', MisImportRow::KIND_CLASS)->values(),
-            'students' => $rows->where('kind', MisImportRow::KIND_STUDENT)
-                ->filter(fn (MisImportRow $row): bool => !$onlyIssues || $row->issues !== []
-                    || ($plan !== null && $plan['classes'][$row->group_no]['students'][$row->id]['state'] !== StudentMatcher::MATCHED))
-                ->groupBy('group_no'),
+            'toCheck' => $toCheck->count(),
+            'leftOut' => $batch->status === MisImportStatus::Applied ? $this->leftOut($students->values()->all()) : [],
+            'students' => ($onlyIssues ? $toCheck : $students)->sortBy(fn (MisImportRow $row): array => [$order[$state($row)] ?? 0, $row->row_no])->groupBy('group_no'),
         ]);
     }
 
@@ -105,10 +111,12 @@ class MisImportController extends Controller
             'students.*' => 'array',
         ]);
 
+        $filter = $request->query('show') === 'issues' ? ['show' => 'issues'] : [];
+
         return $this->attempt($batch, 'Your choices were saved.', function () use ($batch, $choices, $data, $request): void {
             $choices->save($batch, $data['classes'] ?? [], $data['students'] ?? [], $this->admin($request));
             $this->imports->log('MIS import choices saved', $batch, $this->admin($request));
-        });
+        }, $filter);
     }
 
     public function apply(Request $request, MisImportBatch $batch, ImportApplier $applier): RedirectResponse
@@ -176,7 +184,9 @@ class MisImportController extends Controller
 
     public function retry(Request $request, MisImportBatch $batch): RedirectResponse
     {
-        return $this->attempt($batch, 'The file is being read again.', fn () => $this->imports->retry($batch, $this->admin($request)));
+        $now = $batch->isStuck();
+
+        return $this->attempt($batch, $now ? 'The file was read.' : 'The file is being read again.', fn () => $this->imports->retry($batch, $this->admin($request)));
     }
 
     public function discard(Request $request, MisImportBatch $batch): RedirectResponse
@@ -218,6 +228,23 @@ class MisImportController extends Controller
     }
 
     /**
+     * Students of an applied file who still have no usable account, as it is now.
+     *
+     * @param list<MisImportRow> $rows
+     * @return list<array{row: MisImportRow, state: string, user: User|null, candidates: list<User>, message: string}>
+     */
+    private function leftOut(array $rows): array
+    {
+        $matcher = new StudentMatcher();
+        $left = [];
+        foreach (collect($rows)->groupBy('group_no') as $group) {
+            array_push($left, ...array_filter($matcher->match($group), fn (array $match): bool => $match['user'] === null));
+        }
+
+        return $left;
+    }
+
+    /**
      * What an applied import changed, and the attendance saved in those classes while it was in use.
      *
      * @return array{changes: \Illuminate\Support\Collection<int|string, \Illuminate\Database\Eloquent\Collection<int, MisImportChange>>, attendance: \Illuminate\Database\Eloquent\Collection<int, Attendance>, attendanceCount: int}
@@ -237,9 +264,10 @@ class MisImportController extends Controller
         ];
     }
 
-    private function attempt(MisImportBatch $batch, string $success, Closure $action): RedirectResponse
+    /** @param array<string, string> $filter Kept in the address, so the page opens as it was */
+    private function attempt(MisImportBatch $batch, string $success, Closure $action, array $filter = []): RedirectResponse
     {
-        $back = redirect()->route('admin.mis-imports.show', $batch);
+        $back = redirect()->route('admin.mis-imports.show', [$batch, ...$filter]);
         try {
             $action();
         } catch (MisFileRejected $e) {

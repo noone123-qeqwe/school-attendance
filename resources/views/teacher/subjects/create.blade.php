@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="mb-3">
-    <x-back-link :href="route('teacher.classroom.index')" variant="teacher" />
+    <x-back-link :href="route('teacher.classroom.index')" label="Back to Classes" variant="teacher" />
 </div>
 
 <div class="tf-card" style="max-width:720px;">
@@ -17,7 +17,7 @@
         @if($errors->any())
             <div class="portal-banner is-error mb-3" role="alert">{{ $errors->first() }}</div>
         @endif
-        <form action="{{ route('teacher.subjects.store') }}" method="POST">
+        <form data-guard-unsaved action="{{ route('teacher.subjects.store') }}" method="POST">
             @csrf
             <div class="row g-3">
                 <div class="col-md-4">

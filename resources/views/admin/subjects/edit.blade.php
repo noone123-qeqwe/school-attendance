@@ -2,7 +2,7 @@
 @section('page-title', 'Edit Subject')
 
 @section('content')
-<x-back-link :href="route('admin.subjects')" variant="admin" style="margin-bottom:20px;" />
+<x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:680px;">
     <div class="adm-card-head">
@@ -23,7 +23,7 @@
         </div>
         @endif
 
-        <form action="{{ route('admin.subjects.update', $subject->id) }}" method="POST">
+        <form data-guard-unsaved action="{{ route('admin.subjects.update', $subject->id) }}" method="POST">
             @csrf @method('PUT')
             @php
                 // Force fresh load of schedules from database
@@ -140,9 +140,10 @@
                 @endif
 
                 <div class="col-12" style="margin-top:8px;">
-                    <button type="submit" class="adm-btn adm-btn-primary">
+                    <button type="submit" class="af-btn af-btn-primary">
                         <i class="bi bi-check2 me-2"></i>Save Changes
                     </button>
+                    <a href="{{ route('admin.subjects') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>
                 </div>
 
             </div>

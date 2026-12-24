@@ -274,6 +274,14 @@
                         <a class="mobile-back-btn d-md-none" href="{{ route('excuses') }}" aria-label="Back to Excuses">
                             <x-back-arrow />
                         </a>
+                    @elseif(!$isGateRoute && request()->routeIs('student-assistant.sessions.show'))
+                        <a class="mobile-back-btn d-md-none" href="{{ route('student-assistant.classes') }}" aria-label="Back to assigned classes">
+                            <x-back-arrow />
+                        </a>
+                    @elseif(!$isGateRoute && request()->routeIs('notifications', 'profile'))
+                        <a class="mobile-back-btn d-md-none" href="{{ route('home') }}" aria-label="Back to Dashboard">
+                            <x-back-arrow />
+                        </a>
                     @endif
                     <img src="{{ asset('images/logo.png') }}" class="sf-mobile-crest" alt="School logo">
                     <div class="sf-topbar-title">{{ $resolvedPageTitle }}</div>
@@ -505,7 +513,8 @@
             <div class="sf-cmd-input-row">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <input type="text" id="cmdPaletteInput" class="sf-cmd-input" role="combobox" aria-label="Search commands or courses" aria-expanded="false" aria-controls="cmdPaletteItems" aria-autocomplete="list" placeholder="Type a command or search courses..." autocomplete="off" spellcheck="false">
-                <kbd class="sf-kbd">ESC</kbd>
+                <kbd class="sf-kbd d-none d-md-inline-flex">ESC</kbd>
+                <button type="button" class="nav-search-close" data-close-cmd-palette aria-label="Close search" title="Close search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             </div>
             <div class="sf-cmd-list" id="cmdPaletteItems" role="listbox" aria-label="Commands"></div>
         </div>
@@ -583,6 +592,7 @@
 
     @yield('scripts')
     @stack('scripts')
+    @include('partials.navigation-controls')
     @include('partials.pwa-body')
 </body>
 </html>

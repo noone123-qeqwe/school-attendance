@@ -59,9 +59,11 @@ class MisImportTest extends TestCase
 
     private function batch(string $path): MisImportBatch
     {
-        $this->upload($path)->assertRedirect(route('admin.mis-imports.index'))->assertSessionHas('success');
+        $response = $this->upload($path)->assertSessionHas('success');
+        $batch = MisImportBatch::latest('id')->firstOrFail();
+        $response->assertRedirect(route('admin.mis-imports.show', $batch));
 
-        return MisImportBatch::latest('id')->firstOrFail();
+        return $batch;
     }
 
     /** @return array<string, string> */
@@ -362,7 +364,7 @@ class MisImportTest extends TestCase
         $auditor = $this->makeUser('admin', ['admin_sub_role' => 'auditor', 'section' => null]);
 
         $this->signIn($auditor)->get(route('admin.mis-imports.index'))->assertOk()->assertDontSee('name="documents[]"', false);
-        $this->signIn($auditor)->get(route('admin.mis-imports.show', $batch))->assertOk()->assertDontSee('Discard');
+        $this->signIn($auditor)->get(route('admin.mis-imports.show', $batch))->assertOk()->assertDontSee(route('admin.mis-imports.discard', $batch));
         $this->signIn($auditor)->get(route('admin.mis-imports.original', $batch))->assertForbidden();
         $this->signIn($auditor)->get(route('admin.mis-imports.mapping', $batch))->assertForbidden();
         $this->signIn($auditor)->post(route('admin.mis-imports.store'), ['documents' => [$this->misUpload($this->masterListPath(['H18' => '1405']))]]);
@@ -413,5 +415,41 @@ class MisImportTest extends TestCase
         foreach (['Santos', '2411001', 'Cruz'] as $private) {
             $this->assertStringNotContainsString($private, $log);
         }
+    }
+
+    public function test_one_uploaded_file_opens_its_review_and_several_open_the_list(): void
+    {
+        $this->upload($this->masterListPath())->assertRedirect(route('admin.mis-imports.show', MisImportBatch::sole()));
+        $files = [$this->misUpload($this->masterListPath(['H18' => '1405'])), $this->misUpload($this->masterListPath(['H18' => '1406']))];
+        $this->signIn($this->admin)->post(route('admin.mis-imports.store'), ['documents' => $files])->assertRedirect(route('admin.mis-imports.index'));
+    }
+
+    public function test_a_file_that_waits_too_long_can_be_read_at_once(): void
+    {
+        Queue::fake();
+        $this->upload($this->masterListPath());
+        $batch = MisImportBatch::sole();
+        $this->signIn($this->admin)->get(route('admin.mis-imports.show', $batch))->assertOk()->assertDontSee('Read it now');
+        $this->signIn($this->admin)->post(route('admin.mis-imports.retry', $batch))->assertSessionHas('error');
+
+        // Nothing is working on the queue, or the job was cut off.
+        foreach (['received', 'processing'] as $status) {
+            $this->travel(1)->minutes();
+            $batch->update(['status' => $status]);
+            $this->travel($status === 'received' ? 30 : 120)->seconds();
+            $this->signIn($this->admin)->get(route('admin.mis-imports.show', $batch))->assertOk()->assertSee('Read it now');
+            $this->signIn($this->admin)->post(route('admin.mis-imports.retry', $batch))->assertSessionHas('success');
+            $this->assertSame(MisImportStatus::NeedsReview, $batch->fresh()->status);
+        }
+    }
+
+    public function test_a_file_that_was_used_before_says_what_to_do(): void
+    {
+        $path = $this->masterListPath();
+        $this->upload($path);
+        MisImportBatch::sole()->update(['status' => MisImportStatus::Applied, 'applied_at' => now()]);
+        $this->upload($path);
+
+        $this->assertStringContainsString('Import again', implode(' ', session('mis_upload_errors')));
     }
 }

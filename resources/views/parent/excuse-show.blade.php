@@ -148,7 +148,7 @@
             </div>
 
             @if($status === 'pending')
-                <form id="excuseCommentForm" action="{{ route('parent.excuse.comment', $excuseSubmission->id) }}" method="POST" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--pf-border);display:flex;gap:8px;">
+                <form data-guard-unsaved id="excuseCommentForm" action="{{ route('parent.excuse.comment', $excuseSubmission->id) }}" method="POST" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--pf-border);display:flex;gap:8px;">
                     @csrf
                     <input type="text" name="body" aria-label="Message to the teacher" class="pf-input" value="{{ old('body') }}" placeholder="Type a message to the instructor..." maxlength="1000" required>
                     <button type="submit" id="excuseCommentSubmitBtn" class="pf-btn pf-btn-primary">Send</button>

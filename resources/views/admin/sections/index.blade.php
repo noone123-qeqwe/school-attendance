@@ -89,7 +89,7 @@
             <div class="saas-heading saas-heading-sm">Add New Section</div>
             <button onclick="closeModal('addSectionModal')" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg"></i></button>
         </div>
-        <form action="{{ route('admin.sections.store') }}" method="POST">
+        <form data-guard-unsaved action="{{ route('admin.sections.store') }}" method="POST">
             @csrf
             <div class="saas-card-body">
                 <div class="saas-form-group">

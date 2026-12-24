@@ -180,7 +180,7 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
         </div>
-        <form id="excuseForm" method="POST" action="{{ route('excuses.store') }}" enctype="multipart/form-data">
+        <form data-guard-unsaved id="excuseForm" method="POST" action="{{ route('excuses.store') }}" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="attendance_id" id="attendanceId">
             <div class="sf-modal-body" style="display:flex;flex-direction:column;gap:12px;">
@@ -230,7 +230,7 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
         </div>
-        <form id="correctionForm" method="POST" action="{{ route('corrections.store') }}">
+        <form data-guard-unsaved id="correctionForm" method="POST" action="{{ route('corrections.store') }}">
             @csrf
             <input type="hidden" name="attendance_id" id="corrAttendanceId">
             <div class="sf-modal-body">

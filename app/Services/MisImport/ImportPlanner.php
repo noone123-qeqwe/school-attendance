@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\DB;
  * @phpstan-type ClassPlan array{row: MisImportRow, action: string, subject: Subject|null, term: AcademicYear|null, code: string,
  *     before: array<string, mixed>, after: array<string, mixed>, slots_before: list<Slot>, slots: list<Slot>,
  *     teacher: User|null, teacher_name: string, teacher_hints: list<int>, students: array<int, StudentPlan>,
- *     enroll: list<int>, enrolled: int, missing: list<User>, remove: list<int>, duplicates: list<Subject>, overlaps: bool,
+ *     enroll: list<int>, enrolled: int, missing: list<User>, remove: list<int>, duplicates: list<Subject>, overlaps: list<string>,
  *     blocks: list<string>, warnings: list<string>}
  * @phpstan-type Plan array{classes: array<int, ClassPlan>, blocked: bool, hash: string}
  */
@@ -142,7 +142,7 @@ class ImportPlanner
             'row' => $row, 'action' => $action, 'subject' => $subject, 'term' => $term, 'code' => $after['code'],
             'before' => $before, 'after' => $after, 'slots_before' => $slotsBefore, 'slots' => $slots,
             'teacher' => $teacher, 'teacher_name' => $teacherName, 'teacher_hints' => $hints, 'students' => $students,
-            'duplicates' => $duplicates, 'overlaps' => false, 'blocks' => $blocks, 'warnings' => $warnings,
+            'duplicates' => $duplicates, 'overlaps' => [], 'blocks' => $blocks, 'warnings' => $warnings,
         ] + $this->roster($row, $subject, $students);
 
         if ($action === 'restore') {
@@ -248,7 +248,7 @@ class ImportPlanner
      */
     private function teacher(MisImportRow $row, mixed $printed, Collection $teachers, array &$blocks): array
     {
-        $name = trim((string) $printed);
+        $name = MisNames::teacher($printed);
         $choice = $row->choice['teacher'] ?? null;
         $hints = $name === '' ? [] : self::teacherHints($name, $teachers);
         if ($choice === 'none') {
@@ -327,7 +327,8 @@ class ImportPlanner
     private function newCode(string $misCode, string $section, ?AcademicYear $term, array &$blocks): string
     {
         // Attendance and sessions are stored by class code, so a code is never used twice, not even a deleted one.
-        $code = "{$misCode}-{$section}";
+        // It is also part of page addresses, where a slash would break the link.
+        $code = preg_replace('/[^A-Z0-9 ._-]+/', '-', "{$misCode}-{$section}");
         if ($term !== null && Subject::withTrashed()->where('code', $code)->exists()) {
             preg_match_all('/\d{2}(\d{2})/', $term->name, $years);
             $code .= '-' . implode('', $years[1]) . "-{$term->semester}";
@@ -456,7 +457,7 @@ class ImportPlanner
             }
             $list = ($class['row']->choice['allow_overlap'] ?? false) === true ? 'warnings' : 'blocks';
             $classes[$group][$list] = array_values(array_unique(array_merge($classes[$group][$list], $found)));
-            $classes[$group]['overlaps'] = $found !== [];
+            $classes[$group]['overlaps'] = array_values(array_unique($found));
         }
     }
 
@@ -505,6 +506,8 @@ class ImportPlanner
                 $class['action'], $class['subject']?->id, $class['before'], $class['after'], $class['slots_before'], $class['slots'],
                 $class['enroll'], $class['enrolled'], $class['remove'], array_map(fn (User $user): int => (int) $user->id, $class['missing']),
                 array_map(fn (array $student): array => [$student['state'], $student['user']?->id], $class['students']), $class['blocks'],
+                // Also when they were accepted, so a new double booking is always seen first.
+                $class['overlaps'],
             ];
         }
 

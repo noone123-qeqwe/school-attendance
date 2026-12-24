@@ -25,7 +25,7 @@
                 $previousNote = old('reason');
             @endphp
 
-            <form method="POST" action="{{ route('student-assistant.attendance-reports.store', $session) }}" class="assistant-report-form d-grid gap-3">
+            <form data-guard-unsaved method="POST" action="{{ route('student-assistant.attendance-reports.store', $session) }}" class="assistant-report-form d-grid gap-3">
                 @csrf
                 <div>
                     <label for="assistant-report-student" class="form-label">Classmate</label>

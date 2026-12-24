@@ -3,7 +3,7 @@
 
 @section('content')
 @include('partials.biometric-reauth')
-<x-back-link :href="route('admin.admins')" variant="admin" style="margin-bottom:20px;" />
+<x-back-link :href="route('admin.admins')" label="Back to Administrators" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:680px;">
     <div class="adm-card-head">
@@ -19,7 +19,7 @@
         </div>
         @endif
 
-        <form method="POST" data-biometric-reauth="add this administrator" data-biometric-reauth-scope="admin.sensitive" action="{{ route('admin.admin.store') }}">
+        <form data-guard-unsaved method="POST" data-biometric-reauth="add this administrator" data-biometric-reauth-scope="admin.sensitive" action="{{ route('admin.admin.store') }}">
             @csrf
             <div class="row g-3">
                 <div class="col-md-6">
@@ -57,7 +57,8 @@
                     </div>
                 </div>
                 <div class="col-12" style="margin-top:16px;">
-                    <button type="submit" class="adm-btn adm-btn-primary"><i class="bi bi-person-plus me-2"></i>Add Admin</button>
+                    <button type="submit" class="af-btn af-btn-primary"><i class="bi bi-person-plus me-2"></i>Add Admin</button>
+                    <a href="{{ route('admin.admins') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>
                 </div>
             </div>
         </form>

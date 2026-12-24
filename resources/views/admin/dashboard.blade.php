@@ -52,9 +52,9 @@
                 <h2>Today's attendance</h2>
                 <time datetime="{{ now()->toDateString() }}">{{ now()->format('D, M j') }}</time>
             </div>
-            <div class="af-rate">
-                <strong id="afTodayAttendanceRate">{{ $todaySummary['rate'] !== null ? $todaySummary['rate'] . '%' : '—' }}</strong>
-                <span id="afTodayAttendanceTotal">{{ $todaySummary['recorded'] ? number_format($todaySummary['recorded']) . ' ' . Str::plural('record', $todaySummary['recorded']) . ' · excused included' : 'No records yet' }}</span>
+            <div @class(['af-rate', 'is-none' => $todaySummary['rate'] === null])>
+                <strong id="afTodayAttendanceRate">{{ $todaySummary['rate'] !== null ? $todaySummary['rate'] . '%' : 'No records yet' }}</strong>
+                <span id="afTodayAttendanceTotal">{{ $todaySummary['recorded'] ? number_format($todaySummary['recorded']) . ' ' . Str::plural('record', $todaySummary['recorded']) . ' · excused included' : 'Numbers appear once a class takes attendance.' }}</span>
             </div>
             <x-attendance-distribution :counts="$todaySummary" />
         </a>
@@ -94,10 +94,12 @@
     @endif
 
     <nav class="af-shortcuts" aria-label="Quick admin actions">
-        <a href="{{ route('admin.sections.index') }}"><i class="bi bi-grid" aria-hidden="true"></i>Sections</a>
         <a href="{{ route('admin.class-schedules.index') }}"><i class="bi bi-clock" aria-hidden="true"></i>Class schedules</a>
-        <a href="{{ route('admin.announcements.index') }}"><i class="bi bi-megaphone" aria-hidden="true"></i>Announcements</a>
-        <a href="{{ route('admin.calendar') }}"><i class="bi bi-calendar3" aria-hidden="true"></i>School calendar</a>
+        <a href="{{ route('admin.subjects') }}"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>Subjects</a>
+        <a href="{{ route('admin.sections.index') }}"><i class="bi bi-grid" aria-hidden="true"></i>Sections</a>
+        @if(app(\App\Services\FeatureFlagService::class)->enabled('feature.mis_import'))
+            <a href="{{ route('admin.mis-imports.index') }}"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>MIS imports</a>
+        @endif
         @if(auth()->user()?->canMutateAsAdmin())
             <a href="{{ route('admin.system-health.index') }}"><i class="bi bi-activity" aria-hidden="true"></i>System health</a>
         @endif
@@ -277,14 +279,15 @@
                 <div class="af-card-head">
                     <h2 class="af-card-title">
                         <span>Recent audit activity</span>
-                        @if(auth()->user()?->canMutateAsAdmin() && !empty($kpi['backupLabel']))
-                            @php $backupPillClass = ($kpi['backupTone'] ?? 'amber') === 'emerald' ? 'af-pill-emerald' : 'af-pill-amber'; @endphp
-                            <span class="af-pill {{ $backupPillClass }}">{{ $kpi['backupLabel'] }}</span>
-                        @endif
                     </h2>
                     <a href="{{ route('admin.activity.log') }}" class="af-link">Full logs &rarr;</a>
                 </div>
 
+                @if(auth()->user()?->canMutateAsAdmin() && !empty($kpi['backupLabel']))
+                    <a class="af-backup {{ ($kpi['backupTone'] ?? 'amber') === 'emerald' ? 'is-good' : '' }}" href="{{ route('admin.system-update.index', ['tab' => 'backups']) }}">
+                        <i class="bi bi-hdd" aria-hidden="true"></i><span>Database backup</span><b>{{ $kpi['backupLabel'] }}</b><i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    </a>
+                @endif
                 @if($auditFeed->isEmpty())
                     <div class="af-empty-box">No recent system or audit activity logged yet.</div>
                 @else
@@ -292,10 +295,10 @@
                         @foreach($auditFeed as $log)
                             <div class="af-feed-row">
                                 <div class="af-feed-main">
-                                    <div class="af-feed-title">{{ $log->description ?: 'System activity recorded' }}</div>
+                                    <div class="af-feed-title">{{ \App\Support\ActivityLabel::for($log) }}</div>
                                     <div class="af-feed-meta">
                                         {{ $log->causer?->name ?? 'System' }}
-                                        @if($log->log_name)
+                                        @if($log->log_name && $log->log_name !== 'default')
                                             · {{ ucfirst($log->log_name) }}
                                         @endif
                                     </div>
@@ -315,8 +318,7 @@
         <div class="af-card-head">
             <div>
                 <h2 class="af-card-title">Attendance by Year Level</h2>
-                <p class="af-card-sub">7-day recorded attendance · {{ $kpi['campusRate'] !== null ? $kpi['campusRate'] . '%' : '—' }} · {{ number_format($attendedRecorded7d) }} / {{ number_format($totalRecorded7d) }} attended</p>
-                <p class="af-card-sub">Excused records count as attended.</p>
+                <p class="af-card-sub">Last 7 days · {{ $kpi['campusRate'] !== null ? $kpi['campusRate'] . '% attended' : 'no records' }}, excused included</p>
             </div>
             <a href="{{ route('admin.reports') }}" class="af-link">Full reports &rarr;</a>
         </div>
@@ -335,7 +337,7 @@
                         <div class="af-year-fill {{ $tone }}" style="width:{{ $rate ?? 0 }}%"></div>
                     </div>
                     <div class="af-year-records">
-                        {{ $yl['recorded'] > 0 ? number_format($yl['attended']) . ' / ' . number_format($yl['recorded']) . ' recorded' : 'No attendance records' }}
+                        {{ $yl['recorded'] > 0 ? number_format($yl['attended']) . ' of ' . number_format($yl['recorded']) . ' attended' : 'No attendance records' }}
                     </div>
                     <div class="af-year-foot">
                         <span>{{ number_format($yl['students']) }} {{ \Illuminate\Support\Str::plural('student', (int) $yl['students']) }}</span>

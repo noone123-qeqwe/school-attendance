@@ -2,7 +2,7 @@
 @section('page-title', 'Add Subject')
 
 @section('content')
-<x-back-link :href="route('admin.subjects')" variant="admin" style="margin-bottom:20px;" />
+<x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:680px;">
     <div class="adm-card-head">
@@ -15,7 +15,7 @@
         @if($errors->any())
         <div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;border-radius:10px;padding:10px 14px;font-size:.85rem;margin-bottom:16px;">{{ $errors->first() }}</div>
         @endif
-        <form action="{{ route('admin.subjects.store') }}" method="POST">
+        <form data-guard-unsaved action="{{ route('admin.subjects.store') }}" method="POST">
             @csrf
             <div class="row g-3">
                 <div class="col-md-4">
@@ -87,7 +87,8 @@
                     <input type="text" name="section" class="adm-input" value="{{ old('section') }}" style="width:100%;" placeholder="e.g. A, B, 1001, CS-1A">
                 </div>
                 <div class="col-12" style="margin-top:8px;">
-                    <button type="submit" class="adm-btn adm-btn-primary"><i class="bi bi-check2 me-2"></i>Add Subject</button>
+                    <button type="submit" class="af-btn af-btn-primary"><i class="bi bi-check2 me-2"></i>Add Subject</button>
+                    <a href="{{ route('admin.subjects') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>
                 </div>
             </div>
         </form>

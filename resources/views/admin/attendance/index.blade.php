@@ -264,7 +264,7 @@
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
-        <form id="overrideForm" method="POST">
+        <form data-guard-unsaved id="overrideForm" method="POST">
             @csrf
             <div style="padding:20px;">
                 <p style="font-size:0.9rem; color:#f3e7cd; margin-bottom:16px;">

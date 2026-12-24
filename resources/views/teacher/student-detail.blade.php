@@ -76,7 +76,7 @@
         </div>
     </div>
     <div class="tf-card-body">
-        <form action="{{ route('teacher.notes.store') }}" method="POST" class="mb-3">
+        <form data-guard-unsaved action="{{ route('teacher.notes.store') }}" method="POST" class="mb-3">
             @csrf
             <input type="hidden" name="student_id" value="{{ $student->id }}">
             <div class="mb-2">
@@ -183,7 +183,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="warningForm" method="POST" action="{{ route('teacher.student.warn', $student) }}">
+            <form data-guard-unsaved id="warningForm" method="POST" action="{{ route('teacher.student.warn', $student) }}">
                 @csrf
                 <div class="modal-body p-4">
                     <div class="mb-3">

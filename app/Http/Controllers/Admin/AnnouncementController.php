@@ -20,7 +20,7 @@ class AnnouncementController extends Controller
     {
         $filters = $request->validate([
             'search' => 'nullable|string|max:100',
-            'audience' => 'nullable|in:all,student,teacher,parent,subject,department,course,section',
+            'audience' => 'nullable|in:all,student,teacher,parent,class,subject,department,course,section',
         ]);
 
         $query = Announcement::with('author')->latest();
@@ -33,7 +33,9 @@ class AnnouncementController extends Controller
             });
         }
 
-        if (!empty($filters['audience'])) {
+        if (($filters['audience'] ?? null) === 'class') {
+            $query->whereIn('target_audience', self::SCOPED_AUDIENCES);
+        } elseif (!empty($filters['audience'])) {
             $audience = match (strtolower($filters['audience'])) {
                 'all' => 'All',
                 'student' => 'Student',
@@ -52,11 +54,14 @@ class AnnouncementController extends Controller
 
         $announcements = $query->paginate(10)->withQueryString();
 
+        $counts = Announcement::query()->toBase()->selectRaw('target_audience, COUNT(*) as total')->groupBy('target_audience')->pluck('total', 'target_audience')->map(fn ($total) => (int) $total);
         $stats = [
-            'total' => Announcement::count(),
-            'all' => Announcement::where('target_audience', 'All')->count(),
-            'student' => Announcement::where('target_audience', 'Student')->count(),
-            'teacher' => Announcement::where('target_audience', 'Teacher')->count(),
+            'total' => $counts->sum(),
+            'all' => $counts->get('All', 0),
+            'student' => $counts->get('Student', 0),
+            'teacher' => $counts->get('Teacher', 0),
+            'parent' => $counts->get('Parent', 0),
+            'class' => $counts->only(self::SCOPED_AUDIENCES)->sum(),
         ];
 
         return view('admin.announcements.index', compact('announcements', 'stats'));

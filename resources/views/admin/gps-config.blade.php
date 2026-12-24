@@ -31,7 +31,7 @@
                         <div class="text-muted mt-2 small"><i class="bi bi-info-circle"></i> Drag the marker or click on the map to set the school location.</div>
                     </div>
 
-                    <form method="POST" action="{{ route('admin.gps.update') }}">
+                    <form data-guard-unsaved method="POST" action="{{ route('admin.gps.update') }}">
                         @csrf
                         
                         <div class="row">

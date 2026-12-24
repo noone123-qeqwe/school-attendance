@@ -612,8 +612,8 @@ class MisApplyTest extends TestCase
         $list = $this->signIn()->get(route('admin.mis-imports.index'))->getContent();
 
         $this->assertMatchesRegularExpression('/<script nonce="[^"]+">\s*document\.getElementById\(\'misChoices\'\)/', $review);
-        $this->assertMatchesRegularExpression('/<script nonce="[^"]+">setTimeout\(\(\) => location/', $waiting);
-        $this->assertMatchesRegularExpression('/<script nonce="[^"]+">setTimeout\(\(\) => \{ if/', $list);
+        $this->assertMatchesRegularExpression('/<script nonce="[^"]+">[^<]*location\.reload\(\)/', $waiting);
+        $this->assertMatchesRegularExpression('/<script nonce="[^"]+">setInterval\(\(\) => \{ if/', $list);
     }
 
     public function test_the_review_page_explains_the_plan(): void
@@ -624,5 +624,132 @@ class MisApplyTest extends TestCase
             ->assertSee('2421002')->assertSee('Mr. Pedro S. Cruz')->assertDontSee('Approve and apply');
         $this->linkTeacher($batch);
         $this->signIn()->get(route('admin.mis-imports.show', $batch))->assertSee('Approve and apply')->assertSee('meets today');
+    }
+
+    public function test_the_same_number_with_a_name_written_a_little_differently_is_matched_and_shown(): void
+    {
+        $this->ana->update(['name' => 'Ana C. Santos']);
+        $batch = $this->import();
+        $this->linkTeacher($batch);
+        $student = array_values($this->classPlan($batch)['students'])[0];
+
+        $this->assertSame('similar', $student['state']);
+        $this->assertSame($this->ana->id, $student['user']->id);
+        $this->signIn()->get(route('admin.mis-imports.show', $batch))->assertSee('Same number, name differs a little');
+
+        $this->choose($batch, [], [$this->studentRow($batch, 0)->id => ['pick' => 'skip']]);
+        $this->assertSame('skipped', array_values($this->classPlan($batch)['students'])[0]['state']);
+    }
+
+    public function test_a_teacher_marked_tba_is_never_linked_to_an_account(): void
+    {
+        $batch = $this->import(['L19' => 'T.B.A.']);
+        $this->assertStringContainsString('names no teacher', implode(' ', $this->classPlan($batch)['blocks']));
+
+        $this->linkTeacher($batch);
+        $this->assertSame($this->teacher->id, $this->classPlan($batch)['teacher']->id);
+        $this->assertSame(0, MisAlias::where('type', 'teacher')->count());
+        $this->assertNull($this->classPlan($this->import(['H18' => '1405', 'L19' => 'TBA']))['teacher']);
+    }
+
+    public function test_a_subject_code_with_a_slash_makes_a_class_that_opens(): void
+    {
+        $this->applied(['Q18' => 'NSTP/CWTS 1']);
+        $subject = Subject::sole();
+        $this->assertSame('NSTP/CWTS 1', $subject->mis_subject_code);
+
+        $this->flushSession();
+        $this->actingAs($this->teacher)->get(route('teacher.classroom.show', $subject->code))->assertOk();
+        $this->actingAs($this->teacher)->get(route('teacher.qr', $subject->code))->assertOk();
+    }
+
+    public function test_an_accepted_double_booking_does_not_cover_a_later_one(): void
+    {
+        $first = $this->makeClass('BUSY-1', ['instructor_id' => $this->teacher->id, 'instructor' => $this->teacher->name]);
+        $first->schedules()->delete();
+        $first->schedules()->create(['day' => 'Monday', 'start_time' => '10:00', 'end_time' => '11:00']);
+        $batch = $this->import();
+        $this->choose($batch, ['teacher' => (string) $this->teacher->id, 'allow_overlap' => '1'])->assertSessionHas('success');
+        $plan = $this->plan($batch);
+        $this->assertFalse($plan['blocked']);
+
+        $second = $this->makeClass('BUSY-2', ['instructor_id' => $this->teacher->id, 'instructor' => $this->teacher->name]);
+        $second->schedules()->delete();
+        $second->schedules()->create(['day' => 'Friday', 'start_time' => '10:30', 'end_time' => '11:30']);
+        $this->apply($batch, $plan['hash'])->assertSessionHas('error');
+        $this->assertSame(0, Subject::whereNotNull('mis_section_no')->count());
+    }
+
+    public function test_a_refused_save_keeps_what_was_chosen(): void
+    {
+        $batch = $this->import();
+        $class = $this->classRow($batch)->id;
+        $row = $this->studentRow($batch, 1)->id;
+        $page = route('admin.mis-imports.show', $batch);
+        $html = (string) $this->signIn()->followingRedirects()->from($page)->post(route('admin.mis-imports.choices', $batch), [
+            'classes' => [$class => ['teacher' => (string) $this->teacher->id, 'year_level' => '4', 'fields' => ['time1' => 'later']]],
+            'students' => [$row => ['pick' => 'skip']],
+        ])->assertOk()->assertSee('Nothing was saved')->getContent();
+
+        $this->assertMatchesRegularExpression('#<option value="' . $this->teacher->id . '"\s+selected#', $html);
+        $this->assertMatchesRegularExpression('#<option value="4"\s+selected#', $html);
+        $this->assertMatchesRegularExpression('#<option value="skip"\s+selected#', $html);
+        $this->assertStringContainsString('value="later"', $html);
+    }
+
+    public function test_a_class_that_cannot_be_linked_is_not_offered(): void
+    {
+        $class = $this->makeClass('WPD');
+        $class->update(['semester' => 1]);
+        $department = Department::firstOrCreate(['code' => 'CCS'], ['name' => 'Computing']);
+        $course = Course::firstOrCreate(['code' => 'BSCS'], ['name' => 'Computer Science', 'department_id' => $department->id]);
+        $section = Section::create(['name' => 'A', 'course_id' => $course->id, 'year_level' => 3, 'academic_year_id' => $this->term->id]);
+        ClassSchedule::create(['section_id' => $section->id, 'subject_id' => $class->id, 'teacher_id' => $this->teacher->id,
+            'day_of_week' => 'Tuesday', 'start_time' => '08:00', 'end_time' => '09:00']);
+        $batch = $this->import();
+
+        $html = (string) $this->signIn()->get(route('admin.mis-imports.show', $batch))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<option value="' . $class->id . '"\s+disabled#', $html);
+        $this->assertStringContainsString('has a block schedule', $html);
+    }
+
+    public function test_after_applying_the_page_names_students_who_are_not_in_the_class_yet(): void
+    {
+        $this->carla->delete();
+        $batch = $this->applied();
+
+        $this->signIn()->get(route('admin.mis-imports.show', $batch))->assertOk()
+            ->assertSee('Not in the class yet')->assertSee('Reyes, Carla')
+            ->assertSee(route('admin.enrollments.index', Subject::sole()));
+    }
+
+    public function test_the_page_counts_what_still_needs_a_decision_and_keeps_the_filter(): void
+    {
+        $this->carla->update(['name' => 'Someone Else']);
+        $batch = $this->import();
+
+        $page = route('admin.mis-imports.show', [$batch, 'show' => 'issues']);
+        $this->signIn()->get($page)->assertOk()->assertSee('data-count-ready="2"', false)->assertSee('data-count-open="1"', false);
+        $this->signIn()->from($page)->post(route('admin.mis-imports.choices', [$batch, 'show' => 'issues']), ['students' => []])->assertRedirect($page);
+    }
+
+    public function test_a_number_that_is_not_seven_digits_is_explained(): void
+    {
+        $students = $this->misStudents();
+        $students[0][0] = '24110';
+        $student = array_values($this->classPlan($this->import([], $students))['students'])[0];
+
+        $this->assertStringContainsString('not a 7-digit number', $student['message']);
+        $this->assertSame([$this->ana->id], array_map(fn (User $user) => $user->id, $student['candidates']));
+    }
+
+    public function test_a_file_that_matches_the_class_says_that_nothing_would_change(): void
+    {
+        $first = $this->applied();
+        $this->signIn()->post(route('admin.mis-imports.again', $first))->assertSessionHasNoErrors();
+        $again = MisImportBatch::latest('id')->firstOrFail();
+
+        $this->signIn()->get(route('admin.mis-imports.show', $again))->assertOk()->assertSee('There is nothing to apply');
+        $this->signIn()->get(route('admin.enrollments.index', Subject::sole()))->assertOk()->assertSee('Class list: WPD-1404')->assertSee('Ana B. Santos');
     }
 }

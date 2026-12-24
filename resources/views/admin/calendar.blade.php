@@ -17,13 +17,6 @@
         max-width: 1500px;
         margin: 0 auto;
     }
-    .af-cal-topbar {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-    }
     .af-cal-heading {
         margin: 0;
         font-size: 20px;
@@ -40,55 +33,6 @@
         font-size: 12.5px;
         color: var(--af-text-secondary);
         line-height: 1.55;
-    }
-    .af-cal-actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-    .af-cal-overview {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 12px;
-    }
-    .af-cal-stat {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        min-width: 0;
-        padding: 15px 17px;
-        background: var(--af-surface-card);
-        border: 1px solid var(--af-border);
-        border-radius: 14px;
-        box-shadow: var(--af-shadow-card);
-    }
-    .af-cal-stat-icon {
-        width: 40px;
-        height: 40px;
-        flex: 0 0 40px;
-        display: grid;
-        place-items: center;
-        border-radius: 12px;
-        background: var(--af-brand-pill-bg);
-        color: var(--af-rose);
-        font-size: 17px;
-    }
-    .af-cal-stat-copy { min-width: 0; }
-    .af-cal-stat-value {
-        display: block;
-        color: var(--af-text);
-        font-size: 20px;
-        font-weight: 750;
-        line-height: 1.1;
-        font-variant-numeric: tabular-nums;
-    }
-    .af-cal-stat-label {
-        display: block;
-        margin-top: 4px;
-        color: var(--af-text-muted);
-        font-size: 11px;
-        font-weight: 600;
     }
     .af-cal-content {
         display: grid;
@@ -262,7 +206,6 @@
         flex-wrap: wrap;
         margin-bottom: 14px;
     }
-    .af-cal-month-meta { min-width: 0; text-align: center; }
     .af-cal-arrow {
         width: 34px;
         height: 34px;
@@ -289,7 +232,6 @@
         color: var(--af-text);
         font-variant-numeric: tabular-nums;
     }
-    .af-cal-month-count { margin-top: 2px; color: var(--af-text-muted); font-size: 11px; }
     .af-cal-filterbar {
         display: flex;
         align-items: center;
@@ -722,11 +664,6 @@
         .af-cal-filterbar { align-items: stretch; flex-direction: column; gap: 8px; }
         .af-cal-filter-pills { width: 100%; padding: 1px 1px 3px; }
         .af-cal-filter-pill { min-height: 44px; }
-        .af-cal-overview { gap: 8px; }
-        .af-cal-stat { align-items: flex-start; gap: 8px; padding: 11px 9px; }
-        .af-cal-stat-icon { width: 31px; height: 31px; flex-basis: 31px; border-radius: 9px; font-size: 13px; }
-        .af-cal-stat-value { font-size: 17px; }
-        .af-cal-stat-label { font-size: 9.5px; line-height: 1.3; }
         .af-cal-board, .af-cal-agenda { padding: 13px 11px; border-radius: 14px; }
         .af-cal-weekday { font-size: 9px; padding: 7px 0; }
         .af-cal-tile {
@@ -747,10 +684,6 @@
         .af-cal-agenda-list { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 420px) {
-        .af-cal-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .af-cal-stat { flex-direction: row; align-items: center; padding: 11px 9px; }
-        .af-cal-stat:last-child { grid-column: 1 / -1; }
-        .af-cal-stat-label { min-height: 0; }
         .af-cal-month-title { font-size: 17px; }
         .af-cal-nav-row { gap: 7px; }
         .af-cal-arrow { width: 34px; height: 34px; flex: 0 0 34px; }
@@ -789,68 +722,42 @@
 @endphp
 
 <div class="af-cal-shell">
-    <div class="af-cal-topbar">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 directory-page-header">
         <div>
-            <h1 class="af-cal-heading">
-                <i class="bi bi-calendar3" aria-hidden="true"></i>
-                School Calendar
-            </h1>
-            <p class="af-cal-sub">Browse holidays, campus events, and announcements. Select a day to review its details.</p>
+            <h1 class="saas-heading saas-heading-lg mb-1">School calendar</h1>
+            <p class="saas-text-muted m-0">Holidays, school events and announcements. Select a day to see its details.</p>
         </div>
 
-        <div class="af-cal-actions">
+        <div class="d-flex gap-2 flex-wrap directory-page-actions">
             @unless($isAuditor)
-                <form action="{{ route('admin.calendar.syncHolidays') }}" method="POST" data-af-confirm="Auto-populate official Philippine and school holidays into the calendar?" data-af-confirm-title="Sync holidays" data-af-confirm-label="Sync holidays" data-af-confirm-tone="primary" style="margin: 0;">
+                <form action="{{ route('admin.calendar.syncHolidays') }}" method="POST" data-af-confirm="Add the official Philippine and school holidays to the calendar?" data-af-confirm-title="Add official holidays" data-af-confirm-label="Add holidays" data-af-confirm-tone="primary" style="margin: 0;">
                     @csrf
                     <button type="submit" class="af-btn af-btn-ghost" title="Auto-populate official national and school holidays">
-                        <i class="bi bi-magic" aria-hidden="true"></i> Sync Holidays
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Add official holidays
                     </button>
                 </form>
             @endunless
-            <a href="?hcal_year={{ $hcalNow->year }}&hcal_month={{ $hcalNow->month }}" class="af-btn af-btn-ghost">
-                <i class="bi bi-calendar-check me-1" aria-hidden="true"></i> Today
-            </a>
             @unless($isAuditor)
                 <button type="button" class="af-btn af-btn-primary" onclick="openHcalModal()">
-                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Add Holiday / Event
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Add date
                 </button>
             @endunless
-        </div>
-    </div>
-
-    <div class="af-cal-overview" aria-label="Calendar summary for {{ $hcalStart->format('F Y') }}">
-        <div class="af-cal-stat">
-            <span class="af-cal-stat-icon"><i class="bi bi-calendar2-week" aria-hidden="true"></i></span>
-            <span class="af-cal-stat-copy"><strong class="af-cal-stat-value">{{ $hcalMonthItemCount }}</strong><span class="af-cal-stat-label">Scheduled this month</span></span>
-        </div>
-        <div class="af-cal-stat">
-            <span class="af-cal-stat-icon"><i class="bi bi-calendar-heart" aria-hidden="true"></i></span>
-            <span class="af-cal-stat-copy"><strong class="af-cal-stat-value">{{ $hcalHolidayCount }}</strong><span class="af-cal-stat-label">Holiday entries</span></span>
-        </div>
-        <div class="af-cal-stat">
-            <span class="af-cal-stat-icon"><i class="bi bi-megaphone" aria-hidden="true"></i></span>
-            <span class="af-cal-stat-copy"><strong class="af-cal-stat-value">{{ $hcalSchoolEventCount }}</strong><span class="af-cal-stat-label">School events</span></span>
         </div>
     </div>
 
     <div class="af-cal-content">
     <section class="af-cal-board" aria-label="Monthly calendar">
         <div class="af-cal-nav-row">
-            <a href="?hcal_year={{ $hcalPrev->year }}&hcal_month={{ $hcalPrev->month }}" class="af-cal-arrow" title="Previous Month" aria-label="Previous Month">
-                <i class="bi bi-chevron-left"></i>
-            </a>
-            <div class="af-cal-month-meta">
-                <div class="af-cal-month-title">{{ $hcalStart->format('F Y') }}</div>
-                <div class="af-cal-month-count">{{ $hcalMonthItemCount }} {{ \Illuminate\Support\Str::plural('calendar item', $hcalMonthItemCount) }}</div>
+            <div class="af-cal-month-title">{{ $hcalStart->format('F Y') }}</div>
+            <div class="pg-step">
+                @unless($hcalIsCurrentMonth)<a href="?hcal_year={{ $hcalNow->year }}&hcal_month={{ $hcalNow->month }}" class="ac-act">Today</a>@endunless
+                <a href="?hcal_year={{ $hcalPrev->year }}&hcal_month={{ $hcalPrev->month }}" class="af-cal-arrow" title="Previous Month" aria-label="Previous Month"><i class="bi bi-chevron-left"></i></a>
+                <a href="?hcal_year={{ $hcalNext->year }}&hcal_month={{ $hcalNext->month }}" class="af-cal-arrow" title="Next Month" aria-label="Next Month"><i class="bi bi-chevron-right"></i></a>
             </div>
-            <a href="?hcal_year={{ $hcalNext->year }}&hcal_month={{ $hcalNext->month }}" class="af-cal-arrow" title="Next Month" aria-label="Next Month">
-                <i class="bi bi-chevron-right"></i>
-            </a>
         </div>
 
         <div class="af-cal-filterbar">
             <div class="af-cal-filter-copy">
-                <span class="af-cal-filter-label">Filter calendar</span>
                 <span class="af-cal-filter-status" id="hcalFilterStatus" aria-live="polite">Showing all {{ $hcalMonthItemCount }} {{ \Illuminate\Support\Str::plural('item', $hcalMonthItemCount) }} this month.</span>
             </div>
             <div class="af-cal-filter-pills" role="group" aria-label="Filter calendar by item type">
@@ -1028,7 +935,7 @@
             <div class="hcal-modal-title" id="hcalModalTitle">Add Holiday / Event</div>
             <button type="button" class="hcal-modal-close" onclick="closeHcalModal()" aria-label="Close">&times;</button>
         </div>
-        <form id="hcalForm" method="POST" action="{{ route('admin.calendar.store') }}">
+        <form data-guard-unsaved id="hcalForm" method="POST" action="{{ route('admin.calendar.store') }}">
             @csrf
             <div id="hcalMethodField"></div>
             <div class="hcal-modal-body">

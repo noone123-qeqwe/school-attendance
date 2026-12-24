@@ -34,7 +34,7 @@
             </div>
         @endif
 
-        <form @if($children->isEmpty()) hidden @endif method="POST" action="{{ route('parent.excuses.store_general') }}" enctype="multipart/form-data" class="pf-stack" id="generalExcuseForm">
+        <form data-guard-unsaved @if($children->isEmpty()) hidden @endif method="POST" action="{{ route('parent.excuses.store_general') }}" enctype="multipart/form-data" class="pf-stack" id="generalExcuseForm">
             @csrf
 
             @php
