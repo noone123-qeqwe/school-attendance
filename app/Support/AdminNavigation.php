@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Services\FeatureFlagService;
 use Illuminate\Support\Str;
 
 class AdminNavigation
@@ -63,6 +64,10 @@ class AdminNavigation
             $attendanceItems[] = ['Classroom location', 'admin.gps', 'bi-geo-alt', ['admin.gps*']];
         }
 
+        $misItems = app(FeatureFlagService::class)->enabled('feature.mis_import')
+            ? [['MIS imports', 'admin.mis-imports.index', 'bi-file-earmark-spreadsheet', ['admin.mis-imports*'], 'Upload and check class lists from MIS']]
+            : [];
+
         return [
             ['label' => 'Overview', 'items' => [
                 ['Academic overview', 'admin.academic.overview', 'bi-grid', ['admin.academic.overview']],
@@ -80,6 +85,7 @@ class AdminNavigation
                 ['Academic terms', 'admin.academic-years.index', 'bi-calendar3', ['admin.academic-years*']],
                 ['Departments', 'admin.departments.index', 'bi-building', ['admin.departments*']],
                 ['Courses & programs', 'admin.courses.index', 'bi-book', ['admin.courses*']],
+                ...$misItems,
             ]],
             ['label' => 'Attendance', 'items' => $attendanceItems],
         ];

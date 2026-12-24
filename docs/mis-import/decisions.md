@@ -1,6 +1,6 @@
 # MIS import: decisions
 
-Reasons and evidence are in [00-assessment.md](00-assessment.md). Fill in **Answer** and **Date**. The first group was answered on 2026-12-24, and Phase 1 is built.
+Reasons and evidence are in [00-assessment.md](00-assessment.md). Fill in **Answer** and **Date**. The first group was answered on 2026-12-24. Phases 1 and 2 are built.
 
 ## Already decided
 
@@ -62,7 +62,7 @@ This adds an optional term to `subjects`. Classes without a term keep working as
 
 | # | Question | Recommended | Before | Answer / date |
 |---|---|---|---|---|
-| D9 | How long do we keep uploaded files and extracted data, and who may open them? Confirm with the data protection officer. | Files: until the end of the next semester. Access: admins who can make changes. | Phase 2 | No `super_admin` step (2026-12-24). How long to keep files is still open. |
+| D9 | How long do we keep uploaded files and extracted data, and who may open them? Confirm with the data protection officer. | Files: until the end of the next semester. Access: admins who can make changes. | Phase 2 | No `super_admin` step (2026-12-24). How long to keep files is still open. Phase 2 saves the recommended date with each file and deletes nothing. |
 | D16 | Will MIS ever send digital PDFs, or only paper CORs and Excel files? | If only paper, skip PDF text reading and go straight to scans. | Phase 4 | |
 | D8 | Where does OCR run? | Decide after a trial on real scans. Start with Tesseract in its own worker, so it cannot slow down attendance. Avoid outside services, because they would receive student data. | Phase 5 | |
 | D11 | How does MIS get the upload link, and how long does it last? | One link per semester with a passcode sent separately. An admin can cancel it at any time. | Phase 6 | |

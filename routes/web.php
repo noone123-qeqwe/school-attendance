@@ -972,6 +972,21 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     Route::patch('/teacher/{teacher}/deactivate', [App\Http\Controllers\AdminController::class, 'deactivateTeacher'])->name('teacher.deactivate');
     Route::patch('/teacher/{id}/reactivate', [App\Http\Controllers\AdminController::class, 'reactivateTeacher'])->name('teacher.reactivate');
 
+    // MIS files: auditors can look; only administrators can upload, map, discard or download
+    Route::middleware('feature:mis_import')->prefix('mis-imports')->name('mis-imports.')->controller(App\Http\Controllers\Admin\MisImportController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{batch}', 'show')->whereNumber('batch')->name('show');
+        Route::middleware('admin.full')->group(function () {
+            Route::post('/', 'store')->middleware('throttle:admin.import')->name('store');
+            Route::get('/{batch}/original', 'original')->whereNumber('batch')->middleware('throttle:admin.export')->name('original');
+            Route::get('/{batch}/mapping', 'mapping')->whereNumber('batch')->name('mapping');
+            Route::post('/{batch}/mapping', 'map')->whereNumber('batch')->middleware('throttle:admin.sensitive')->name('map');
+            Route::post('/{batch}/retry', 'retry')->whereNumber('batch')->middleware('throttle:admin.sensitive')->name('retry');
+            Route::post('/{batch}/discard', 'discard')->whereNumber('batch')->name('discard');
+            Route::post('/profiles/{profile}/disable', 'disableProfile')->whereNumber('profile')->name('profiles.disable');
+        });
+    });
+
     // Admin Management (not for auditors — aligned with AdminNavigation)
     Route::middleware('admin.full')->group(function () {
         Route::get('/admins', [App\Http\Controllers\AdminController::class, 'admins'])->name('admins');

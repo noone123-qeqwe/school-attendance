@@ -44,4 +44,14 @@ final class ScheduleDays
             $matches[0],
         )));
     }
+
+    /** @return list<string>|null The days, or null when any part of the text is not a day. */
+    public static function parseExact(string $text): ?array
+    {
+        $rest = preg_replace('/' . implode('|', array_keys(self::TOKENS)) . '/', '', strtoupper($text));
+        $rest = preg_replace('/AND|[^A-Z0-9]/', '', (string) $rest);
+        $days = self::parse($text);
+
+        return $rest === '' && $days !== [] ? $days : null;
+    }
 }
