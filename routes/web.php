@@ -1031,7 +1031,9 @@ Route::middleware(['auth', 'admin', 'admin.ip', 'admin.2fa', 'admin.auditor'])->
     
     // New Academic Modules (SaaS Design Expansion)
     Route::get('academic-years', [App\Http\Controllers\Admin\AcademicYearController::class, 'index'])->name('academic-years.index');
+    Route::get('class-terms', [App\Http\Controllers\Admin\ClassTermController::class, 'index'])->name('class-terms.index');
     Route::middleware(['admin.full', 'throttle:admin.sensitive'])->group(function () {
+        Route::post('class-terms', [App\Http\Controllers\Admin\ClassTermController::class, 'update'])->name('class-terms.update');
         Route::post('academic-years', [App\Http\Controllers\Admin\AcademicYearController::class, 'store'])->name('academic-years.store');
         Route::match(['put', 'patch'], 'academic-years/{academic_year}', [App\Http\Controllers\Admin\AcademicYearController::class, 'update'])->name('academic-years.update');
         Route::delete('academic-years/{academic_year}', [App\Http\Controllers\Admin\AcademicYearController::class, 'destroy'])->name('academic-years.destroy');

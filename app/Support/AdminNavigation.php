@@ -82,7 +82,7 @@ class AdminNavigation
                 ['Class schedules', 'admin.class-schedules.index', 'bi-clock', ['admin.class-schedules*'], 'Timetable, rooms and publishing'],
                 ['Subjects & enrollment', 'admin.subjects', 'bi-journal-bookmark', ['admin.subjects*', 'admin.enrollments*'], 'Subjects, instructors and class rosters'],
                 ['Class sections', 'admin.sections.index', 'bi-diagram-3', ['admin.sections*']],
-                ['Academic terms', 'admin.academic-years.index', 'bi-calendar3', ['admin.academic-years*']],
+                ['Academic terms', 'admin.academic-years.index', 'bi-calendar3', ['admin.academic-years*', 'admin.class-terms*']],
                 ['Departments', 'admin.departments.index', 'bi-building', ['admin.departments*']],
                 ['Courses & programs', 'admin.courses.index', 'bi-book', ['admin.courses*']],
                 ...$misItems,

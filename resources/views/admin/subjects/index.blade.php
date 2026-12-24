@@ -13,6 +13,7 @@
     </div>
 
     <div class="admin-page-actions">
+        <a href="{{ route('admin.class-terms.index') }}" class="saas-btn saas-btn-secondary"><i class="bi bi-calendar-range" aria-hidden="true"></i> Class terms</a>
         @unless($isReadOnlyAuditor)
         <a href="{{ route('admin.subjects.create') }}" class="saas-btn saas-btn-primary">
             <i class="bi bi-plus-lg"></i> Add Subject

@@ -69,3 +69,18 @@ If MIS renames its labels, the import shows **Unknown layout**. Select **Choose 
 
 - Administrators can do everything.
 - Auditors can see imports, plans and results. They cannot change anything or download the original.
+
+## Give old classes a term
+
+Classes made before terms existed, and classes added by hand, have no term. They keep running in every semester, so they still mark students absent after you switch the active term.
+
+**Before you switch terms:**
+
+1. Open **Academic Management > Academic terms**. If classes have no term, a notice shows how many. Select **Set terms**.
+2. Choose the semester, tick the classes (or **Choose all**), choose the term and select **Change term**.
+3. Repeat for the other semesters.
+
+- A class can only move to a term of its own semester. If the class has the wrong semester, edit the class first.
+- Classes in a term that is not current stop right away. Attendance already recorded stays.
+- To move a class back, choose its term under **Show classes in**, then move it to **No term**.
+- Classes from MIS already have a term and are not listed.

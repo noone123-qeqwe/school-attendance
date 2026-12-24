@@ -59,6 +59,13 @@
 </div>
 @endif
 
+@if($classesWithoutTerm > 0)
+<div class="saas-card" style="margin-bottom:24px; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+    <div style="flex:1 1 260px;"><strong>{{ $classesWithoutTerm }} {{ $classesWithoutTerm === 1 ? 'class has' : 'classes have' }} no term.</strong> They keep marking absences after you switch the active term.</div>
+    <a href="{{ route('admin.class-terms.index') }}" class="saas-btn saas-btn-secondary">{{ $canManageTerms ? 'Set terms' : 'View classes' }}</a>
+</div>
+@endif
+
 <div class="saas-card">
     <div class="saas-card-header" style="justify-content:space-between; align-items:center;">
         <div>

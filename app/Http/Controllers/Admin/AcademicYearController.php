@@ -31,7 +31,9 @@ class AcademicYearController extends Controller
             ->where('is_current', true)
             ->first();
 
-        return view('admin.academic_years.index', compact('academicYears', 'currentAcademicYear'));
+        $classesWithoutTerm = Subject::whereNull('academic_year_id')->count();
+
+        return view('admin.academic_years.index', compact('academicYears', 'currentAcademicYear', 'classesWithoutTerm'));
     }
 
     /**
