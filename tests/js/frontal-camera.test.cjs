@@ -12,7 +12,7 @@ const stripModules = text => text
 const source = stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/attendance-face-guidance.js'), 'utf8'));
 const performanceSource = stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-performance.js'), 'utf8'));
 const diagnosticsSource = stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/face-guidance-diagnostics.js'), 'utf8'));
-const captureSources = ['face-capture-quality', 'face-outline', 'face-capture-controls'].map(name =>
+const captureSources = ['face-capture-quality', 'face-frame-stack', 'face-outline', 'face-capture-controls'].map(name =>
     stripModules(readFileSync(path.resolve(__dirname, '../../resources/js/' + name + '.js'), 'utf8')));
 
 function landmarks() {

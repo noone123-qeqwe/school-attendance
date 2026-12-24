@@ -6,6 +6,7 @@ import {
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
 import { canShowOutline, createFaceOutline, createOutlineSampler, measureOutline } from './face-outline.js';
+import { createFarFaceFinder, createFrameStack } from './face-frame-stack.js';
 import { createTurnArrow, createTurnTracker, isMirroredPreview, turnPoints, turnRules } from './face-head-turn.js';
 export {
     buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis,
@@ -363,6 +364,8 @@ export async function captureSequence({
     // Phones only get the "move back" part: their cameras cope with a far or dim face.
     const pictureHold = livenessMode
         ? createBestPictureHold({ closeOnly: !globalThis.matchMedia?.('(pointer: fine)')?.matches }) : null;
+    const stack = createFrameStack({ video, wait: waitWithSignal });
+    const farFaces = createFarFaceFinder();
     let countdownEnd = 0;
     let poseCheckedAt = -Infinity;
     let gap = 0;
@@ -563,6 +566,10 @@ export async function captureSequence({
                     state: 'invalid',
                     message: detections.length ? captureMessages.multipleFaces : captureMessages.showFace,
                 };
+            if (detections.length) farFaces.clear();
+            else if (farFaces.isFar(canvas, image => detector.detectForVideo(image, nextVideoTimestamp()), now)) {
+                Object.assign(sample, { code: 'FACE_TOO_SMALL', state: 'adjust', message: captureMessages.moveCloser });
+            }
             if (sample.positioned) lighting?.observeFace?.(sample.faceLuma, sample.bright);
             else lighting?.observeFace?.();
             sample.zone = zone;
@@ -698,6 +705,10 @@ export async function captureSequence({
                             await waitWithSignal(450, signal);
                             continue;
                         }
+                        await stack.improve(candidate, {
+                            x: (best.cx - best.width / 2) * candidate.width, y: (best.cy - best.height / 2) * candidate.height,
+                            width: best.width * candidate.width, height: best.height * candidate.height,
+                        }, signal);
                         const encodeStart = performance.now();
                         let frame;
                         try { frame = await encodeFrame(candidate, asBlobs, { cameraProfile, lastEncodeMs }); }
@@ -830,6 +841,8 @@ export async function captureSequence({
         }
         detectionView.dispose();
         landmarkView.dispose();
+        stack.dispose();
+        farFaces.dispose();
         candidate.width = surroundView.width = 0;
         canvas.width = 0;
     }

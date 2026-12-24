@@ -343,6 +343,14 @@ This webcam also keeps its brightness setting after the page releases it. Pages 
 
 Raising that setting adds no light. Making the same pictures paler lowered the real face and left the photo refused: random groups of five from the second video would pass 34% of the time as recorded and 1% when washed out, and the photo 0% both times. The site therefore no longer raises camera brightness; it uses exposure and screen light, and only trims brightness in glare.
 
+### Weak cameras, dim rooms and far faces
+
+Each sample is the average of the chosen picture and the next three camera frames, lined up on the face (`createFrameStack()` in `face-frame-stack.js`). Sensor grain differs between frames and fades, while the face stays. No detail is invented and no server limit changed. If the head moved, or the average would blur the face, the original picture is sent. It takes about a tenth of a second per sample and at most 0.28 seconds.
+
+Measured with the real browser code on 21 real moments from recorded webcam videos, with light and grain changed by software: pictures confirmed as a live person went from 33% to 81% in dim light, and from 71% to 86% in better light. Fewer phone photos passed in both. This is one person and one webcam, so tries by more people are still needed.
+
+A face that is too far for a scan is now found by looking at the middle of the picture on its own (`createFarFaceFinder()`), only to say "Move closer to the camera." Tried and not adopted: accepting smaller faces, cropping around a far face, brightening dim pictures, and averaging eight frames.
+
 On computers (`pointer: fine`), `createBestPictureHold()` first asks for a closer face or for light in front of the user. Both hints share one short wait per scan (see "Distance" below for the current limits). The scan then goes ahead, so nobody is blocked. The hints are advice only and change no server limit.
 
 With more light, one of four live sign-ins on this webcam passed; two were near misses and one had glare. This webcam stays less reliable than the phone, which passed three of three.
