@@ -1,33 +1,33 @@
 {
-    "version": "9.1.260",
-    "installed_version": "9.1.260",
-    "release_id": "20261225.005",
-    "build": "20261225.005",
-    "commit": "9860cf6",
+    "version": "9.1.261",
+    "installed_version": "9.1.261",
+    "release_id": "20261225.006",
+    "build": "20261225.006",
+    "commit": "1a7692b",
     "release_date": "2026-12-25",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.260",
+        "version": "9.1.261",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Polish: readable text sizes, clearer menu numbers and one set of button names"
+            "Shorten reviewed excuses and schedules on phones and enlarge menu labels"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.260",
-            "build": "20261225.005",
+            "version": "9.1.261",
+            "build": "20261225.006",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.260",
-            "build": "20261225.005",
-            "sw_version": "v20261225005",
+            "version": "9.1.261",
+            "build": "20261225.006",
+            "sw_version": "v20261225006",
             "min_supported_version": null
         },
         "android": {
