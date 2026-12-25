@@ -52,7 +52,7 @@
             </form>
             @endif
             <a href="{{ route('admin.teacher.edit', $teacher) }}" class="ac-act" title="Edit Instructor">
-                <i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit Instructor: {{ $teacher->name }}</span>
+                <i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit Instructor: {{ $teacher->name }}</span>
             </a>
             @if($teacher->teacher_registration_pending)
                 {{-- Pending registrations can only be approved or deleted, not reactivated. --}}
@@ -60,21 +60,21 @@
             <form action="{{ route('admin.teacher.deactivate', $teacher) }}" method="POST" data-af-confirm="Deactivate instructor {{ $teacher->name }}? They will not be able to log in or create attendance sessions." data-af-confirm-title="Deactivate instructor" data-af-confirm-label="Deactivate" data-af-confirm-tone="danger">
                 @csrf @method('PATCH')
                 <button type="submit" class="ac-act is-amber" title="Deactivate Account">
-                    <i class="bi bi-person-x" aria-hidden="true"></i><span class="visually-hidden">Deactivate Account: {{ $teacher->name }}</span>
+                    <i class="bi bi-person-x" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Deactivate</span><span class="visually-hidden">Deactivate Account: {{ $teacher->name }}</span>
                 </button>
             </form>
             @else
             <form action="{{ route('admin.teacher.reactivate', $teacher) }}" method="POST" data-af-confirm="Reactivate instructor account for {{ $teacher->name }}?" data-af-confirm-title="Reactivate instructor" data-af-confirm-label="Reactivate" data-af-confirm-tone="emerald">
                 @csrf @method('PATCH')
                 <button type="submit" class="ac-act is-emerald" title="Reactivate Account">
-                    <i class="bi bi-person-check" aria-hidden="true"></i><span class="visually-hidden">Reactivate Account: {{ $teacher->name }}</span>
+                    <i class="bi bi-person-check" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Reactivate</span><span class="visually-hidden">Reactivate Account: {{ $teacher->name }}</span>
                 </button>
             </form>
             @endif
             <form action="{{ route('admin.teacher.destroy', $teacher) }}" method="POST" data-af-confirm="Delete instructor {{ $teacher->name }}?" data-af-confirm-title="Delete instructor" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                 @csrf @method('DELETE')
                 <button type="submit" class="ac-act is-danger" title="Delete Instructor">
-                    <i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete Instructor: {{ $teacher->name }}</span>
+                    <i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete Instructor: {{ $teacher->name }}</span>
                 </button>
             </form>
         </div>

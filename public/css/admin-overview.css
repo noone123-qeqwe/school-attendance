@@ -116,7 +116,7 @@
     .af-operations .af-trend-controls > label { flex-basis: auto; }
     .af-operations .af-trend-controls select { width: auto; flex: 1; }
     .af-operations .af-trend-summary { gap: 5px 10px; }
-    .af-day .af-trend-val, .af-day .af-trend-day { font-size: 11px; }
+    .af-day .af-trend-val, .af-day .af-trend-day { font-size: 12px; }
     .af-operations .af-filter-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .af-operations .af-feed-row { flex-wrap: wrap; gap: 8px; }
     .af-operations .af-feed-main { flex-basis: min(100%, 164px); }

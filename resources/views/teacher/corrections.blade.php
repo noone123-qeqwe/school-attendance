@@ -28,7 +28,7 @@
                     <option value="">All Statuses</option>
                     <option value="pending"  {{ request('status')=='pending'  ? 'selected' : '' }}>Pending</option>
                     <option value="approved" {{ request('status')=='approved' ? 'selected' : '' }}>Approved</option>
-                    <option value="rejected" {{ request('status')=='rejected' ? 'selected' : '' }}>Rejected</option>
+                    <option value="rejected" {{ request('status')=='rejected' ? 'selected' : '' }}>Declined</option>
                 </select>
             </form>
         </x-slot>
@@ -65,7 +65,7 @@
                             @if($c->status === 'approved')
                                 <span class="badge bg-success">Approved</span>
                             @elseif($c->status === 'rejected')
-                                <span class="badge bg-danger">Rejected</span>
+                                <span class="badge bg-danger">Declined</span>
                             @else
                                 <span class="badge bg-warning text-dark">Pending</span>
                             @endif
@@ -84,7 +84,7 @@
                                         @csrf
                                         <input type="hidden" name="action" value="reject">
                                         <button type="submit" class="btn btn-sm" style="background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); border-radius: 8px; font-weight: 600;">
-                                            <i class="bi bi-x-lg"></i> Reject
+                                            <i class="bi bi-x-lg"></i> Decline
                                         </button>
                                     </form>
                                 </div>

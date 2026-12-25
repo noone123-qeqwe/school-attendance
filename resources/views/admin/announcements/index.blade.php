@@ -101,11 +101,11 @@
                         <button type="button" class="ac-act" title="Edit" data-edit-announcement
                                 data-url="{{ route('admin.announcements.update', $announcement) }}" data-title="{{ $announcement->title }}"
                                 data-audience="{{ $aud }}" data-audience-label="{{ $announcement->target_audience }}" data-content="{{ $announcement->content }}">
-                            <i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit {{ $announcement->title }}</span>
+                            <i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit {{ $announcement->title }}</span>
                         </button>
                         <form action="{{ route('admin.announcements.destroy', $announcement) }}" method="POST" data-af-confirm="Delete the announcement “{{ $announcement->title }}”? People will no longer see it." data-af-confirm-title="Delete announcement" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
-                            <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash3" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $announcement->title }}</span></button>
+                            <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $announcement->title }}</span></button>
                         </form>
                     </div></td>
                     @endif

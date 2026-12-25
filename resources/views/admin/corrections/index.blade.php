@@ -22,7 +22,7 @@
                     <option value="">All statuses</option>
                     <option value="pending"  {{ request('status')=='pending'  ? 'selected' : '' }}>Pending</option>
                     <option value="approved" {{ request('status')=='approved' ? 'selected' : '' }}>Approved</option>
-                    <option value="rejected" {{ request('status')=='rejected' ? 'selected' : '' }}>Rejected</option>
+                    <option value="rejected" {{ request('status')=='rejected' ? 'selected' : '' }}>Declined</option>
                 </select>
             </form>
         </x-slot>
@@ -38,7 +38,7 @@
                 <i class="bi bi-check2-all" aria-hidden="true"></i> Approve selected
             </button>
             <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.reject') }}')" class="ac-act is-danger">
-                <i class="bi bi-x-lg" aria-hidden="true"></i> Reject selected
+                <i class="bi bi-x-lg" aria-hidden="true"></i> Decline selected
             </button>
             <label>
                 <input type="checkbox" id="selectAll" onchange="toggleAll(this)" style="accent-color:var(--gold);"> Select all
@@ -91,7 +91,7 @@
                             @elseif($correction->status === 'approved')
                                 <span class="saas-badge saas-badge-success">Approved</span>
                             @else
-                                <span class="saas-badge saas-badge-danger">Rejected</span>
+                                <span class="saas-badge saas-badge-danger">Declined</span>
                             @endif
                         </td>
                         @if($canMutate)
@@ -106,8 +106,8 @@
                                 </form>
                                 <form method="POST" action="{{ route('admin.corrections.reject', $correction) }}">
                                     @csrf
-                                    <button type="submit" class="ac-act is-danger" title="Reject Correction">
-                                        Reject
+                                    <button type="submit" class="ac-act is-danger" title="Decline Correction">
+                                        Decline
                                     </button>
                                 </form>
                             </div>

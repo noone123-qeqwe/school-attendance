@@ -326,7 +326,7 @@
                                class="tf-mc-btn {{ $item->isLive ? 'tf-mc-btn-live' : 'tf-mc-btn-claret' }}"
                                aria-label="Take attendance for {{ $subject->name }}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
-                                <span>{{ $item->isLive ? 'Resume Live QR' : ($attendanceMode ? 'Launch Live QR' : 'Take Attendance') }}</span>
+                                <span>{{ $item->isLive ? 'Resume Live QR' : ($attendanceMode ? 'Start Live QR' : 'Take Attendance') }}</span>
                             </a>
                             <a href="{{ route('teacher.classroom.show', $subject->code) }}"
                                class="tf-mc-btn tf-mc-btn-ghost"

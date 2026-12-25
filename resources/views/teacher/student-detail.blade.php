@@ -91,7 +91,7 @@
                     <div style="background:var(--tf-surface-2);border:1px solid var(--tf-border);border-radius:12px;padding:12px 14px;">
                         <p style="margin:0 0 8px;font-size:13px;color:var(--tf-text);white-space:pre-wrap;">{{ $note->note }}</p>
                         <div class="d-flex justify-content-between align-items-center">
-                            <small class="tf-mono" style="color:var(--tf-text-muted);font-size:11px;">{{ $note->created_at->format('M j, Y h:i A') }}</small>
+                            <small class="tf-mono" style="color:var(--tf-text-muted);font-size:12px;">{{ $note->created_at->format('M j, Y h:i A') }}</small>
                             <form action="{{ route('teacher.notes.destroy', $note->id) }}" method="POST" data-delete-note-form>
                                 @csrf
                                 @method('DELETE')
@@ -134,7 +134,7 @@
                         <td data-label="Date" style="font-weight:650;">{{ $record->date->format('M j, Y') }}</td>
                         <td data-label="Subject">
                             <span class="tf-code-pill">{{ $record->subject_code }}</span>
-                            <div style="font-size:11.5px;color:var(--tf-text-secondary);margin-top:2px;">{{ $record->subject->name ?? 'N/A' }}</div>
+                            <div style="font-size:12px;color:var(--tf-text-secondary);margin-top:2px;">{{ $record->subject->name ?? 'N/A' }}</div>
                         </td>
                         <td data-label="Status">
                             @if($record->excused)
@@ -152,7 +152,7 @@
                             @if($record->excused)
                                 <span class="tf-pill tf-pill-sky">Yes</span>
                                 @if($record->excuse_note)
-                                    <div style="font-size:11.5px;color:var(--tf-text-secondary);margin-top:3px;">{{ $record->excuse_note }}</div>
+                                    <div style="font-size:12px;color:var(--tf-text-secondary);margin-top:3px;">{{ $record->excuse_note }}</div>
                                 @endif
                             @else
                                 <span style="color:var(--tf-text-muted);">No</span>

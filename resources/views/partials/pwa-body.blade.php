@@ -77,7 +77,7 @@
                     <i class="bi bi-check-circle-fill" style="font-size:1.05rem; flex-shrink:0;"></i>
                     <div>
                         <div style="font-weight:700;">Download Started!</div>
-                        <div style="font-size:0.72rem; opacity:0.9;">Open your Downloads folder and tap the APK to install.</div>
+                        <div style="font-size:0.75rem; opacity:0.9;">Open your Downloads folder and tap the APK to install.</div>
                     </div>
                 </div>
             </div>

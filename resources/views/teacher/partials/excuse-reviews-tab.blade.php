@@ -32,7 +32,7 @@
     justify-content: center;
     padding: 5px 11px;
     border-radius: 999px;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
 }
 .status-pending { background: var(--tf-amber-bg); color: var(--tf-amber-text); border: 1px solid var(--tf-amber-border); }
@@ -106,7 +106,7 @@
     background: var(--tf-sky-bg);
     color: var(--tf-sky);
     border: 1px solid var(--tf-sky-border);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     padding: 2px 8px;
     border-radius: 999px;
     display: inline-flex;
@@ -148,7 +148,7 @@
     body.tf-body .excuse-stats .tch-stat { padding: 8px 4px; gap: 0; align-items: center; text-align: center; }
     body.tf-body .excuse-stats .tch-stat > :first-child { display: none !important; }
     body.tf-body .excuse-stats .tch-stat-val { font-size: 18px; }
-    body.tf-body .excuse-stats .tch-stat-lbl { font-size: 11px; letter-spacing: 0; text-transform: none; }
+    body.tf-body .excuse-stats .tch-stat-lbl { font-size: 12px; letter-spacing: 0; text-transform: none; }
     .excuse-filter-toggle { display: inline-flex; min-height: 40px; }
     .excuse-filters { padding: 14px 16px; }
     .excuse-filters:not(.is-open) { display: none; }
@@ -199,7 +199,7 @@
             <i class="bi bi-x-circle" style="color:var(--portal-rose);font-size:1rem;"></i>
         </div>
         <div class="tch-stat-val" style="color: var(--portal-rose);">{{ $rejectedCount }}</div>
-        <div class="tch-stat-lbl">Rejected</div>
+        <div class="tch-stat-lbl">Declined</div>
     </div>
 </div>
 
@@ -226,7 +226,7 @@
                         <option value="">All Status</option>
                         <option value="pending" {{ $excuseStatus === 'pending' ? 'selected' : '' }}>Pending</option>
                         <option value="approved" {{ $excuseStatus === 'approved' ? 'selected' : '' }}>Approved</option>
-                        <option value="rejected" {{ $excuseStatus === 'rejected' ? 'selected' : '' }}>Rejected</option>
+                        <option value="rejected" {{ $excuseStatus === 'rejected' ? 'selected' : '' }}>Declined</option>
                     </select>
                 </div>
                 <div class="tch-filter-field">
@@ -253,7 +253,7 @@
                 </div>
                 <div class="tch-filter-actions">
                     <button type="submit" class="tch-btn tch-btn-primary">
-                        <i class="bi bi-search" aria-hidden="true"></i> Filter
+                        <i class="bi bi-funnel" aria-hidden="true"></i> Filter
                     </button>
                     <a href="{{ route('teacher.excuse.reviews') }}" class="tch-btn tch-btn-ghost">
                         <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Clear
@@ -342,7 +342,7 @@
                             @elseif($excuse->status === 'approved')
                                 <span class="status-badge status-approved">Approved</span>
                             @elseif($excuse->status === 'rejected')
-                                <span class="status-badge status-rejected">Rejected</span>
+                                <span class="status-badge status-rejected">Declined</span>
                             @endif
                         </td>
                         <td data-label="Actions">
@@ -358,7 +358,7 @@
                                         <i class="bi bi-check"></i> Approve
                                     </button>
                                     <button type="button" onclick="rejectExcuse({{ $excuse->id }})" class="action-reject">
-                                        <i class="bi bi-x"></i> Reject
+                                        <i class="bi bi-x"></i> Decline
                                     </button>
                                 @endif
                             </div>
@@ -507,7 +507,7 @@
                 <div class="modal-footer" style="padding: 16px 20px;">
                     <button type="button" class="tch-btn tch-btn-ghost" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="tf-btn tf-btn-danger">
-                        <i class="bi bi-x-lg" aria-hidden="true"></i> Confirm Bulk Rejection
+                        <i class="bi bi-x-lg" aria-hidden="true"></i> Decline Excuses
                     </button>
                 </div>
             </form>
@@ -526,7 +526,7 @@
             <i class="bi bi-check2-all" aria-hidden="true"></i> Bulk Approve
         </button>
         <button type="button" id="openBulkRejectModalBtn" class="tf-btn tf-btn-danger tf-btn-sm">
-            <i class="bi bi-x-circle" aria-hidden="true"></i> Bulk Reject
+            <i class="bi bi-x-circle" aria-hidden="true"></i> Bulk Decline
         </button>
         <button type="button" id="clearSelectionBtn" class="tf-btn tf-btn-ghost tf-btn-sm">
             Clear
@@ -541,7 +541,7 @@
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
                     <i class="bi bi-x-circle" style="color: var(--tf-danger);" aria-hidden="true"></i>
-                    Reject Excuse
+                    Decline Excuse
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -549,15 +549,15 @@
                 @csrf
                 <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Reason for Rejection *</label>
-                        <textarea name="admin_notes" class="tch-input" rows="4" placeholder="Please provide a reason for rejecting this excuse..." required></textarea>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Reason for Declining *</label>
+                        <textarea name="admin_notes" class="tch-input" rows="4" placeholder="Please provide a reason for declining this excuse..." required></textarea>
                         <div style="font-size: 0.75rem; color: var(--tf-text-muted); margin-top: 4px;">The student will see this feedback.</div>
                     </div>
                 </div>
                 <div class="modal-footer" style="padding: 16px 20px;">
                     <button type="button" class="tch-btn tch-btn-ghost" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="tf-btn tf-btn-danger">
-                        <i class="bi bi-x" aria-hidden="true"></i> Reject Excuse
+                        <i class="bi bi-x" aria-hidden="true"></i> Decline Excuse
                     </button>
                 </div>
             </form>
@@ -708,7 +708,7 @@ function viewExcuse(excuseId) {
                                             </div>
                                             <div style="flex: 1; min-width: 0;">
                                                 <div style="font-weight: 600; color: var(--tf-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeName}">${safeName}</div>
-                                                <div style="font-size: 0.72rem; color: var(--tf-text-muted); margin-top: 1px;">${isImage ? 'Image File' : 'Document'}</div>
+                                                <div style="font-size: 0.75rem; color: var(--tf-text-muted); margin-top: 1px;">${isImage ? 'Image File' : 'Document'}</div>
                                             </div>
                                             <div style="display: flex; gap: 4px;">
                                                 ${isImage && rawUrl ? `

@@ -122,7 +122,7 @@
                             <form action="{{ route('admin.academic-years.destroy', $year->id) }}" method="POST" style="margin:0;" data-af-confirm="Delete this academic year term?" data-af-confirm-title="Delete academic year" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="ac-act is-danger" title="Delete term"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $year->name }}, {{ $year->semester_label }}</span>
+                                <button type="submit" class="ac-act is-danger" title="Delete term"><i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $year->name }}, {{ $year->semester_label }}</span>
                                 </button>
                             </form>
                             @endif

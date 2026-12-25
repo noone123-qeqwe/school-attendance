@@ -118,7 +118,7 @@
                             : mb_strtoupper(mb_substr($cParts[0] ?? 'US', 0, 2));
                     @endphp
                     <div class="pf-chat-msg {{ $isMine ? 'is-mine' : '' }}">
-                        <span class="pf-avatar" style="width:30px;height:30px;font-size:10px;">
+                        <span class="pf-avatar" style="width:30px;height:30px;font-size:11px;">
                             @if(!empty($comment->user?->profile_image))
                                 <img src="{{ str_starts_with($comment->user->profile_image, 'http') ? $comment->user->profile_image : public_storage_url($comment->user->profile_image) }}" alt="{{ $commentAuthor }}">
                             @else
@@ -128,7 +128,7 @@
                         <div class="pf-chat-bubble">
                             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px;">
                                 <strong style="font-size:12px;color:var(--pf-text);">{{ $commentAuthor }}</strong>
-                                <span style="font-size:10.5px;color:var(--pf-text-muted);">{{ $comment->created_at->diffForHumans() }}</span>
+                                <span style="font-size:12px;color:var(--pf-text-muted);">{{ $comment->created_at->diffForHumans() }}</span>
                             </div>
                             <div style="font-size:12.5px;color:var(--pf-text-soft);line-height:1.45;">{{ $comment->body }}</div>
                         </div>

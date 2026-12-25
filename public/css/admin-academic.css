@@ -179,7 +179,7 @@ body.af-body .af-stack > .ac-kpis { margin-bottom: 0; }
     body.af-body .ac-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.ac-pill { min-width: 20px; padding: 1px 7px; border-radius: 99px; text-align: center; font-size: 11.5px; background: var(--af-surface-3); color: var(--af-text-soft); }
+.ac-pill { min-width: 20px; padding: 1px 7px; border-radius: 99px; text-align: center; font-size: 12px; background: var(--af-surface-3); color: var(--af-text-soft); }
 .ac-foot[hidden] { display: none; }
 body.af-body .ac-bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 20px; }
 .ac-bulk label { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; margin: 0 0 0 6px; font-size: 13px; color: var(--af-text-secondary); cursor: pointer; }
@@ -308,7 +308,7 @@ body.af-body .directory-page-header .directory-page-actions :is(.btn, summary) {
 .pg-stats > div + div { border-left: 1px solid var(--af-border); }
 .pg-stats dt { font-size: 12.5px; font-weight: 500; color: var(--af-text-secondary); }
 .pg-stats dd { margin: 2px 0 0; font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--af-text); font-variant-numeric: tabular-nums; }
-.pg-stats small { font-size: 11.5px; color: var(--af-text-muted); }
+.pg-stats small { font-size: 12px; color: var(--af-text-muted); }
 .pg-stats .is-present dd { color: var(--af-emerald); }
 .pg-stats .is-late dd { color: var(--af-amber-text); }
 .pg-stats .is-absent dd { color: var(--af-danger); }
@@ -324,7 +324,7 @@ body.af-body .directory-page-header .directory-page-actions :is(.btn, summary) {
 .pg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .pg-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border: 1px solid var(--af-border); border-radius: 99px; background: var(--af-surface-2); font-size: 12.5px; color: var(--af-text-soft); }
 .pg-chip form { display: inline-flex; margin: 0 -6px 0 4px; }
-.pg-chip button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--af-text-muted); font-size: 11px; cursor: pointer; }
+.pg-chip button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--af-text-muted); font-size: 12px; cursor: pointer; }
 .pg-chip button:hover { background: var(--af-danger-bg); color: var(--af-danger); }
 
 body.af-body .pg-log .pg-day th { padding: 10px 20px; background: var(--af-surface-2); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; text-align: left; color: var(--af-text-soft); }
@@ -453,3 +453,7 @@ body.af-body .mis-find .ac-filters { flex: 1 1 320px; width: auto; }
 }
 .mis-hand > summary { padding: 14px 20px; font-weight: 600; color: var(--af-text); cursor: pointer; }
 .mis-hand > .mis-add { padding-top: 0; }
+
+/* Buttons in a record card have room for a word next to the icon. */
+.ac-word { display: none; }
+@media (max-width: 1099.98px) { .ac-table .ac-word { display: inline; } }

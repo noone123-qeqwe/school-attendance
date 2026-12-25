@@ -103,22 +103,22 @@
                             <i class="bi bi-person-plus" aria-hidden="true"></i><span>Link</span><span class="visually-hidden"> a student to {{ $parent->name }}</span>
                         </button>
                         <button type="button" class="ac-act" title="Edit" data-edit-parent data-url="{{ route('admin.parents.update', $parent) }}" data-name="{{ $parent->name }}" data-email="{{ $parent->email }}" data-phone="{{ $parent->phone }}">
-                            <i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit {{ $parent->name }}</span>
+                            <i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit {{ $parent->name }}</span>
                         </button>
                         @if($isActive)
                         <form action="{{ route('admin.parents.deactivate', $parent) }}" method="POST" data-af-confirm="{{ $parent->name }} will not be able to sign in until you reactivate the account." data-af-confirm-title="Deactivate account" data-af-confirm-label="Deactivate" data-af-confirm-tone="danger">
                             @csrf @method('PATCH')
-                            <button type="submit" class="ac-act is-amber" title="Deactivate"><i class="bi bi-person-x" aria-hidden="true"></i><span class="visually-hidden">Deactivate {{ $parent->name }}</span></button>
+                            <button type="submit" class="ac-act is-amber" title="Deactivate"><i class="bi bi-person-x" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Deactivate</span><span class="visually-hidden">Deactivate {{ $parent->name }}</span></button>
                         </form>
                         @else
                         <form action="{{ route('admin.parents.reactivate', $parent->id) }}" method="POST" data-af-confirm="{{ $parent->name }} will be able to sign in again." data-af-confirm-title="Reactivate account" data-af-confirm-label="Reactivate" data-af-confirm-tone="emerald">
                             @csrf @method('PATCH')
-                            <button type="submit" class="ac-act is-emerald" title="Reactivate"><i class="bi bi-person-check" aria-hidden="true"></i><span class="visually-hidden">Reactivate {{ $parent->name }}</span></button>
+                            <button type="submit" class="ac-act is-emerald" title="Reactivate"><i class="bi bi-person-check" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Reactivate</span><span class="visually-hidden">Reactivate {{ $parent->name }}</span></button>
                         </form>
                         @endif
                         <form action="{{ route('admin.parents.destroy', $parent) }}" method="POST" data-af-confirm="Permanently delete {{ $parent->name }}? This action cannot be undone." data-af-confirm-title="Delete parent account" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
-                            <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash3" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $parent->name }}</span></button>
+                            <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $parent->name }}</span></button>
                         </form>
                     </div></td>
                     @endif

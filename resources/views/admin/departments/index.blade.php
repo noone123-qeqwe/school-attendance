@@ -22,7 +22,7 @@
         <form class="ac-filters" method="GET" action="{{ route('admin.departments.index') }}">
             <div class="is-search"><label class="saas-label" for="academicSearch">Search departments</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Code or name"></div>
             <div class="is-pick"><label class="saas-label" for="academicSort">Sort order</label><select id="academicSort" name="sort" class="saas-input saas-select"><option value="newest">Newest first</option><option value="name" @selected(request('sort') === 'name')>Name (A–Z)</option></select></div>
-            <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
+            <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>
             @if(request()->hasAny(['search', 'department_id', 'course_id', 'sort']))<a href="{{ route('admin.departments.index') }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
     </div>
@@ -48,10 +48,10 @@
                     <td class="saas-text-muted">{{ $dept->created_at->format('M d, Y') }}</td>
                     <td class="ac-last"><div class="ac-actions">
                         @unless($isReadOnlyAuditor)
-                        <button type="button" class="ac-act" title="Edit department" data-admin-edit-record="{{ json_encode($dept->only(['code', 'name', 'description'])) }}" data-edit-target="departmentEditor" data-edit-url="{{ route('admin.departments.update', $dept) }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit {{ $dept->code }}</span></button>
+                        <button type="button" class="ac-act" title="Edit department" data-admin-edit-record="{{ json_encode($dept->only(['code', 'name', 'description'])) }}" data-edit-target="departmentEditor" data-edit-url="{{ route('admin.departments.update', $dept) }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit {{ $dept->code }}</span></button>
                         <form action="{{ route('admin.departments.destroy', $dept) }}" method="POST" class="d-inline" data-af-confirm="Delete {{ $dept->code }}, {{ $dept->name }}?" data-af-confirm-title="Delete department" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
-                            <button type="submit" class="ac-act is-danger" title="Delete department"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $dept->code }}</span></button>
+                            <button type="submit" class="ac-act is-danger" title="Delete department"><i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $dept->code }}</span></button>
                         </form>
                         @else <span class="saas-text-muted">Read only</span> @endunless
                     </div></td>

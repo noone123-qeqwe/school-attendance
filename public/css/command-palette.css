@@ -263,7 +263,7 @@
 }
 
 .cmd-quick-chips-label {
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -334,7 +334,7 @@
 }
 
 .cmd-palette-group-label {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -345,7 +345,7 @@
 }
 
 .cmd-palette-count-badge {
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: #D4AF37;
     background: rgba(212, 175, 55, 0.12);
@@ -356,7 +356,7 @@
 .cmd-palette-clear-recent {
     background: transparent;
     border: none;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 600;
     color: #ACA099;
     cursor: pointer;
@@ -439,7 +439,7 @@
 }
 
 .cmd-palette-item-badge {
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     font-weight: 700;
     padding: 2px 7px;
     border-radius: 5px;
@@ -553,7 +553,7 @@
     padding: 10px 18px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     background: #181010;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: #ACA099;
     flex-shrink: 0;
 }
@@ -569,7 +569,7 @@
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 5px;
     padding: 2px 6px;
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
     font-family: 'JetBrains Mono', ui-monospace, monospace;
     color: #FAF8F5;
     margin-right: 4px;

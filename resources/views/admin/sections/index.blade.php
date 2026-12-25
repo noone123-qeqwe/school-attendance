@@ -23,7 +23,7 @@
         <form class="ac-filters" method="GET" action="{{ route('admin.sections.index') }}">
             <div class="is-search"><label class="saas-label" for="academicSearch">Search sections</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Section name"></div>
             <div class="is-pick"><label class="saas-label" for="academicGroup">Course</label><select id="academicGroup" name="course_id" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $group)<option value="{{ $group->id }}" @selected((string) request('course_id') === (string) $group->id)>{{ $group->code }}</option>@endforeach</select></div>
-            <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
+            <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>
             @if(request()->hasAny(['search', 'department_id', 'course_id', 'sort']))<a href="{{ route('admin.sections.index') }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
     </div>
@@ -54,7 +54,7 @@
                     <td class="ac-last"><div class="ac-actions">
                         @unless($isReadOnlyAuditor)<form action="{{ route('admin.sections.destroy', $section) }}" method="POST" data-af-confirm="Delete section {{ $section->name }}?" data-af-confirm-title="Delete section" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
-                            <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $section->name }}</span></button>
+                            <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $section->name }}</span></button>
                         </form>@else<span class="saas-text-muted">Read only</span>@endunless
                     </div></td>
                 </tr>

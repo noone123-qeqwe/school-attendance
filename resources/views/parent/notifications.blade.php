@@ -157,7 +157,7 @@
                                 @endif
                             </div>
                             @if($studentName)
-                                <div style="font-size:11.5px;color:var(--pf-rose);font-weight:500;margin-top:2px;">{{ $studentName }}</div>
+                                <div style="font-size:12px;color:var(--pf-rose);font-weight:500;margin-top:2px;">{{ $studentName }}</div>
                             @endif
                             <p style="margin:4px 0 0;font-size:12.5px;color:var(--pf-text-secondary);line-height:1.5;">{{ $displayMessage }}</p>
                             @if($actionHref || !$notif->is_read)

@@ -64,7 +64,7 @@
                 <div id="scannerProcessingOverlay" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,5,7,0.9);z-index:7;color:var(--sf-text);font-size:13px;font-weight:600;" role="status">
                     <div class="spinner-border spinner-border-sm" style="color:var(--sf-emerald);width:28px;height:28px;" aria-hidden="true"></div>
                     <span>Verifying attendance...</span>
-                    <div class="processing-sub" style="font-size:11.5px;color:var(--sf-text-muted);font-weight:500;"></div>
+                    <div class="processing-sub" style="font-size:12px;color:var(--sf-text-muted);font-weight:500;"></div>
                 </div>
 
                 <div id="scannerFallbackNotice" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:22px;background:var(--sf-surface);z-index:8;text-align:center;">
@@ -117,7 +117,7 @@
                 {{-- Backing input kept synchronized for full token paste & existing logic --}}
                 <input type="text" id="directSessionCodeInput" class="sf-sr-only" maxlength="500" autocomplete="off" aria-label="Attendance code">
 
-                <div id="codeEntryHint" style="font-size:11.5px;color:var(--sf-text-muted);margin-bottom:10px;" aria-live="polite">
+                <div id="codeEntryHint" style="font-size:12px;color:var(--sf-text-muted);margin-bottom:10px;" aria-live="polite">
                     6-digit session PIN or copied QR token
                 </div>
 
@@ -187,7 +187,7 @@
         </div>
     </div>
 
-    <div style="font-size:11px;color:var(--sf-text-muted);text-align:center;">
+    <div style="font-size:12px;color:var(--sf-text-muted);text-align:center;">
         Protected by campus geofencing &amp; bound device verification
     </div>
 </div>

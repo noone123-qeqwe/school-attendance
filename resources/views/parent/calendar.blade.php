@@ -452,7 +452,7 @@ function scalRenderDay(dateStr) {
                 <div class="pf-inspector-event ${accentCls}">
                     <div style="min-width:0;flex:1;">
                         <div style="font-size:12.5px;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.subject_name || ev.title)}</div>
-                        <div style="font-size:11px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarClassTime(ev))} · ${parentEscapeHtml(ev.instructor_name || 'Faculty')}</div>
+                        <div style="font-size:12px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarClassTime(ev))} · ${parentEscapeHtml(ev.instructor_name || 'Faculty')}</div>
                     </div>
                     <span class="pf-pill ${pillCls}">${parentEscapeHtml(statusText)}</span>
                 </div>
@@ -465,7 +465,7 @@ function scalRenderDay(dateStr) {
                 <div class="pf-inspector-event ${accentCls}">
                     <div style="min-width:0;flex:1;">
                         <div style="font-size:12.5px;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.title)}</div>
-                        <div style="font-size:11px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(ev.location || 'Osmeña Colleges Mobo')}</div>
+                        <div style="font-size:12px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(ev.location || 'Osmeña Colleges Mobo')}</div>
                     </div>
                     <span class="pf-pill ${pillCls}" style="text-transform:capitalize;">${parentEscapeHtml(typeLabel)}</span>
                 </div>

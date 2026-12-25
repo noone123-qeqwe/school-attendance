@@ -56,7 +56,7 @@
                         @endforeach
                     </select>
                 </div>
-                <button type="submit" class="saas-btn saas-btn-secondary">Apply filters</button>
+                <button type="submit" class="saas-btn saas-btn-secondary">Filter</button>
                 @if($search !== '' || $type || request()->filled('user_id'))
                     <a class="admin-panel-link" href="{{ route('admin.notifications', ['status' => $status]) }}">Clear</a>
                 @endif

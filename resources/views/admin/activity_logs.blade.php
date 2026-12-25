@@ -55,7 +55,7 @@
                 <label class="saas-label" for="auditDate">Or one day</label>
                 <input type="date" id="auditDate" name="date" class="saas-input" value="{{ $filters['date'] }}">
             </div>
-            <button type="submit" class="saas-btn saas-btn-primary">Show</button>
+            <button type="submit" class="saas-btn saas-btn-primary">Filter</button>
             @if($isFiltered)<a href="{{ route('admin.activity.log', array_filter(['action' => $action])) }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
     </div>

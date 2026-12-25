@@ -17,7 +17,6 @@
     $hasCustomAvatar = !empty($adminUser?->profile_image);
     $avatarUrl = $hasCustomAvatar ? $adminUser->profile_photo_url_with_version : null;
 
-    $announcementsCount = (int) ($shell['announcementsCount'] ?? 0);
     $unlinkedParentsCount = (int) ($shell['unlinkedParentsCount'] ?? 0);
     $unreadNotifs = (int) ($shell['unreadNotificationsCount'] ?? 0);
 
@@ -360,7 +359,6 @@
                                     @php
                                         $moreBadge = match ($item[1]) {
                                             'admin.parents.index' => $unlinkedParentsCount,
-                                            'admin.announcements.index' => $announcementsCount,
                                             default => 0,
                                         };
                                     @endphp

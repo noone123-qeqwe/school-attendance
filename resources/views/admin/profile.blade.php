@@ -39,7 +39,7 @@
         align-items: center; justify-content: center;
         opacity: 0; transition: opacity 0.2s ease;
         border-radius: 50%; color: #ffffff;
-        font-size: 0.65rem; font-weight: 600; gap: 3px;
+        font-size: 0.75rem; font-weight: 600; gap: 3px;
     }
     .adm-profile-avatar:hover .adm-avatar-overlay { opacity: 1; }
 
@@ -58,7 +58,7 @@
     .adm-role-badge {
         display: inline-flex; align-items: center; gap: 6px;
         background: var(--af-brand-pill-bg); color: var(--af-rose);
-        font-size: 0.74rem; font-weight: 700;
+        font-size: 0.75rem; font-weight: 700;
         padding: 5px 13px; border-radius: 999px;
         border: 1px solid var(--af-brand-pill-border);
     }
@@ -100,12 +100,12 @@
         display: flex; align-items: center; justify-content: center;
         color: var(--af-rose); font-size: 0.9rem; flex-shrink: 0;
     }
-    .adm-info-lbl { font-size: 0.7rem; font-weight: 600; color: var(--af-text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .adm-info-lbl { font-size: 0.75rem; font-weight: 600; color: var(--af-text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .adm-info-val { font-size: 0.88rem; font-weight: 600; color: var(--af-text); margin-top: 2px; }
 
     /* Form inputs */
     .adm-form-label {
-        font-size: 0.72rem; font-weight: 700; color: var(--af-text-muted);
+        font-size: 0.75rem; font-weight: 700; color: var(--af-text-muted);
         text-transform: uppercase; letter-spacing: 0.05em;
         display: block; margin-bottom: 6px;
     }
@@ -179,7 +179,7 @@
         border-bottom: 1px solid var(--af-border);
     }
     .adm-sec-heading {
-        font-size: 0.72rem; font-weight: 700; color: var(--af-text-muted);
+        font-size: 0.75rem; font-weight: 700; color: var(--af-text-muted);
         text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;
     }
     .adm-sec-help { font-size: 0.83rem; color: var(--af-text-secondary); margin-bottom: 12px; }

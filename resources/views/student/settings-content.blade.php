@@ -55,7 +55,7 @@
                         <span>Guardians</span>
                     </span>
                     <span style="display:inline-flex;align-items:center;gap:6px;">
-                        <span class="sf-mono" style="font-size:11.5px;color:var(--sf-text-muted);">{{ $linkedParentsCount }}</span>
+                        <span class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);">{{ $linkedParentsCount }}</span>
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--sf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                     </span>
                 </button>
@@ -78,7 +78,7 @@
                         <span>Biometrics</span>
                     </span>
                     <span style="display:inline-flex;align-items:center;gap:6px;">
-                        <span class="sf-mono" style="font-size:11.5px;color:var(--sf-text-muted);">{{ $activeBioCount }}/2</span>
+                        <span class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);">{{ $activeBioCount }}/2</span>
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--sf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                     </span>
                 </button>
@@ -231,7 +231,7 @@
                 </p>
 
                 <div id="parentCodeDisplayCard" style="display:none;padding:16px;border-radius:12px;background:var(--sf-surface-2);border:1px solid var(--sf-border-accent);text-align:center;margin-bottom:14px;">
-                    <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--sf-rose);margin-bottom:8px;">6-Digit Linking Code</div>
+                    <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--sf-rose);margin-bottom:8px;">6-Digit Linking Code</div>
                     <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;">
                         <div id="parentCodeValue" class="sf-mono" style="font-size:26px;font-weight:700;letter-spacing:6px;padding:6px 14px;border-radius:10px;background:var(--sf-surface);border:1px solid var(--sf-border-strong);color:var(--sf-text);">
                             ------
@@ -265,7 +265,7 @@
                                     <img src="{{ $guardian->profile_photo_url }}" alt="{{ $guardian->name }}" style="width:36px;height:36px;border-radius:9px;object-fit:cover;">
                                     <div style="min-width:0;">
                                         <div style="font-size:13px;font-weight:600;color:var(--sf-text);">{{ $guardian->name }}</div>
-                                        <div style="font-size:11.5px;color:var(--sf-text-muted);">{{ $guardian->email }}{{ $guardian->phone ? ' · ' . $guardian->phone : '' }}</div>
+                                        <div style="font-size:12px;color:var(--sf-text-muted);">{{ $guardian->email }}{{ $guardian->phone ? ' · ' . $guardian->phone : '' }}</div>
                                     </div>
                                 </div>
                                 <span class="sf-pill is-emerald">Linked</span>
@@ -279,7 +279,7 @@
                     </div>
                 @endif
 
-                <div style="padding:10px 12px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);font-size:11.5px;color:var(--sf-text-secondary);line-height:1.5;">
+                <div style="padding:10px 12px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);font-size:12px;color:var(--sf-text-secondary);line-height:1.5;">
                     <strong style="color:var(--sf-text);">Privacy safeguard:</strong> Guardians can view attendance and subject summaries. Students cannot remove a guardian link; a guardian or school administrator can manage it.
                 </div>
             </div>
@@ -314,7 +314,7 @@
                         <input type="email" id="inputNewEmail" class="sf-input" style="flex:1;min-width:200px;" placeholder="name@gmail.com" value="{{ old('new_email') }}" autocomplete="email" maxlength="254" required>
                         <button type="button" onclick="requestEmailOtp()" id="sendEmailOtpBtn" class="sf-btn sf-btn-primary">Send code</button>
                     </div>
-                    <div style="font-size:11.5px;color:var(--sf-text-muted);margin-top:6px;">
+                    <div style="font-size:12px;color:var(--sf-text-muted);margin-top:6px;">
                         We'll send a 6-digit verification code to the new Gmail address before applying the change.
                     </div>
                 </div>
@@ -387,7 +387,7 @@
                                 <input type="password" name="password_confirmation" id="spw2" class="sf-input" minlength="12" placeholder="Repeat password" autocomplete="new-password" required>
                             </div>
                         </div>
-                        <div style="font-size:11.5px;color:var(--sf-text-muted);margin-bottom:12px;">
+                        <div style="font-size:12px;color:var(--sf-text-muted);margin-bottom:12px;">
                             Use at least 12 characters with uppercase, lowercase, a number, and a symbol.
                         </div>
                         <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -497,10 +497,10 @@
                                     <div style="font-size:13px;font-weight:700;color:var(--sf-text);">
                                         {{ $authDev->label }}
                                         @if($isCurrentBrowser)
-                                            <span class="sf-pill is-emerald" style="margin-left:6px;font-size:10.5px;">This device</span>
+                                            <span class="sf-pill is-emerald" style="margin-left:6px;font-size:12px;">This device</span>
                                         @endif
                                     </div>
-                                    <div style="font-size:11.5px;color:var(--sf-text-muted);margin-top:2px;">
+                                    <div style="font-size:12px;color:var(--sf-text-muted);margin-top:2px;">
                                         Authorized · Registered {{ $authDev->created_at?->format('M j, Y') ?? '—' }} · Last used {{ $authDev->last_used_at?->diffForHumans() ?? '—' }}
                                     </div>
                                 </div>
@@ -564,11 +564,11 @@
                             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:var(--sf-surface-2);border:1px solid var(--sf-border);">
                                 <div style="min-width:0;">
                                     <div style="font-size:12.5px;font-weight:600;color:var(--sf-text);">{{ $evt->summary }}</div>
-                                    <div style="font-size:11px;color:var(--sf-text-muted);margin-top:2px;">
+                                    <div style="font-size:12px;color:var(--sf-text-muted);margin-top:2px;">
                                         {{ $evt->created_at?->format('M j, Y g:i A') ?? '' }}@if($evt->ip_address) · IP {{ $evt->ip_address }}@endif
                                     </div>
                                 </div>
-                                <span class="sf-pill {{ $evtTone }}" style="font-size:10.5px;flex:none;">{{ ucfirst($evt->status) }}</span>
+                                <span class="sf-pill {{ $evtTone }}" style="font-size:12px;flex:none;">{{ ucfirst($evt->status) }}</span>
                             </div>
                         @endforeach
                     </div>

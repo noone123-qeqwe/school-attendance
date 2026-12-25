@@ -129,7 +129,7 @@
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     border: 1px solid var(--tf-brand-pill-border);
     flex-shrink: 0;
 }
@@ -137,7 +137,7 @@
 .status-badge {
     padding: 3px 9px;
     border-radius: 999px;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     display: inline-block;
@@ -181,7 +181,7 @@
     white-space: nowrap;
 }
 .projector-chip .chip-name { font-weight: 700; color: #F3F0EC; font-size: 0.86rem; }
-.projector-chip .chip-time { font-size: 0.72rem; color: #D8BEC4; font-family: var(--tf-font-mono); }
+.projector-chip .chip-time { font-size: 0.75rem; color: #D8BEC4; font-family: var(--tf-font-mono); }
 
 @media (max-width: 768px) {
     .idle-session-card {
@@ -319,7 +319,7 @@
         <div id="projectorCodeSection" style="background: rgba(255,255,255,0.06); border: 1.5px solid rgba(207,164,111,0.4); border-radius: 22px; padding: 14px 28px; max-width: 480px; margin: 0 auto 16px;">
             <div style="display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.82rem; text-transform: uppercase; font-weight: 800; color: #b39b82; letter-spacing: 1.5px; margin-bottom: 2px;">
                 <span><i class="bi bi-key-fill text-warning me-1" aria-hidden="true"></i> Attendance Code / PIN</span>
-                <button type="button" id="copyCodeBtn" class="btn btn-sm btn-outline-light rounded-pill px-2 py-0" style="font-size: 0.72rem; letter-spacing: 0.02em; text-transform: none;" title="Copy 6-digit attendance code">
+                <button type="button" id="copyCodeBtn" class="btn btn-sm btn-outline-light rounded-pill px-2 py-0" style="font-size: 0.75rem; letter-spacing: 0.02em; text-transform: none;" title="Copy 6-digit attendance code">
                     <i class="bi bi-copy me-1" aria-hidden="true"></i>Copy
                 </button>
             </div>
@@ -333,15 +333,15 @@
 
         <div class="d-flex justify-content-center align-items-center gap-3 mt-2 flex-wrap">
             <div style="background: rgba(255,255,255,0.06); padding: 10px 20px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1);">
-                <div style="font-size: 0.72rem; color: #b39b82; text-transform: uppercase; font-weight: 700;">Present</div>
+                <div style="font-size: 0.75rem; color: #b39b82; text-transform: uppercase; font-weight: 700;">Present</div>
                 <div style="font-size: 1.5rem; font-weight: 800; color: #4ade80;" id="projectorCount">0 Present</div>
             </div>
             <div style="background: rgba(255,255,255,0.06); padding: 10px 20px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1);">
-                <div style="font-size: 0.72rem; color: #b39b82; text-transform: uppercase; font-weight: 700;">Regenerating In</div>
+                <div style="font-size: 0.75rem; color: #b39b82; text-transform: uppercase; font-weight: 700;">Regenerating In</div>
                 <div style="font-size: 1.5rem; font-weight: 800; color: #fbbf24; font-family: monospace;" id="projectorCountdown">15s</div>
             </div>
             <div style="background: rgba(255,255,255,0.06); padding: 10px 20px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1);">
-                <div style="font-size: 0.72rem; color: #b39b82; text-transform: uppercase; font-weight: 700;">Session Timer</div>
+                <div style="font-size: 0.75rem; color: #b39b82; text-transform: uppercase; font-weight: 700;">Session Timer</div>
                 <div style="font-size: 1.5rem; font-weight: 800; color: #60a5fa; font-family: monospace;" id="projectorSessionRemaining">--:--</div>
             </div>
         </div>

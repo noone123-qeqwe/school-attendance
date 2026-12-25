@@ -36,7 +36,7 @@
                     @elseif($excuse->status === 'approved')
                         <span class="status-badge status-approved">Approved</span>
                     @else
-                        <span class="status-badge status-rejected">Rejected</span>
+                        <span class="status-badge status-rejected">Declined</span>
                     @endif
                 </div>
 

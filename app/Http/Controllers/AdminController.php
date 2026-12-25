@@ -3089,7 +3089,7 @@ class AdminController extends Controller
 
         $this->notifyAndClearAfterCorrectionReview($result['correction'], 'rejected', $actor);
 
-        return back()->with('success', 'Correction request rejected.');
+        return back()->with('success', 'Correction request declined.');
     }
 
     public function bulkApproveCorrections(Request $request)
@@ -3190,7 +3190,7 @@ class AdminController extends Controller
                 ->log('Bulk rejected attendance corrections');
         }
 
-        return back()->with('success', $processed->count() . ' correction requests rejected.');
+        return back()->with('success', $processed->count() . ' correction requests declined.');
     }
 
     private function notifyAndClearAfterCorrectionReview(\App\Models\AttendanceCorrection $correction, string $decision, User $actor): void
@@ -3201,7 +3201,7 @@ class AdminController extends Controller
         $dateLabel = $att?->date?->format('M d, Y') ?? 'your session';
         $message = $decision === 'approved'
             ? "Your attendance correction request for {$subjectCode} ({$dateLabel}) was approved by the administrator."
-            : "Your attendance correction request for {$subjectCode} ({$dateLabel}) was rejected by the administrator.";
+            : "Your attendance correction request for {$subjectCode} ({$dateLabel}) was declined by the administrator.";
 
         Notification::create([
             'user_id' => $correction->student_id,
@@ -3311,7 +3311,7 @@ class AdminController extends Controller
 
         $this->notifyAndClearAfterExcuseReview($result['excuse'], 'rejected', $actor);
 
-        return back()->with('success', 'Excuse rejected.');
+        return back()->with('success', 'Excuse declined.');
     }
 
     public function bulkApproveExcuses(Request $request)
@@ -3404,7 +3404,7 @@ class AdminController extends Controller
                 ->log('Bulk rejected excuse submissions');
         }
 
-        return back()->with('success', $processed->count() . ' excuse(s) rejected.');
+        return back()->with('success', $processed->count() . ' excuse(s) declined.');
     }
 
     private function notifyAndClearAfterExcuseReview(\App\Models\ExcuseSubmission $excuse, string $decision, User $actor): void

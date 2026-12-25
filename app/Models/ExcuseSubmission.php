@@ -71,7 +71,7 @@ class ExcuseSubmission extends Model
         return match ($this->status) {
             'pending' => '<span class="badge-pending">Pending</span>',
             'approved' => '<span class="badge-approved">Approved</span>',
-            'rejected' => '<span class="badge-rejected">Rejected</span>',
+            'rejected' => '<span class="badge-rejected">Declined</span>',
             default => '<span class="badge-pending">Pending</span>',
         };
     }

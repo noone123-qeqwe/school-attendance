@@ -645,7 +645,7 @@
                     <div style="margin-top:28px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:12px;">
                             <div style="font-size:.78rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;">Registered devices</div>
-                            <span id="deviceCountBadge" style="font-size:.72rem;background:rgba(207,164,111,0.12);color:var(--gold,#cfa46f);padding:3px 10px;border-radius:99px;border:1px solid rgba(207,164,111,0.25);font-weight:700;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;">Loading...</span>
+                            <span id="deviceCountBadge" style="font-size:0.75rem;background:rgba(207,164,111,0.12);color:var(--gold,#cfa46f);padding:3px 10px;border-radius:99px;border:1px solid rgba(207,164,111,0.25);font-weight:700;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;">Loading...</span>
                         </div>
                         <div id="deviceList">
                             <div style="text-align:center;padding:32px 20px;color:#94a3b8;font-size:.85rem;background:rgba(255,255,255,0.02);border-radius:14px;border:1px dashed rgba(207,164,111,0.2);" id="noDevices">
@@ -986,7 +986,7 @@
 
                     <!-- Code Display Card (Hidden until generated) -->
                     <div id="parentCodeDisplayCard" style="display:none;background:#141010;border:1px solid rgba(212, 175, 55,0.34);border-radius:12px;padding:18px 16px;margin-bottom:16px;text-align:center;">
-                        <div style="font-size:0.72rem;font-weight:700;color:#D4AF37;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Your 6-Digit Linking Code</div>
+                        <div style="font-size:0.75rem;font-weight:700;color:#D4AF37;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;">Your 6-Digit Linking Code</div>
                         <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0;">
                             <div id="parentCodeValue" style="font-size:2.1rem;font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-weight:800;color:#FAF8F5;letter-spacing:8px;padding:6px 14px;background:#1E1515;border-radius:10px;border:1px solid rgba(255, 255, 255,0.14);">
                                 ------
@@ -1003,7 +1003,7 @@
                         <div style="display:inline-block;padding:12px;background:#ffffff;border-radius:12px;margin:0 auto 10px;">
                             <div id="parentCodeQrBox" style="width:170px;height:170px;display:flex;align-items:center;justify-content:center;"></div>
                         </div>
-                        <div style="font-size:0.74rem;color:#A49890;">
+                        <div style="font-size:0.75rem;color:#A49890;">
                             Parents can scan this QR code with their mobile camera to link instantly.
                         </div>
                     </div>
@@ -1048,7 +1048,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                <span class="sec-badge sec-badge-green" style="font-size:0.74rem;">
+                                <span class="sec-badge sec-badge-green" style="font-size:0.75rem;">
                                     <i class="bi bi-shield-check" aria-hidden="true"></i> Linked
                                 </span>
                             </div>

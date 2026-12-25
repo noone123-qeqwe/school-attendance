@@ -41,7 +41,7 @@
     ];
 
     $sizeStyles = [
-        'sm' => 'padding: 2px 8px; font-size: 0.7rem; gap: 4px;',
+        'sm' => 'padding: 2px 8px; font-size: 0.75rem; gap: 4px;',
         'md' => 'padding: 3px 10px; font-size: 0.75rem; gap: 5px;',
         'lg' => 'padding: 5px 14px; font-size: 0.84rem; gap: 6px;',
     ];

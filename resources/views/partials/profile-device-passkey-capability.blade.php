@@ -132,7 +132,7 @@
     align-items: center;
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
     border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
@@ -140,7 +140,7 @@
 }
 .pk-device-meta {
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--oc-text-secondary, #B8AEAE);
     line-height: 1.4;
 }
@@ -304,7 +304,7 @@
 }
 .pk-reauth-field label {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;

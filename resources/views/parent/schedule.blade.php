@@ -135,9 +135,9 @@
                                         <div style="display:flex;align-items:center;gap:6px;">
                                             <span class="pf-subject-code">{{ $subj?->code ?? 'SUBJ' }}</span>
                                             @if($slotState === 'live')
-                                                <span class="pf-pill pf-pill-emerald" style="padding:1px 7px;font-size:10px;">In progress</span>
+                                                <span class="pf-pill pf-pill-emerald" style="padding:1px 7px;font-size:12px;">In progress</span>
                                             @elseif($slotState === 'next')
-                                                <span class="pf-pill pf-pill-brand" style="padding:1px 7px;font-size:10px;">Up next</span>
+                                                <span class="pf-pill pf-pill-brand" style="padding:1px 7px;font-size:12px;">Up next</span>
                                             @endif
                                         </div>
                                         <span class="pf-card-sub">{{ $roomLabel }}</span>

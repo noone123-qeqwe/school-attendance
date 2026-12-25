@@ -263,17 +263,17 @@ class TeacherClassAttendanceManagementTest extends TestCase
         $url = route('teacher.classroom.show', $subject->code);
 
         $this->actingAs($teacher)->get($url)->assertOk()
-            ->assertSee('Start QR Session')->assertDontSee('Resume Live QR');
+            ->assertSee('Start Live QR')->assertDontSee('Resume Live QR');
 
         $session = AttendanceSession::forceCreate([
             'subject_code' => $subject->code, 'created_by' => $teacher->id, 'token' => 'live-class-token',
             'session_code' => 'LIVE01', 'expires_at' => now()->addMinute(),
             'active' => true, 'session_ends_at' => now()->addMinutes(20),
         ]);
-        $this->get($url)->assertOk()->assertSee('Resume Live QR')->assertDontSee('Start QR Session');
+        $this->get($url)->assertOk()->assertSee('Resume Live QR')->assertDontSee('Start Live QR');
 
         $session->forceFill(['session_ends_at' => now()->subMinute()])->save();
-        $this->get($url)->assertOk()->assertSee('Start QR Session')->assertDontSee('Resume Live QR');
+        $this->get($url)->assertOk()->assertSee('Start Live QR')->assertDontSee('Resume Live QR');
     }
 
     public function test_newly_created_class_automatically_receives_attendance_records_and_sessions_management(): void

@@ -483,7 +483,7 @@ html.oc-vh-locked body.biometric-flow-page {
     border-radius: 999px;
     background: rgba(20, 16, 16, 0.94);
     color: #ffffff;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
     z-index: 2;
     width: max-content;
@@ -650,7 +650,7 @@ html.oc-vh-locked body.biometric-flow-page {
     .face-camera-stage, .bio-sensor-stage { min-height: 0; height: clamp(148px, 21svh, 206px); }
     .bio-illustration { width: clamp(134px, 19svh, 188px); }
     .bio-steps { padding: 14px clamp(14px, 5vw, 32px); }
-    .bio-steps span { width: 22px; font-size: 11px; }
+    .bio-steps span { width: 22px; font-size: 12px; }
     .bio-steps [data-complete="true"] span { font-size: 0; }
     .bio-enrollment-summary { margin: 14px 0; padding-bottom: 14px; gap: 12px; }
     .bio-panel { padding: 20px 18px; }
@@ -680,7 +680,7 @@ html.oc-vh-locked body.biometric-flow-page {
     .bio-steps { padding-inline: 18px; }
     .bio-steps li { gap: 4px; }
     .bio-back { font-size: 13px; gap: 6px; }
-    .bio-state-pill { font-size: 11px; padding-inline: 8px; }
+    .bio-state-pill { font-size: 12px; padding-inline: 8px; }
 }
 
 /* Change the illustration only as the corresponding verification view changes. */
@@ -1226,7 +1226,7 @@ html.oc-vh-locked body.biometric-flow-page {
     gap: 7px;
     margin-top: 22px;
     color: #f3b9ab;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 750;
     letter-spacing: .11em;
     line-height: 1.35;
@@ -1276,7 +1276,7 @@ html.oc-vh-locked body.biometric-flow-page {
     border: 0;
     background: none;
     color: #c8b9ba;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 #biometricModal .bio-modal-desc {
@@ -1353,7 +1353,7 @@ html.oc-vh-locked body.biometric-flow-page {
     display: block;
     margin-top: 4px;
     color: #e6bd8e;
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.4;
 }
 
@@ -1380,7 +1380,7 @@ html.oc-vh-locked body.biometric-flow-page {
 }
 
 #biometricModal .bio-method-name { color: #fff6f3; font-size: 13px; font-weight: 720; }
-#biometricModal .bio-method-desc { color: #c8b9ba; font-size: 11px; line-height: 1.4; }
+#biometricModal .bio-method-desc { color: #c8b9ba; font-size: 12px; line-height: 1.4; }
 #biometricModal .bio-method-arrow { color: #d9a99f; }
 
 #biometricModal .bio-dialog-progress {
@@ -1419,7 +1419,7 @@ html.oc-vh-locked body.biometric-flow-page {
     flex-wrap: wrap;
     gap: 4px 12px;
     color: #d7c6c5;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 #biometricModal .bio-login-progress-bar {
@@ -1483,7 +1483,7 @@ html.oc-vh-locked body.biometric-flow-page {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
 }
 
-#biometricModal .bio-face-confirm-text { color: #c7e8d4; font-size: 11px; }
+#biometricModal .bio-face-confirm-text { color: #c7e8d4; font-size: 12px; }
 
 #biometricModal .bio-modal-actions { gap: 9px; margin-top: 16px; }
 
@@ -1658,7 +1658,7 @@ html.oc-vh-locked body.biometric-flow-page {
 }
 @media (max-width: 360px) {
     #cameraFaceEnrollment .bio-steps { padding-inline: 10px; }
-    #cameraFaceEnrollment .bio-steps li { font-size: 11px; gap: 4px; }
+    #cameraFaceEnrollment .bio-steps li { font-size: 12px; gap: 4px; }
     #cameraFaceEnrollment .bio-steps li:not(:last-child)::after { margin-inline: 3px; }
 }
 
@@ -1772,7 +1772,7 @@ html.oc-vh-locked body.biometric-flow-page {
 .bio-error-meta {
     margin-top: 8px;
     font-family: "JetBrains Mono", ui-monospace, monospace;
-    font-size: 11px;
+    font-size: 12px;
     color: rgba(254, 205, 211, 0.78);
 }
 

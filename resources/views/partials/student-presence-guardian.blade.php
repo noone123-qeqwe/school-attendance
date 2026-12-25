@@ -9,9 +9,9 @@
                 <div style="min-width: 0;">
                     <div class="d-flex align-items-center gap-2">
                         <span id="presenceTitle" style="font-size: 0.82rem; font-weight: 800; letter-spacing: 0.3px; color: var(--sf-text, #F8F4F5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Classroom Presence Active</span>
-                        <span id="presenceSubjectBadge" class="badge" style="background: rgba(207,164,111,0.2); color: #e2bd89; font-size: 0.68rem; border: 1px solid rgba(207,164,111,0.3); font-weight: 700;">Class</span>
+                        <span id="presenceSubjectBadge" class="badge" style="background: rgba(207,164,111,0.2); color: #e2bd89; font-size: 0.75rem; border: 1px solid rgba(207,164,111,0.3); font-weight: 700;">Class</span>
                     </div>
-                    <div id="presenceSubtitle" style="font-size: 0.72rem; color: var(--sf-text-secondary, #B8AAAE); margin-top: 1px;">Verifying physical attendance...</div>
+                    <div id="presenceSubtitle" style="font-size: 0.75rem; color: var(--sf-text-secondary, #B8AAAE); margin-top: 1px;">Verifying physical attendance...</div>
                 </div>
             </div>
             <div class="d-flex align-items-center gap-1 flex-shrink-0">
@@ -25,7 +25,7 @@
         </div>
 
         {{-- Collapsible Details Section --}}
-        <div id="presenceDetails" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(207, 164, 111, 0.15); font-size: 0.72rem; color: #b39b82;">
+        <div id="presenceDetails" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(207, 164, 111, 0.15); font-size: 0.75rem; color: #b39b82;">
             <div class="d-flex justify-content-between align-items-center mb-1">
                 <span>Allowed Radius:</span>
                 <span id="presenceRadiusVal" style="color: #f3e7cd; font-weight: 700;">50m</span>
@@ -43,7 +43,7 @@
                     <i class="bi bi-exclamation-triangle-fill"></i>
                     <span>Grace Period Active</span>
                 </div>
-                <div style="font-size: 0.68rem; color: #fde68a;">
+                <div style="font-size: 0.75rem; color: #fde68a;">
                     Return to classroom within: <strong id="presenceGraceCountdown" style="font-size: 0.8rem; font-family: monospace; color: #fff;">05:00</strong> to prevent attendance from being marked as <strong>ESCAPED</strong>.
                 </div>
             </div>
@@ -52,7 +52,7 @@
                     <i class="bi bi-person-x-fill"></i>
                     <span>Status Changed: ESCAPED</span>
                 </div>
-                <div style="font-size: 0.68rem;">
+                <div style="font-size: 0.75rem;">
                     You remained outside the allowed attendance area. Your attendance has been finalized as Escaped. Please see your instructor.
                 </div>
             </div>

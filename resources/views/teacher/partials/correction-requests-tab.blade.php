@@ -20,7 +20,7 @@
                 <option value="">All Statuses</option>
                 <option value="pending" {{ $correctionStatus === 'pending' ? 'selected' : '' }}>Pending</option>
                 <option value="approved" {{ $correctionStatus === 'approved' ? 'selected' : '' }}>Approved</option>
-                <option value="rejected" {{ $correctionStatus === 'rejected' ? 'selected' : '' }}>Rejected</option>
+                <option value="rejected" {{ $correctionStatus === 'rejected' ? 'selected' : '' }}>Declined</option>
             </select>
         </form>
     </div>
@@ -65,7 +65,7 @@
                             @if($c->status === 'approved')
                                 <span class="status-badge status-approved">Approved</span>
                             @elseif($c->status === 'rejected')
-                                <span class="status-badge status-rejected">Rejected</span>
+                                <span class="status-badge status-rejected">Declined</span>
                             @else
                                 <span class="status-badge status-pending">Pending</span>
                             @endif
@@ -86,7 +86,7 @@
                                         <input type="hidden" name="action" value="reject">
                                         <input type="hidden" name="notes" value="">
                                         <button type="submit" class="action-reject">
-                                            <i class="bi bi-x-lg" aria-hidden="true"></i> Reject
+                                            <i class="bi bi-x-lg" aria-hidden="true"></i> Decline
                                         </button>
                                     </form>
                                 </div>
@@ -133,17 +133,17 @@
             if (typeof window.tfConfirm === 'function') {
                 const isReject = mode === 'reject';
                 const res = await window.tfConfirm({
-                    title: isReject ? 'Reject Correction Request' : 'Approve Correction Request',
+                    title: isReject ? 'Decline Correction Request' : 'Approve Correction Request',
                     subtitle: student,
                     message: isReject
                         ? 'Decline this attendance adjustment request and explain why to the student.'
                         : 'Approve this attendance adjustment request and update the attendance status.',
-                    confirmText: isReject ? 'Reject Request' : 'Approve Request',
+                    confirmText: isReject ? 'Decline Request' : 'Approve Request',
                     tone: isReject ? 'danger' : 'approve',
                     showNote: true,
                     requireNote: isReject,
-                    noteLabel: isReject ? 'Reason for Rejection *' : 'Instructor Note (Optional)',
-                    notePlaceholder: isReject ? 'Provide a clear reason for rejecting this request...' : 'Optional verification note...',
+                    noteLabel: isReject ? 'Reason for Declining *' : 'Instructor Note (Optional)',
+                    notePlaceholder: isReject ? 'Provide a clear reason for declining this request...' : 'Optional verification note...',
                 });
                 if (!res.confirmed) return;
                 const notesField = form.querySelector('input[name="notes"]');

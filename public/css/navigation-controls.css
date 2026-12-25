@@ -78,7 +78,7 @@
 .temp-session-banner details { flex: 1; min-width: 0; }
 .temp-session-banner summary { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--oc-amber-text, #fde68a); cursor: pointer; list-style: none; }
 .temp-session-banner summary::-webkit-details-marker { display: none; }
-.temp-session-banner summary .bi-chevron-down { font-size: 11px; transition: transform 150ms ease; }
+.temp-session-banner summary .bi-chevron-down { font-size: 12px; transition: transform 150ms ease; }
 .temp-session-banner details[open] .bi-chevron-down { transform: rotate(180deg); }
 .temp-session-banner p { margin: 0 0 6px; }
 .temp-session-banner form { flex: none; margin: 0; }

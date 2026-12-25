@@ -123,7 +123,7 @@
                                 <span class="tf-avatar">{{ $stuInit }}</span>
                                 <div>
                                     <div style="font-weight:650;color:var(--tf-text);">{{ $student->name }}</div>
-                                    <div class="tf-mono" style="font-size:11px;color:var(--tf-text-muted);">{{ $student->student_number ?: '—' }}</div>
+                                    <div class="tf-mono" style="font-size:12px;color:var(--tf-text-muted);">{{ $student->student_number ?: '—' }}</div>
                                 </div>
                                 <span class="row-brief tf-mono" style="font-size:13px;font-weight:700;color:{{ $rateColor }};"><span class="visually-hidden">Attendance rate </span>{{ $rate }}%</span>
                                 <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $student->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
@@ -144,7 +144,7 @@
                                 <span class="tf-mono" style="font-size:12px;font-weight:700;color:{{ $rateColor }};">{{ $rate }}%</span>
                             </div>
                         </td>
-                        <td data-label="Total Records" class="tf-mono">{{ $total }} <span style="font-family:var(--tf-font-sans);font-size:11.5px;color:var(--tf-text-muted);">records</span></td>
+                        <td data-label="Total Records" class="tf-mono">{{ $total }} <span style="font-family:var(--tf-font-sans);font-size:12px;color:var(--tf-text-muted);">records</span></td>
                         <td data-label="Actions" class="text-end">
                             <div class="d-inline-flex gap-2">
                                 <a href="{{ route('teacher.student', $student) }}" class="tf-btn tf-btn-ghost tf-btn-sm">View</a>

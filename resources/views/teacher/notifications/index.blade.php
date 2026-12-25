@@ -108,7 +108,7 @@
                                 @endif
                                 <span>{{ $notification->user->name ?? 'User' }}</span>
                             </div>
-                            <div class="tf-mono" style="font-size:11px;color:var(--tf-text-muted);">{{ $notification->user->student_number ?? '' }}</div>
+                            <div class="tf-mono" style="font-size:12px;color:var(--tf-text-muted);">{{ $notification->user->student_number ?? '' }}</div>
                         </td>
                         <td data-label="Type">
                             @if($notification->type === 'system_update')
@@ -128,13 +128,13 @@
                         <td data-label="Subject">
                             <span class="tf-code-pill">{{ $notification->subject_code ?: 'General' }}</span>
                             @if($notification->subject?->name)
-                                <div style="font-size:11.5px;color:var(--tf-text-secondary);margin-top:2px;">{{ $notification->subject->name }}</div>
+                                <div style="font-size:12px;color:var(--tf-text-secondary);margin-top:2px;">{{ $notification->subject->name }}</div>
                             @endif
                         </td>
                         <td data-label="Message" style="max-width:320px;color:var(--tf-text-soft);">{{ $notification->message }}</td>
                         <td data-label="Sent">
                             <div style="font-size:12.5px;">{{ $notification->created_at->format('M j, Y') }}</div>
-                            <div class="tf-mono" style="font-size:11px;color:var(--tf-text-muted);">{{ $notification->created_at->format('g:i A') }}</div>
+                            <div class="tf-mono" style="font-size:12px;color:var(--tf-text-muted);">{{ $notification->created_at->format('g:i A') }}</div>
                         </td>
                         <td data-label="Actions" class="text-end">
                             @if((int) $notification->user_id === (int) auth()->id())
@@ -147,7 +147,7 @@
                                     <button type="button" data-notif-action="delete" data-notif-id="{{ $notification->id }}" class="tf-btn tf-btn-danger tf-btn-sm">Delete</button>
                                 </div>
                             @else
-                                <span style="font-size:11.5px;color:var(--tf-text-muted);">Recipient only</span>
+                                <span style="font-size:12px;color:var(--tf-text-muted);">Recipient only</span>
                             @endif
                         </td>
                     </tr>

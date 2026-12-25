@@ -7,7 +7,7 @@
             </div>
             <div class="tc-actions-bar">
                 <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary">
-                    <i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Start QR Session' }}
+                    <i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Start Live QR' }}
                 </a>
                 <a href="{{ route('teacher.classroom.assistant-attendance.index', $subject->code) }}" class="ent-btn ent-btn-secondary">
                     <i class="bi bi-clipboard-check" aria-hidden="true"></i> Assistant Submissions

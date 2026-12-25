@@ -66,7 +66,7 @@
         </div>
         <div class="d-flex align-items-center gap-3 p-2 px-3" style="background: var(--af-surface); border: 1px dashed var(--af-emerald-border); border-radius: 10px;">
             <div>
-                <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--af-emerald); font-weight: 700;">Student ID:</div>
+                <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--af-emerald); font-weight: 700;">Student ID:</div>
                 <div style="font-size: 1.3rem; font-family: var(--af-font-mono); font-weight: 800; color: var(--af-text); letter-spacing: 1px;" id="createdStudentIdVal">{{ session('created_student_id') }}</div>
             </div>
             <button type="button" class="af-btn af-btn-emerald" id="btnCopyCreatedId" onclick="copyCreatedId('{{ session('created_student_id') }}')" title="Copy to clipboard">

@@ -306,7 +306,7 @@
 .ac-row:hover { background: var(--oc-surface-hover); }
 .ac-row-time { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--oc-text-secondary); }
 .ac-row-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--oc-text); }
-.ac-row-meta { min-width: 0; font-size: 13px; line-height: 1.4; color: var(--oc-text-muted); }
+.ac-row-meta { min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.4; color: var(--oc-text-muted); }
 .ac-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 
 /* The status sits in the same place on every row, after any buttons. */
@@ -334,11 +334,11 @@
     .ac-summary { gap: 14px; margin-bottom: 12px; padding: 14px; }
     .ac-rate-val { font-size: 24px; }
     .ac-counts > div { padding-left: 9px; }
-    .ac-counts dt { gap: 5px; font-size: 11px; }
+    .ac-counts dt { gap: 5px; font-size: 12px; }
     .ac-counts dt::before { width: 6px; height: 6px; border-radius: 2px; }
     .ac-counts dd { font-size: 17px; }
     .ac-board { gap: 12px; }
-    .ac-legend { gap: 6px 12px; font-size: 11.5px; }
+    .ac-legend { gap: 6px 12px; font-size: 12px; }
     :is(.scal-nav, .pf-cal-nav) { padding: 12px 12px 10px; }
     :is(.scal-nav-title, .pf-cal-month-title, #tfCalendarApp .tf-cal-month-title, #holidayCalendarPage .af-cal-month-title) { font-size: 19px; }
     :is(.scal-nav-btn, .pf-cal-nav-btn, #tfCalendarApp .tf-cal-nav-btn) { width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
@@ -355,7 +355,7 @@
       sidebar open. Too narrow for words, so numbers and coloured bars. ──── */
 .scal-matrix-wrap, .pf-cal-grid-body, #tfCalendarApp .tf-cal-grid-body, #holidayCalendarPage .af-cal-matrix-frame { container-type: inline-size; }
 @container (max-width: 620px) {
-    .ac-wd > span { padding: 0; font-size: 11.5px; text-align: center; }
+    .ac-wd > span { padding: 0; font-size: 12px; text-align: center; }
     :is(#scalGrid, #tfCalendarApp .tf-cal-grid, #holidayCalendarPage .af-cal-grid) { grid-auto-rows: minmax(56px, 1fr); }
     :is(#scalGrid .scal-tile, #tfCalendarApp .tf-cal-cell, #holidayCalendarPage .af-cal-tile) { align-items: center; justify-content: flex-start; gap: 5px; height: auto; padding: 6px 2px; }
     :is(#scalGrid .scal-head, #tfCalendarApp .tf-cal-cell-top, #holidayCalendarPage .af-cal-tile-head) { flex: none; justify-content: center; }
@@ -380,7 +380,7 @@
 #tfCalendarApp .tf-cal-filter-count { font-size: 11px; }
 #tfCalendarApp .tf-cal-legend-item { font-size: 12.5px; }
 #tfCalendarApp :is(.tf-cal-agenda-item-meta, .tf-cal-agenda-desc, .tf-cal-agenda-sub) { font-size: 12.5px; }
-#tfCalendarApp .tf-cal-leaf-mon { font-size: 10px; }
+#tfCalendarApp .tf-cal-leaf-mon { font-size: 11px; }
 @container (max-width: 620px) {
     #tfCalendarApp .tf-cal-wd { padding: 0; font-size: 11px; text-align: center; }
     #tfCalendarApp :is(.tf-cal-cell-top-right, .tf-cal-chips, .tf-cal-more) { display: none; }
@@ -391,7 +391,7 @@
     #tfCalendarApp .tf-cal-filter-pills { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; overflow: visible; }
     #tfCalendarApp .tf-cal-filter-pill { justify-content: center; height: 38px; padding: 0 6px; gap: 5px; font-size: 12px; }
     #tfCalendarApp .tf-cal-legend { justify-content: flex-start; gap: 6px 12px; }
-    #tfCalendarApp .tf-cal-legend-item { font-size: 11.5px; }
+    #tfCalendarApp .tf-cal-legend-item { font-size: 12px; }
 }
 
 /* ── Admin calendar ────────────────────────────────────────────────────── */
@@ -415,7 +415,7 @@
     #holidayCalendarPage .af-cal-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     #holidayCalendarPage .af-cal-stat { grid-column: auto; align-items: flex-start; padding: 11px 12px; }
     #holidayCalendarPage .af-cal-stat-icon { display: none; }
-    #holidayCalendarPage .af-cal-stat-label { font-size: 11.5px; }
+    #holidayCalendarPage .af-cal-stat-label { font-size: 12px; }
     #holidayCalendarPage .af-cal-filter-pill { flex: 1 1 auto; min-height: 40px; }
 }
 
@@ -456,7 +456,7 @@
         max-width: none;
         padding: 0;
         font-family: var(--oc-font-sans, inherit);
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 500;
         letter-spacing: 0;
         text-transform: none;
@@ -516,7 +516,7 @@
 @media (max-width: 359.98px) {
     .ac-counts { grid-template-columns: repeat(5, auto); }
     .ac-counts > div { padding-left: 6px; }
-    .ac-counts dt { gap: 4px; font-size: 10.5px; }
+    .ac-counts dt { gap: 4px; font-size: 12px; }
     :is(.scal-nav-title, .pf-cal-month-title, #tfCalendarApp .tf-cal-month-title) { font-size: 17px; }
     :is(.scal-nav-btn, .pf-cal-nav-btn, #tfCalendarApp .tf-cal-nav-btn) { width: 36px; min-width: 36px; }
 }
@@ -527,5 +527,5 @@
 @media (min-width: 768px) and (max-width: 1099.98px), (max-width: 389.98px) {
     .ac-counts { grid-template-columns: repeat(5, auto); }
     .ac-counts > div { padding-left: 8px; }
-    .ac-counts dt { gap: 4px; font-size: 11px; }
+    .ac-counts dt { gap: 4px; font-size: 12px; }
 }

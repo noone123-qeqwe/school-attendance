@@ -783,7 +783,7 @@ class TeacherDashboardRedesignTest extends TestCase
             $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
 
             $this->assertStringContainsString('tf-focus-tile is-live', $html);
-            $this->assertStringContainsString('Manage QR &rarr;', $html);
+            $this->assertStringContainsString('Open Live QR &rarr;', $html);
             $this->assertStringContainsString('tf-kpi-spark', $html);
             $this->assertStringContainsString('id="classesBelowThresholdCard"', $html);
             $this->assertStringContainsString('CS502', $html);

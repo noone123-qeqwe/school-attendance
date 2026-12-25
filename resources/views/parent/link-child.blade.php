@@ -108,7 +108,7 @@
 
             {{-- METHOD 2: STUDENT NUMBER + EMAIL OTP --}}
             <div id="methodOtpSection" style="display:none;">
-                <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;font-size:11.5px;font-weight:600;">
+                <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;font-size:12px;font-weight:600;">
                     <span id="dot1" style="color:var(--pf-rose);">1. Student ID</span>
                     <span style="color:var(--pf-text-muted);">&rarr;</span>
                     <span id="dot2" style="color:var(--pf-text-muted);">2. Email Code</span>

@@ -80,7 +80,7 @@
                     @foreach($subjects as $sub)<option value="{{ $sub->code }}" @selected($subject === $sub->code)>{{ $sub->code }} · {{ $sub->name }}</option>@endforeach
                 </select>
             </div>
-            <button type="submit" class="saas-btn saas-btn-primary">Show</button>
+            <button type="submit" class="saas-btn saas-btn-primary">Filter</button>
             @if(request()->hasAny(['course', 'subject', 'start_date', 'end_date', 'date', 'month']))<a href="{{ route('admin.reports', ['type' => $type]) }}" class="saas-btn saas-btn-secondary">Reset</a>@endif
         </form>
     </div>

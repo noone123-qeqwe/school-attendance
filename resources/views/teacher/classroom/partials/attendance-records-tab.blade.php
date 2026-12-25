@@ -129,7 +129,7 @@
                     @if(!empty($activeRecordFilters))
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records']) }}" class="ent-btn ent-btn-secondary">Clear Filters</a>
                     @else
-                        <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Start QR Session' }}</a>
+                        <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Start Live QR' }}</a>
                         <button type="button" class="ent-btn ent-btn-secondary" data-switch-tab="sessions">Record Manually</button>
                     @endif
                 </div>
@@ -163,7 +163,7 @@
                             <tr data-record-row="{{ $record->id }}">
                                 <td data-label="Date">
                                     <div style="font-weight: 700; color: var(--tf-text);">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</div>
-                                    <div style="font-size: 0.74rem; color: var(--tf-text-secondary);">{{ \Carbon\Carbon::parse($record->date)->format('l') }}</div>
+                                    <div style="font-size: 0.75rem; color: var(--tf-text-secondary);">{{ \Carbon\Carbon::parse($record->date)->format('l') }}</div>
                                 </td>
                                 <td data-label="Student">
                                     @if($record->user)
@@ -171,7 +171,7 @@
                                             {{ $record->user->name }}
                                         </a>
                                         @if($record->user->student_number)
-                                            <div class="portal-mono" style="font-size: 0.74rem; color: var(--tf-text-secondary);">{{ $record->user->student_number }}</div>
+                                            <div class="portal-mono" style="font-size: 0.75rem; color: var(--tf-text-secondary);">{{ $record->user->student_number }}</div>
                                         @endif
                                     @else
                                         <span class="text-muted">Unknown Student</span>
@@ -182,7 +182,7 @@
                                         <div class="portal-mono" style="font-size: 0.78rem; color: var(--tf-rose); font-weight: 700;">
                                             {{ $linkedSession->session_code ?: 'Session #' . $linkedSession->id }}
                                         </div>
-                                        <div style="font-size: 0.73rem; color: var(--tf-text-secondary);">{{ $linkedSession->created_at?->format('M d, g:i A') }}</div>
+                                        <div style="font-size: 0.75rem; color: var(--tf-text-secondary);">{{ $linkedSession->created_at?->format('M d, g:i A') }}</div>
                                     @else
                                         <span class="tc-method-tag">{{ ucfirst(str_replace('_', ' ', (string) ($record->method ?: 'manual'))) }}</span>
                                     @endif
@@ -213,7 +213,7 @@
                                     @if($record->excused)
                                         <span class="text-success" style="font-size: 0.82rem; font-weight: 700;"><i class="bi bi-check-lg" aria-hidden="true"></i> Excused</span>
                                         @if($record->excuse_note)
-                                            <div style="font-size: 0.74rem; color: var(--tf-text-soft); margin-top: 2px;">{{ $record->excuse_note }}</div>
+                                            <div style="font-size: 0.75rem; color: var(--tf-text-soft); margin-top: 2px;">{{ $record->excuse_note }}</div>
                                         @endif
                                     @else
                                         <span style="color: var(--tf-text-muted);">—</span>

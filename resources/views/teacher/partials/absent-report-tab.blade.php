@@ -83,7 +83,7 @@
                 </div>
                 <div class="tch-filter-actions">
                     <button type="submit" class="tch-btn tch-btn-primary">
-                        <i class="bi bi-search" aria-hidden="true"></i> Filter
+                        <i class="bi bi-funnel" aria-hidden="true"></i> Filter
                     </button>
                     <a href="{{ route('teacher.absent') }}" class="tch-btn tch-btn-ghost">
                         <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reset

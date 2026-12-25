@@ -97,9 +97,6 @@
             .vignette {
                 background: radial-gradient(circle at center, transparent 62%, rgba(0,0,0,0.28) 100%);
             }
-            .overlay {
-                background: linear-gradient(to top, rgba(0,0,0,0.34) 0%, transparent 24%, transparent 78%, rgba(0,0,0,0.18) 100%);
-            }
         }
 
         /* ── VIGNETTE OVERLAY ── */
@@ -128,14 +125,12 @@
             font-weight: 800;
             letter-spacing: -1px;
             margin-bottom: 8px;
-            text-shadow: 0 4px 12px rgba(0,0,0,0.5);
-            background: linear-gradient(135deg, #fff, #f3e7cd);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+            line-height: 1.15;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.6);
         }
         .branding p {
             font-size: 1rem;
-            color: rgba(255,255,255,0.7);
+            color: rgba(255,255,255,0.92);
             font-weight: 600;
             letter-spacing: 2px;
             text-transform: uppercase;
@@ -159,7 +154,8 @@
         .overlay {
             position: fixed;
             inset: 0;
-            background: linear-gradient(to top, rgba(0,0,0,0.5) 0%, transparent 45%);
+            /* The animation is light, so the title needs its own dark ground. */
+            background: linear-gradient(to top, rgba(10,5,6,0.92) 0, rgba(10,5,6,0.8) 170px, transparent 340px);
             z-index: 3;
             pointer-events: none;
         }
@@ -216,6 +212,9 @@
         @keyframes fadeIn {
             to { opacity: 1; }
         }
+
+        /* The install card opens at the top here, clear of the title and the skip button. */
+        body #pwaInstallBanner { top: calc(16px + var(--sat, env(safe-area-inset-top, 0px))); bottom: auto; }
 
         /* Progress bar */
         .progress-bar-container {

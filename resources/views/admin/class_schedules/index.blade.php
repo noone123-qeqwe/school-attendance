@@ -245,12 +245,12 @@
                                     data-start="{{ \Carbon\Carbon::parse($schedule->start_time)->format('H:i') }}"
                                     data-end="{{ \Carbon\Carbon::parse($schedule->end_time)->format('H:i') }}"
                                     data-room="{{ $schedule->room }}">
-                                <i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit {{ $schedule->subject->code ?? 'schedule' }}, {{ $schedule->day_of_week }}</span>
+                                <i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit {{ $schedule->subject->code ?? 'schedule' }}, {{ $schedule->day_of_week }}</span>
                             </button>
                             <form action="{{ route('admin.class-schedules.destroy', $schedule) }}" method="POST" data-af-confirm="Remove this schedule slot?" data-af-confirm-title="Remove schedule slot" data-af-confirm-label="Remove" data-af-confirm-tone="danger">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="ac-act is-danger" title="Delete Schedule"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $schedule->subject->code ?? 'schedule' }}, {{ $schedule->day_of_week }}</span>
+                                <button type="submit" class="ac-act is-danger" title="Delete Schedule"><i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $schedule->subject->code ?? 'schedule' }}, {{ $schedule->day_of_week }}</span>
                                 </button>
                             </form>
                         </div>

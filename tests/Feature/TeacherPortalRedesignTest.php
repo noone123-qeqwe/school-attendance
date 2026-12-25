@@ -272,7 +272,8 @@ class TeacherPortalRedesignTest extends TestCase
         $this->assertStringContainsString('Install Teacher App', $dashHtml);
         $this->assertStringNotContainsString('js/gps-sampler.js', $dashHtml);
         $this->assertStringContainsString('id="tfConfirmModal"', $dashHtml);
-        $this->assertStringContainsString('data-has-badge="true"', $dashHtml);
+        // Menu numbers are for open work only, never totals such as the number of classes.
+        $this->assertStringNotContainsString('data-has-badge="true"', $dashHtml);
         $this->assertSame(1, substr_count($dashHtml, '<meta name="csrf-token"'));
 
         // Notification dropdown is mounted outside <header id="topHeader"> (escapes backdrop-filter fixed trap)

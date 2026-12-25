@@ -58,10 +58,10 @@
 .tf-dash-stack .tf-kpi-card:focus-visible { outline-offset: -3px; }
 .tf-dash-stack .tf-kpi-card-top { gap: 4px; align-items: center; min-height: 22px; }
 .tf-dash-stack .tf-kpi-card-label { color: var(--tf-text-soft); font-size: 12px; }
-.tf-dash-stack .tf-kpi-card-foot { color: var(--tf-text-secondary); font-size: 11.5px; margin: 0; gap: 2px 4px; }
+.tf-dash-stack .tf-kpi-card-foot { color: var(--tf-text-secondary); font-size: 12px; margin: 0; gap: 2px 4px; }
 .tf-dash-stack .tf-kpi-card-value { font-family: inherit; font-size: 24px; letter-spacing: -.025em; }
 .tf-dash-stack .tf-kpi-spark { max-width: 56px; }
-.tf-dash-stack .tf-kpi-badge { font-size: 11px; }
+.tf-dash-stack .tf-kpi-badge { font-size: 12px; }
 .tf-dash-stack .tf-rail-title, .tf-dash-stack .tf-card-title { font-size: 16px; }
 .tf-dash-stack .tf-sched-header { padding: 8px var(--inset) 0; }
 .tf-dash-stack .tf-sched-header-top { margin-bottom: 4px; }
@@ -79,7 +79,7 @@
 .tf-dash-stack .tf-sched-time-sub { color: var(--tf-text-secondary); font-size: 12px; }
 .tf-dash-stack .tf-stage-foot { padding-block: 5px; gap: 0 12px; }
 .tf-dash-stack .tf-stage-links { row-gap: 0; }
-.tf-dash-stack .tf-stage-total { font-size: 11.5px; white-space: normal; }
+.tf-dash-stack .tf-stage-total { font-size: 12px; white-space: normal; }
 .tf-dash-stack .tf-health-grid { grid-template-columns: 1fr; gap: 0; padding: 0; }
 .tf-dash-stack .tf-health-tile {
     display: grid;
@@ -143,5 +143,5 @@
     .tf-dash-stack .tf-seg-bar { padding-inline: 8px; }
     .tf-dash-stack .tf-health-bar { grid-column: auto; grid-row: auto; }
     .tf-dash-stack .tf-sched-title-wrap .tf-rail-pill { display: none; }
-    .tf-dash-stack .tf-seg-btn { font-size: 11.5px; }
+    .tf-dash-stack .tf-seg-btn { font-size: 12px; }
 }

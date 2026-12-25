@@ -132,7 +132,7 @@
                         <input id="afAttendanceStartDate" name="start_date" type="date" value="{{ now('Asia/Manila')->subDays(6)->toDateString() }}" max="{{ now('Asia/Manila')->toDateString() }}">
                         <label for="afAttendanceEndDate">To</label>
                         <input id="afAttendanceEndDate" name="end_date" type="date" value="{{ now('Asia/Manila')->toDateString() }}" max="{{ now('Asia/Manila')->toDateString() }}">
-                        <button type="submit" class="af-btn af-btn-ghost is-sm">Apply</button>
+                        <button type="submit" class="af-btn af-btn-ghost is-sm">Filter</button>
                     </div>
                 </form>
 
@@ -172,7 +172,7 @@
                     <a href="{{ route('admin.excuses') }}" class="af-link">Full queue &rarr;</a>
                     @if($teacherFeed->isNotEmpty())
                     <div class="af-filter-pills" role="group" aria-label="Filter the six most recent faculty requests, pending first">
-                        @foreach(['all' => 'Recent', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $filter => $label)
+                        @foreach(['all' => 'Recent', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Declined'] as $filter => $label)
                             <button type="button" aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
                                     @class(['af-filter-pill', 'active' => $loop->first]) data-af-ta-filter="{{ $filter }}">
                                 {{ $label }} <span>{{ $loop->first ? $teacherFeed->count() : $teacherFeedCounts->get($filter, 0) }}</span>
@@ -190,7 +190,7 @@
                             @php
                                 $st = strtolower((string) $item->status);
                                 $pillCls = $st === 'approved' ? 'af-pill-sky' : ($st === 'rejected' ? 'af-pill-rose' : 'af-pill-amber');
-                                $label = $st === 'approved' ? 'Approved' : ($st === 'rejected' ? 'Rejected' : 'Pending');
+                                $label = $st === 'approved' ? 'Approved' : ($st === 'rejected' ? 'Declined' : 'Pending');
                             @endphp
                             <div class="af-feed-row" data-af-ta-status="{{ $st }}">
                                 <div class="af-feed-main">

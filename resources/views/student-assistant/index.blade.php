@@ -54,7 +54,7 @@
                 @forelse($classSessions as $session)
                     <a class="assistant-button assistant-button--primary" href="{{ route('student-assistant.sessions.show', $session) }}">
                         <i class="bi bi-qr-code" aria-hidden="true"></i>
-                        {{ $classSessions->count() > 1 ? 'Open session ending ' . $session->session_ends_at->format('g:i A') : 'Open QR session' }}
+                        {{ $classSessions->count() > 1 ? 'Open session ending ' . $session->session_ends_at->format('g:i A') : 'Open Live QR' }}
                     </a>
                 @empty
                     <p class="assistant-muted assistant-class-wait">

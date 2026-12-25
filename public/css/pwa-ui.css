@@ -452,7 +452,7 @@
     }
 
     .pwa-hero-badge {
-        font-size: 0.68rem;
+        font-size: 0.75rem;
         color: #E8C064;
         background: rgba(207, 164, 111, 0.15);
         border: 1px solid rgba(207, 164, 111, 0.3);
@@ -463,7 +463,7 @@
     }
 
     .pwa-hero-verified {
-        font-size: 0.68rem;
+        font-size: 0.75rem;
         color: #4ADE80;
         display: inline-flex;
         align-items: center;
@@ -483,7 +483,7 @@
     }
 
     .pwa-hero-meta {
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         color: rgba(243, 231, 205, 0.65);
         font-variant-numeric: tabular-nums;
         display: flex;
@@ -563,7 +563,7 @@
     }
 
     .pwa-hero-trust {
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         color: rgba(207, 164, 111, 0.75);
         display: flex;
         align-items: center;
@@ -580,7 +580,7 @@
     }
 
     .pwa-mini-steps-title {
-        font-size: 0.68rem;
+        font-size: 0.75rem;
         font-weight: 800;
         color: rgba(207, 164, 111, 0.8);
         letter-spacing: 1px;
@@ -609,7 +609,7 @@
         background: #CFA46F;
         color: #141010;
         font-weight: 800;
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -617,14 +617,14 @@
     }
 
     .pwa-mini-step-label {
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         font-weight: 700;
         color: #F3E7CD;
         text-transform: uppercase;
     }
 
     .pwa-mini-step-hint {
-        font-size: 0.64rem;
+        font-size: 0.75rem;
         color: #B39B82;
         line-height: 1.25;
         margin-top: 2px;
@@ -1037,12 +1037,12 @@
     .pwa-update-banner:not([data-update-mode="critical"]) .pwa-update-text-area { padding-inline-end: 3.5rem; }
     .pwa-update-meta { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
     .pwa-update-tag {
-        font-size: 0.6rem; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;
+        font-size: 0.75rem; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;
         color: #22C55E; background: rgba(34,197,94,0.12);
         border: 1px solid rgba(34,197,94,0.3); padding: 2px 8px; border-radius: 6px;
     }
     .pwa-update-version-badge {
-        font-size: 0.7rem; font-weight: 700; color: rgba(232,192,100,0.85);
+        font-size: 0.75rem; font-weight: 700; color: rgba(232,192,100,0.85);
         background: rgba(232,192,100,0.1); border: 1px solid rgba(232,192,100,0.22);
         padding: 1px 7px; border-radius: 5px; font-variant-numeric: tabular-nums;
     }
@@ -1070,7 +1070,7 @@
         display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     }
     .app-updates-badge {
-        font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+        font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 99px;
         background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #F3E7CD;
     }
     .app-updates-badge[data-tone="is-emerald"] {
@@ -1096,7 +1096,7 @@
         display: flex; flex-direction: column; gap: 2px; min-width: 0;
     }
     .app-updates-meta-label {
-        font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.65;
+        font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.65;
     }
     .app-updates-meta-value {
         font-weight: 600; word-break: break-word;
@@ -1105,7 +1105,7 @@
         border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px; font-size: 0.78rem;
     }
     .app-updates-notes-title {
-        font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.68; margin-bottom: 4px;
+        font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.68; margin-bottom: 4px;
     }
     .app-updates-notes-list {
         margin: 0; padding-left: 16px; line-height: 1.45; opacity: 0.88;
@@ -1188,7 +1188,7 @@
     .pwa-pill-text strong { color: #E8C064; }
     .pwa-pill-btn {
         background: linear-gradient(135deg, #E8C064 0%, #CFA46F 100%); color: #141010;
-        font-size: 0.72rem; font-weight: 800; padding: 3px 10px;
+        font-size: 0.75rem; font-weight: 800; padding: 3px 10px;
         border-radius: 99px; text-transform: uppercase; letter-spacing: 0.5px;
     }
     @keyframes pwaFadeIn { from { opacity: 0; } to { opacity: 1; } }

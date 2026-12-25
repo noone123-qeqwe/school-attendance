@@ -125,7 +125,7 @@
             </span>
             <div style="min-width:0;">
                 <div style="font-size:14.5px;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $user->name }}</div>
-                <div style="font-size:11.5px;color:var(--pf-rose);font-weight:500;">Parent / Guardian</div>
+                <div style="font-size:12px;color:var(--pf-rose);font-weight:500;">Parent / Guardian</div>
                 <div class="pf-card-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $user->email }}</div>
             </div>
         </div>
@@ -238,10 +238,10 @@
                                             <span class="pf-child-mini-avatar" style="width:32px;height:32px;font-size:11px;">{{ trim($lcInit) ?: 'ST' }}</span>
                                             <div style="min-width:0;">
                                                 <div style="font-size:12.5px;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $lc->name }}</div>
-                                                <div class="pf-mono pf-card-sub" style="font-size:10.5px;">{{ $lc->student_number ?: 'Student' }}@if($lc->course) · {{ $lc->course }}@endif</div>
+                                                <div class="pf-mono pf-card-sub" style="font-size:12px;">{{ $lc->student_number ?: 'Student' }}@if($lc->course) · {{ $lc->course }}@endif</div>
                                             </div>
                                         </div>
-                                        <span class="pf-mono" style="font-size:11.5px;font-weight:600;color:{{ $lcRate === null ? 'var(--pf-text-muted)' : ($lcRate >= 90 ? 'var(--pf-emerald)' : ($lcRate >= 75 ? 'var(--pf-amber-text)' : 'var(--pf-danger)')) }};">
+                                        <span class="pf-mono" style="font-size:12px;font-weight:600;color:{{ $lcRate === null ? 'var(--pf-text-muted)' : ($lcRate >= 90 ? 'var(--pf-emerald)' : ($lcRate >= 75 ? 'var(--pf-amber-text)' : 'var(--pf-danger)')) }};">
                                             {{ $lcRate === null ? '—' : $lcRate . '%' }}
                                         </span>
                                     </div>

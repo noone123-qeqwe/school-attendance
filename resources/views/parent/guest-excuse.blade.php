@@ -185,7 +185,7 @@
         }
 
         .info-chip-label {
-            font-size: 0.72rem;
+            font-size: 0.75rem;
             text-transform: uppercase;
             letter-spacing: 0.06em;
             color: var(--text-muted);

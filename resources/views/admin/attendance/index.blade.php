@@ -135,7 +135,7 @@
                     </span>
                 @endif
                 @if($rec->excuse_note)
-                    <div style="font-size:0.7rem; color:#b39b82; margin-top:3px; max-width:160px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;" title="{{ $rec->excuse_note }}">
+                    <div style="font-size:0.75rem; color:#b39b82; margin-top:3px; max-width:160px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;" title="{{ $rec->excuse_note }}">
                         <i class="bi bi-chat-left-text me-1"></i>{{ $rec->excuse_note }}
                     </div>
                 @endif
@@ -202,7 +202,7 @@
             </td>
             <td data-label="Total Logs">
                 <div style="font-size:1.1rem; font-weight:600; color: #f3e7cd;">{{ $log->total }}</div>
-                <div style="font-size:0.7rem; color: #b39b82;">Students</div>
+                <div style="font-size:0.75rem; color: #b39b82;">Students</div>
             </td>
             <td data-label="Present">
                 <div style="font-size:1.1rem; font-weight:600; color: #4ade80;">{{ $log->present_count }}</div>

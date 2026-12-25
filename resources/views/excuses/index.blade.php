@@ -45,7 +45,7 @@
                     <h2 class="sf-card-title">Needs an excuse</h2>
                     <span class="sf-pill is-danger sf-mono">{{ $absentRecords->count() }}</span>
                 </div>
-                <span style="font-size:11.5px;color:var(--sf-text-muted);">Official absences without a submitted excuse</span>
+                <span style="font-size:12px;color:var(--sf-text-muted);">Official absences without a submitted excuse</span>
             </div>
             <div>
                 @foreach($absentRecords as $record)
@@ -55,7 +55,7 @@
                                 <span class="sf-code-chip is-rose">{{ $record->subject_code }}</span>
                                 <strong style="font-size:13px;color:var(--sf-text);">{{ $record->subject->name ?? $record->subject_code }}</strong>
                             </div>
-                            <div class="sf-mono" style="font-size:11.5px;color:var(--sf-text-muted);margin-top:3px;">
+                            <div class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);margin-top:3px;">
                                 Absent · {{ \Carbon\Carbon::parse($record->date)->format('F j, Y') }}
                             </div>
                         </div>
@@ -81,7 +81,7 @@
                 Approved <span class="sf-mono" style="opacity:0.75;">{{ $approvedCount }}</span>
             </button>
             <button type="button" class="sf-filter-pill" data-excuse-status="rejected" role="tab" aria-selected="false">
-                Rejected <span class="sf-mono" style="opacity:0.75;">{{ $rejectedCount }}</span>
+                Declined <span class="sf-mono" style="opacity:0.75;">{{ $rejectedCount }}</span>
             </button>
         </div>
     </div>
@@ -110,7 +110,7 @@
                             <span class="sf-pill {{ $pillTone }}">{{ ucfirst($excuse->status) }}</span>
                         </div>
 
-                        <div class="sf-mono" style="font-size:11.5px;color:var(--sf-text-muted);margin-bottom:8px;">
+                        <div class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);margin-bottom:8px;">
                             Absent: {{ $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M j, Y') : 'Date unavailable' }}
                             · Submitted {{ $excuse->created_at->diffForHumans() }}
                         </div>
@@ -213,7 +213,7 @@
                 <div>
                     <label class="sf-label" for="sfModalAttachment">Supporting Document (Optional)</label>
                     <input type="file" name="attachments[]" id="sfModalAttachment" class="sf-input" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
-                    <div id="sfModalAttachmentInfo" style="font-size:11.5px;color:var(--sf-text-muted);margin-top:4px;">Medical certificate, letter, or proof (JPG, PNG, PDF, DOC · Max 5MB)</div>
+                    <div id="sfModalAttachmentInfo" style="font-size:12px;color:var(--sf-text-muted);margin-top:4px;">Medical certificate, letter, or proof (JPG, PNG, PDF, DOC · Max 5MB)</div>
                 </div>
 
                 <div>

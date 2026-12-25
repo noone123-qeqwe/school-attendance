@@ -105,7 +105,7 @@ body.device-auth-page {
     border-radius: 50%;
     display: grid;
     place-items: center;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
     border: 1px solid rgba(255, 214, 211, 0.28);
     background: rgba(255, 255, 255, 0.04);
@@ -131,7 +131,7 @@ body.device-auth-page {
     gap: 7px;
     padding: 5px 12px;
     border-radius: 999px;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     margin-bottom: 12px;
@@ -429,7 +429,7 @@ body.device-auth-page {
 }
 
 .da-method-tag {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     padding: 4px 8px;
     border-radius: 8px;

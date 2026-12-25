@@ -34,7 +34,7 @@
                 @endif
             </span>
             @if(!$required)
-                <span style="font-size: 0.7rem; font-weight: 400; text-transform: none; color: var(--ds-text-muted, #A39683);">Optional</span>
+                <span style="font-size: 0.75rem; font-weight: 400; text-transform: none; color: var(--ds-text-muted, #A39683);">Optional</span>
             @endif
         </label>
     @endif

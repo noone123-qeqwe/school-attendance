@@ -1,9 +1,7 @@
 @php
     $shell = $teacherShellData ?? [
-        'classesCount' => 0,
         'pendingRequestsCount' => (($pendingExcusesCount ?? 0) + ($pendingCorrectionsCount ?? 0)),
     ];
-    $classesCount = (int) ($shell['classesCount'] ?? 0);
     $pendingRequests = (int) ($shell['pendingRequestsCount'] ?? (($pendingExcusesCount ?? 0) + ($pendingCorrectionsCount ?? 0)));
 
     $tfNavIcons = [
@@ -18,7 +16,6 @@
     foreach (\App\Support\TeacherNavigation::sidebarSections() as $items) {
         foreach ($items as [$key, $label, $destination, $icon, $patterns, , $query]) {
             $badgeCount = match ($key) {
-                'classes' => $classesCount,
                 'requests' => $pendingRequests,
                 default => 0,
             };

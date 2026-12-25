@@ -84,7 +84,7 @@
     .fc .fc-col-header-cell-cushion {
         color: var(--tf-rose);
         text-transform: uppercase;
-        font-size: 0.74rem;
+        font-size: 0.75rem;
         font-weight: 700;
         letter-spacing: 0.08em;
         text-decoration: none !important;
@@ -296,7 +296,7 @@
         }
 
         .fc .fc-col-header-cell-cushion {
-            font-size: 0.7rem !important;
+            font-size: 0.75rem !important;
             font-weight: 800 !important;
             letter-spacing: 0.08em !important;
             color: var(--tf-rose) !important;
@@ -343,7 +343,7 @@
 
         /* Events - Better visibility */
         .fc .fc-daygrid-event {
-            font-size: 0.7rem !important;
+            font-size: 0.75rem !important;
             padding: 3px 6px !important;
             margin: 2px !important;
             border-radius: 6px !important;
@@ -375,7 +375,7 @@
 
         /* More events indicator */
         .fc .fc-daygrid-more-link {
-            font-size: 0.65rem !important;
+            font-size: 0.75rem !important;
             font-weight: 700 !important;
             color: var(--tf-rose) !important;
             background: var(--tf-brand-pill-bg) !important;
@@ -624,7 +624,7 @@
         border-bottom: none;
     }
     .event-detail-label {
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         font-weight: 600;
@@ -643,7 +643,7 @@
         display: inline-flex;
         padding: 4px 11px;
         border-radius: 999px;
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.06em;

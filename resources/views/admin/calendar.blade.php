@@ -76,7 +76,7 @@
     .af-cal-agenda-sub {
         margin: 3px 0 0;
         color: var(--af-text-muted);
-        font-size: 11.5px;
+        font-size: 12px;
         line-height: 1.4;
     }
     .af-cal-agenda-count {
@@ -90,7 +90,7 @@
         background: var(--af-surface-2);
         border: 1px solid var(--af-border);
         color: var(--af-text-secondary);
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
     }
@@ -144,7 +144,7 @@
     }
     .af-cal-agenda-month {
         color: var(--af-text-muted);
-        font-size: 8.5px;
+        font-size: 12px;
         font-weight: 800;
         letter-spacing: .07em;
         text-transform: uppercase;
@@ -171,11 +171,11 @@
         display: block;
         margin-top: 2px;
         color: var(--af-text-muted);
-        font-size: 10.5px;
+        font-size: 12px;
         font-weight: 500;
     }
     .af-cal-agenda-rel {
-        font-size: 10px;
+        font-size: 12px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         padding: 2px 6px;
@@ -248,14 +248,14 @@
     .af-cal-filter-label {
         display: block;
         color: var(--af-text);
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 700;
     }
     .af-cal-filter-status {
         display: block;
         margin-top: 2px;
         color: var(--af-text-muted);
-        font-size: 10px;
+        font-size: 12px;
         line-height: 1.35;
     }
     .af-cal-filter-pills {
@@ -280,7 +280,7 @@
         background: transparent;
         color: var(--af-text-secondary);
         font: inherit;
-        font-size: 10.5px;
+        font-size: 12px;
         font-weight: 650;
         white-space: nowrap;
         cursor: pointer;
@@ -295,7 +295,7 @@
         border-radius: 999px;
         background: rgba(255, 255, 255, 0.07);
         color: inherit;
-        font-size: 9px;
+        font-size: 12px;
         font-variant-numeric: tabular-nums;
         text-align: center;
     }
@@ -323,7 +323,7 @@
     }
     .af-cal-weekday {
         text-align: center;
-        font-size: 10px;
+        font-size: 12px;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.09em;
@@ -404,7 +404,7 @@
         background: rgba(243, 240, 236, 0.14);
         border: 1px solid rgba(243, 240, 236, 0.38);
         color: #F3F0EC;
-        font-size: 8.5px;
+        font-size: 12px;
         font-weight: 800;
         letter-spacing: 0.07em;
         text-transform: uppercase;
@@ -474,7 +474,7 @@
         width: 100%;
         padding: 3px 6px;
         border-radius: 5px;
-        font-size: 10px;
+        font-size: 12px;
         font-weight: 600;
         line-height: 1.25;
         white-space: nowrap;
@@ -491,7 +491,7 @@
     .af-cal-tile-pill.t-announcement { border-color: rgba(96, 178, 240, 0.26); border-left-color: #60B2F0; background: rgba(96, 178, 240, 0.14); color: #C5E5FD; }
     .af-cal-tile-pill.t-school_event { border-color: rgba(52, 211, 153, 0.26); border-left-color: #34D399; background: rgba(52, 211, 153, 0.14); color: #9CF2D3; }
     .af-cal-tile-more {
-        font-size: 9.5px;
+        font-size: 12px;
         font-weight: 700;
         color: var(--af-rose);
         padding-left: 3px;
@@ -532,7 +532,7 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 11.5px;
+        font-size: 12px;
         font-weight: 600;
         color: var(--af-text-secondary);
     }
@@ -613,7 +613,7 @@
     .hcal-form-group { margin-bottom: 14px; }
     .hcal-form-label {
         display: block;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
@@ -665,7 +665,7 @@
         .af-cal-filter-pills { width: 100%; padding: 1px 1px 3px; }
         .af-cal-filter-pill { min-height: 44px; }
         .af-cal-board, .af-cal-agenda { padding: 13px 11px; border-radius: 14px; }
-        .af-cal-weekday { font-size: 9px; padding: 7px 0; }
+        .af-cal-weekday { font-size: 11px; padding: 7px 0; }
         .af-cal-tile {
             min-height: 50px;
             height: 50px;
@@ -677,7 +677,7 @@
         .af-cal-tile-head { justify-content: center; }
         .af-cal-today-pill { display: none; }
         .af-cal-day-num { font-size: 12px; }
-        .af-cal-tile.today .af-cal-day-num { min-width: 22px; height: 22px; font-size: 11.5px; }
+        .af-cal-tile.today .af-cal-day-num { min-width: 22px; height: 22px; font-size: 12px; }
         .af-cal-pills-stack { display: none; }
         .af-cal-dots { display: flex; margin-top: 2px; }
         .af-cal-legend { justify-content: flex-start; gap: 8px 12px; }
@@ -911,7 +911,7 @@
                 </div>
                 <div>
                     <div class="hcal-modal-title">Calendar Event Details</div>
-                    <div id="hcalDetailsDateLabel" style="font-size: 11.5px; color: var(--af-text-muted); margin-top: 2px;"></div>
+                    <div id="hcalDetailsDateLabel" style="font-size: 12px; color: var(--af-text-muted); margin-top: 2px;"></div>
                 </div>
             </div>
             <button type="button" class="hcal-modal-close" onclick="closeHcalDetailsModal()" aria-label="Close">&times;</button>
@@ -1017,7 +1017,7 @@ function openHcalDateDetails(dateKey, formattedDate) {
             html += `
                 <div class="hcal-details-item" data-type="${escapeHtml(evt.type)}" style="border-left: 3px solid ${borderColor};">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px;">
-                        <span class="af-pill af-pill-muted" style="text-transform: uppercase; font-size: 10px;">
+                        <span class="af-pill af-pill-muted" style="text-transform: uppercase; font-size: 12px;">
                             <i class="bi ${isHoliday ? 'bi-calendar-heart' : 'bi-megaphone'}"></i>
                             ${escapeHtml(evt.type_label || evt.type)}
                         </span>
@@ -1036,8 +1036,8 @@ function openHcalDateDetails(dateKey, formattedDate) {
                         ` : ''}
                     </div>
                     <div style="font-size: 14px; font-weight: 700; color: var(--af-text); margin-bottom: 4px;">${escapeHtml(evt.name)}</div>
-                    ${evt.author ? `<div style="font-size: 11.5px; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-person me-1"></i>Posted by <strong>${escapeHtml(evt.author)}</strong></div>` : ''}
-                    ${evt.location ? `<div style="font-size: 11.5px; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-geo-alt me-1"></i>${escapeHtml(evt.location)}</div>` : ''}
+                    ${evt.author ? `<div style="font-size: 12px; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-person me-1"></i>Posted by <strong>${escapeHtml(evt.author)}</strong></div>` : ''}
+                    ${evt.location ? `<div style="font-size: 12px; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-geo-alt me-1"></i>${escapeHtml(evt.location)}</div>` : ''}
                     ${evt.description ? `<div style="font-size: 12.5px; color: var(--af-text-soft); line-height: 1.5; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--af-border);">${escapeHtml(evt.description)}</div>` : ''}
                 </div>
             `;

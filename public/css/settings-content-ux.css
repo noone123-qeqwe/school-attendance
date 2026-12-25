@@ -204,7 +204,7 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
 
     body.sf-body .sf-settings-root .sf-mobile-settings-group-label {
         margin: 0 0 8px 3px;
-        font-size: 11px;
+        font-size: 12px;
         letter-spacing: 0.09em;
     }
 
@@ -483,7 +483,7 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
     body.sf-body #tab-recovery .sf-recovery-chip {
         min-width: 0;
         padding-inline: 9px;
-        font-size: 11px;
+        font-size: 12px;
     }
 
     /* Preferences and app updates: comfortable toggle rows and a full-width save. */

@@ -206,7 +206,7 @@
     .pf-family .pf-subject-item { padding: 12px; }
 }
 @container (max-width: 315px) {
-    .pf-family .overview-counts { font-size: 11px; }
+    .pf-family .overview-counts { font-size: 12px; }
     .pf-family .pf-family-metrics { gap: 8px; }
     .pf-family .pf-family-metrics h3 { font-size: 12px; }
     .pf-family .pf-switch-student i { display: none; }

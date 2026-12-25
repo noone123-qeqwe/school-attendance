@@ -716,7 +716,7 @@
             '.oa-status-dot.syncing{background:#f59e0b;box-shadow:0 0 8px #f59e0b;animation:oaPulse 1s infinite}' +
             '@keyframes oaPulse{0%,100%{opacity:1}50%{opacity:.4}}' +
             '.oa-status-label{font-size:.78rem;font-weight:700;color:#faf8f5;letter-spacing:.3px}' +
-            '.oa-pending-badge{min-width:20px;height:20px;display:flex;align-items:center;justify-content:center;padding:0 6px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-size:.7rem;font-weight:800;border-radius:99px;box-shadow:0 2px 8px rgba(239,68,68,.45)}' +
+            '.oa-pending-badge{min-width:20px;height:20px;display:flex;align-items:center;justify-content:center;padding:0 6px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-size:0.75rem;font-weight:800;border-radius:99px;box-shadow:0 2px 8px rgba(239,68,68,.45)}' +
             '.oa-sync-btn{width:36px;height:36px;border-radius:50%;background:rgba(212,175,55,.15);border:1px solid rgba(212,175,55,.35);color:#d4af37;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;font-size:.95rem}' +
             '.oa-sync-btn:hover{background:rgba(212,175,55,.28);transform:scale(1.08)}' +
             '.oa-sync-btn.spinning i{animation:oaSpin .8s linear infinite}' +

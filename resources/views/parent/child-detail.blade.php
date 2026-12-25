@@ -111,7 +111,7 @@
                                     $recExSt = strtolower((string) $record->excuseSubmission->status);
                                     $recExLbl = $recExSt === 'rejected' ? 'Declined' : ucfirst($recExSt);
                                 @endphp
-                                <a href="{{ route('parent.excuse.show', $record->excuseSubmission->id) }}" class="pf-link" style="font-size:11px;">Excuse: {{ $recExLbl }}</a>
+                                <a href="{{ route('parent.excuse.show', $record->excuseSubmission->id) }}" class="pf-link" style="font-size:12px;">Excuse: {{ $recExLbl }}</a>
                             @elseif(in_array($record->status, ['Absent', 'Late'], true) && !$record->excused)
                                 <a href="{{ route('parent.child.excuse', [$child, $record]) }}" class="pf-btn pf-btn-ghost is-sm">Excuse</a>
                             @endif

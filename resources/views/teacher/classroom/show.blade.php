@@ -42,7 +42,7 @@
             </div>
             <div class="tc-actions-bar">
                 <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary">
-                    <i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Start QR Session' }}
+                    <i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Start Live QR' }}
                 </a>
                 @unless($subject->isFromMis())
                 <a href="{{ route('teacher.subjects.edit', $subject->id) }}" class="ent-btn ent-btn-secondary">
@@ -506,7 +506,7 @@
                 excuseCell.replaceChildren(label);
                 if (data.excuse_note) {
                     const noteDiv = document.createElement('div');
-                    noteDiv.style.cssText = 'font-size:0.74rem;color:var(--tf-text-soft);margin-top:2px;';
+                    noteDiv.style.cssText = 'font-size:0.75rem;color:var(--tf-text-soft);margin-top:2px;';
                     noteDiv.textContent = data.excuse_note;
                     excuseCell.appendChild(noteDiv);
                 }

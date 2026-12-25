@@ -35,7 +35,7 @@
             <span>Excuse Reviews</span>
             <span class="tc-tab-count portal-mono">{{ $totalSubmissions }}</span>
             @if($pendingCount > 0)
-                <span style="background: var(--tf-amber-bg); color: var(--tf-amber-text); padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">{{ $pendingCount }} pending</span>
+                <span style="background: var(--tf-amber-bg); color: var(--tf-amber-text); padding: 1px 6px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;">{{ $pendingCount }} pending</span>
             @endif
         </button>
 
@@ -52,7 +52,7 @@
             <span>Correction Requests</span>
             <span class="tc-tab-count portal-mono">{{ $totalCorrectionsCount }}</span>
             @if($pendingCorrectionsTotal > 0)
-                <span style="background: var(--tf-amber-bg); color: var(--tf-amber-text); padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">{{ $pendingCorrectionsTotal }} pending</span>
+                <span style="background: var(--tf-amber-bg); color: var(--tf-amber-text); padding: 1px 6px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;">{{ $pendingCorrectionsTotal }} pending</span>
             @endif
         </button>
 
@@ -69,7 +69,7 @@
             <span>Absent Report</span>
             <span class="tc-tab-count portal-mono">{{ $absentRecordsCount }}</span>
             @if($absentUnexcusedCount > 0)
-                <span style="background: var(--tf-danger-bg); color: var(--tf-danger); padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 700;">{{ $absentUnexcusedCount }} unexcused</span>
+                <span style="background: var(--tf-danger-bg); color: var(--tf-danger); padding: 1px 6px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;">{{ $absentUnexcusedCount }} unexcused</span>
             @endif
         </button>
 

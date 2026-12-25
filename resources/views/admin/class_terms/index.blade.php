@@ -38,7 +38,7 @@
                 @endforeach
             </select>
         </div>
-        <button type="submit" class="saas-btn saas-btn-secondary">Show</button>
+        <button type="submit" class="saas-btn saas-btn-secondary">Filter</button>
     </form>
 </div>
 

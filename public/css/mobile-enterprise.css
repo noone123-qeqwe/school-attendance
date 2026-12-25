@@ -1108,7 +1108,7 @@
     }
 
     .stat-label, .ent-kpi-label, .adm-stat-lbl, .tch-stat-lbl {
-        font-size: 0.74rem !important;
+        font-size: 0.75rem !important;
         font-weight: 700 !important;
         color: #a89a88 !important;
         text-transform: uppercase !important;
@@ -1121,7 +1121,7 @@
     }
 
     .stat-trend, .ent-kpi-trend {
-        font-size: 0.72rem !important;
+        font-size: 0.75rem !important;
         padding: var(--m-space-2xs) var(--m-space-sm) !important;
         border-radius: 6px !important;
         margin-top: var(--m-space-xs) !important;
@@ -1215,7 +1215,7 @@
 
     .subject-stat-card .d-flex.gap-2.flex-wrap > span {
         flex-shrink: 0 !important;
-        font-size: 0.73rem !important;
+        font-size: 0.75rem !important;
         padding: var(--m-space-2xs) var(--m-space-sm) !important;
     }
 
@@ -1401,7 +1401,7 @@
     .adm-table tbody td::before, .ent-table tbody td::before, .saas-table tbody td::before,
     .tch-table tbody td::before, .table tbody td::before {
         content: attr(data-label);
-        font-size: 0.72rem !important;
+        font-size: 0.75rem !important;
         font-weight: 700 !important;
         color: var(--ent-text-muted, #a89a88) !important;
         text-transform: uppercase !important;
@@ -1439,7 +1439,7 @@
     .saas-table tbody td:first-child:has(input[type="checkbox"])::before,
     .tch-table tbody td:first-child:has(input[type="checkbox"])::before {
         content: 'SELECT' !important;
-        font-size: 0.65rem !important;
+        font-size: 0.75rem !important;
         font-weight: 700 !important;
         color: #b39b82 !important;
         margin-right: var(--m-space-sm) !important;
@@ -1550,7 +1550,7 @@
        ═════════════════════════════════════════════ */
     .ent-badge, .saas-badge, .badge, .status-badge {
         padding: var(--m-space-2xs) var(--m-space-sm) !important;
-        font-size: 0.73rem !important;
+        font-size: 0.75rem !important;
         font-weight: 600 !important;
         line-height: 1.3 !important;
         border-radius: 99px !important;

@@ -76,15 +76,15 @@
                     <td class="ac-last">
                         <div class="ac-actions">
                             <a href="{{ route('admin.enrollments.index', $subject) }}" class="ac-act" title="Student List"><i class="bi bi-people" aria-hidden="true"></i> Student List</a>
-                            <a href="{{ route('admin.class-schedules.index', ['subject_id' => $subject->id]) }}" class="ac-act" title="Schedule"><i class="bi bi-clock" aria-hidden="true"></i><span class="visually-hidden">Schedule of {{ $subject->code }}</span></a>
+                            <a href="{{ route('admin.class-schedules.index', ['subject_id' => $subject->id]) }}" class="ac-act" title="Schedule"><i class="bi bi-clock" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Schedule</span><span class="visually-hidden">Schedule of {{ $subject->code }}</span></a>
                             @can('administer', \App\Models\ClassStudentAssistant::class)
-                            <a href="{{ route('admin.subjects.assistants.index', $subject) }}" class="ac-act" title="Student assistants"><i class="bi bi-person-badge" aria-hidden="true"></i><span class="visually-hidden">Student assistants of {{ $subject->code }}</span></a>
+                            <a href="{{ route('admin.subjects.assistants.index', $subject) }}" class="ac-act" title="Student assistants"><i class="bi bi-person-badge" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Assistants</span><span class="visually-hidden">Student assistants of {{ $subject->code }}</span></a>
                             @endcan
                             @unless($isReadOnlyAuditor)
-                            <a href="{{ route('admin.subjects.edit', $subject) }}" class="ac-act" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit {{ $subject->code }}</span></a>
+                            <a href="{{ route('admin.subjects.edit', $subject) }}" class="ac-act" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit {{ $subject->code }}</span></a>
                             <form action="{{ route('admin.subjects.destroy', $subject->id) }}" method="POST" data-af-confirm="Delete {{ $subject->code }}, {{ $subject->name }}?" data-af-confirm-title="Delete subject" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete {{ $subject->code }}</span></button>
+                                <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $subject->code }}</span></button>
                             </form>
                             @endunless
                         </div>

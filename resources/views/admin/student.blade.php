@@ -90,9 +90,9 @@
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                         <span style="font-weight:700;font-size:0.95rem;color:var(--af-text);">{{ $student->deviceBinding->device_name ?: 'Bound Mobile Device' }}</span>
                         @if($student->deviceBinding->isLocked())
-                            <span class="badge" style="background:rgba(248,113,113,0.16);color:#fca5a5;border:1px solid rgba(248,113,113,0.32);font-size:0.7rem;padding:3px 7px;">Locked</span>
+                            <span class="badge" style="background:rgba(248,113,113,0.16);color:#fca5a5;border:1px solid rgba(248,113,113,0.32);font-size:0.75rem;padding:3px 7px;">Locked</span>
                         @else
-                            <span class="badge" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.3);font-size:0.7rem;padding:3px 7px;">
+                            <span class="badge" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.3);font-size:0.75rem;padding:3px 7px;">
                                 {{ $student->deviceBinding->getTrustLevel() }} ({{ $student->deviceBinding->trust_score ?? 85 }}/100)
                             </span>
                         @endif
@@ -158,21 +158,21 @@
         <div data-face-photo-frame style="position:relative;width:92px;height:108px;overflow:hidden;border:1px solid var(--af-border);border-radius:12px;background:var(--af-surface-2);display:grid;place-items:center;flex:none;">
             @if($faceEnrollmentRecord)
                 <img src="{{ route('admin.student.face-photo', $student) }}" alt="Enrolled face photo for {{ $student->name }}" width="92" height="108" data-face-photo style="width:100%;height:100%;object-fit:cover;">
-                <div data-face-photo-fallback hidden style="position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;color:var(--af-text-secondary);font-size:11px;text-align:center;">
+                <div data-face-photo-fallback hidden style="position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;color:var(--af-text-secondary);font-size:12px;text-align:center;">
                     <i class="bi bi-image" aria-hidden="true" style="font-size:20px;"></i><span>Photo unavailable</span>
                 </div>
             @else
-                <div style="display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--af-text-secondary);font-size:11px;text-align:center;">
+                <div style="display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--af-text-secondary);font-size:12px;text-align:center;">
                     <i class="bi bi-person-bounding-box" aria-hidden="true" style="font-size:22px;"></i><span>No face photo</span>
                 </div>
             @endif
         </div>
         <div style="min-width:0;flex:1;">
-            <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:{{ $faceEnrollmentRecord ? '#6ee7b7' : 'var(--af-text-secondary)' }};">
+            <div style="font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:{{ $faceEnrollmentRecord ? '#6ee7b7' : 'var(--af-text-secondary)' }};">
                 <i class="bi {{ $faceEnrollmentRecord ? 'bi-check-circle-fill' : 'bi-dash-circle' }} me-1" aria-hidden="true"></i>
                 {{ $faceEnrollmentRecord ? 'Enrolled' : 'Not Enrolled' }}
             </div>
-            <div style="margin-top:10px;font-size:.74rem;color:var(--af-text-secondary);">Enrollment date</div>
+            <div style="margin-top:10px;font-size:0.75rem;color:var(--af-text-secondary);">Enrollment date</div>
             @if($faceEnrollmentRecord?->updated_at)
                 <time datetime="{{ $faceEnrollmentRecord->updated_at->toIso8601String() }}" style="display:block;margin-top:2px;color:var(--af-text);font-weight:650;">{{ $faceEnrollmentRecord->updated_at->format('F j, Y') }}</time>
             @else
@@ -265,7 +265,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                             @if($parent->phone)
                                 <span><i class="bi bi-phone me-1"></i>{{ $parent->phone }}</span>
                             @endif
-                            <span class="badge" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.3);font-size:0.7rem;padding:2px 8px;border-radius:99px;">
+                            <span class="badge" style="background:rgba(52,211,153,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.3);font-size:0.75rem;padding:2px 8px;border-radius:99px;">
                                 <i class="bi bi-check-circle-fill me-1"></i>Authorized
                             </span>
                         </div>

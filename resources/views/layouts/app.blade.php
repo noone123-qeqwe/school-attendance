@@ -228,7 +228,7 @@
                         <button type="button" class="notif-btn position-relative" data-bs-toggle="dropdown" aria-label="Notifications{{ $unreadCount > 0 ? ': '.$unreadCount.' unread' : '' }}" aria-expanded="false" id="topNavNotifBtn">
                             <i class="bi bi-bell-fill" style="font-size:0.95rem;" aria-hidden="true"></i>
                             @if($unreadCount > 0)
-                            <span id="topNavNotifBadge" style="position:absolute;top:-4px;right:-4px;width:18px;height:18px;background:#dc2626;color:white;border-radius:50%;font-size:.65rem;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid white;">
+                            <span id="topNavNotifBadge" style="position:absolute;top:-4px;right:-4px;width:18px;height:18px;background:#dc2626;color:white;border-radius:50%;font-size:0.75rem;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid white;">
                                 {{ $unreadCount > 9 ? '9+' : $unreadCount }}
                             </span>
                             @endif
@@ -238,7 +238,7 @@
                                 <span class="top-notif-title">Notifications</span>
                                 <div id="topNavNotifHeaderActions" style="display:flex;align-items:center;gap:10px;">
                                     @if($unreadCount > 0)
-                                    <span id="topNavNotifCountBadge" style="background:#fef2f2;color:#dc2626;font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:999px;">{{ $unreadCount }} new</span>
+                                    <span id="topNavNotifCountBadge" style="background:#fef2f2;color:#dc2626;font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:999px;">{{ $unreadCount }} new</span>
                                     <button type="button" onclick="markAllRead()" class="mark-all-read-btn">Mark all read</button>
                                     @endif
                                 </div>
@@ -289,7 +289,7 @@
                                             </div>
                                             <div style="flex:1;min-width:0;">
                                                 <div style="font-size:.82rem;color:#f3e7cd;line-height:1.4;">{{ $notif->message }}</div>
-                                                <div style="font-size:.72rem;color:rgba(255,255,255,0.5);margin-top:4px;">{{ $notif->created_at->diffForHumans() }}</div>
+                                                <div style="font-size:0.75rem;color:rgba(255,255,255,0.5);margin-top:4px;">{{ $notif->created_at->diffForHumans() }}</div>
                                             </div>
                                             <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
                                                 @if(!$notif->is_read)
@@ -317,7 +317,7 @@
                                             </div>
                                             <div style="flex:1;min-width:0;">
                                                 <div style="font-size:.82rem;color:#f3e7cd;line-height:1.4;">{{ $notif->message }}</div>
-                                                <div style="font-size:.72rem;color:rgba(255,255,255,0.5);margin-top:4px;">{{ $notif->created_at->diffForHumans() }}</div>
+                                                <div style="font-size:0.75rem;color:rgba(255,255,255,0.5);margin-top:4px;">{{ $notif->created_at->diffForHumans() }}</div>
                                             </div>
                                             <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
                                                 @if(!$notif->is_read)
@@ -365,7 +365,7 @@
                             <div class="d-none d-md-block text-start" style="line-height:1.2;">
                                 <div style="font-size:0.8rem;font-weight:600;color:#ffffff;">{{ Auth::user()->name }}</div>
                             </div>
-                            <i class="bi bi-chevron-down d-none d-md-block" style="font-size:0.7rem;color:rgba(255,255,255,0.75);"></i>
+                            <i class="bi bi-chevron-down d-none d-md-block" style="font-size:0.75rem;color:rgba(255,255,255,0.75);"></i>
                         </a>
                         <div class="dropdown-menu dropdown-menu-end fb-dropdown mt-2 shadow-lg">
                             <!-- Profile summary -->
@@ -759,7 +759,7 @@
                         if (!badge) {
                             badge = document.createElement('span');
                             badge.id = 'topNavNotifBadge';
-                            badge.style.cssText = 'position:absolute;top:-4px;right:-4px;width:18px;height:18px;background:#dc2626;color:white;border-radius:50%;font-size:.65rem;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid white;';
+                            badge.style.cssText = 'position:absolute;top:-4px;right:-4px;width:18px;height:18px;background:#dc2626;color:white;border-radius:50%;font-size:0.75rem;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid white;';
                             notifBtn.appendChild(badge);
                         }
                         badge.textContent = data.unread_count > 9 ? '9+' : data.unread_count;
@@ -775,7 +775,7 @@
                     if (data.unread_count > 0) {
                         const badgeSpan = document.createElement('span');
                         badgeSpan.id = 'topNavNotifCountBadge';
-                        badgeSpan.style.cssText = 'background:#fef2f2;color:#dc2626;font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:999px;';
+                        badgeSpan.style.cssText = 'background:#fef2f2;color:#dc2626;font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:999px;';
                         badgeSpan.textContent = `${data.unread_count} new`;
 
                         const markBtn = document.createElement('button');
@@ -853,7 +853,7 @@
                         msgEl.style.cssText = `font-size:.82rem;color:${isStudentPortal ? '#FAF8F5' : '#f3e7cd'};line-height:1.45;`;
                         msgEl.textContent = String(n.message ?? '');
                         const timeEl = document.createElement('div');
-                        timeEl.style.cssText = `font-size:.73rem;color:${isStudentPortal ? '#ACA099' : 'rgba(255,255,255,0.5)'};margin-top:4px;`;
+                        timeEl.style.cssText = `font-size:0.75rem;color:${isStudentPortal ? '#ACA099' : 'rgba(255,255,255,0.5)'};margin-top:4px;`;
                         timeEl.textContent = String(n.created_at_human ?? '');
                         bodyCol.append(msgEl, timeEl);
 

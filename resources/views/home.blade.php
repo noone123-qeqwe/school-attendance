@@ -46,7 +46,7 @@
                 </div>
             </div>
             <a href="{{ route('student-assistant.classes') }}" class="sf-btn sf-btn-primary sf-btn-sm">
-                Open Assistant QR
+                Open Live QR
             </a>
         </div>
     @elseif(!empty($shell['hasActiveAssistantAssignment']))
@@ -396,7 +396,7 @@
                                     {{ $activeWarnings->count() }} Attendance {{ \Illuminate\Support\Str::plural('Warning', $activeWarnings->count()) }}
                                 </div>
                                 @foreach($activeWarnings->take(2) as $warn)
-                                    <div style="color:var(--sf-text-soft);font-size:11.5px;margin-bottom:3px;">
+                                    <div style="color:var(--sf-text-soft);font-size:12px;margin-bottom:3px;">
                                         @if($warn->subject_code && $warn->subject_code !== 'General')
                                             <strong>{{ $warn->subject?->name ?? $warn->subject_code }}</strong><br>
                                         @endif

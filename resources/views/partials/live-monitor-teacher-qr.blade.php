@@ -27,7 +27,7 @@
             </div>
             <div class="lam-qr-modal-pin-row">
                 <div id="displaySessionCode" class="lam-qr-modal-pin-code lam-mono">------</div>
-                <button type="button" id="copyCodeBtn" class="lam-btn" style="min-height: 30px; padding: 4px 10px; font-size: 11.5px;" title="Copy 6-digit attendance code">
+                <button type="button" id="copyCodeBtn" class="lam-btn" style="min-height: 30px; padding: 4px 10px; font-size: 12px;" title="Copy 6-digit attendance code">
                     <i class="bi bi-copy" aria-hidden="true"></i>
                     <span>Copy</span>
                 </button>
@@ -36,7 +36,7 @@
 
         {{-- 15s Rotating Refresh Countdown --}}
         <div id="qrRefreshCountdown" class="lam-qr-modal-countdown" style="display: none;">
-            <div class="d-flex align-items-center justify-content-between w-100" style="font-size: 11px; color: var(--tf-text-muted, #A89A9C);">
+            <div class="d-flex align-items-center justify-content-between w-100" style="font-size: 12px; color: var(--tf-text-muted, #A89A9C);">
                 <span>Next QR rotation</span>
                 <strong class="lam-qr-modal-countdown-val lam-mono" id="refreshCountdownText">15s</strong>
             </div>

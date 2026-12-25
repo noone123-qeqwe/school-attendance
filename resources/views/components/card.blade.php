@@ -96,7 +96,7 @@
         @endif
         <div class="ent-kpi-body" style="position: relative; z-index: 2;">
             @if($label)
-                <div class="ent-kpi-label" style="font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: #b39b82; margin-bottom: 5px;">{{ $label }}</div>
+                <div class="ent-kpi-label" style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: #b39b82; margin-bottom: 5px;">{{ $label }}</div>
             @endif
             @if($value !== null)
                 <div class="ent-kpi-value" style="font-size: 1.95rem; font-weight: 800; color: #ffffff; line-height: 1.1; letter-spacing: -0.5px; font-variant-numeric: tabular-nums;">{{ $value }}</div>

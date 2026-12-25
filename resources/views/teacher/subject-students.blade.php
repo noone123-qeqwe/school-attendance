@@ -14,7 +14,7 @@
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ route('teacher.qr', $subject->code) }}" class="tf-btn tf-btn-primary">
-            <i class="bi bi-qr-code" aria-hidden="true"></i> Start QR Attendance
+            <i class="bi bi-qr-code" aria-hidden="true"></i> Start Live QR
         </a>
     </div>
 </div>
@@ -92,7 +92,7 @@
                                 <span class="tf-avatar">{{ mb_strtoupper(mb_substr($student->name, 0, 2)) }}</span>
                                 <div>
                                     <div style="font-weight:650;">{{ $student->name }}</div>
-                                    <div class="tf-mono" style="font-size:11px;color:var(--tf-text-muted);">{{ $student->student_number }}</div>
+                                    <div class="tf-mono" style="font-size:12px;color:var(--tf-text-muted);">{{ $student->student_number }}</div>
                                 </div>
                             </div>
                         </td>

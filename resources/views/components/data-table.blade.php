@@ -18,7 +18,7 @@
     <table {{ $attributes->merge(['class' => 'adm-table ds-table']) }} style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.88rem; color: var(--ds-text-primary, #FCF8F2);">
         @if(!empty($headers))
             <thead>
-                <tr style="background: rgba(0, 0, 0, 0.25); border-bottom: 1px solid var(--ds-border, rgba(212, 175, 55, 0.2)); text-transform: uppercase; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.05em; color: var(--ds-text-secondary, #D1C5B4);">
+                <tr style="background: rgba(0, 0, 0, 0.25); border-bottom: 1px solid var(--ds-border, rgba(212, 175, 55, 0.2)); text-transform: uppercase; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; color: var(--ds-text-secondary, #D1C5B4);">
                     @foreach($headers as $header)
                         <th scope="col" style="padding: 14px 18px; white-space: nowrap;">
                             {{ $header }}

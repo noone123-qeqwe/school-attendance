@@ -406,7 +406,7 @@
                 </span>
                 <div style="min-width:0;">
                     <div style="font-size:14px;font-weight:700;color:var(--sf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $studentUser->name }}</div>
-                    <div class="sf-mono" style="font-size:11.5px;color:var(--sf-text-muted);">ID {{ $studentUser->student_number ?: $studentUser->email }}</div>
+                    <div class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);">ID {{ $studentUser->student_number ?: $studentUser->email }}</div>
                 </div>
             </div>
             <button type="button" class="sf-modal-circle-close sf-account-menu-close" data-close-modal="sfMobileAccountModal" aria-label="Close account menu">

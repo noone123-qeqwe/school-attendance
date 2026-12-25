@@ -69,7 +69,7 @@
                 <input type="date" class="sf-input" id="studentRecordDate" name="record_date" value="{{ $filters['record_date'] ?? '' }}">
             </div>
             <div class="sf-records-filter-actions">
-                <button type="submit" class="sf-btn sf-btn-primary">Apply</button>
+                <button type="submit" class="sf-btn sf-btn-primary">Filter</button>
                 @if($activeFilterCount > 0)
                     <a class="sf-btn sf-btn-ghost" href="{{ route('student.calendar', compact('year', 'month')) }}#attendance-records" data-calendar-month-link>Clear</a>
                 @endif
@@ -204,7 +204,7 @@
                 <div>
                     <label class="sf-label" for="attachments">Supporting Document (Optional)</label>
                     <input type="file" name="attachments[]" id="attachments" class="sf-input" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
-                    <div id="recordsAttachmentStatus" style="font-size:11.5px;color:var(--sf-text-muted);margin-top:4px;">Max 5 files · 5MB each (JPG, PNG, PDF, DOC)</div>
+                    <div id="recordsAttachmentStatus" style="font-size:12px;color:var(--sf-text-muted);margin-top:4px;">Max 5 files · 5MB each (JPG, PNG, PDF, DOC)</div>
                 </div>
             </div>
             <div class="sf-modal-foot">

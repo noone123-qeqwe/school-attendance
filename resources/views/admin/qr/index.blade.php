@@ -27,7 +27,7 @@
             <div class="is-search"><label for="qrSearch" class="saas-label">Student name or ID</label><input type="search" id="qrSearch" name="search" class="saas-input" value="{{ request('search') }}" maxlength="100"></div>
             <div class="is-pick"><label for="qrCourse" class="saas-label">Course</label><select id="qrCourse" name="course" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $code)<option value="{{ $code }}" @selected(request('course') === $code)>{{ $code }}</option>@endforeach</select></div>
             <div class="is-pick"><label for="qrYear" class="saas-label">Year level</label><select id="qrYear" name="year" class="saas-input saas-select"><option value="">All years</option>@foreach(range(1,5) as $year)<option value="{{ $year }}" @selected((int) request('year') === $year)>Year {{ $year }}</option>@endforeach</select></div>
-            <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
+            <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>
             @if(request()->hasAny(['search', 'course', 'year']))<a href="{{ route('admin.qr') }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
     </div>
@@ -63,8 +63,8 @@
                     {{ $student->student_number ?? 'ID: '.$student->id }}
                 </div>
                 <div style="display:flex; gap:6px; margin-bottom:16px;">
-                    <span class="saas-badge saas-badge-info" style="font-size:0.7rem; padding:2px 6px;">{{ $student->course ?? 'N/A' }}</span>
-                    <span class="saas-badge saas-badge-default" style="font-size:0.7rem; padding:2px 6px;">Year {{ $student->year_level ?? 'N/A' }}</span>
+                    <span class="saas-badge saas-badge-info" style="font-size:0.75rem; padding:2px 6px;">{{ $student->course ?? 'N/A' }}</span>
+                    <span class="saas-badge saas-badge-default" style="font-size:0.75rem; padding:2px 6px;">Year {{ $student->year_level ?? 'N/A' }}</span>
                 </div>
 
                 @if($canMutate)

@@ -268,7 +268,7 @@ body.sf-body ::selection {
 }
 
 .sf-brand-sub {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--sf-text-muted);
     white-space: nowrap;
@@ -351,7 +351,7 @@ body.sf-body ::selection {
 }
 
 .sf-nav-section {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -435,7 +435,7 @@ body.sf-body ::selection {
     padding: 0 6px;
     border-radius: 999px;
     font-family: var(--sf-font-mono);
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
     line-height: 1;
     background: #5F2231;
@@ -546,7 +546,7 @@ body.sf-body ::selection {
 }
 
 .sf-account-role {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -563,7 +563,7 @@ body.sf-body ::selection {
 }
 
 .sf-sidebar-footer .sf-account-role {
-    font-size: 11.5px;
+    font-size: 12px;
 }
 
 .sf-account-chevron {
@@ -625,7 +625,7 @@ body.sf-body ::selection {
 
 .sf-popover-head span {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     font-family: var(--sf-font-mono);
 }
@@ -783,7 +783,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-kbd {
     font-family: var(--sf-font-mono);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 500;
     color: var(--sf-text-muted);
     background: var(--sf-surface-2);
@@ -888,7 +888,7 @@ body.sf-gate-mode .sf-main-wrap {
     background: transparent;
     border: none;
     color: var(--sf-rose);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     padding: 2px 6px;
@@ -942,7 +942,7 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 .sf-notif-dd-time {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     margin-top: 3px;
     font-family: var(--sf-font-mono);
@@ -1166,7 +1166,7 @@ body.sf-gate-mode .sf-main-wrap {
     align-items: center;
     justify-content: center;
     font-family: var(--sf-font-mono);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     padding: 3px 8px;
     border-radius: 6px;
@@ -1186,7 +1186,7 @@ body.sf-gate-mode .sf-main-wrap {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     padding: 3px 8px;
     border-radius: 6px;
@@ -1342,7 +1342,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-label {
     display: block;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--sf-text-secondary);
     margin-bottom: 6px;
@@ -1520,7 +1520,7 @@ body.sf-gate-mode .sf-main-wrap {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-secondary);
     margin-bottom: 2px;
 }
@@ -1547,7 +1547,7 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 .sf-identity-meta {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-muted);
 }
 
@@ -1583,7 +1583,7 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 .sf-kpi-label {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--sf-text-muted);
 }
@@ -1618,7 +1618,7 @@ body.sf-gate-mode .sf-main-wrap {
 .sf-kpi-val.is-danger { color: var(--sf-danger); }
 
 .sf-kpi-sub {
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -1658,7 +1658,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-mobile-greeting-date time {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     font-family: var(--sf-font-mono);
 }
@@ -1708,7 +1708,7 @@ body.sf-gate-mode .sf-main-wrap {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--sf-rose);
 }
@@ -1790,13 +1790,13 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-hero-checkin-head span {
     font-family: var(--sf-font-mono);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-rose);
 }
 
 .sf-hero-checkin p {
     margin: 0 0 11px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     line-height: 1.42;
 }
@@ -1861,7 +1861,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-sched-copy span {
     display: block;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -1877,7 +1877,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-sched-time {
     font-family: var(--sf-font-mono);
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-secondary);
     white-space: nowrap;
 }
@@ -1967,7 +1967,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-empty-inline p {
     margin: 2px 0 0;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-muted);
 }
 
@@ -2033,7 +2033,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-recent-title .sf-mono {
     color: var(--sf-rose);
-    font-size: 11.5px;
+    font-size: 12px;
     flex-shrink: 0;
 }
 
@@ -2067,7 +2067,7 @@ body.sf-gate-mode .sf-main-wrap {
     width: 112px;
     flex: 0 0 112px;
     color: var(--sf-text-secondary);
-    font: 11px var(--sf-font-mono);
+    font: 12px var(--sf-font-mono);
     white-space: nowrap;
 }
 
@@ -2105,7 +2105,7 @@ body.sf-gate-mode .sf-main-wrap {
 .sf-schedule-meta {
     margin-top: 3px;
     color: var(--sf-text-muted);
-    font-size: 11px;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2116,7 +2116,7 @@ body.sf-gate-mode .sf-main-wrap {
     padding: 9px 16px;
     border-top: 1px solid var(--sf-border);
     color: var(--sf-text-secondary);
-    font-size: 11.5px;
+    font-size: 12px;
     text-align: center;
 }
 
@@ -2143,7 +2143,7 @@ body.sf-gate-mode .sf-main-wrap {
     width: 78px;
     flex: 0 0 78px;
     color: var(--sf-text-secondary);
-    font: 10.5px var(--sf-font-mono);
+    font: 12px var(--sf-font-mono);
 }
 
 .sf-upcoming-copy {
@@ -2162,12 +2162,12 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-upcoming-copy > span {
     color: var(--sf-text-muted);
-    font-size: 10.5px;
+    font-size: 12px;
     white-space: nowrap;
 }
 
 .sf-recent-sub {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     font-family: var(--sf-font-mono);
 }
@@ -2232,7 +2232,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-clear-box p {
     margin: 2px 0 0;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-muted);
 }
 
@@ -2254,7 +2254,7 @@ body.sf-gate-mode .sf-main-wrap {
     align-items: center;
     justify-content: space-between;
     padding: 10px 14px;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
 }
 
@@ -2338,7 +2338,7 @@ body.sf-gate-mode .sf-main-wrap {
 .sf-course-time-stack span {
     display: block;
     font-family: var(--sf-font-mono);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
 }
 
@@ -2381,7 +2381,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-week-col-head span {
     font-family: var(--sf-font-mono);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
 }
 
@@ -2402,7 +2402,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-week-card-code {
     font-family: var(--sf-font-mono);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--sf-rose);
     margin-bottom: 4px;
@@ -2418,7 +2418,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-week-card-meta {
     font-family: var(--sf-font-mono);
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     line-height: 1.45;
 }
@@ -2540,7 +2540,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-info-tile small {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     margin-bottom: 3px;
 }
@@ -2554,7 +2554,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-info-tile span {
     display: block;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-secondary);
     margin-top: 2px;
 }
@@ -2665,7 +2665,7 @@ body.sf-gate-mode .sf-main-wrap {
     border: 1px solid transparent;
     background: transparent;
     color: var(--sf-text-secondary);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
@@ -2741,7 +2741,7 @@ body.sf-gate-mode .sf-main-wrap {
 .sf-cal-leaf-mon {
     width: 100%;
     text-align: center;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -2783,7 +2783,7 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 .sf-cal-inspector-sub {
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     line-height: 1.3;
 }
@@ -2824,7 +2824,7 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 .sf-cal-event-meta {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     margin-top: 2px;
     line-height: 1.35;
@@ -2856,7 +2856,7 @@ body.sf-gate-mode .sf-main-wrap {
     border: 1px solid var(--sf-nav-active-border);
     background: var(--sf-nav-active-bg);
     color: #F3E4E8;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     padding: 4px 10px;
     border-radius: 999px;
@@ -2886,7 +2886,7 @@ body.sf-gate-mode .sf-main-wrap {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -2939,7 +2939,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-cal-upcoming-date {
     font-family: var(--sf-font-mono);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     padding: 2px 6px;
     border-radius: 5px;
@@ -2963,7 +2963,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-cal-upcoming-rel {
     font-family: var(--sf-font-mono);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--sf-text-secondary);
     padding: 2px 6px;
@@ -2991,7 +2991,7 @@ body.sf-gate-mode .sf-main-wrap {
     border: 1px dashed var(--sf-border-strong);
     background: transparent;
     color: var(--sf-rose);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     text-align: center;
@@ -3031,7 +3031,7 @@ body.sf-gate-mode .sf-main-wrap {
 .sf-pagination-wrap .small.text-muted,
 .sf-pagination-wrap p.small {
     margin: 0;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-muted) !important;
 }
 
@@ -3210,7 +3210,7 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 .sf-mobile-settings-group-label {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -3385,7 +3385,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-academic-cell small {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     margin-bottom: 4px;
 }
@@ -3602,7 +3602,7 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-setting-row span {
     display: block;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--sf-text-muted);
     margin-top: 2px;
 }
@@ -3890,13 +3890,13 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-cmd-item-copy span {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
 }
 
 .sf-cmd-enter {
     font-family: var(--sf-font-mono);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sf-text-muted);
 }
 
@@ -3931,7 +3931,7 @@ body.sf-gate-mode .sf-main-wrap {
     border: 1px solid var(--sf-border-accent);
     color: var(--sf-rose-bright);
     font-family: var(--sf-font-mono);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -4513,7 +4513,7 @@ body.sf-scanner-mode .presence-guardian-float {
     .sf-schedule-time {
         width: 100%;
         flex: 0 0 100%;
-        font-size: 10px;
+        font-size: 12px;
     }
 
     .sf-schedule-copy {
@@ -4538,7 +4538,7 @@ body.sf-scanner-mode .presence-guardian-float {
     .sf-upcoming-date {
         width: 68px;
         flex-basis: 68px;
-        font-size: 10px;
+        font-size: 12px;
     }
 
     .sf-desktop-only {
@@ -4849,7 +4849,7 @@ button.is-navigating {
     background: rgba(33, 17, 22, 0.85);
     border: 1px solid var(--sf-border);
     color: var(--sf-text-soft);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     line-height: 1.25;
     white-space: nowrap;
@@ -4864,7 +4864,7 @@ button.is-navigating {
     border: 1px solid var(--sf-border);
     background: rgba(19, 9, 12, 0.65);
     color: var(--sf-text-secondary);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.2;
     cursor: pointer;
@@ -4969,7 +4969,7 @@ button.is-navigating {
     grid-column: 2;
     grid-row: 1;
     margin: 0;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.02em;
     color: var(--sf-text-muted);
@@ -5169,3 +5169,12 @@ button.is-navigating {
         flex: 1 1 180px;
     }
 }
+
+/* File fields: the browser's grey button in the portal's own style. */
+.sf-input[type="file"] { padding: 5px; line-height: 32px; color: var(--sf-text-secondary); cursor: pointer; }
+.sf-input[type="file"]::file-selector-button {
+    height: 32px; margin: 0 12px 0 0; padding: 0 14px;
+    border: 1px solid var(--sf-border-strong); border-radius: 7px;
+    background: var(--sf-surface-3); color: var(--sf-text); font: inherit; font-weight: 600; cursor: pointer;
+}
+.sf-input[type="file"]:hover::file-selector-button { border-color: var(--sf-rose); }

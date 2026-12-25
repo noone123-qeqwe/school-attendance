@@ -2,12 +2,10 @@
     $adminUser = $adminUser ?? Auth::user();
     $routeName = $routeName ?? request()->route()?->getName();
     $shell = $adminShellData ?? [
-        'announcementsCount' => 0,
         'unlinkedParentsCount' => 0,
     ];
     $canMutate = $canMutate ?? (bool) $adminUser?->canMutateAsAdmin();
     $canViewAuditLogs = $canViewAuditLogs ?? (bool) $adminUser?->canViewAdminAuditLogs();
-    $announcementsCount = (int) ($announcementsCount ?? $shell['announcementsCount'] ?? 0);
     $unlinkedParentsCount = (int) ($unlinkedParentsCount ?? $shell['unlinkedParentsCount'] ?? 0);
     $isAcademicRoute = $isAcademicRoute ?? (\App\Support\AdminNavigation::academicContext($routeName, $adminUser) !== null);
     $isSettingsMode = $isSettingsMode ?? request()->routeIs(
@@ -119,8 +117,6 @@
                 'title' => 'Announcements',
                 'href' => route('admin.announcements.index'),
                 'active' => request()->routeIs('admin.announcements*'),
-                'badge' => $announcementsCount,
-                'attrs' => $announcementsCount > 0 ? ['data-has-badge' => '1'] : [],
                 'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>',
             ],
             [

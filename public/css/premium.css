@@ -137,7 +137,7 @@ body {
 .sidebar.collapsed .sidebar-text { opacity: 0; max-height: 0; pointer-events: none; margin-top: 0; }
 
 .sidebar-brand { font-size: 0.8rem; font-weight: 800; text-transform: uppercase; color: #FFF; letter-spacing: 0.5px; }
-.sidebar-subtitle { font-size: 0.65rem; color: rgba(255,255,255,0.5); font-weight: 500; margin-top: 4px; }
+.sidebar-subtitle { font-size: 0.75rem; color: rgba(255,255,255,0.5); font-weight: 500; margin-top: 4px; }
 
 .sidebar-divider {
     height: 1px;
@@ -301,7 +301,7 @@ body {
     text-overflow: ellipsis;
 }
 .guest-header-sub {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--oc-text-muted, #A39698);
     line-height: 1.2;
@@ -342,7 +342,7 @@ body {
     }
     .guest-brand-crest { width: 30px; height: 30px; }
     .guest-header-text { font-size: 0.84rem; }
-    .guest-header-sub { font-size: 0.68rem; }
+    .guest-header-sub { font-size: 0.75rem; }
     .guest-signin-pill { padding: 6px 11px; font-size: 0.75rem; }
 }
 
@@ -463,7 +463,7 @@ body {
     border-radius: 6px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
     color: #f3e7cd;
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     font-weight: 700;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     line-height: 1.1;
@@ -472,7 +472,7 @@ body {
 }
 
 .header-search-plus {
-    font-size: 0.62rem;
+    font-size: 0.75rem;
     color: rgba(207, 164, 111, 0.55);
     font-weight: 600;
 }
@@ -803,7 +803,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 }
 
 .fb-dropdown-role-badge {
-    font-size: 0.65rem !important;
+    font-size: 0.75rem !important;
     font-weight: 700 !important;
     letter-spacing: 0.5px;
     background: rgba(207, 164, 111, 0.16) !important;
@@ -1078,7 +1078,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
     text-align: center;
 }
 .rate-value { font-size: 1.8rem; font-weight: 800; color: #f8e7d3; line-height: 1; }
-.rate-label { font-size: 0.7rem; color: rgba(245,234,215,0.6); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+.rate-label { font-size: 0.75rem; color: rgba(245,234,215,0.6); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
 
 /* ── TODAY'S SCHEDULE ── */
 .schedule-card {
@@ -1123,7 +1123,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 .schedule-subject { font-size: 0.9rem; font-weight: 700; color: #f8e7d3; margin-bottom: 2px; }
 .schedule-meta { font-size: 0.78rem; color: rgba(245,234,215,0.55); }
 .schedule-status-badge {
-    font-size: 0.68rem; font-weight: 700;
+    font-size: 0.75rem; font-weight: 700;
     padding: 4px 10px; border-radius: 999px;
     white-space: nowrap; flex-shrink: 0;
 }
@@ -1182,7 +1182,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
     gap: 6px;
     grid-auto-rows: 52px;
 }
-.cal-day-label { color: rgba(245,234,215,0.5); text-align: center; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
+.cal-day-label { color: rgba(245,234,215,0.5); text-align: center; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
 .cal-day {
     overflow: hidden; position: relative;
     background: rgba(35,21,27,0.94);
@@ -1214,13 +1214,13 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 .cal-dot.late { background: #d97706; }
 .cal-dot.absent { background: #dc2626; }
 .cal-legend { display: flex; gap: 14px; justify-content: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); }
-.cal-legend-item { color: rgba(245,234,215,0.6); display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 600; }
+.cal-legend-item { color: rgba(245,234,215,0.6); display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; }
 .cal-legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
 /* ── RECENT ATTENDANCE TABLE ── */
 .att-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .att-table thead th {
-    font-size: 0.68rem; font-weight: 700; color: rgba(245,234,215,0.5);
+    font-size: 0.75rem; font-weight: 700; color: rgba(245,234,215,0.5);
     text-transform: uppercase; letter-spacing: 0.5px;
     padding: 10px 12px; background: rgba(255,255,255,0.03);
     border-bottom: 1px solid rgba(255,255,255,0.06);
@@ -1237,7 +1237,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 .att-table tbody td.subject-name { font-weight: 600; color: #f8e7d3; }
 .status-badge {
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+    padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
 }
 .status-badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; }
 .badge-present { background: rgba(34,197,94,0.14); color: #86efac; }
@@ -1264,7 +1264,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
 .attendance-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .attendance-date { font-size: 0.8rem; font-weight: 600; color: #f8e7d3; }
 .attendance-status {
-    font-size: 0.72rem; font-weight: 700; padding: 4px 10px;
+    font-size: 0.75rem; font-weight: 700; padding: 4px 10px;
     border-radius: 999px; display: inline-flex; align-items: center; gap: 5px;
 }
 .attendance-status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
@@ -1325,7 +1325,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
     border: 1px solid rgba(255,255,255,0.06);
 }
 .att-modal-badge {
-    font-size: 0.7rem; font-weight: 700;
+    font-size: 0.75rem; font-weight: 700;
     padding: 3px 10px; border-radius: 999px; white-space: nowrap;
 }
 .att-modal-badge.present { background: rgba(34,197,94,0.18); color: #bbf7d0; }
@@ -1357,7 +1357,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
     .stats-row { grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .stat-card { padding: 16px 18px; }
     .stat-value { font-size: 1.6rem; }
-    .stat-label { font-size: 0.72rem; }
+    .stat-label { font-size: 0.75rem; }
     .quick-actions { gap: 8px; }
     .qa-btn { padding: 8px 14px; font-size: 0.78rem; }
     .bento-grid { grid-template-columns: 1fr; }
@@ -1365,7 +1365,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
     .bento-item--calendar { grid-column: auto; }
     .att-table { display: none; }
     .attendance-cards { display: block; }
-    .view-all-btn { font-size: 0.72rem; padding: 5px 10px; }
+    .view-all-btn { font-size: 0.75rem; padding: 5px 10px; }
     .donut-card canvas { max-height: 160px; }
 }
 @media (max-width: 480px) {
@@ -1467,7 +1467,7 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
     right: -8px;
     background: #ef5350;
     color: white;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 800;
     padding: 3px 8px;
     border-radius: 999px;
@@ -1875,8 +1875,8 @@ input[type="date"], input[type="time"] { color-scheme: dark; }
     .action-btn { font-size: 0.8rem; padding: 10px; min-width: 0; }
     
     .custom-table th, .custom-table td { padding: 12px; font-size: 0.8rem; white-space: nowrap; }
-    .badge-pending { padding: 4px 10px; font-size: 0.7rem; }
-    .status-badge.dashboard-badge { padding: 5px 10px; font-size: 0.7rem; }
+    .badge-pending { padding: 4px 10px; font-size: 0.75rem; }
+    .status-badge.dashboard-badge { padding: 5px 10px; font-size: 0.75rem; }
 }
 
 
@@ -2383,7 +2383,7 @@ input:focus, select:focus, textarea:focus, button:focus {
     border: 1px solid rgba(212, 175, 55, 0.3);
     color: var(--gold);
     border-radius: 999px;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.6px;
@@ -2742,7 +2742,7 @@ input:focus, select:focus, textarea:focus, button:focus {
 .modern-table thead th {
     background: rgba(14, 8, 8, 0.8);
     color: var(--text-muted);
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.7px;

@@ -70,37 +70,37 @@
             </form>
             @endif
             <a href="{{ route('admin.student', $student->id) }}" class="ac-act" title="View Details">
-                <i class="bi bi-eye" aria-hidden="true"></i><span class="visually-hidden">View Details: {{ $student->name }}</span>
+                <i class="bi bi-eye" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">View</span><span class="visually-hidden">View Details: {{ $student->name }}</span>
             </a>
             @unless($isReadOnlyAuditor)
             <a href="{{ route('admin.student.edit', $student->id) }}" class="ac-act" title="Edit Student">
-                <i class="bi bi-pencil" aria-hidden="true"></i><span class="visually-hidden">Edit Student: {{ $student->name }}</span>
+                <i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit Student: {{ $student->name }}</span>
             </a>
             <form action="{{ route('admin.student.reset_device', $student->id) }}" method="POST" data-af-confirm="Reset device binding for {{ $student->name }}?" data-af-confirm-title="Reset device binding" data-af-confirm-label="Reset device" data-af-confirm-tone="primary">
                 @csrf
                 <button type="submit" class="ac-act is-emerald" title="Reset Device Binding">
-                    <i class="bi bi-phone" aria-hidden="true"></i><span class="visually-hidden">Reset Device Binding: {{ $student->name }}</span>
+                    <i class="bi bi-phone" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Reset device</span><span class="visually-hidden">Reset Device Binding: {{ $student->name }}</span>
                 </button>
             </form>
             @if($student->isActive())
             <form action="{{ route('admin.student.deactivate', $student->id) }}" method="POST" data-af-confirm="Deactivate account for {{ $student->name }}? They will not be able to log in." data-af-confirm-title="Deactivate student" data-af-confirm-label="Deactivate" data-af-confirm-tone="danger">
                 @csrf @method('PATCH')
                 <button type="submit" class="ac-act is-amber" title="Deactivate Account">
-                    <i class="bi bi-person-x" aria-hidden="true"></i><span class="visually-hidden">Deactivate Account: {{ $student->name }}</span>
+                    <i class="bi bi-person-x" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Deactivate</span><span class="visually-hidden">Deactivate Account: {{ $student->name }}</span>
                 </button>
             </form>
             @else
             <form action="{{ route('admin.student.reactivate', $student->id) }}" method="POST" data-af-confirm="Reactivate account for {{ $student->name }}?" data-af-confirm-title="Reactivate student" data-af-confirm-label="Reactivate" data-af-confirm-tone="emerald">
                 @csrf @method('PATCH')
                 <button type="submit" class="ac-act is-emerald" title="Reactivate Account">
-                    <i class="bi bi-person-check" aria-hidden="true"></i><span class="visually-hidden">Reactivate Account: {{ $student->name }}</span>
+                    <i class="bi bi-person-check" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Reactivate</span><span class="visually-hidden">Reactivate Account: {{ $student->name }}</span>
                 </button>
             </form>
             @endif
             <form action="{{ route('admin.student.destroy', $student->id) }}" method="POST" data-af-confirm="Delete student {{ $student->name }}?" data-af-confirm-title="Delete student" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                 @csrf @method('DELETE')
                 <button type="submit" class="ac-act is-danger" title="Delete Student">
-                    <i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Delete Student: {{ $student->name }}</span>
+                    <i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete Student: {{ $student->name }}</span>
                 </button>
             </form>
             @endunless

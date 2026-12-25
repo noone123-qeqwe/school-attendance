@@ -290,7 +290,7 @@
                             <span style="display:block; font-weight:500; font-size:0.9rem;">{{ $label }}</span>
                             <span class="saas-text-muted" style="display:block; font-size:0.75rem;">{{ $description }}</span>
                             @if($name === 'sms_notifications')
-                                <span class="saas-text-muted" style="display:block; font-size:0.72rem; margin-top:4px;">
+                                <span class="saas-text-muted" style="display:block; font-size:0.75rem; margin-top:4px;">
                                     @if(app(\App\Services\SemaphoreService::class)->isConfigured())
                                         SMS gateway configured.
                                     @else

@@ -2025,7 +2025,7 @@ class TeacherController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Excuse rejected with feedback.',
+                'message' => 'Excuse declined with feedback.',
                 'status' => 'rejected',
             ]);
         } catch (ValidationException|HttpExceptionInterface $e) {
@@ -2322,7 +2322,7 @@ class TeacherController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Successfully rejected {$rejectedCount} excuse submission(s).",
+                'message' => "Successfully declined {$rejectedCount} excuse submission(s).",
                 'count' => $rejectedCount,
             ]);
         } catch (ValidationException|HttpExceptionInterface $e) {

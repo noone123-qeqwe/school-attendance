@@ -364,7 +364,7 @@
 
                 <div class="tf-focus-foot">
                     @if($focusMode === 'live' && $focusSession)
-                        <a href="{{ route('teacher.qr', $focusSession->subject_code) }}" aria-label="Manage QR · Open Live QR ({{ $focusSession->subject_code }})" class="tf-btn tf-btn-emerald tf-btn-sm"><i class="bi bi-qr-code" aria-hidden="true"></i>Manage QR &rarr;</a>
+                        <a href="{{ route('teacher.qr', $focusSession->subject_code) }}" aria-label="Open Live QR ({{ $focusSession->subject_code }})" class="tf-btn tf-btn-emerald tf-btn-sm"><i class="bi bi-qr-code" aria-hidden="true"></i>Open Live QR &rarr;</a>
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $focusSession->subject_code, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
                     @elseif($focusMode === 'holiday')
                         <a href="{{ route('teacher.calendar') }}" class="tf-btn tf-btn-ghost tf-btn-sm">View Calendar</a>
@@ -379,11 +379,11 @@
                     @elseif($focusMode === 'missed' && $focusCode)
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $focusCode, 'tab' => 'records', 'date' => $targetDateStr]) }}"
                            class="tf-btn tf-btn-danger-outline tf-btn-sm">Record Roll</a>
-                        <a href="{{ route('teacher.qr', $focusCode) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Launch QR</a>
+                        <a href="{{ route('teacher.qr', $focusCode) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Start Live QR</a>
                     @elseif($focusCode)
                         <a href="{{ route('teacher.qr', $focusCode) }}"
                            class="tf-btn {{ $focusMode === 'now' ? 'tf-btn-primary' : 'tf-btn-ghost' }} tf-btn-sm">
-                            {{ $focusMode === 'now' ? 'Start QR Session' : 'Launch QR' }}
+                            {{ $focusMode === 'now' ? 'Start Live QR' : 'Start Live QR' }}
                         </a>
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $focusCode, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
                     @endif
@@ -576,7 +576,7 @@
                     </div>
                     <div class="tf-dash-live-actions">
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $liveSess->subject_code, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
-                        <a href="{{ route('teacher.qr', $liveSess->subject_code) }}" class="tf-btn tf-btn-emerald tf-btn-sm">Manage QR &rarr;</a>
+                        <a href="{{ route('teacher.qr', $liveSess->subject_code) }}" class="tf-btn tf-btn-emerald tf-btn-sm">Open Live QR &rarr;</a>
                     </div>
                 </div>
             @endforeach
@@ -755,7 +755,7 @@
                                     <a href="{{ route('teacher.qr', $cls->code) }}"
                                        class="tf-btn {{ $row->stateKey === 'qr_live' ? 'tf-btn-emerald' : ($row->stateKey === 'needs_attendance_now' ? 'tf-btn-primary' : 'tf-btn-ghost') }} tf-btn-sm">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
-                                        <span>{{ $row->stateKey === 'qr_live' ? 'Open Live QR' : ($row->stateKey === 'needs_attendance_now' ? 'Start QR' : 'Launch QR') }}</span>
+                                        <span>{{ $row->stateKey === 'qr_live' ? 'Open Live QR' : ($row->stateKey === 'needs_attendance_now' ? 'Start Live QR' : 'Start Live QR') }}</span>
                                     </a>
                                 </div>
                             </div>

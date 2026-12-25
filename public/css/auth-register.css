@@ -167,7 +167,7 @@ body::after {
 }
 
 .brand-sub {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--oc-text-muted, #A39698);
     line-height: 1.2;
@@ -312,7 +312,7 @@ body::after {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     background: rgba(219, 207, 207, 0.09);
     color: var(--oc-text-muted, #A39698);
@@ -416,7 +416,7 @@ body::after {
 }
 
 .reg-optional-tag {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--oc-text-muted, #A39698);
 }
@@ -725,7 +725,7 @@ body::after {
     align-items: center;
     justify-content: center;
     color: transparent;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     transition: all 0.2s ease;
 }
 
@@ -738,7 +738,7 @@ body::after {
 }
 
 .role-card-sub {
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     color: var(--oc-text-muted, #A39698);
     line-height: 1.35;
 }
@@ -1165,7 +1165,7 @@ body::after {
         font-size: 0.84rem;
     }
     .brand-sub {
-        font-size: 0.68rem;
+        font-size: 0.75rem;
     }
     .topbar-signin-pill {
         padding: 6px 12px;
@@ -1185,14 +1185,14 @@ body::after {
         padding: 5px;
     }
     .step {
-        font-size: 0.69rem;
+        font-size: 0.75rem;
         padding: 6px 5px;
         gap: 5px;
     }
     .step-icon {
         width: 18px;
         height: 18px;
-        font-size: 0.65rem;
+        font-size: 0.75rem;
     }
     .card-body-premium {
         padding: 0 18px 22px;
@@ -1299,7 +1299,7 @@ body::after {
 .registration-shell .step-icon {
     width: 28px;
     height: 28px;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
 }
 
 .step-copy {
@@ -1319,7 +1319,7 @@ body::after {
 
 .step-caption {
     color: var(--oc-text-muted, #A39698);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 500;
     line-height: 1.35;
 }
@@ -1385,7 +1385,7 @@ body::after {
 
 .registration-trust-card small {
     color: var(--oc-text-muted, #A39698);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.45;
 }
 
@@ -1447,7 +1447,7 @@ body::after {
 
 .reg-required-tag {
     color: var(--oc-accent, #D8BEC4);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
 }
@@ -1505,7 +1505,7 @@ body::after {
     border-radius: 9px;
     background: rgba(14, 7, 9, 0.38);
     color: var(--oc-text-muted, #A39698);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     line-height: 1.35;
     transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
 }
@@ -1534,7 +1534,7 @@ body::after {
     min-height: 1em;
     margin: 7px 0 0;
     color: var(--oc-text-muted, #A39698);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.35;
 }
 
@@ -1602,11 +1602,11 @@ body::after {
     .registration-shell .step-icon {
         width: 24px;
         height: 24px;
-        font-size: 0.67rem;
+        font-size: 0.75rem;
     }
 
     .step-title {
-        font-size: 0.73rem;
+        font-size: 0.75rem;
     }
 
     .step-caption,
@@ -1656,7 +1656,7 @@ body::after {
     }
 
     .registration-rail .card-header-premium p {
-        font-size: 0.72rem;
+        font-size: 0.75rem;
     }
 
     .registration-shell .stepper {
@@ -1674,11 +1674,11 @@ body::after {
     .registration-shell .step-icon {
         width: 20px;
         height: 20px;
-        font-size: 0.62rem;
+        font-size: 0.75rem;
     }
 
     .step-title {
-        font-size: 0.68rem;
+        font-size: 0.75rem;
     }
 
     .registration-shell .step-divider {
@@ -1732,7 +1732,7 @@ body::after {
     }
 
     .role-card-sub {
-        font-size: 0.7rem;
+        font-size: 0.75rem;
     }
 
     .btn-premium {
@@ -1770,7 +1770,7 @@ body::after {
     }
 
     .role-choice-fieldset .role-card-title {
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         white-space: nowrap;
     }
 
@@ -1784,7 +1784,7 @@ body::after {
 
     .password-criteria li {
         padding: 7px;
-        font-size: 0.68rem;
+        font-size: 0.75rem;
     }
 }
 
@@ -1812,7 +1812,7 @@ body::after {
     }
 
     .step-title {
-        font-size: 0.63rem;
+        font-size: 0.75rem;
     }
 
     .role-card {
