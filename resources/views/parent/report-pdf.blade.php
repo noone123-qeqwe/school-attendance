@@ -85,7 +85,7 @@
             <tr>
                 <td>{{ $warning->created_at->format('M d, Y') }}</td>
                 <td>{{ $warning->subject->name ?? $warning->subject_code }}</td>
-                <td>{{ $warning->message }}</td>
+                <td>Sent to {{ $child->name }}: {{ $warning->message }}</td>
             </tr>
             @endforeach
         </tbody>

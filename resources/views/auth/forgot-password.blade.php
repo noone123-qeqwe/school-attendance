@@ -129,7 +129,7 @@
                            name="identifier"
                            id="identifier"
                            class="field-input has-leading-icon"
-                           placeholder="e.g. 20260001, user@gmail.com, or 09248901234"
+                           placeholder="e.g. 1234567, user@gmail.com, or 09248901234"
                            value="{{ $resolvedIdentifierInput }}"
                            required
                            autocomplete="username"

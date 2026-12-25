@@ -149,23 +149,36 @@
 
     var lastSent = Date.now();
     var expiryTimer;
+    // When the server last said this session ends. Unknown until the first successful check.
+    var sessionEndsAt = Infinity;
     function checkSession() {
         clearTimeout(expiryTimer);
-        return fetch('/device-usage/status', { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } })
+        var controller = new AbortController();
+        var requestTimeout = setTimeout(function () { controller.abort(); }, 10000);
+        return fetch('/device-usage/status', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal, headers: { 'Accept': 'application/json' } })
             .then(function (response) {
-                if (!response.ok) throw new Error('Session unavailable');
+                if (response.status === 401 || response.status === 419) return null;
+                if (!response.ok) throw new Error('Status check unavailable');
                 return response.json();
             }).then(function (status) {
-                if (String(status.user_id) !== dialog.dataset.accountId) throw new Error('Account changed');
+                // Only the server can say that the person is signed out or is someone else.
+                if (!status || String(status.user_id) !== dialog.dataset.accountId) return endLocalSession();
+                sessionEndsAt = Date.now() + status.remaining_seconds * 1000;
                 if (!saving && status.mode !== dialog.dataset.mode) return location.reload();
                 document.documentElement.style.visibility = '';
+                clearTimeout(expiryTimer);
                 expiryTimer = setTimeout(function () {
                     if (status.remaining_seconds <= 60) document.documentElement.style.visibility = 'hidden';
                     checkSession();
                 }, Math.max(1000, Math.min(60000, status.remaining_seconds * 1000 + 250)));
             }).catch(function () {
-                endLocalSession();
-            });
+                // A server or network problem is not a sign-out: keep the page and try again.
+                // Once the known end time has passed, still close it to protect a shared device.
+                if (Date.now() >= sessionEndsAt) return endLocalSession();
+                if (document.visibilityState !== 'hidden') document.documentElement.style.visibility = '';
+                clearTimeout(expiryTimer);
+                expiryTimer = setTimeout(checkSession, Math.max(1000, Math.min(15000, sessionEndsAt - Date.now() + 250)));
+            }).finally(function () { clearTimeout(requestTimeout); });
     }
     checkSession();
     document.addEventListener('visibilitychange', function () {

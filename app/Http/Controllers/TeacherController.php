@@ -2963,6 +2963,9 @@ class TeacherController extends Controller
             ->orderByDesc('created_at')
             ->limit(50)
             ->get();
+        $hasLiveSession = $attendanceSessions->contains(fn ($session) => $session->active
+            && $session->session_ends_at !== null
+            && $session->session_ends_at->isFuture());
 
         $studentAssistants = $subject->studentAssistantAssignments()
             ->with('student')->orderByDesc('created_at')->get();
@@ -2985,6 +2988,7 @@ class TeacherController extends Controller
             'attendanceRecords',
             'recordFilters',
             'attendanceSessions',
+            'hasLiveSession',
             'studentAssistants',
             'eligibleAssistantStudents',
             'availableAssistantSlots'

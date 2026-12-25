@@ -274,7 +274,7 @@
                                             <span class="pf-card-sub">{{ $warning->created_at->format('M d, Y') }}</span>
                                         </div>
                                         <div class="pf-warning-subj">{{ $warning->subject->name ?? $warning->subject_code }}</div>
-                                        <p class="pf-warning-msg">{{ $warning->message }}</p>
+                                        <p class="pf-warning-msg"><strong>Sent to {{ $child->name }}:</strong> {{ $warning->message }}</p>
                                     </div>
                                 @endforeach
                             </div>

@@ -253,6 +253,29 @@ class TeacherClassAttendanceManagementTest extends TestCase
         $this->actingAs($teacher)->get(route('teacher.attendance', ['subject' => $otherSubject->code]))->assertForbidden();
     }
 
+    public function test_class_page_offers_to_resume_only_while_a_session_is_live(): void
+    {
+        $teacher = $this->createUser('teacher');
+        $subject = Subject::create([
+            'code' => 'CS412', 'name' => 'Live Class', 'year_level' => 3, 'semester' => 1,
+            'course' => 'BSCS', 'section' => 'A', 'instructor_id' => $teacher->id,
+        ]);
+        $url = route('teacher.classroom.show', $subject->code);
+
+        $this->actingAs($teacher)->get($url)->assertOk()
+            ->assertSee('Start QR Session')->assertDontSee('Resume Live QR');
+
+        $session = AttendanceSession::forceCreate([
+            'subject_code' => $subject->code, 'created_by' => $teacher->id, 'token' => 'live-class-token',
+            'session_code' => 'LIVE01', 'expires_at' => now()->addMinute(),
+            'active' => true, 'session_ends_at' => now()->addMinutes(20),
+        ]);
+        $this->get($url)->assertOk()->assertSee('Resume Live QR')->assertDontSee('Start QR Session');
+
+        $session->forceFill(['session_ends_at' => now()->subMinute()])->save();
+        $this->get($url)->assertOk()->assertSee('Start QR Session')->assertDontSee('Resume Live QR');
+    }
+
     public function test_newly_created_class_automatically_receives_attendance_records_and_sessions_management(): void
     {
         $teacher = $this->createUser('teacher');

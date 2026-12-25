@@ -57,7 +57,7 @@
                             <span class="pf-card-sub">{{ $warning->created_at->format('M d, Y · g:i A') }}</span>
                         </div>
                         <div class="pf-warning-subj">{{ $warning->subject->name ?? $warning->subject_code }}</div>
-                        <p class="pf-warning-msg">{{ $warning->message }}</p>
+                        <p class="pf-warning-msg"><strong>Sent to {{ $child->name }}:</strong> {{ $warning->message }}</p>
                         @if($warning->sender)
                             <div class="pf-card-sub" style="margin-top:4px;">Issued by {{ $warning->sender->name }}</div>
                         @endif

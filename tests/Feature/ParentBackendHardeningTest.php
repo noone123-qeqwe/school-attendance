@@ -1226,4 +1226,31 @@ class ParentBackendHardeningTest extends TestCase
         $this->assertStringNotContainsString('text-warning', $guestResultHtml);
         $this->assertStringNotContainsString('text-primary', $guestResultHtml);
     }
+
+    public function test_warnings_name_the_class_for_students_and_the_child_for_parents(): void
+    {
+        $parent = $this->createParent();
+        $student = $this->createStudent(['name' => 'Marco Warned']);
+        $parent->children()->attach($student->id);
+        Subject::create([
+            'code' => 'WRN101', 'name' => 'Warned Subject', 'year_level' => 2, 'semester' => 1,
+            'course' => 'BSCS', 'section' => 'A',
+        ]);
+        \App\Models\Warning::create([
+            'user_id' => $student->id, 'subject_code' => 'WRN101', 'type' => 'custom',
+            'message' => 'You have too many absences.',
+        ]);
+
+        $this->actingAs($student)->get(route('home'))->assertOk()
+            ->assertSeeInOrder(['1 Attendance Warning', 'Warned Subject', 'You have too many absences.']);
+
+        $this->flushSession();
+        foreach ([
+            route('parent.dashboard', ['child_id' => $student->id]),
+            route('parent.child.warnings', $student),
+        ] as $url) {
+            $this->actingAs($parent)->get($url)->assertOk()
+                ->assertSeeInOrder(['Warned Subject', 'Sent to Marco Warned:', 'You have too many absences.']);
+        }
+    }
 }

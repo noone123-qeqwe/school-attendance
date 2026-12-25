@@ -42,7 +42,7 @@
             </div>
             <div class="tc-actions-bar">
                 <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary">
-                    <i class="bi bi-qr-code-scan" aria-hidden="true"></i> Start QR Session
+                    <i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Start QR Session' }}
                 </a>
                 @unless($subject->isFromMis())
                 <a href="{{ route('teacher.subjects.edit', $subject->id) }}" class="ent-btn ent-btn-secondary">

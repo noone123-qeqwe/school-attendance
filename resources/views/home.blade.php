@@ -386,7 +386,12 @@
                                     {{ $activeWarnings->count() }} Attendance {{ \Illuminate\Support\Str::plural('Warning', $activeWarnings->count()) }}
                                 </div>
                                 @foreach($activeWarnings->take(2) as $warn)
-                                    <div style="color:var(--sf-text-soft);font-size:11.5px;margin-bottom:3px;">{{ $warn->message }}</div>
+                                    <div style="color:var(--sf-text-soft);font-size:11.5px;margin-bottom:3px;">
+                                        @if($warn->subject_code && $warn->subject_code !== 'General')
+                                            <strong>{{ $warn->subject?->name ?? $warn->subject_code }}</strong><br>
+                                        @endif
+                                        {{ $warn->message }}
+                                    </div>
                                 @endforeach
                             </div>
                         @endif

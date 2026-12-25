@@ -142,7 +142,7 @@ class StudentHomeService
         foreach ($referencedAttendances as $att) {
             $att->setRelation('subject', $resolvedSubjectsByCode->get($att->subject_code));
         }
-        $warningsResolver = fn () => Warning::where('user_id', $student->id)
+        $warningsResolver = fn () => Warning::with('subject')->where('user_id', $student->id)
             ->where('created_at', '>=', $now->copy()->subDays(14))
             ->orderByDesc('created_at')
             ->get();

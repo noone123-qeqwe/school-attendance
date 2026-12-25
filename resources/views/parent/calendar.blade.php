@@ -183,7 +183,7 @@
                                     <span class="pf-card-sub">{{ $w->created_at->format('M d, Y · g:i A') }}</span>
                                 </div>
                                 <div class="pf-warning-subj">{{ $w->subject->name ?? $w->subject_code }}</div>
-                                <p class="pf-warning-msg">{{ $w->message }}</p>
+                                <p class="pf-warning-msg"><strong>Sent to {{ $selectedChild?->name }}:</strong> {{ $w->message }}</p>
                             </div>
                         @endforeach
                     </div>

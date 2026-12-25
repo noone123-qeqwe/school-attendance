@@ -92,7 +92,7 @@
 
                 <div>
                     <label class="pf-label" for="instant_student_number">Child's Student ID</label>
-                    <input type="text" id="instant_student_number" class="pf-input" placeholder="e.g. 2026-0001" maxlength="50" autocomplete="off" inputmode="text">
+                    <input type="text" id="instant_student_number" class="pf-input" placeholder="e.g. 1234567" maxlength="50" autocomplete="off" inputmode="text">
                 </div>
 
                 <div>
@@ -122,7 +122,7 @@
 
                     <div>
                         <label class="pf-label" for="student_number">Child's Student ID</label>
-                        <input type="text" id="student_number" class="pf-input" placeholder="e.g. 20260001" maxlength="50" autocomplete="off">
+                        <input type="text" id="student_number" class="pf-input" placeholder="e.g. 1234567" maxlength="50" autocomplete="off">
                     </div>
 
                     <button type="button" id="btn-send-otp" class="pf-btn pf-btn-primary pf-btn-full is-lg">
