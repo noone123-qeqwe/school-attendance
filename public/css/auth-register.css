@@ -206,7 +206,7 @@ body::after {
     position: relative;
     z-index: 10;
     width: 100%;
-    max-width: 540px;
+    max-width: 1040px;
     margin: auto 0;
 }
 
@@ -240,129 +240,15 @@ body::after {
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* ── Card Header ── */
-.card-header-premium {
-    padding: 28px 32px 18px;
-    text-align: center;
-}
-
-.reg-hero-medallion {
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
-    background: linear-gradient(145deg, rgba(95, 34, 49, 0.72) 0%, rgba(52, 15, 23, 0.92) 100%);
-    border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.30));
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--oc-text, #F3F0EC);
-    margin-bottom: 14px;
-    box-shadow: 0 10px 24px rgba(6, 1, 3, 0.48), inset 0 1px 0 rgba(243, 240, 236, 0.14);
-}
-
-.card-header-premium h1 {
-    font-size: 1.52rem;
-    font-weight: 800;
-    margin: 0 0 6px;
-    color: var(--oc-text, #F3F0EC);
-    letter-spacing: -0.025em;
-    line-height: 1.2;
-}
-
-.card-header-premium p {
-    font-size: 0.88rem;
-    color: var(--oc-text-secondary, #B8AEAE);
-    margin: 0;
-    line-height: 1.45;
-}
-
-/* ── 3-Step Registration Progress Rail ── */
-.stepper {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 0 32px 22px;
-    padding: 6px;
-    border-radius: 14px;
-    background: rgba(14, 7, 9, 0.68);
-    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
-    gap: 6px;
-}
-
-.step {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 7px 8px;
-    border-radius: 10px;
-    color: var(--oc-text-muted, #A39698);
-    font-size: 0.75rem;
-    font-weight: 600;
-    white-space: nowrap;
-    border: 1px solid transparent;
-    transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease;
-}
-
-.step-icon {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.75rem;
-    font-weight: 700;
-    background: rgba(219, 207, 207, 0.09);
-    color: var(--oc-text-muted, #A39698);
-    flex-shrink: 0;
-    transition: background-color 0.22s ease, color 0.22s ease;
-}
-
-.step.active {
-    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.50));
-    border-color: var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
-    color: var(--oc-text, #F3F0EC);
-}
-
-.step.active .step-icon {
-    background: var(--oc-cta-bg, #F3F0EC);
-    color: var(--oc-cta-text, #180C10);
-}
-
-.step.completed {
-    color: var(--oc-emerald, #45C997);
-}
-
-.step.completed .step-icon {
-    background: var(--oc-emerald-bg, rgba(69, 201, 151, 0.16));
-    border: 1px solid var(--oc-emerald-border, rgba(69, 201, 151, 0.34));
-    color: var(--oc-emerald, #45C997);
-}
-
-.step-divider {
-    width: 14px;
-    height: 2px;
-    border-radius: 2px;
-    background: rgba(219, 207, 207, 0.12);
-    flex-shrink: 0;
-    transition: background-color 0.25s ease;
-}
-
-.step-divider.active {
-    background: var(--oc-emerald, #45C997);
-}
-
 /* ── Card Body & Step Transitions ── */
 .card-body-premium {
-    padding: 0 32px 28px;
+    padding: 0;
     position: relative;
 }
 
 .form-step {
     display: none;
-    animation: stepFadeIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: stepFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .form-step.active {
@@ -557,11 +443,7 @@ body::after {
 
 .reg-checkbox-row.is-terms {
     align-items: flex-start;
-    margin: 14px 0 6px;
-    padding: 12px 13px;
-    border-radius: 12px;
-    background: rgba(14, 7, 9, 0.55);
-    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    margin: 20px 0 6px;
 }
 
 .reg-checkbox-row input[type="checkbox"] {
@@ -652,128 +534,6 @@ body::after {
 .eye-btn:hover {
     color: var(--oc-text, #F3F0EC);
     background: rgba(243, 240, 236, 0.08);
-}
-
-/* ── Role Selector Cards (Dark Oxblood Seal Claret Selection) ── */
-.role-section-label {
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--oc-text-soft, #DBD5D3);
-    margin: 4px 0 8px;
-    display: block;
-}
-
-.role-selector {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 14px;
-}
-
-.role-radio {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-    width: 0;
-    height: 0;
-    margin: 0;
-}
-
-.role-card {
-    background: var(--oc-input-bg, #13090C);
-    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.18));
-    border-radius: 14px;
-    padding: 15px 14px;
-    cursor: pointer;
-    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    position: relative;
-    user-select: none;
-    -webkit-user-select: none;
-}
-
-.role-card-top {
-    display: flex;
-    justify-content: center;
-}
-
-.role-card-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: rgba(219, 207, 207, 0.06);
-    border: 1px solid rgba(219, 207, 207, 0.12);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--oc-text-secondary, #B8AEAE);
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-.role-card-check {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    border: 1.5px solid rgba(219, 207, 207, 0.26);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: transparent;
-    font-size: 0.75rem;
-    transition: all 0.2s ease;
-}
-
-.role-card-title {
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--oc-text, #F3F0EC);
-    line-height: 1.2;
-    margin-top: 2px;
-}
-
-.role-card-sub {
-    font-size: 0.75rem;
-    color: var(--oc-text-muted, #A39698);
-    line-height: 1.35;
-}
-
-.role-card:hover {
-    background: var(--oc-surface-2, #211116);
-    border-color: rgba(216, 190, 196, 0.34);
-    transform: translateY(-1px);
-}
-
-.role-radio:checked + .role-card {
-    background: linear-gradient(155deg, rgba(78, 28, 40, 0.48) 0%, rgba(24, 12, 16, 0.94) 100%) !important;
-    border-color: var(--oc-accent, #D8BEC4) !important;
-    box-shadow: 0 0 0 1px rgba(216, 190, 196, 0.36), 0 10px 24px rgba(6, 1, 3, 0.42) !important;
-}
-
-.role-radio:checked + .role-card .role-card-icon {
-    background: var(--oc-brand-hover, #5F2231);
-    border-color: rgba(216, 190, 196, 0.36);
-    color: #F3F0EC;
-}
-
-.role-radio:checked + .role-card .role-card-check {
-    background: var(--oc-cta-bg, #F3F0EC);
-    border-color: var(--oc-cta-bg, #F3F0EC);
-    color: var(--oc-cta-text, #180C10);
-}
-
-.role-radio:checked + .role-card .role-card-sub {
-    color: var(--oc-text-soft, #DBD5D3);
-}
-
-.role-selector.is-invalid .role-card {
-    border-color: var(--oc-danger, #F07184) !important;
-    background: rgba(240, 113, 132, 0.08) !important;
 }
 
 /* ── Parent Guidance Callout ── */
@@ -922,8 +682,7 @@ body::after {
 
 /* ── Step 3: OTP Verification ── */
 .otp-verify-head {
-    text-align: center;
-    margin-bottom: 18px;
+    margin-bottom: 20px;
 }
 
 .otp-verify-title {
@@ -949,34 +708,24 @@ body::after {
     text-wrap: balance;
 }
 
-.otp-spam-pill {
-    margin-top: 10px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: var(--oc-amber-bg, rgba(234, 179, 84, 0.12));
-    border: 1px solid var(--oc-amber-border, rgba(234, 179, 84, 0.28));
-    border-radius: 10px;
-    padding: 6px 11px;
-    font-size: 0.75rem;
-    color: var(--oc-amber-text, #EAB354);
-    text-align: left;
-    line-height: 1.4;
+.otp-spam-note {
+    margin: 8px 0 0;
+    color: var(--oc-text-muted, #A39698);
+    font-size: 0.8rem;
+    line-height: 1.45;
 }
 
 .otp-container {
     display: flex;
     gap: 8px;
-    justify-content: center;
-    max-width: 364px;
-    margin: 20px auto 14px;
+    max-width: 400px;
+    margin: 0 0 14px;
 }
 
 .otp-box {
     flex: 1 1 0;
     min-width: 0;
-    max-width: 50px;
-    height: 56px;
+    height: 58px;
     border-radius: 13px;
     background: var(--oc-input-bg, #13090C);
     border: 1.5px solid var(--oc-border-strong, rgba(219, 207, 207, 0.22));
@@ -998,8 +747,7 @@ body::after {
 }
 
 .otp-timer-row {
-    text-align: center;
-    margin: 12px 0 14px;
+    margin: 0 0 18px;
     font-size: 0.82rem;
     color: var(--oc-text-secondary, #B8AEAE);
 }
@@ -1012,7 +760,6 @@ body::after {
 }
 
 .otp-legal-note {
-    text-align: center;
     margin: 0 0 14px;
     font-size: 0.76rem;
     color: var(--oc-text-muted, #A39698);
@@ -1026,21 +773,22 @@ body::after {
 }
 
 .otp-resend-block {
-    text-align: center;
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.10));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-top: 22px;
 }
 
 .otp-resend-note {
     font-size: 0.81rem;
     color: var(--oc-text-secondary, #B8AEAE);
-    margin: 0 0 9px;
+    margin: 0;
 }
 
 .otp-resend-btn {
     width: auto !important;
-    min-height: 40px !important;
+    min-height: 44px !important;
     padding: 8px 18px !important;
     font-size: 0.83rem !important;
 }
@@ -1048,7 +796,6 @@ body::after {
 .otp-cooldown-note {
     font-size: 0.79rem;
     color: var(--oc-accent, #D8BEC4);
-    margin-top: 8px;
     display: none;
     font-weight: 500;
 }
@@ -1094,309 +841,53 @@ body::after {
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Footer Links ── */
-.auth-links {
-    text-align: center;
-    margin-top: 22px;
-    font-size: 0.86rem;
-    color: var(--oc-text-secondary, #B8AEAE);
-    border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.10));
-    padding-top: 18px;
-}
-
-.auth-links a {
-    color: var(--oc-accent, #D8BEC4);
-    text-decoration: none;
-    font-weight: 600;
-    transition: color 0.16s ease;
-}
-
-.auth-links a:hover {
-    color: #FFFFFF;
-    text-decoration: underline;
-}
-
-.reg-legal-footer {
-    text-align: center;
-    margin-top: 14px;
-    padding-top: 12px;
-    border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.08));
-    font-size: 0.77rem;
-    color: var(--oc-text-muted, #A39698);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-}
-
-.reg-legal-footer a {
-    color: var(--oc-text-muted, #A39698);
-    text-decoration: none;
-    transition: color 0.16s ease;
-}
-
-.reg-legal-footer a:hover {
-    color: var(--oc-text, #F3F0EC);
-    text-decoration: underline;
-}
-
-.reg-legal-sep {
-    opacity: 0.35;
-}
-
-/* ── Responsive Polish ── */
-@media (max-width: 576px) {
-    body {
-        padding-top: calc(var(--sat, 0px) + 72px);
-        padding-bottom: calc(var(--sab, 12px) + 22px);
-        padding-left: calc(var(--sal, 0px) + 12px);
-        padding-right: calc(var(--sar, 0px) + 12px);
-    }
-    .top-bar {
-        height: calc(58px + var(--sat, 0px));
-        padding-left: calc(var(--sal, 0px) + 14px);
-        padding-right: calc(var(--sar, 0px) + 14px);
-    }
-    .brand-crest {
-        width: 30px;
-        height: 30px;
-    }
-    .brand-title {
-        font-size: 0.84rem;
-    }
-    .brand-sub {
-        font-size: 0.75rem;
-    }
-    .topbar-signin-pill {
-        padding: 6px 12px;
-        font-size: 0.75rem;
-    }
-    .glass-card {
-        border-radius: 20px;
-    }
-    .card-header-premium {
-        padding: 22px 18px 14px;
-    }
-    .card-header-premium h1 {
-        font-size: 1.36rem;
-    }
-    .stepper {
-        margin: 0 18px 18px;
-        padding: 5px;
-    }
-    .step {
-        font-size: 0.75rem;
-        padding: 6px 5px;
-        gap: 5px;
-    }
-    .step-icon {
-        width: 18px;
-        height: 18px;
-        font-size: 0.75rem;
-    }
-    .card-body-premium {
-        padding: 0 18px 22px;
-    }
-    .reg-grid-2 {
-        grid-template-columns: 1fr;
-        gap: 14px;
-    }
-    .reg-grid-2.keep-2col {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-    .role-selector {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-    }
-    .role-selector .role-card:last-of-type {
-        grid-column: 1 / -1;
-    }
-    .role-card {
-        padding: 13px 12px;
-    }
-    .otp-box {
-        height: 50px;
-        font-size: 1.25rem;
-        border-radius: 11px;
-    }
-}
-
-@media (max-width: 360px) {
-    .otp-box {
-        height: 44px;
-        font-size: 1.12rem;
-    }
-    .step-divider {
-        display: none;
-    }
-}
-
-/* ── Registration layout: spacious desktop, focused mobile flow ── */
-.auth-container {
-    max-width: 1080px;
-}
-
+/* ── Registration layout: quiet brand rail + form ── */
 .registration-shell {
     display: grid;
-    grid-template-columns: minmax(290px, 0.78fr) minmax(0, 1.22fr);
+    grid-template-columns: 304px minmax(0, 1fr);
     overflow: hidden;
+    overflow: clip; /* clip keeps the rail's sticky progress working */
 }
 
 .registration-rail {
     min-width: 0;
-    padding: 38px 34px 32px;
+    padding: 40px 32px 32px;
     display: flex;
     flex-direction: column;
     background:
-        radial-gradient(360px circle at 4% 0%, rgba(119, 72, 82, 0.24), transparent 64%),
+        radial-gradient(360px circle at 4% 0%, rgba(119, 72, 82, 0.22), transparent 64%),
         linear-gradient(155deg, rgba(31, 15, 21, 0.98), rgba(18, 8, 12, 0.98));
     border-right: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
 }
 
-.registration-rail .card-header-premium {
-    padding: 0;
-    text-align: left;
+.registration-rail-progress {
+    position: sticky;
+    top: calc(var(--sat, 0px) + 96px);
 }
 
-.registration-rail .reg-hero-medallion {
-    width: 48px;
-    height: 48px;
-    margin: 0 0 24px;
-    border-radius: 15px;
-}
-
-.registration-rail .card-header-premium h1 {
-    font-size: clamp(1.65rem, 2vw, 1.95rem);
-}
-
-.registration-rail .card-header-premium p {
-    font-size: 0.82rem;
-}
-
-.registration-shell .stepper {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    gap: 5px;
-    margin: 30px 0 28px;
-    padding: 0;
-    background: transparent;
-    border: 0;
-}
-
-.registration-shell .step {
-    display: grid;
-    grid-template-columns: 30px minmax(0, 1fr);
-    justify-content: flex-start;
-    gap: 11px;
-    min-height: 58px;
-    padding: 8px 10px;
-    text-align: left;
-}
-
-.registration-shell .step-icon {
-    width: 28px;
-    height: 28px;
-    font-size: 0.75rem;
-}
-
-.step-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-    white-space: normal;
-}
-
-.step-title {
-    color: inherit;
-    font-size: 0.82rem;
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-.step-caption {
-    color: var(--oc-text-muted, #A39698);
-    font-size: 0.75rem;
-    font-weight: 500;
-    line-height: 1.35;
-}
-
-.step.active .step-caption {
-    color: var(--oc-text-soft, #DBD5D3);
-}
-
-.registration-shell .step-divider {
-    width: 2px;
-    height: 18px;
-    margin-left: 23px;
-    border-radius: 2px;
-}
-
-.registration-promise {
-    margin-top: auto;
-    padding-top: 24px;
-    border-top: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
-}
-
-.campus-sketch {
-    display: block;
-    width: 100%;
-    color: rgba(233, 175, 183, .68);
-    background: radial-gradient(ellipse at bottom, rgba(142, 52, 72, .22), transparent 72%);
-}
-
-.registration-trust-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 11px;
-    margin-top: 18px;
-    padding: 13px;
-    border: 1px solid rgba(216, 190, 196, 0.15);
-    border-radius: 13px;
-    background: rgba(9, 4, 7, 0.34);
-}
-
-.registration-trust-icon {
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 10px;
-    background: rgba(69, 201, 151, 0.12);
-    color: var(--oc-emerald, #45C997);
-}
-
-.registration-trust-card strong,
-.registration-trust-card small {
-    display: block;
-}
-
-.registration-trust-card strong {
-    margin: 1px 0 3px;
+.registration-rail h1 {
+    margin: 0 0 32px;
     color: var(--oc-text, #F3F0EC);
-    font-size: 0.76rem;
-    font-weight: 700;
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-wrap: balance;
 }
 
-.registration-trust-card small {
-    color: var(--oc-text-muted, #A39698);
-    font-size: 0.75rem;
-    line-height: 1.45;
+/* Phones and tablets show this line; the desktop timeline already says it. */
+.registration-step-count {
+    display: none;
 }
 
 .registration-main {
     min-width: 0;
-    padding: 38px clamp(28px, 4vw, 48px) 30px;
+    padding: 40px clamp(32px, 5vw, 60px) 32px;
     background: rgba(20, 9, 13, 0.55);
 }
 
 .registration-step-heading {
-    margin: 0 0 16px;
+    margin: 0 0 22px;
 }
 
 .registration-step-heading h2 {
@@ -1408,57 +899,224 @@ body::after {
     line-height: 1.22;
 }
 
+.registration-step-heading h2:focus {
+    outline: none;
+}
+
 .registration-step-heading p {
     max-width: 58ch;
     margin: 0;
     color: var(--oc-text-secondary, #B8AEAE);
-    font-size: 0.82rem;
+    font-size: 0.86rem;
     line-height: 1.5;
 }
 
-.registration-main .card-body-premium {
-    padding: 0;
+.registration-step-heading p:empty {
+    display: none;
 }
 
-.registration-main .auth-links {
-    margin-top: 24px;
+/* ── Progress timeline ── */
+.stepper {
+    display: flex;
+    flex-direction: column;
 }
 
+.step {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    align-items: center;
+    gap: 13px;
+    color: var(--oc-text-muted, #A39698);
+}
+
+.step-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(219, 207, 207, 0.09);
+    font-size: 0.75rem;
+    font-weight: 700;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.step-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.step-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.step-caption {
+    color: var(--oc-text-muted, #A39698);
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+
+.step.active,
+.step.completed {
+    color: var(--oc-text, #F3F0EC);
+}
+
+.step.active .step-icon {
+    background: var(--oc-cta-bg, #F3F0EC);
+    color: var(--oc-cta-text, #180C10);
+}
+
+.step.completed .step-icon {
+    background: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
+    border-color: var(--oc-emerald-border, rgba(69, 201, 151, 0.30));
+    color: var(--oc-emerald, #45C997);
+    font-size: 0;
+}
+
+.step.completed .step-icon::before {
+    content: "\2713";
+    font-size: 0.8rem;
+}
+
+.step-divider {
+    width: 2px;
+    height: 24px;
+    margin: 4px 0 4px 13px;
+    border-radius: 2px;
+    background: rgba(219, 207, 207, 0.14);
+    transition: background-color 0.2s ease;
+}
+
+.step-divider.active {
+    background: var(--oc-emerald, #45C997);
+}
+
+.registration-promise {
+    margin-top: auto;
+    padding-top: 40px;
+}
+
+.registration-gmail-note {
+    margin: 0 0 22px;
+    color: var(--oc-text-secondary, #B8AEAE);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.registration-gmail-note strong {
+    display: block;
+    color: var(--oc-text, #F3F0EC);
+    font-weight: 600;
+}
+
+.campus-sketch {
+    display: block;
+    width: 100%;
+    color: rgba(216, 190, 196, 0.5);
+}
+
+/* ── Account type ── */
 .role-choice-fieldset {
     min-width: 0;
-    margin: 16px 0 14px;
+    margin: 0;
     padding: 0;
     border: 0;
 }
 
-.role-choice-fieldset .role-section-label {
-    float: none;
+.role-selector {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.role-radio {
+    position: absolute;
+    width: 0;
+    height: 0;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.role-card {
+    min-width: 0;
+    min-height: 68px;
+    padding: 12px 14px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    margin: 0 0 9px;
-    padding: 0;
-    color: var(--oc-text-soft, #DBD5D3);
-    font-size: 0.8rem;
+    gap: 11px;
+    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.22));
+    border-radius: 14px;
+    background: var(--oc-input-bg, #13090C);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.role-card-icon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    color: var(--oc-text-secondary, #B8AEAE);
+    transition: color 0.18s ease;
+}
+
+.role-card-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.role-card-title {
+    color: var(--oc-text, #F3F0EC);
+    font-size: 0.9rem;
     font-weight: 700;
+    line-height: 1.2;
 }
 
-.reg-required-tag {
-    color: var(--oc-accent, #D8BEC4);
+.role-card-sub {
+    color: var(--oc-text-muted, #A39698);
     font-size: 0.75rem;
-    font-weight: 600;
-    white-space: nowrap;
+    line-height: 1.3;
 }
 
-.role-choice-fieldset .role-selector {
-    margin-bottom: 0;
+.role-card-check {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    margin-left: auto;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--oc-cta-bg, #F3F0EC);
+    color: var(--oc-cta-text, #180C10);
+    visibility: hidden;
 }
 
-.role-choice-fieldset.is-invalid .role-card {
-    border-color: var(--oc-danger, #F07184) !important;
-    background: rgba(240, 113, 132, 0.08) !important;
+.role-card:hover {
+    background: var(--oc-surface-2, #211116);
+    border-color: rgba(216, 190, 196, 0.4);
+}
+
+.role-radio:checked + .role-card {
+    background: var(--oc-brand, #4E1C28);
+    border-color: var(--oc-accent, #D8BEC4);
+}
+
+.role-radio:checked + .role-card :is(.role-card-icon, .role-card-sub) {
+    color: var(--oc-text-soft, #DBD5D3);
+}
+
+.role-radio:checked + .role-card .role-card-check {
+    visibility: visible;
 }
 
 .role-radio:focus-visible + .role-card {
@@ -1466,9 +1124,52 @@ body::after {
     outline-offset: 3px;
 }
 
-.role-card {
-    min-height: 110px;
-    padding: 14px;
+.role-choice-fieldset.is-invalid .role-card {
+    border-color: var(--oc-danger, #F07184);
+}
+
+/* ── Field groups ── */
+.form-section-title {
+    margin: 28px 0 14px;
+    color: var(--oc-text, #F3F0EC);
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+}
+
+.parent-callout,
+.teacher-callout {
+    margin-top: 24px;
+}
+
+.reg-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.reg-label-row .reg-field-label {
+    margin-bottom: 0;
+    justify-content: flex-start;
+    gap: 7px;
+}
+
+.reg-label-row .reg-checkbox-row {
+    margin: 0;
+    gap: 0;
+}
+
+/* The label carries the padding so the whole phrase is a comfortable tap target. */
+.reg-label-row .reg-checkbox-row label {
+    padding: 9px 0 9px 8px;
+    font-size: 0.8rem;
+}
+
+.reg-checkbox-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
 }
 
 .eye-btn {
@@ -1477,20 +1178,12 @@ body::after {
     right: 4px;
 }
 
-.reg-checkbox-row input[type="checkbox"] {
-    width: 20px;
-    height: 20px;
-}
-
-.registration-shell .form-step {
-    animation-duration: 0.22s;
-}
-
+/* ── Password rules ── */
 .password-criteria {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px 9px;
-    margin: 9px 0 0;
+    gap: 6px 14px;
+    margin: 11px 0 0;
     padding: 0;
     list-style: none;
 }
@@ -1500,20 +1193,14 @@ body::after {
     display: flex;
     align-items: center;
     gap: 7px;
-    padding: 7px 9px;
-    border: 1px solid rgba(219, 207, 207, 0.09);
-    border-radius: 9px;
-    background: rgba(14, 7, 9, 0.38);
     color: var(--oc-text-muted, #A39698);
-    font-size: 0.75rem;
+    font-size: 0.78rem;
     line-height: 1.35;
-    transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+    transition: color 0.18s ease;
 }
 
 .password-criteria-icon {
     flex: 0 0 14px;
-    color: currentColor;
-    font-size: 0.78rem;
 }
 
 .password-criteria-icon::before {
@@ -1525,27 +1212,77 @@ body::after {
 }
 
 .password-criteria li.is-met {
-    border-color: rgba(69, 201, 151, 0.25);
-    background: rgba(69, 201, 151, 0.07);
     color: var(--oc-emerald, #45C997);
 }
 
 .password-criteria-summary {
     min-height: 1em;
-    margin: 7px 0 0;
+    margin: 8px 0 0;
     color: var(--oc-text-muted, #A39698);
     font-size: 0.75rem;
     line-height: 1.35;
 }
 
-.otp-box:focus-visible {
-    outline: 2px solid var(--oc-accent, #D8BEC4);
-    outline-offset: 3px;
+/* ── Footer links ── */
+.registration-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 20px;
+    margin-top: 26px;
 }
 
+.auth-links {
+    color: var(--oc-text-secondary, #B8AEAE);
+    font-size: 0.86rem;
+}
+
+.auth-links a {
+    color: var(--oc-text, #F3F0EC);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: rgba(216, 190, 196, 0.45);
+    text-underline-offset: 3px;
+}
+
+.reg-legal-footer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--oc-text-muted, #A39698);
+    font-size: 0.78rem;
+}
+
+.reg-legal-footer a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.reg-legal-footer a:hover {
+    color: var(--oc-text, #F3F0EC);
+    text-decoration: underline;
+}
+
+.reg-legal-sep {
+    opacity: 0.4;
+}
+
+/* Announced to screen readers, already clear to sighted users. */
+.registration-step-kicker,
+.role-section-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* ── Tablets and phones: the rail becomes a slim progress header ── */
 @media (max-width: 860px) {
     .auth-container {
-        max-width: 700px;
+        max-width: 640px;
     }
 
     .registration-shell {
@@ -1553,161 +1290,156 @@ body::after {
     }
 
     .registration-rail {
-        padding: 24px 30px 16px;
+        padding: 26px 32px 0;
         border-right: 0;
-        border-bottom: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+        background: none;
     }
 
-    .registration-rail .card-header-premium {
-        display: grid;
-        grid-template-columns: 46px minmax(0, 1fr);
-        column-gap: 14px;
-        align-items: center;
+    .registration-rail-progress {
+        position: static;
     }
 
-    .registration-rail .reg-hero-medallion {
-        grid-row: 1 / span 2;
+    .registration-rail h1 {
+        margin-bottom: 5px;
+        font-size: 1.5rem;
+    }
+
+    .registration-step-count {
+        display: block;
         margin: 0;
+        color: var(--oc-text-secondary, #B8AEAE);
+        font-size: 0.8rem;
     }
 
-    .registration-rail .card-header-premium h1 {
-        align-self: end;
-        margin-bottom: 3px;
-        font-size: 1.4rem;
-    }
-
-    .registration-rail .card-header-premium p {
-        align-self: start;
-    }
-
-    .registration-shell .stepper {
+    .stepper {
         flex-direction: row;
-        align-items: center;
-        gap: 5px;
-        margin: 19px 0 0;
-        padding: 6px;
-        border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
-        border-radius: 13px;
-        background: rgba(14, 7, 9, 0.58);
+        gap: 6px;
+        margin-top: 14px;
     }
 
-    .registration-shell .step {
+    .step {
         flex: 1 1 0;
-        grid-template-columns: 24px minmax(0, 1fr);
-        gap: 7px;
-        min-height: 40px;
-        padding: 6px;
+        display: block;
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(219, 207, 207, 0.14);
+        overflow: hidden;
+        transition: background-color 0.2s ease;
     }
 
-    .registration-shell .step-icon {
-        width: 24px;
-        height: 24px;
-        font-size: 0.75rem;
+    .step.active {
+        background: var(--oc-cta-bg, #F3F0EC);
     }
 
-    .step-title {
-        font-size: 0.75rem;
+    .step.completed {
+        background: var(--oc-emerald, #45C997);
     }
 
-    .step-caption,
+    /* Clipped rather than removed, so the steps are still read aloud. */
+    .step-icon,
+    .step-copy {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .step-divider,
     .registration-promise {
         display: none;
     }
 
-    .registration-shell .step-divider {
-        width: 10px;
-        height: 2px;
-        flex: 0 0 10px;
-        margin: 0;
+    .registration-main {
+        padding: 26px 32px 28px;
+        background: none;
     }
 
-    .registration-main {
-        padding: 30px;
+    .registration-step-heading h2 {
+        font-size: 1.16rem;
+        letter-spacing: -0.02em;
     }
 }
 
 @media (max-width: 576px) {
-    .auth-container {
-        margin-top: 12px;
-        margin-bottom: 16px;
+    body {
+        padding-top: calc(var(--sat, 0px) + 72px);
+        padding-bottom: calc(var(--sab, 12px) + 22px);
+        padding-left: calc(var(--sal, 0px) + 12px);
+        padding-right: calc(var(--sar, 0px) + 12px);
     }
 
-    .registration-shell {
+    .top-bar {
+        height: calc(58px + var(--sat, 0px));
+        padding-left: calc(var(--sal, 0px) + 14px);
+        padding-right: calc(var(--sar, 0px) + 14px);
+    }
+
+    .brand-crest {
+        width: 30px;
+        height: 30px;
+    }
+
+    .brand-title {
+        font-size: 0.84rem;
+    }
+
+    .topbar-signin-pill {
+        padding: 6px 12px;
+        font-size: 0.75rem;
+    }
+
+    .glass-card {
         border-radius: 20px;
     }
 
     .registration-rail {
-        padding: 19px 18px 14px;
-    }
-
-    .registration-rail .card-header-premium {
-        grid-template-columns: 42px minmax(0, 1fr);
-        column-gap: 11px;
-    }
-
-    .registration-rail .reg-hero-medallion {
-        width: 42px;
-        height: 42px;
-        border-radius: 13px;
-    }
-
-    .registration-rail .card-header-premium h1 {
-        font-size: 1.2rem;
-    }
-
-    .registration-rail .card-header-premium p {
-        font-size: 0.75rem;
-    }
-
-    .registration-shell .stepper {
-        gap: 3px;
-        margin-top: 15px;
-        padding: 4px;
-    }
-
-    .registration-shell .step {
-        grid-template-columns: 20px minmax(0, 1fr);
-        gap: 5px;
-        padding: 6px 4px;
-    }
-
-    .registration-shell .step-icon {
-        width: 20px;
-        height: 20px;
-        font-size: 0.75rem;
-    }
-
-    .step-title {
-        font-size: 0.75rem;
-    }
-
-    .registration-shell .step-divider {
-        width: 7px;
-        flex-basis: 7px;
+        padding: 22px 18px 0;
     }
 
     .registration-main {
-        padding: 23px 18px 20px;
+        padding: 24px 18px 22px;
     }
 
     .registration-step-heading {
-        margin-bottom: 20px;
+        margin-bottom: 18px;
     }
 
-    .registration-step-heading h2 {
-        font-size: 1.24rem;
+    .reg-grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
     }
 
-    .registration-step-heading p {
-        font-size: 0.78rem;
+    .reg-grid-2:is(.keep-2col, .name-grid) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
     }
 
-    .card-body-premium {
-        padding: 0;
+    .role-selector {
+        gap: 8px;
     }
 
-    .reg-field-label {
-        font-size: 0.76rem;
+    .role-card {
+        position: relative;
+        min-height: 82px;
+        padding: 12px 6px;
+        flex-direction: column;
+        justify-content: center;
+        gap: 7px;
+        text-align: center;
+    }
+
+    /* The hint is repeated in the step intro once a role is picked. */
+    .role-card-sub {
+        display: none;
+    }
+
+    .role-card-check {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 17px;
+        height: 17px;
     }
 
     .form-floating-custom input,
@@ -1717,34 +1449,8 @@ body::after {
         font-size: 16px;
     }
 
-    .role-card {
-        min-height: 98px;
-        padding: 12px;
-    }
-
-    .role-choice-fieldset .role-selector {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-    }
-
-    .role-choice-fieldset .role-selector .role-card:last-of-type {
-        grid-column: auto;
-    }
-
-    .role-card-sub {
-        font-size: 0.75rem;
-    }
-
     .btn-premium {
         min-height: 50px;
-    }
-
-    .reg-checkbox-row.is-terms {
-        padding: 12px;
-    }
-
-    .reg-checkbox-row.is-terms label {
-        font-size: 0.77rem;
     }
 
     .otp-container {
@@ -1752,80 +1458,41 @@ body::after {
     }
 
     .otp-box {
-        max-width: 48px;
-        height: 50px;
-    }
-}
-
-@media (max-width: 420px) {
-    .role-choice-fieldset .role-card {
-        min-height: 78px;
-        padding: 9px 7px;
+        height: 52px;
+        font-size: 1.25rem;
     }
 
-    .role-choice-fieldset .role-card-icon {
-        width: 28px;
-        height: 28px;
-        border-radius: 8px;
-    }
-
-    .role-choice-fieldset .role-card-title {
-        font-size: 0.75rem;
-        white-space: nowrap;
-    }
-
-    .role-choice-fieldset .role-card-sub {
-        display: none;
-    }
-
-    .password-criteria {
-        gap: 6px;
-    }
-
-    .password-criteria li {
-        padding: 7px;
-        font-size: 0.75rem;
+    .registration-footer {
+        flex-direction: column;
+        justify-content: center;
     }
 }
 
 @media (max-width: 360px) {
-    .registration-rail {
-        padding-right: 14px;
-        padding-left: 14px;
-    }
-
+    .registration-rail,
     .registration-main {
-        padding-right: 14px;
         padding-left: 14px;
+        padding-right: 14px;
     }
 
-    .registration-shell .step {
-        grid-template-columns: 18px minmax(0, 1fr);
-        gap: 4px;
-        padding-right: 2px;
-        padding-left: 2px;
-    }
-
-    .registration-shell .step-icon {
-        width: 18px;
-        height: 18px;
-    }
-
-    .step-title {
-        font-size: 0.75rem;
-    }
-
-    .role-card {
-        padding: 10px;
-    }
-
-    .reg-grid-2.keep-2col {
+    .reg-grid-2:is(.keep-2col, .name-grid) {
         grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
+        gap: 14px;
+    }
+
+    .otp-box {
+        height: 46px;
+        font-size: 1.12rem;
     }
 }
 
+@media (pointer: coarse) {
+    .topbar-signin-pill { min-height: 40px; }
+    .reg-legal-footer a { display: inline-flex; align-items: center; min-height: 40px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .registration-shell,
     .registration-shell *,
     .registration-shell *::before,
     .registration-shell *::after {
@@ -1834,72 +1501,4 @@ body::after {
         scroll-behavior: auto !important;
         transition-duration: 0.01ms !important;
     }
-}
-
-/* Keep the legend and progress announcement available to screen readers. */
-.registration-step-kicker,
-.role-choice-fieldset .role-section-label,
-.name-grid .reg-required-tag {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-
-.profile-divider {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 20px 0 14px;
-    color: var(--oc-accent, #D8BEC4);
-    font-size: .78rem;
-    letter-spacing: .04em;
-}
-
-.profile-divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--oc-border-strong, rgba(219,207,207,.18));
-}
-
-.registration-step-heading h2:focus {
-    outline: none;
-}
-
-.role-choice-fieldset .role-card {
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: 5px;
-}
-
-@media (min-width: 370px) {
-    .reg-grid-2.name-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 600px) {
-    .role-card-check {
-        width: 15px;
-        height: 15px;
-        top: 5px;
-        right: 5px;
-    }
-
-    .role-radio:not(:checked) + .role-card .role-card-check {
-        visibility: hidden;
-    }
-
-    .registration-main {
-        padding-top: 18px;
-    }
-}
-
-@media (pointer: coarse) {
-    .topbar-signin-pill { min-height: 40px; }
-    .reg-legal-footer a { display: inline-flex; align-items: center; min-height: 40px; }
 }

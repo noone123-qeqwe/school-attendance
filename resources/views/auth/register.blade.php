@@ -32,34 +32,31 @@
     <main class="auth-container">
         <div class="glass-card registration-shell">
             <aside class="registration-rail" aria-label="Registration progress and guidance">
-              <div class="card-header-premium">
-                <div class="reg-hero-medallion" aria-hidden="true">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
-                </div>
-                <h1>Create Account</h1>
-                <p id="step-desc">Step 1 of 3 · Profile</p>
-              </div>
+              <div class="registration-rail-progress">
+                <h1>Create your account</h1>
+                <p class="registration-step-count" id="step-desc">Step 1 of 3 · Profile</p>
 
-              <div class="stepper" role="group" aria-label="Registration progress">
-                <div class="step active" id="indicator-1" aria-current="step">
-                    <span class="step-icon">1</span>
-                    <span class="step-copy"><span class="step-title">Profile</span><span class="step-caption">Your name and school role</span></span>
-                </div>
-                <div class="step-divider" id="div-1"></div>
-                <div class="step" id="indicator-2">
-                    <span class="step-icon">2</span>
-                    <span class="step-copy"><span class="step-title">Security</span><span class="step-caption">Email and password</span></span>
-                </div>
-                <div class="step-divider" id="div-2"></div>
-                <div class="step" id="indicator-3">
-                    <span class="step-icon">3</span>
-                    <span class="step-copy"><span class="step-title">Verify</span><span class="step-caption">Confirm your email</span></span>
+                <div class="stepper" role="group" aria-label="Registration progress">
+                  <div class="step active" id="indicator-1" aria-current="step">
+                      <span class="step-icon">1</span>
+                      <span class="step-copy"><span class="step-title">Profile</span><span class="step-caption">Your name and school role</span></span>
+                  </div>
+                  <div class="step-divider" id="div-1"></div>
+                  <div class="step" id="indicator-2">
+                      <span class="step-icon">2</span>
+                      <span class="step-copy"><span class="step-title">Security</span><span class="step-caption">Email and password</span></span>
+                  </div>
+                  <div class="step-divider" id="div-2"></div>
+                  <div class="step" id="indicator-3">
+                      <span class="step-icon">3</span>
+                      <span class="step-copy"><span class="step-title">Verify</span><span class="step-caption">Confirm your email</span></span>
+                  </div>
                 </div>
               </div>
 
               <div class="registration-promise">
+                  <p class="registration-gmail-note"><strong>Have your Gmail ready</strong> We’ll send a verification code to finish setup.</p>
                   <svg class="campus-sketch" viewBox="0 0 340 108" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-                      <circle cx="170" cy="65" r="58" fill="currentColor" fill-opacity=".06" stroke="none"/>
                       <path d="M6 99h328M40 99V53h75m110 0h75v46M34 53l12-12h78m92 0h78l12 12M40 59h75m110 0h75"/>
                       <path d="M106 99v-6h128v6M111 93v-6h118v6M115 87V47h110v40M107 47v-6l63-26 63 26v6zM107 41h126M170 15V1l18 4-18 4"/>
                       <circle cx="170" cy="31" r="5"/>
@@ -68,12 +65,6 @@
                       <use href="#campus-windows" x="185"/>
                       <path d="M22 99V77m296 22V77M12 76q10-41 20 0a10 10 0 1 1-20 0m296 0q10-41 20 0a10 10 0 1 1-20 0"/>
                   </svg>
-                  <div class="registration-trust-card">
-                      <span class="registration-trust-icon" aria-hidden="true">
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>
-                      </span>
-                      <span><strong>Have your Gmail ready</strong><small>We’ll send a verification code to finish setup.</small></span>
-                  </div>
               </div>
             </aside>
 
@@ -104,52 +95,52 @@
                         <input type="hidden" name="name" id="name" value="{{ old('name') }}">
 
                         <fieldset class="role-choice-fieldset" id="wrap-role" aria-describedby="feedback-role">
-                          <legend class="role-section-label">Choose your account type <span class="reg-required-tag">Required</span></legend>
+                          <legend class="role-section-label">Choose your account type</legend>
                           <div class="role-selector">
                             <input type="radio" name="role" id="role_student" value="student" class="role-radio" {{ old('role') == 'student' ? 'checked' : '' }} required>
                             <label for="role_student" class="role-card" id="role-card-student">
-                                <div class="role-card-top">
-                                    <span class="role-card-icon" aria-hidden="true">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                                <span class="role-card-icon" aria-hidden="true">
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
                                     </span>
-                                    <span class="role-card-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span>
-                                </div>
-                                <span class="role-card-title">Student</span>
-                                <span class="role-card-sub">7-digit student ID</span>
+                                <span class="role-card-copy">
+                                    <span class="role-card-title">Student</span>
+                                    <span class="role-card-sub">7-digit student ID</span>
+                                </span>
+                                <span class="role-card-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span>
                             </label>
 
                             <input type="radio" name="role" id="role_parent" value="parent" class="role-radio" {{ old('role') == 'parent' ? 'checked' : '' }}>
                             <label for="role_parent" class="role-card" id="role-card-parent">
-                                <div class="role-card-top">
-                                    <span class="role-card-icon" aria-hidden="true">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                <span class="role-card-icon" aria-hidden="true">
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                                     </span>
-                                    <span class="role-card-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span>
-                                </div>
-                                <span class="role-card-title">Parent</span>
-                                <span class="role-card-sub">Link a child later</span>
+                                <span class="role-card-copy">
+                                    <span class="role-card-title">Parent</span>
+                                    <span class="role-card-sub">Link a child later</span>
+                                </span>
+                                <span class="role-card-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span>
                             </label>
 
                             <input type="radio" name="role" id="role_teacher" value="teacher" class="role-radio" {{ old('role') == 'teacher' ? 'checked' : '' }}>
                             <label for="role_teacher" class="role-card" id="role-card-teacher">
-                                <div class="role-card-top">
-                                    <span class="role-card-icon" aria-hidden="true">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4"/><path d="M5 7h14"/><path d="M7 7v5a5 5 0 0 0 10 0V7"/><path d="M4 21h16"/><path d="M8 17v4"/><path d="M16 17v4"/></svg>
+                                <span class="role-card-icon" aria-hidden="true">
+                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/></svg>
                                     </span>
-                                    <span class="role-card-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span>
-                                </div>
-                                <span class="role-card-title">Teacher</span>
-                                <span class="role-card-sub">Employee ID</span>
+                                <span class="role-card-copy">
+                                    <span class="role-card-title">Teacher</span>
+                                    <span class="role-card-sub">Employee ID</span>
+                                </span>
+                                <span class="role-card-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 3 3 7-7"/></svg></span>
                             </label>
                           </div>
                         </fieldset>
                         <div class="field-feedback" id="feedback-role"></div>
 
-                        <h3 class="profile-divider">Your name</h3>
+                        <h3 class="form-section-title">Your name</h3>
                         <div class="reg-grid-2 name-grid">
                             <div class="reg-field-block">
                                 <div class="form-floating-custom" id="wrap-first_name">
-                                    <label for="first_name" class="reg-field-label">First Name <span class="reg-required-tag">Required</span></label>
+                                    <label for="first_name" class="reg-field-label">First Name</label>
                                     <input type="text" name="first_name" id="first_name" placeholder="e.g. Juan" value="{{ old('first_name') }}" required autocomplete="given-name">
                                 </div>
                                 <div class="field-feedback" id="feedback-first_name"></div>
@@ -157,40 +148,38 @@
 
                             <div class="reg-field-block">
                                 <div class="form-floating-custom" id="wrap-surname">
-                                    <label for="surname" class="reg-field-label">Surname <span class="reg-required-tag">Required</span></label>
+                                    <label for="surname" class="reg-field-label">Surname</label>
                                     <input type="text" name="surname" id="surname" placeholder="e.g. Dela Cruz" value="{{ old('surname') }}" required autocomplete="family-name">
                                 </div>
                                 <div class="field-feedback" id="feedback-surname"></div>
                             </div>
                         </div>
 
-                        <div class="reg-field-block is-compact">
+                        <div class="reg-field-block">
+                            <div class="reg-label-row">
+                                <label for="middle_name" class="reg-field-label">Middle Name <span class="reg-optional-tag">Optional</span></label>
+                                <div class="reg-checkbox-row">
+                                    <input type="checkbox" id="no_middle_name" name="no_middle_name" value="1" {{ old('no_middle_name') ? 'checked' : '' }}>
+                                    <label for="no_middle_name">No middle name</label>
+                                </div>
+                            </div>
                             <div class="form-floating-custom" id="wrap-middle_name">
-                                <label for="middle_name" class="reg-field-label">
-                                    <span>Middle Name</span>
-                                    <span class="reg-optional-tag">Optional</span>
-                                </label>
                                 <input type="text" name="middle_name" id="middle_name" placeholder="e.g. Santos" value="{{ old('middle_name') }}" autocomplete="additional-name">
                             </div>
                             <div class="field-feedback" id="feedback-middle_name"></div>
-                        </div>
-
-                        <div class="reg-checkbox-row">
-                            <input type="checkbox" id="no_middle_name" name="no_middle_name" value="1" {{ old('no_middle_name') ? 'checked' : '' }}>
-                            <label for="no_middle_name">I do not have a middle name</label>
                         </div>
 
                         <!-- Dynamic Role Fields -->
                         <div id="dynamic-fields" style="{{ in_array(old('role'), ['parent', 'student', 'teacher'], true) ? 'display:block;' : 'display:none;' }}">
                             <!-- Student Specific -->
                             <div id="student-fields" style="{{ old('role') == 'student' ? 'display:block;' : 'display:none;' }}">
-                                <h3 class="profile-divider">Enrollment details</h3>
+                                <h3 class="form-section-title">Enrollment details</h3>
                                 <input type="hidden" name="course" id="course" value="BSCS">
                                 <div class="field-feedback" id="feedback-course" style="display:none;"></div>
 
                                 <div class="reg-field-block">
                                     <div class="form-floating-custom" id="wrap-student_number">
-                                        <label for="student_number" class="reg-field-label">Student ID Number <span class="reg-required-tag">Required</span></label>
+                                        <label for="student_number" class="reg-field-label">Student ID Number</label>
                                         <input type="text" name="student_number" id="student_number" placeholder="e.g. 2311969" value="{{ old('student_number') }}" autocomplete="off" inputmode="numeric" maxlength="7" required aria-describedby="student-id-help feedback-student_number">
                                     </div>
                                     <div class="field-feedback" id="feedback-student_number"></div>
@@ -203,7 +192,7 @@
                                 <div class="reg-grid-2 keep-2col">
                                     <div class="reg-field-block">
                                         <div class="form-floating-custom" id="wrap-year_level">
-                                            <label for="year_level" class="reg-field-label">Year Level <span class="reg-required-tag">Required</span></label>
+                                            <label for="year_level" class="reg-field-label">Year Level</label>
                                             <div class="reg-input-wrap">
                                                 <select name="year_level" id="year_level">
                                                     @foreach([1,2,3,4] as $y)
@@ -218,7 +207,7 @@
 
                                     <div class="reg-field-block">
                                         <div class="form-floating-custom" id="wrap-semester">
-                                            <label for="semester" class="reg-field-label">Semester <span class="reg-required-tag">Required</span></label>
+                                            <label for="semester" class="reg-field-label">Semester</label>
                                             <div class="reg-input-wrap">
                                                 <select name="semester" id="semester">
                                                     <option value="1" {{ old('semester', '1')=='1'?'selected':'' }}>1st Semester</option>
@@ -261,7 +250,7 @@
                                 <div class="reg-grid-2">
                                     <div class="reg-field-block">
                                         <div class="form-floating-custom" id="wrap-employee_id">
-                                            <label for="employee_id" class="reg-field-label">Employee ID <span class="reg-required-tag">Required</span></label>
+                                            <label for="employee_id" class="reg-field-label">Employee ID</label>
                                             <input type="text" name="employee_id" id="employee_id" placeholder="Your official employee ID" value="{{ old('employee_id') }}" maxlength="50" autocomplete="off">
                                         </div>
                                         <div class="field-feedback" id="feedback-employee_id"></div>
@@ -301,7 +290,7 @@
                     <div id="step-2" class="form-step">
                         <div class="reg-field-block">
                             <div class="form-floating-custom" id="wrap-email">
-                                <label for="email" class="reg-field-label">Gmail Address <span class="reg-required-tag">Required</span></label>
+                                <label for="email" class="reg-field-label">Gmail Address</label>
                                 <input type="email" name="email" id="email" placeholder="username@gmail.com" value="{{ old('email') }}" required autocomplete="email" aria-describedby="email-help feedback-email">
                             </div>
                             <div class="field-feedback" id="feedback-email"></div>
@@ -310,7 +299,7 @@
 
                         <div class="reg-field-block">
                             <div class="form-floating-custom" id="wrap-password">
-                                <label for="password" class="reg-field-label">Password <span class="reg-required-tag">Required</span></label>
+                                <label for="password" class="reg-field-label">Password</label>
                                 <div class="reg-input-wrap">
                                     <input type="password" name="password" id="password" class="has-trailing-action" placeholder="Create a strong password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="password-criteria password-criteria-summary feedback-password">
                                     <button type="button" class="eye-btn" id="btn-toggle-password" data-toggle-password="password" aria-controls="password" aria-label="Show password" title="Show password" aria-pressed="false">
@@ -332,7 +321,7 @@
 
                         <div class="reg-field-block">
                             <div class="form-floating-custom" id="wrap-password_confirmation">
-                                <label for="password_confirmation" class="reg-field-label">Confirm Password <span class="reg-required-tag">Required</span></label>
+                                <label for="password_confirmation" class="reg-field-label">Confirm Password</label>
                                 <div class="reg-input-wrap">
                                     <input type="password" name="password_confirmation" id="password_confirmation" class="has-trailing-action" placeholder="Re-enter your password" required minlength="12" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="feedback-password_confirmation">
                                     <button type="button" class="eye-btn" id="btn-toggle-password-conf" data-toggle-password="password_confirmation" aria-controls="password_confirmation" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false">
@@ -368,17 +357,11 @@
                     <!-- STEP 3: OTP Verification -->
                     <div id="step-3" class="form-step">
                         <div class="otp-verify-head">
-                            <div class="reg-hero-medallion" aria-hidden="true">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                            </div>
                             <p class="otp-verify-sub" id="otp-description">
-                                We sent a 6-digit verification code to<br>
+                                We sent a 6-digit verification code to
                                 <span id="display-email" class="otp-verify-email"></span>
                             </p>
-                            <div class="otp-spam-pill">
-                                <i class="bi bi-info-circle-fill"></i>
-                                <span>Check your <strong>Spam / Junk folder</strong> if the code does not appear in your inbox.</span>
-                            </div>
+                            <p class="otp-spam-note">Not in your inbox? Check your Spam / Junk folder.</p>
                         </div>
 
                         <div class="otp-container" role="group" aria-labelledby="registration-step-title" aria-describedby="otp-description">
@@ -431,14 +414,16 @@
                     </div>
                 </form>
 
-                <div class="auth-links" id="auth-links">
-                    Already have an account? <a href="{{ route('login') }}">Sign in</a>
-                </div>
+                <div class="registration-footer">
+                    <div class="auth-links" id="auth-links">
+                        Already have an account? <a href="{{ route('login') }}">Sign in</a>
+                    </div>
 
-                <div class="reg-legal-footer">
-                    <a href="{{ route('privacy') }}">Privacy Policy</a>
-                    <span class="reg-legal-sep" aria-hidden="true">·</span>
-                    <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
+                    <div class="reg-legal-footer">
+                        <a href="{{ route('privacy') }}">Privacy Policy</a>
+                        <span class="reg-legal-sep" aria-hidden="true">·</span>
+                        <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
+                    </div>
                 </div>
               </div>
             </section>
