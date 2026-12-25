@@ -1253,4 +1253,22 @@ class ParentBackendHardeningTest extends TestCase
                 ->assertSeeInOrder(['Warned Subject', 'Sent to Marco Warned:', 'You have too many absences.']);
         }
     }
+
+    public function test_family_overview_sums_up_every_child_only_when_there_are_several(): void
+    {
+        $parent = $this->createParent();
+        $first = $this->createStudent(['name' => 'First Child']);
+        $second = $this->createStudent(['name' => 'Second Child']);
+        $parent->children()->attach($first->id);
+        $this->actingAs($parent)->get(route('parent.dashboard'))->assertOk()->assertDontSee('data-parent-child-tab', false);
+
+        $parent->children()->attach($second->id);
+        \App\Models\Warning::create(['user_id' => $second->id, 'subject_code' => 'CHK101', 'type' => 'custom', 'message' => 'Please check in.']);
+        $html = $this->actingAs($parent->fresh())->get(route('parent.dashboard'))->assertOk()->getContent();
+        $tabs = strstr(strstr($html, 'class="pf-children"'), '</section>', true);
+        $this->assertStringContainsString('First Child', $tabs);
+        $this->assertStringContainsString('Second Child', $tabs);
+        $this->assertStringContainsString('1 warning<', $tabs);
+        $this->assertSame(1, substr_count($tabs, 'aria-selected="true"'));
+    }
 }

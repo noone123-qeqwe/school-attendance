@@ -117,14 +117,16 @@
                         $parts = preg_split('/\s+/', trim((string) $student->name)) ?: [];
                         $stuInit = mb_strtoupper(mb_substr($parts[0] ?? 'S', 0, 1) . mb_substr($parts[1] ?? ($parts[0] ?? 'T'), 0, 1));
                     @endphp
-                    <tr>
+                    <tr class="row-compact">
                         <td data-label="Student">
-                            <div class="d-flex align-items-center gap-2">
+                            <div class="d-flex align-items-center gap-2 w-100">
                                 <span class="tf-avatar">{{ $stuInit }}</span>
                                 <div>
                                     <div style="font-weight:650;color:var(--tf-text);">{{ $student->name }}</div>
                                     <div class="tf-mono" style="font-size:11px;color:var(--tf-text-muted);">{{ $student->student_number ?: '—' }}</div>
                                 </div>
+                                <span class="row-brief tf-mono" style="font-size:13px;font-weight:700;color:{{ $rateColor }};"><span class="visually-hidden">Attendance rate </span>{{ $rate }}%</span>
+                                <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $student->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                             </div>
                         </td>
                         <td data-label="Course & Year">

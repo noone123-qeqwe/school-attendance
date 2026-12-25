@@ -442,4 +442,35 @@ class TeacherRequestsHubTest extends TestCase
         $this->assertStringContainsString('.texc-row-2', $teacherCss);
         $this->assertStringContainsString('.texc-reason-chip', $teacherCss);
     }
+
+    public function test_excuses_waiting_for_an_answer_are_listed_first(): void
+    {
+        $teacher = $this->createUser('teacher');
+        $subject = $this->createSubject($teacher, 'CS520', 'Waiting First');
+        foreach (['Olive Waiting' => ['pending', 5], 'Nina Answered' => ['approved', 1]] as $name => [$status, $daysAgo]) {
+            $student = $this->createUser('student', ['name' => $name]);
+            $attendance = Attendance::create([
+                'user_id' => $student->id, 'subject_code' => $subject->code,
+                'date' => now()->subDays($daysAgo)->toDateString(), 'status' => 'Absent', 'excused' => false,
+            ]);
+            ExcuseSubmission::create([
+                'user_id' => $student->id, 'attendance_id' => $attendance->id, 'reason' => 'Illness', 'description' => 'Sick.', 'status' => $status,
+            ])->forceFill(['created_at' => now()->subDays($daysAgo)])->save();
+        }
+
+        $html = $this->actingAs($teacher)->get(route('teacher.excuse.reviews'))->assertOk()->getContent();
+        $rows = strstr($html, '<tr data-excuse-id=');
+        $this->assertLessThan(strpos($rows, 'Nina Answered'), strpos($rows, 'Olive Waiting'));
+    }
+
+    public function test_taking_attendance_shows_the_classes_before_the_counters(): void
+    {
+        $teacher = $this->createUser('teacher');
+        $this->createSubject($teacher);
+
+        $this->actingAs($teacher)->get(route('teacher.classroom.index', ['task' => 'attendance']))->assertOk()
+            ->assertSeeInOrder(['id="classesGrid"', 'tf-mc-kpi-strip'], false);
+        $this->get(route('teacher.classroom.index'))->assertOk()
+            ->assertSeeInOrder(['tf-mc-kpi-strip', 'id="classesGrid"'], false);
+    }
 }

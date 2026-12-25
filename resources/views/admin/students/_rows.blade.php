@@ -5,7 +5,7 @@
 @php
     $absences = (int) ($student->absent_count ?? $student->attendances->where('status', 'Absent')->count());
 @endphp
-<tr>
+<tr class="row-compact">
     <td class="ac-lead">
         <div class="ac-person">
             <span class="af-avatar" style="width:38px;height:38px;font-size:12px;">
@@ -25,8 +25,10 @@
                         <span class="saas-badge saas-badge-danger">Deactivated</span>
                     @endif
                 </div>
-                <div class="ac-sub">{{ $student->email }}</div>
+                <div class="ac-sub row-more">{{ $student->email }}</div>
+                <div class="ac-sub row-brief">{{ $student->student_number ?? 'No ID' }}@if($absences > 0) · <span class="{{ $absences >= 3 ? 'is-danger' : 'is-amber' }}">{{ $absences }} {{ Str::plural('absence', $absences) }}</span>@endif</div>
             </div>
+            <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $student->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
         </div>
     </td>
     <td data-label="ID"><span class="ac-code">{{ $student->student_number ?? '—' }}</span></td>

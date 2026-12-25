@@ -211,3 +211,17 @@
     .pf-family .pf-family-metrics h3 { font-size: 12px; }
     .pf-family .pf-switch-student i { display: none; }
 }
+
+/* A short summary of every child. Choosing one shows the details below. */
+.pf-children { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 8px; }
+.pf-child-tab {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; min-height: 60px; padding: 10px 14px;
+    border: 1px solid var(--pf-border); border-radius: 12px; background: var(--pf-surface); color: var(--pf-text); text-align: left; cursor: pointer;
+}
+.pf-child-tab:hover { border-color: var(--pf-border-strong); }
+.pf-child-tab.active { border-color: var(--pf-rose); background: var(--pf-brand-pill-bg); }
+.pf-child-tab:focus-visible { outline: 2px solid var(--pf-rose); outline-offset: 2px; }
+.pf-child-tab-name { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.pf-child-tab-note { grid-row: 2; font-size: 12.5px; color: var(--pf-text-secondary); }
+.pf-child-tab-note .is-warn { color: var(--pf-amber-text); }
+.pf-child-tab .pf-child-tab-rate { grid-area: 1 / 2 / span 2; font-size: 20px; }

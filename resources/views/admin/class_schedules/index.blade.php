@@ -126,7 +126,7 @@
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg">Class schedules</h1>
-        <p class="saas-text-muted" style="margin:0;">Set each class time, teacher, section and room. Publish when the timetable is ready.</p>
+        <p class="saas-text-muted" style="margin:0;">{{ $isReadOnlyAuditor ? 'See each class time, teacher, section and room.' : 'Set each class time, teacher, section and room. Publish when the timetable is ready.' }}</p>
     </div>
     @unless($isReadOnlyAuditor)
     <div class="admin-page-actions">
@@ -138,7 +138,7 @@
 <section class="saas-card ac-notice" aria-labelledby="publishTitle">
     <div class="ac-notice-icon"><i class="bi bi-megaphone" aria-hidden="true"></i></div>
     <div class="ac-notice-body">
-        <h2 id="publishTitle">Publish schedules
+        <h2 id="publishTitle">{{ $isReadOnlyAuditor ? 'Schedule status' : 'Publish schedules' }}
             @if($academicYear)
                 @if($isSchedulePublished)
                     <span class="saas-badge saas-badge-success">Published {{ $publication->published_at->diffForHumans() }}</span>
@@ -150,9 +150,9 @@
             @endif
         </h2>
         @if($academicYear)
-            <p>{{ $academicYear->name }}, {{ $academicYear->semester_label }}. Students already see their classes. Publishing notifies students and teachers whose schedule is new or changed.</p>
+            <p>{{ $academicYear->name }}, {{ $academicYear->semester_label }}. {{ $isReadOnlyAuditor ? 'Students already see their classes.' : 'Students already see their classes. Publishing notifies students and teachers whose schedule is new or changed.' }}</p>
         @else
-            <p>Set a current academic term before publishing schedules.</p>
+            <p>{{ $isReadOnlyAuditor ? 'No current academic term is set.' : 'Set a current academic term before publishing schedules.' }}</p>
         @endif
     </div>
     @if($academicYear)
@@ -163,7 +163,7 @@
             <button type="submit" class="saas-btn saas-btn-primary" @disabled(!$canPublishSchedule)>{{ $isSchedulePublished ? 'Schedules Published' : ($publication ? 'Publish Schedule Changes' : 'Publish Schedules') }}</button>
         </form>
         @endunless
-    @else
+    @elseif(!$isReadOnlyAuditor)
         <a href="{{ route('admin.academic-years.index') }}" class="saas-btn saas-btn-primary">Set Current Term</a>
     @endif
 </section>

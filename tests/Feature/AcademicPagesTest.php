@@ -131,4 +131,19 @@ class AcademicPagesTest extends TestCase
 
         $this->assertSame(['2026-08-01', '2027-01-31'], [$term['start_date'], $term['end_date']]);
     }
+
+    public function test_auditors_read_view_only_wording_on_schedules_and_imports(): void
+    {
+        app(\App\Services\FeatureFlagService::class)->set('feature.mis_import', true, $this->admin);
+        $this->get(route('admin.class-schedules.index'))->assertOk()->assertSee('Set each class time');
+        $this->get(route('admin.mis-imports.index'))->assertOk()->assertSee('Bring class lists from MIS');
+
+        $this->flushSession();
+        $this->signIn($this->makeUser('admin', ['admin_sub_role' => 'auditor', 'section' => null]));
+        $this->get(route('admin.class-schedules.index'))->assertOk()
+            ->assertSee('See each class time')->assertDontSee('Set each class time')->assertDontSee('Set Current Term')
+            ->assertSee('<span>Announcements</span>', false)->assertDontSee('<span>Announce</span>', false);
+        $this->get(route('admin.mis-imports.index'))->assertOk()
+            ->assertSee('See the class lists')->assertDontSee('Bring class lists from MIS');
+    }
 }

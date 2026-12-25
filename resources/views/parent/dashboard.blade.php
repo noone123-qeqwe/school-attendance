@@ -8,6 +8,26 @@
 
 @section('content')
 <div class="pf-stack pf-family dashboard-content">
+    @if($childrenData->count() > 1)
+    <section aria-label="All children">
+        <div class="pf-children" role="tablist" aria-label="Choose a child">
+            @foreach($childrenData as $summary)
+            @php
+                $summaryRate = (int) $summary->rate;
+                $summaryTone = $summary->total === 0 ? '' : ($summaryRate >= 90 ? 'is-emerald' : ($summaryRate >= 75 ? 'is-amber' : 'is-danger'));
+                $summarySelected = $selectedChild?->id === $summary->child->id;
+            @endphp
+            <button type="button" role="tab" id="childTab_{{ $summary->child->id }}" class="pf-child-tab {{ $summarySelected ? 'active' : '' }}"
+                    data-parent-child-tab="{{ $summary->child->id }}" aria-controls="childView_{{ $summary->child->id }}"
+                    aria-selected="{{ $summarySelected ? 'true' : 'false' }}" tabindex="{{ $summarySelected ? '0' : '-1' }}">
+                <span class="pf-child-tab-name">{{ $summary->child->name }}</span>
+                <span class="pf-child-tab-note"><span class="{{ $summary->warningsTotal > 0 ? 'is-warn' : '' }}">{{ $summary->warningsTotal > 0 ? $summary->warningsTotal . ' ' . Str::plural('warning', $summary->warningsTotal) : 'No warnings' }}</span> · {{ $summary->presenceLabel }}</span>
+                <span class="pf-child-tab-rate pf-kpi-val {{ $summaryTone }}"><span class="visually-hidden">Attendance rate </span>{{ $summary->total === 0 ? '—' : $summaryRate . '%' }}</span>
+            </button>
+            @endforeach
+        </div>
+    </section>
+    @endif
     @forelse($childrenData as $data)
         @php
             $child = $data->child;
@@ -45,7 +65,7 @@
              id="childView_{{ $child->id }}"
              data-parent-child-panel="{{ $child->id }}"
              data-parent-selected-child="{{ $selectedChild?->id }}"
-             role="region"
+             role="{{ $childrenData->count() > 1 ? 'tabpanel' : 'region' }}"
              aria-label="Overview for {{ $child->name }}"
              @if(!$selectedChild || $selectedChild->id !== $child->id) hidden inert @endif>
 

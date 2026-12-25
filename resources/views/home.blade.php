@@ -49,6 +49,16 @@
                 Open Assistant QR
             </a>
         </div>
+    @elseif(!empty($shell['hasActiveAssistantAssignment']))
+        <div class="sf-assistant-strip" role="region" aria-label="Student assistant">
+            <div>
+                <strong style="color:var(--sf-text);">Student Assistant</strong>
+                <div style="color:var(--sf-text-secondary);">You help take attendance in your assigned classes.</div>
+            </div>
+            <a href="{{ route('student-assistant.classes') }}" class="sf-btn sf-btn-secondary sf-btn-sm">
+                My assigned classes
+            </a>
+        </div>
     @endif
 
     @if($todayHoliday)

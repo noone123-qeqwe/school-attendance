@@ -216,10 +216,6 @@
     background: linear-gradient(135deg, rgba(50, 18, 30, 0.85) 0%, rgba(26, 17, 24, 0.95) 100%);
 }
 
-.hero-health {
-    background: linear-gradient(135deg, rgba(20, 35, 45, 0.85) 0%, rgba(17, 24, 28, 0.95) 100%);
-}
-
 .hero-left {
     max-width: 680px;
     position: relative;
@@ -363,11 +359,9 @@
     font-size: 0.95rem;
     font-weight: 700;
     color: #ffffff;
-    background: linear-gradient(135deg, #15803d 0%, #16a34a 50%, #15803d 100%);
-    background-size: 200% auto;
-    border: 1px solid rgba(74, 222, 128, 0.45);
+    background: var(--af-brand-grad);
+    border: 1px solid rgba(216, 190, 196, 0.38);
     border-radius: 14px;
-    box-shadow: 0 8px 25px rgba(22, 163, 74, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     cursor: pointer;
     position: relative;
     overflow: hidden;
@@ -375,9 +369,7 @@
 }
 
 .hero-btn-primary:hover {
-    background-position: right center;
-    transform: translateY(-2px);
-    box-shadow: 0 12px 32px rgba(22, 163, 74, 0.55), 0 0 20px rgba(74, 222, 128, 0.5);
+    filter: brightness(1.08);
 }
 
 .hero-btn-primary:disabled {
@@ -484,7 +476,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     min-width: 0;
 }
 
@@ -501,9 +493,7 @@
     font-size: 1.08rem;
     font-weight: 700;
     color: #ffffff;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
     min-width: 0;
     display: inline-flex;
     align-items: center;
@@ -1985,126 +1975,6 @@
 }
 
 /* ── Diagnostics Audit Card ── */
-.diagnostics-audit-card {
-    background: rgba(28, 18, 18, 0.88);
-    border: 1px solid rgba(212, 175, 55, 0.3);
-    border-radius: 20px;
-    overflow: hidden;
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 25px rgba(212, 175, 55, 0.08);
-    animation: fadeIn 0.4s ease-out;
-}
-
-.audit-card-header {
-    padding: 20px 26px;
-    background: rgba(0, 0, 0, 0.35);
-    border-bottom: 1px solid rgba(212, 175, 55, 0.15);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-}
-
-.audit-header-left {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
-
-.audit-icon-wrap {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
-    background: rgba(56, 189, 248, 0.15);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    color: #38bdf8;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.3rem;
-    box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
-}
-
-.audit-title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: #ffffff;
-    margin: 0 0 2px 0;
-}
-
-.audit-subtitle {
-    font-size: 0.82rem;
-    color: #D1C5B4;
-    margin: 0;
-}
-
-.audit-checks-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 14px;
-    padding: 22px 26px;
-}
-
-.audit-check-item {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 14px;
-    padding: 14px 18px;
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    transition: all 0.2s ease;
-}
-
-.audit-check-item:hover {
-    background: rgba(212, 175, 55, 0.04);
-    border-color: rgba(212, 175, 55, 0.25);
-    transform: translateY(-1px);
-}
-
-.audit-check-icon {
-    font-size: 1.25rem;
-    flex-shrink: 0;
-    margin-top: 1px;
-}
-
-.check-pass .audit-check-icon { color: #4ade80; }
-.check-warn .audit-check-icon { color: #fbbf24; }
-.check-fail .audit-check-icon { color: #f87171; }
-
-.audit-check-body {
-    flex: 1;
-}
-
-.audit-check-name {
-    font-weight: 700;
-    font-size: 0.88rem;
-    color: #ffffff;
-    margin-bottom: 2px;
-}
-
-.audit-check-msg {
-    font-size: 0.8rem;
-    color: #D1C5B4;
-    line-height: 1.4;
-}
-
-.audit-check-status-badge {
-    font-size: 0.72rem;
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    flex-shrink: 0;
-}
-
-.badge-pass { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
-.badge-warn { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
-.badge-fail { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
-
 @keyframes fadeIn {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
@@ -2168,3 +2038,27 @@
         margin-top: 8px;
     }
 }
+
+/* ── System health ── */
+#paneHealth.active { display: grid; gap: 16px; }
+#paneHealth .admin-page-heading { margin: 0; }
+.health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.health-card, .health-results { padding: 16px 18px; min-width: 0; }
+.health-card { display: flex; flex-direction: column; gap: 10px; }
+.health-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.health-card-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--af-text); }
+.health-card-head h3 .bi { margin-right: 4px; color: var(--af-rose); }
+.health-card dl { margin: 0; }
+.health-card dl > div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--af-border); font-size: 13px; }
+.health-card dl > div:last-child { border-bottom: 0; }
+.health-card dt { flex: none; margin: 0; font-weight: 400; color: var(--af-text-muted); }
+.health-card dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; color: var(--af-text); }
+.health-card dd.is-warn { color: var(--af-amber-text); }
+.health-card .saas-btn { margin-top: auto; justify-content: center; }
+.health-results p { margin: 2px 0 6px; font-size: 13px; color: var(--af-text-muted); }
+.health-results ul { margin: 0; padding: 0; list-style: none; }
+.health-results li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--af-border); font-size: 13px; }
+.health-results li strong, .health-results li div > span { display: block; }
+.health-results li strong { color: var(--af-text); }
+.health-results li div > span { color: var(--af-text-secondary); overflow-wrap: anywhere; }
+.health-results li .saas-badge { flex: none; }

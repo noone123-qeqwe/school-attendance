@@ -743,236 +743,94 @@
          ══════════════════════════════════════════════════════════════ -->
     <div id="paneHealth" class="maintenance-tab-pane {{ $activeTab === 'health' ? 'active' : '' }}">
         
-        <!-- Health Hero Bar -->
-        <div class="update-hero-header hero-health">
-            <div class="hero-backdrop-pattern"></div>
-            <div class="hero-left">
-                <div class="hero-badge-pill">
-                    <span class="live-pulse-dot {{ $healthScore >= 90 ? 'pulse-emerald' : 'pulse-amber' }}"></span>
-                    <span>System Diagnostic Benchmark</span>
-                    <span class="hero-badge-divider">•</span>
-                    <span>Overall Score: <strong class="{{ $healthScore >= 90 ? 'text-emerald' : 'text-amber' }}">{{ $healthScore }}%</strong></span>
-                </div>
-                <h2 class="update-hero-title">
-                    <span class="hero-icon-box">
-                        <i class="bi bi-activity"></i>
-                    </span>
-                    <span class="hero-title-text">System Health & Diagnostics Center</span>
-                </h2>
-                <p class="update-hero-desc">
-                    Real-time telemetry, database latency benchmarking, worker queue inspection, and environment security audits.
-                </p>
+        @php
+            $foldersOk = $storageWritable && $bootstrapCacheWritable && $backupsWritable;
+            $missingExtensions = array_keys(array_filter($requiredExtensions, fn ($loaded) => !$loaded));
+            $healthCards = [
+                ['Database', 'bi-database', $dbConnected ? 'ok' : 'bad', $dbConnected ? 'Connected' : 'Not connected', [
+                    'Response time' => $dbLatencyMs . ' ms',
+                    'Version' => $dbVersion,
+                    'Tables' => $dbTableCount,
+                    'Size' => round($dbSizeBytes / 1024 / 1024, 2) . ' MB',
+                ]],
+                ['Background tasks', 'bi-list-task', $failedJobsCount === 0 ? 'ok' : 'bad', $failedJobsCount === 0 ? 'Working' : $failedJobsCount . ' failed', [
+                    'Waiting' => $queueSize,
+                    'Failed' => $failedJobsCount,
+                    'Runs with' => config('queue.default'),
+                ]],
+                ['Email', 'bi-envelope', $mailConfigured ? 'ok' : 'warn', $mailConfigured ? 'Set up' : 'Not set up for sending', [
+                    'Sends with' => config('mail.default'),
+                    'Mail server' => $mailHost,
+                    'Sender' => config('mail.from.address'),
+                ]],
+                ['File access', 'bi-folder-check', $foldersOk ? 'ok' : 'bad', $foldersOk ? 'Files can be saved' : 'Some folders are locked', [
+                    'App files' => $storageWritable ? 'OK' : 'Cannot save',
+                    'Temporary files' => $bootstrapCacheWritable ? 'OK' : 'Cannot save',
+                    'Backups' => $backupsWritable ? 'OK' : 'Cannot save',
+                ]],
+                ['PHP add-ons', 'bi-puzzle', $missingExtensions === [] ? 'ok' : 'bad', $missingExtensions === [] ? 'All ' . count($requiredExtensions) . ' installed' : count($missingExtensions) . ' missing', array_filter([
+                    'PHP version' => $phpVersion,
+                    'Missing' => implode(', ', $missingExtensions),
+                    'Needed' => implode(', ', array_keys($requiredExtensions)),
+                ])],
+                ['Server', 'bi-hdd-stack', 'ok', 'Running', [
+                    'Memory in use' => round($memoryUsedBytes / 1024 / 1024, 1) . ' MB of ' . $memoryLimit,
+                    'Time limit per page' => $maxExecutionTime,
+                    'Code cache' => $opcacheEnabled ? 'On' : 'Off',
+                    'System' => PHP_OS_FAMILY,
+                ]],
+            ];
+        @endphp
+
+        <div class="admin-page-heading">
+            <div>
+                <h2 class="saas-heading saas-heading-lg">System health</h2>
+                <p class="saas-text-muted" style="margin:0;">See if the database, email, files and server are working. Score: <strong id="healthScoreText">{{ $healthScore }}%</strong></p>
             </div>
-
-            <div class="hero-actions">
-                <button type="button" class="hero-btn-primary" onclick="triggerHealthScan()" id="healthScanBtn">
-                    <span class="btn-glow-layer"></span>
-                    <span class="btn-shimmer-sweep"></span>
-                    <i class="bi bi-activity me-1"></i>
-                    <span>Execute Full Diagnostics Scan</span>
-                </button>
-            </div>
-        </div>
-
-        <!-- Deep Subsystems 6-Card Diagnostic Grid -->
-        <div class="telemetry-grid">
-            
-            <!-- 1. Database Connection & Engine -->
-            <div class="telemetry-card card-glow-blue">
-                <div class="telemetry-header">
-                    <span class="telemetry-label">Database Subsystem</span>
-                    <div class="telemetry-icon-box icon-db"><i class="bi bi-database-fill"></i></div>
-                </div>
-                <div class="telemetry-value-row">
-                    <div class="telemetry-value-md text-emerald" id="diagDbStatusText">
-                        <i class="bi bi-check-circle-fill me-1"></i> {{ $dbConnected ? 'Online' : 'Disconnected' }}
-                    </div>
-                    <span class="latency-pill" id="diagDbLatencyPill"><i class="bi bi-speedometer me-1"></i>{{ $dbLatencyMs }} ms</span>
-                </div>
-                <div class="telemetry-footer">
-                    <div class="diag-meta-line"><span>Engine:</span> <strong class="font-mono">{{ $dbVersion }}</strong></div>
-                    <div class="diag-meta-line"><span>Tables:</span> <strong>{{ $dbTableCount }} tables</strong></div>
-                    <div class="diag-meta-line"><span>Estimated Size:</span> <strong>{{ round($dbSizeBytes / 1024 / 1024, 2) }} MB</strong></div>
-                </div>
-            </div>
-
-            <!-- 2. Background Workers & Queues -->
-            <div class="telemetry-card card-glow-purple">
-                <div class="telemetry-header">
-                    <span class="telemetry-label">Queue & Background Jobs</span>
-                    <div class="telemetry-icon-box icon-purple"><i class="bi bi-layers-fill"></i></div>
-                </div>
-                <div class="telemetry-value-row">
-                    <div class="telemetry-value-md {{ $failedJobsCount === 0 ? 'text-emerald' : 'text-danger' }}" id="diagQueueStatusText">
-                        <i class="bi {{ $failedJobsCount === 0 ? 'bi-check-circle-fill' : 'bi-exclamation-octagon-fill' }} me-1"></i>
-                        {{ $failedJobsCount === 0 ? 'Queue Healthy' : $failedJobsCount . ' Failed Jobs' }}
-                    </div>
-                    <span class="status-pill status-success">{{ config('queue.default') }}</span>
-                </div>
-                <div class="telemetry-footer">
-                    <div class="diag-meta-line"><span>Pending Jobs:</span> <strong>{{ $queueSize }}</strong></div>
-                    <div class="diag-meta-line"><span>Failed Jobs:</span> <strong class="{{ $failedJobsCount > 0 ? 'text-danger' : '' }}">{{ $failedJobsCount }}</strong></div>
-                    <div class="diag-meta-line"><span>Driver:</span> <strong>{{ config('queue.default') }}</strong></div>
-                </div>
-            </div>
-
-            <!-- 3. Mail & Notifications -->
-            <div class="telemetry-card card-glow-amber">
-                <div class="telemetry-header">
-                    <span class="telemetry-label">Mail Delivery (SMTP)</span>
-                    <div class="telemetry-icon-box icon-amber"><i class="bi bi-envelope-check-fill"></i></div>
-                </div>
-                <div class="telemetry-value-row">
-                    <div class="telemetry-value-md {{ $mailConfigured ? 'text-emerald' : '' }}">
-                        <i class="bi {{ $mailConfigured ? 'bi-check-circle-fill' : 'bi-info-circle-fill' }} me-1"></i>
-                        {{ $mailConfigured ? 'Configured' : 'Local / Log' }}
-                    </div>
-                    <span class="status-pill {{ $mailConfigured ? 'status-success' : 'status-warning' }}">{{ config('mail.default') }}</span>
-                </div>
-                <div class="telemetry-footer">
-                    <div class="diag-meta-line"><span>Mailer:</span> <strong>{{ config('mail.default') }}</strong></div>
-                    <div class="diag-meta-line"><span>Host:</span> <strong class="font-mono">{{ $mailHost }}</strong></div>
-                    <div class="diag-meta-line"><span>Sender:</span> <strong class="font-mono" title="{{ config('mail.from.address') }}">{{ config('mail.from.address') }}</strong></div>
-                    <div class="mt-2 pt-2 border-top border-secondary border-opacity-25">
-                        <button type="button" class="btn btn-sm btn-outline-warning w-100 py-1" onclick="openDiagnosticTestEmailPrompt()" style="font-size:0.75rem; border-radius:8px;">
-                            <i class="bi bi-send-check me-1"></i> Send Diagnostic Test Email
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 4. Storage Vault & Permissions -->
-            <div class="telemetry-card card-glow-emerald">
-                <div class="telemetry-header">
-                    <span class="telemetry-label">File Permissions</span>
-                    <div class="telemetry-icon-box icon-storage"><i class="bi bi-folder-check"></i></div>
-                </div>
-                <div class="telemetry-value-row">
-                    <div class="telemetry-value-md text-emerald">
-                        <i class="bi bi-check-circle-fill me-1"></i> All Writable
-                    </div>
-                    <span class="status-pill status-success">0775 / 0755</span>
-                </div>
-                <div class="telemetry-footer">
-                    <div class="diag-meta-line"><span>storage/:</span> <strong class="{{ $storageWritable ? 'text-emerald' : 'text-danger' }}">{{ $storageWritable ? 'Writable (OK)' : 'Denied' }}</strong></div>
-                    <div class="diag-meta-line"><span>bootstrap/cache/:</span> <strong class="{{ $bootstrapCacheWritable ? 'text-emerald' : 'text-danger' }}">{{ $bootstrapCacheWritable ? 'Writable (OK)' : 'Denied' }}</strong></div>
-                    <div class="diag-meta-line"><span>storage/app/backups/:</span> <strong class="{{ $backupsWritable ? 'text-emerald' : 'text-danger' }}">{{ $backupsWritable ? 'Writable (OK)' : 'Denied' }}</strong></div>
-                </div>
-            </div>
-
-            <!-- 5. Core PHP Extensions Checklist -->
-            <div class="telemetry-card card-glow-cyan">
-                <div class="telemetry-header">
-                    <span class="telemetry-label">Core PHP Extensions</span>
-                    <div class="telemetry-icon-box icon-runtime"><i class="bi bi-puzzle-fill"></i></div>
-                </div>
-                <div class="telemetry-value-row">
-                    <div class="telemetry-value-md text-emerald">
-                        <i class="bi bi-check-circle-fill me-1"></i> 10/10 Loaded
-                    </div>
-                    <span class="latency-pill">PHP {{ $phpVersion }}</span>
-                </div>
-                <div class="telemetry-footer">
-                    <div class="ext-chips-mini-grid">
-                        @foreach($requiredExtensions as $extName => $isLoaded)
-                        <span class="ext-mini-chip {{ $isLoaded ? 'ext-pass' : 'ext-fail' }}">
-                            {{ $extName }} {{ $isLoaded ? '✓' : '✗' }}
-                        </span>
-                        @endforeach
-                    </div>
-                </div>
-            </div>
-
-            <!-- 6. Server Resources & Limits -->
-            <div class="telemetry-card card-glow-gold">
-                <div class="telemetry-header">
-                    <span class="telemetry-label">Execution Environment</span>
-                    <div class="telemetry-icon-box icon-version"><i class="bi bi-speedometer"></i></div>
-                </div>
-                <div class="telemetry-value-row">
-                    <div class="telemetry-value-md">
-                        {{ round($memoryUsedBytes / 1024 / 1024, 1) }} <span class="unit-text">MB Active</span>
-                    </div>
-                    <span class="status-pill status-success">Limit {{ $memoryLimit }}</span>
-                </div>
-                <div class="telemetry-footer">
-                    <div class="diag-meta-line"><span>Max Timeout:</span> <strong class="font-mono">{{ $maxExecutionTime }}</strong></div>
-                    <div class="diag-meta-line"><span>OPcache:</span> <strong>{{ $opcacheEnabled ? 'Active (Accelerated)' : 'Disabled / CLI' }}</strong></div>
-                    <div class="diag-meta-line"><span>OS Platform:</span> <strong>{{ PHP_OS_FAMILY }}</strong></div>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Live Diagnostics Audit Breakdown Card -->
-        <div id="diagnosticsLiveAuditCard" class="diagnostics-audit-card" style="display:none;">
-            <div class="audit-card-header">
-                <div class="audit-header-left">
-                    <div class="audit-icon-wrap"><i class="bi bi-clipboard2-pulse-fill"></i></div>
-                    <div>
-                        <h3 class="audit-title">Diagnostics Probe Results</h3>
-                        <p class="audit-subtitle" id="auditLastScanTime">Real-time benchmark probe execution details</p>
-                    </div>
-                </div>
-                <span class="console-badge badge-success" id="auditOverallScoreBadge">100% Score</span>
-            </div>
-            <div class="audit-checks-grid" id="auditChecksContainer"></div>
-        </div>
-
-        <!-- Environment & Security Specifications Card -->
-        <div class="history-table-card">
-            <div class="table-card-header">
-                <div class="table-header-left">
-                    <div class="table-icon-wrap"><i class="bi bi-shield-lock-fill"></i></div>
-                    <div>
-                        <h3 class="table-card-title">Environment & Security Specifications</h3>
-                        <p class="table-card-subtitle">Runtime platform, architecture mode, and server hardening specifications.</p>
-                    </div>
-                </div>
-                <div class="table-header-right">
-                    <span class="vault-counter-pill">
-                        <i class="bi bi-shield-check text-gold me-1"></i> Security Hardened
-                    </span>
-                </div>
-            </div>
-
-            <div class="saas-table-container">
-                <table class="saas-table modern-update-table">
-                    <tbody>
-                        <tr>
-                            <td style="width: 280px; font-weight:600; color:#D1C5B4;"><i class="bi bi-app text-gold me-2"></i>Application Name</td>
-                            <td class="font-mono" style="color:#ffffff;">{{ config('app.name') }}</td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight:600; color:#D1C5B4;"><i class="bi bi-diagram-3 text-gold me-2"></i>Application Environment</td>
-                            <td>
-                                <span class="version-chip {{ $appEnvironment === 'production' ? 'chip-prod' : 'chip-dev' }}">
-                                    {{ strtoupper($appEnvironment) }}
-                                </span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight:600; color:#D1C5B4;"><i class="bi bi-shield-lock text-gold me-2"></i>Debug Mode</td>
-                            <td>
-                                @if($debugMode)
-                                    <span class="status-pill status-warning"><i class="bi bi-exclamation-triangle-fill me-1"></i> Enabled (Development Only)</span>
-                                @else
-                                    <span class="status-pill status-success"><i class="bi bi-shield-check me-1"></i> Disabled (Production Hardened)</span>
-                                @endif
-                            </td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight:600; color:#D1C5B4;"><i class="bi bi-code-slash text-gold me-2"></i>Framework & PHP Build</td>
-                            <td class="font-mono" style="color:#ffffff;">Laravel {{ $laravelVersion }} • PHP {{ $phpVersion }} ({{ PHP_OS_FAMILY }})</td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight:600; color:#D1C5B4;"><i class="bi bi-clock-history text-gold me-2"></i>Server Clock & Timezone</td>
-                            <td class="font-mono" style="color:#ffffff;">{{ now()->format('Y-m-d H:i:s T') }} ({{ config('app.timezone') }})</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="admin-page-actions">
+                <button type="button" class="saas-btn saas-btn-primary" onclick="triggerHealthScan()" id="healthScanBtn"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Check health</button>
             </div>
         </div>
+
+        <!-- Results of the latest check -->
+        <section id="diagnosticsLiveAuditCard" class="saas-card health-results" aria-labelledby="healthResultsTitle" style="display:none;">
+            <div class="health-card-head">
+                <h3 id="healthResultsTitle">Check results</h3>
+                <span class="saas-badge saas-badge-success" id="auditOverallScoreBadge"></span>
+            </div>
+            <p id="auditLastScanTime" role="status"></p>
+            <ul id="auditChecksContainer"></ul>
+        </section>
+
+        <div class="health-grid">
+            @foreach($healthCards as [$cardTitle, $cardIcon, $cardState, $cardStatus, $cardLines])
+            <section class="saas-card health-card">
+                <div class="health-card-head">
+                    <h3><i class="bi {{ $cardIcon }}" aria-hidden="true"></i> {{ $cardTitle }}</h3>
+                    <span class="saas-badge saas-badge-{{ ['ok' => 'success', 'warn' => 'warning', 'bad' => 'danger'][$cardState] }}">{{ $cardStatus }}</span>
+                </div>
+                <dl>
+                    @foreach($cardLines as $lineLabel => $lineValue)
+                    <div><dt>{{ $lineLabel }}</dt><dd>{{ $lineValue }}</dd></div>
+                    @endforeach
+                </dl>
+                @if($cardTitle === 'Email')
+                <button type="button" class="saas-btn saas-btn-secondary" onclick="openDiagnosticTestEmailPrompt()"><i class="bi bi-send" aria-hidden="true"></i> Send a test email</button>
+                @endif
+            </section>
+            @endforeach
+        </div>
+
+        <section class="saas-card health-card">
+            <div class="health-card-head"><h3><i class="bi bi-info-circle" aria-hidden="true"></i> About this system</h3></div>
+            <dl>
+                <div><dt>Name</dt><dd>{{ config('app.name') }}</dd></div>
+                <div><dt>Mode</dt><dd>{{ $appEnvironment === 'production' ? 'Live site' : ucfirst($appEnvironment) }}</dd></div>
+                <div><dt>Debug mode</dt><dd class="{{ $debugMode ? 'is-warn' : '' }}">{{ $debugMode ? 'On. Turn it off on a live site.' : 'Off' }}</dd></div>
+                <div><dt>Built with</dt><dd>Laravel {{ $laravelVersion }}, PHP {{ $phpVersion }}</dd></div>
+                <div><dt>Server time</dt><dd>{{ now()->format('M j, Y g:i A') }} ({{ config('app.timezone') }})</dd></div>
+            </dl>
+        </section>
 
     </div>
 
@@ -1593,7 +1451,7 @@ async function triggerHealthScan() {
 
     if (btn) btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Scanning...';
     if (quickBtn) quickBtn.disabled = true;
-    if (healthScanBtn) healthScanBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Benchmarking...';
+    if (healthScanBtn) healthScanBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Checking...';
 
     try {
         const res = await fetch('{{ route("admin.system-update.health-check") }}', {
@@ -1604,6 +1462,8 @@ async function triggerHealthScan() {
 
         if (data.success) {
             if (scoreVal) scoreVal.textContent = data.score + '%';
+            const healthScoreText = document.getElementById('healthScoreText');
+            if (healthScoreText) healthScoreText.textContent = data.score + '%';
             if (topTabHealthBadge) {
                 topTabHealthBadge.textContent = data.score + '%';
                 topTabHealthBadge.className = `tab-badge-score ${data.score >= 90 ? 'score-green' : (data.score >= 70 ? 'score-amber' : 'score-red')}`;
@@ -1626,40 +1486,32 @@ async function triggerHealthScan() {
             if (auditCard && auditContainer && data.checks) {
                 auditCard.style.display = 'block';
                 if (auditScoreBadge) {
-                    auditScoreBadge.textContent = `${data.score}% Overall Score`;
-                    auditScoreBadge.className = `console-badge ${data.score >= 90 ? 'badge-success' : 'badge-warning'}`;
+                    auditScoreBadge.textContent = `${data.score}%`;
+                    auditScoreBadge.className = `saas-badge ${data.score >= 90 ? 'saas-badge-success' : 'saas-badge-warning'}`;
                 }
                 if (auditLastTime) {
-                    auditLastTime.textContent = `Executed at ${new Date().toLocaleTimeString()} • ${data.checks.length} Subsystems Probed`;
+                    auditLastTime.textContent = `${data.checks.length} checks at ${new Date().toLocaleTimeString()}`;
                 }
 
                 auditContainer.innerHTML = data.checks.map(c => {
                     const st = ['pass', 'warn', 'fail'].includes(c.status) ? c.status : 'warn';
                     return `
-                    <div class="audit-check-item check-${st}">
-                        <div class="audit-check-icon">
-                            <i class="bi ${st === 'pass' ? 'bi-check-circle-fill' : (st === 'fail' ? 'bi-x-circle-fill' : 'bi-exclamation-triangle-fill')}"></i>
-                        </div>
-                        <div class="audit-check-body">
-                            <div class="audit-check-name">${escapeUpdateHtml(c.name)}</div>
-                            <div class="audit-check-msg">${escapeUpdateHtml(c.message)}</div>
-                        </div>
-                        <span class="audit-check-status-badge badge-${st}">
-                            ${st === 'pass' ? 'PASSED' : (st === 'warn' ? 'WARN' : 'FAIL')}
-                        </span>
-                    </div>
+                    <li>
+                        <div><strong>${escapeUpdateHtml(c.name)}</strong><span>${escapeUpdateHtml(c.message)}</span></div>
+                        <span class="saas-badge saas-badge-${st === 'pass' ? 'success' : (st === 'warn' ? 'warning' : 'danger')}">${st === 'pass' ? 'OK' : (st === 'warn' ? 'Check this' : 'Failed')}</span>
+                    </li>
                 `;
                 }).join('');
             }
 
-            showToast(`Diagnostics benchmark complete! Health score: ${data.score}%`, 'success');
+            showToast(`Health check finished. Score: ${data.score}%`, 'success');
         }
     } catch (e) {
-        showToast('Failed to run health scan: ' + e.message, 'error');
+        showToast('The health check could not run: ' + e.message, 'error');
     } finally {
         if (btn) btn.innerHTML = '<i class="bi bi-search"></i> <span>Scan Subsystems</span>';
         if (quickBtn) quickBtn.disabled = false;
-        if (healthScanBtn) healthScanBtn.innerHTML = '<i class="bi bi-activity me-1"></i> <span>Execute Full Diagnostics Scan</span>';
+        if (healthScanBtn) healthScanBtn.innerHTML = '<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Check health';
     }
 }
 

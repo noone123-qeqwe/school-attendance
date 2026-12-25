@@ -127,6 +127,8 @@
     gap: 10px;
 }
 #modalImage { border-radius: 12px; max-height: calc(var(--oc-usable-h, 100svh) - 220px); }
+.excuse-filters { padding: 16px 22px; border-bottom: 1px solid var(--tf-border); }
+.excuse-filter-toggle { display: none; }
 .image-modal-body {
     display: flex;
     align-items: center;
@@ -141,9 +143,15 @@
     }
 }
 @media (max-width: 767.98px) {
-    .tch-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+    /* The requests come first: one line of counters, and filters only when asked for. */
+    body.tf-body .excuse-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    body.tf-body .excuse-stats .tch-stat { padding: 8px 4px; gap: 0; align-items: center; text-align: center; }
+    body.tf-body .excuse-stats .tch-stat > :first-child { display: none !important; }
+    body.tf-body .excuse-stats .tch-stat-val { font-size: 18px; }
+    body.tf-body .excuse-stats .tch-stat-lbl { font-size: 11px; letter-spacing: 0; text-transform: none; }
+    .excuse-filter-toggle { display: inline-flex; min-height: 40px; }
+    .excuse-filters { padding: 14px 16px; }
+    .excuse-filters:not(.is-open) { display: none; }
     .bulk-action-bar {
         bottom: calc(96px + var(--sab, env(safe-area-inset-bottom, 0px)));
         width: calc(100vw - 24px);
@@ -161,20 +169,23 @@
 }
 </style>
 
-<div class="tch-stats">
+@php
+    $excuseFiltersOn = $excuseStatus || request()->filled('subject') || request()->filled('student_id');
+@endphp
+<div class="tch-stats excuse-stats">
     <div class="tch-stat">
         <div style="width:38px;height:38px;border-radius:10px;background:rgba(212,175,55,0.12);display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
             <i class="bi bi-file-text-fill" style="color:var(--portal-gold);font-size:1rem;"></i>
         </div>
         <div class="tch-stat-val" style="color: var(--portal-gold);">{{ $totalSubmissions }}</div>
-        <div class="tch-stat-lbl">Total Submissions</div>
+        <div class="tch-stat-lbl">Total</div>
     </div>
     <div class="tch-stat">
         <div style="width:38px;height:38px;border-radius:10px;background:rgba(251,191,36,0.12);display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
             <i class="bi bi-clock" style="color:var(--portal-amber);font-size:1rem;"></i>
         </div>
         <div class="tch-stat-val" style="color: var(--portal-amber);">{{ $pendingCount }}</div>
-        <div class="tch-stat-lbl">Pending Review</div>
+        <div class="tch-stat-lbl">Pending</div>
     </div>
     <div class="tch-stat">
         <div style="width:38px;height:38px;border-radius:10px;background:rgba(52,211,153,0.12);display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
@@ -200,10 +211,13 @@
             </div>
             Excuse Submissions
         </div>
+        <button type="button" class="tf-btn tf-btn-ghost excuse-filter-toggle" data-panel-toggle aria-expanded="{{ $excuseFiltersOn ? 'true' : 'false' }}" aria-controls="excuseFilters">
+            <i class="bi bi-funnel" aria-hidden="true"></i> Filters
+        </button>
     </div>
 
     <!-- Filters -->
-    <div style="padding: 16px 22px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+    <div id="excuseFilters" class="excuse-filters {{ $excuseFiltersOn ? 'is-open' : '' }}">
         <form method="GET" action="{{ route('teacher.excuse.reviews') }}" class="filter-form">
             <div class="tch-filter-grid">
                 <div class="tch-filter-field">

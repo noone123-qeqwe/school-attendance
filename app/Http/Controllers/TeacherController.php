@@ -1577,7 +1577,10 @@ class TeacherController extends Controller
                 $q->whereIn('subject_code', $subjectCodes);
             });
 
-        $excuseQuery = (clone $excuseBaseQuery)->orderBy('created_at', 'desc');
+        // Requests still waiting for an answer come first, then the newest.
+        $excuseQuery = (clone $excuseBaseQuery)
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderBy('created_at', 'desc');
 
         if ($excuseStatus && in_array($excuseStatus, ['pending', 'approved', 'rejected'], true)) {
             $excuseQuery->where('status', $excuseStatus);

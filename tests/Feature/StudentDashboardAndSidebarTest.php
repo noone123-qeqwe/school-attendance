@@ -93,6 +93,7 @@ class StudentDashboardAndSidebarTest extends TestCase
             route('home'), route('student.classes'), route('mobile.scan'), route('student.calendar'), route('excuses'),
         ], array_map(fn (\DOMAttr $link) => $link->value, iterator_to_array($mobileLinks)));
         $this->assertSame(route('student-assistant.classes'), $xpath->evaluate('string(//main//a[normalize-space()="Student Assistant"]/@href)'));
+        $this->get(route('home'))->assertOk()->assertSee('My assigned classes');
     }
 
     public function test_student_sidebar_omits_profile_settings_scan_pin_and_notifications(): void

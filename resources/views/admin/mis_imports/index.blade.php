@@ -7,7 +7,7 @@
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg">MIS imports</h1>
-        <p class="saas-text-muted" style="margin:0;">Bring class lists from MIS into the system.</p>
+        <p class="saas-text-muted" style="margin:0;">{{ $canEdit ? 'Bring class lists from MIS into the system.' : 'See the class lists brought in from MIS.' }}</p>
     </div>
 </div>
 

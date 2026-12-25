@@ -105,3 +105,18 @@ test('a form that came back with an error still counts as unsaved until it is se
     page.submit();
     assert.equal(page.leave(), false);
 });
+
+test('a row or panel button opens its target and says so', () => {
+    const listeners = [];
+    const document = { referrer: '', addEventListener: (type, run) => type === 'click' && listeners.push(run), getElementById: () => null, querySelectorAll: () => [] };
+    vm.runInNewContext(source, { document, URL, window: { location: new URL(`${site}/admin/students`), addEventListener() {} } });
+    const classes = new Set();
+    const row = { classList: { toggle: (name) => (classes.delete(name) ? false : (classes.add(name), true)) } };
+    const attributes = {};
+    const button = { matches: () => true, closest: () => row, setAttribute: (name, value) => { attributes[name] = value; }, getAttribute: () => null };
+    const click = () => listeners.forEach((run) => run({ target: { closest: (selector) => (selector.includes('data-row-toggle') ? button : null) } }));
+    click();
+    assert.deepEqual([classes.has('is-open'), attributes['aria-expanded']], [true, 'true']);
+    click();
+    assert.deepEqual([classes.has('is-open'), attributes['aria-expanded']], [false, 'false']);
+});

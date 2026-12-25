@@ -21,6 +21,11 @@
 
     document.addEventListener('click', (event) => {
         if (event.target.closest('[data-close-cmd-palette]')) window.closeCommandPalette?.();
+        // One row of a long list, or a panel such as the filters, opened on request.
+        const toggle = event.target.closest('[data-row-toggle], [data-panel-toggle]');
+        if (!toggle) return;
+        const target = toggle.matches('[data-row-toggle]') ? toggle.closest('tr') : document.getElementById(toggle.getAttribute('aria-controls'));
+        if (target) toggle.setAttribute('aria-expanded', String(target.classList.toggle('is-open')));
     });
 
     /* ── Dialog names ─────────────────────────────────────────────────────── */

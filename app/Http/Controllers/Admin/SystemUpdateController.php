@@ -502,33 +502,33 @@ class SystemUpdateController extends Controller
             DB::connection()->getPdo();
             $dbLatency = round((microtime(true) - $dbStart) * 1000, 2);
             $checks[] = [
-                'name' => 'Database Connectivity',
+                'name' => 'Database',
                 'status' => 'pass',
-                'message' => "Connected to " . DB::connection()->getDriverName() . " ({$dbLatency} ms)"
+                'message' => "Connected in {$dbLatency} ms."
             ];
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Health check DB connectivity failed', ['exception' => get_class($e)]);
             $checks[] = [
-                'name' => 'Database Connectivity',
+                'name' => 'Database',
                 'status' => 'fail',
-                'message' => 'Database connection failed. Check server logs for details.'
+                'message' => 'Not connected. See the server logs.'
             ];
         }
 
         // 2. Storage Permissions
         $storageWritable = is_writable(storage_path());
         $checks[] = [
-            'name' => 'Storage Directory Permissions',
+            'name' => 'App files',
             'status' => $storageWritable ? 'pass' : 'fail',
-            'message' => $storageWritable ? 'storage/ is fully writable (0775/0755)' : 'storage/ is NOT writable'
+            'message' => $storageWritable ? 'Files can be saved.' : 'Files cannot be saved. The storage folder is locked.'
         ];
 
         // 3. Bootstrap Cache
         $bootstrapCache = is_writable(base_path('bootstrap/cache'));
         $checks[] = [
-            'name' => 'Bootstrap Cache Permissions',
+            'name' => 'Temporary files',
             'status' => $bootstrapCache ? 'pass' : 'fail',
-            'message' => $bootstrapCache ? 'bootstrap/cache is writable' : 'bootstrap/cache is NOT writable'
+            'message' => $bootstrapCache ? 'Temporary files can be saved.' : 'Temporary files cannot be saved. The bootstrap/cache folder is locked.'
         ];
 
         // 4. Cache System Read/Write test
@@ -537,16 +537,16 @@ class SystemUpdateController extends Controller
             $cachedVal = \Illuminate\Support\Facades\Cache::get('__health_test_key');
             \Illuminate\Support\Facades\Cache::forget('__health_test_key');
             $checks[] = [
-                'name' => 'Cache Engine Read/Write',
+                'name' => 'Cache',
                 'status' => $cachedVal === 'ok' ? 'pass' : 'warn',
-                'message' => 'Cache driver (' . config('cache.default') . ') operational'
+                'message' => $cachedVal === 'ok' ? 'Working (' . config('cache.default') . ').' : 'A saved value could not be read back.'
             ];
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Health check cache test failed', ['exception' => get_class($e)]);
             $checks[] = [
-                'name' => 'Cache Engine Read/Write',
+                'name' => 'Cache',
                 'status' => 'warn',
-                'message' => 'Cache read/write check failed. Check server logs.'
+                'message' => 'The cache check failed. See the server logs.'
             ];
         }
 
@@ -554,9 +554,9 @@ class SystemUpdateController extends Controller
         $freeBytes = @disk_free_space(base_path()) ?: 0;
         $freeMb = round($freeBytes / 1024 / 1024, 1);
         $checks[] = [
-            'name' => 'Disk Storage Capacity',
+            'name' => 'Disk space',
             'status' => $freeBytes > (50 * 1024 * 1024) ? 'pass' : 'warn',
-            'message' => "{$freeMb} MB free disk space available"
+            'message' => "{$freeMb} MB free."
         ];
 
         // 6. Queue status
@@ -565,9 +565,9 @@ class SystemUpdateController extends Controller
             try { $failedJobs = DB::table('failed_jobs')->count(); } catch (\Throwable $e) {}
         }
         $checks[] = [
-            'name' => 'Background Job Queue',
+            'name' => 'Background tasks',
             'status' => $failedJobs === 0 ? 'pass' : 'warn',
-            'message' => $failedJobs === 0 ? '0 failed jobs in queue' : "{$failedJobs} failed jobs detected"
+            'message' => $failedJobs === 0 ? 'None have failed.' : "{$failedJobs} failed."
         ];
 
         // Calculate score
