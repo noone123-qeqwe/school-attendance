@@ -1,33 +1,33 @@
 {
-    "version": "9.1.266",
-    "installed_version": "9.1.266",
-    "release_id": "20261225.011",
-    "build": "20261225.011",
-    "commit": "b197e94",
+    "version": "9.1.267",
+    "installed_version": "9.1.267",
+    "release_id": "20261225.012",
+    "build": "20261225.012",
+    "commit": "24ac0ca",
     "release_date": "2026-12-25",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.266",
+        "version": "9.1.267",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Flag silent phones for the teacher instead of marking students Escaped"
+            "Make the calendars clearer: exams first, real times, one set of colours"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.266",
-            "build": "20261225.011",
+            "version": "9.1.267",
+            "build": "20261225.012",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.266",
-            "build": "20261225.011",
-            "sw_version": "v20261225011",
+            "version": "9.1.267",
+            "build": "20261225.012",
+            "sw_version": "v20261225012",
             "min_supported_version": null
         },
         "android": {
