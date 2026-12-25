@@ -1,33 +1,33 @@
 {
-    "version": "9.1.259",
-    "installed_version": "9.1.259",
-    "release_id": "20261225.004",
-    "build": "20261225.004",
-    "commit": "9d4bc5c",
+    "version": "9.1.260",
+    "installed_version": "9.1.260",
+    "release_id": "20261225.005",
+    "build": "20261225.005",
+    "commit": "9860cf6",
     "release_date": "2026-12-25",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.259",
+        "version": "9.1.260",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Put the main task first on each role's pages and shorten long phone lists"
+            "Polish: readable text sizes, clearer menu numbers and one set of button names"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.259",
-            "build": "20261225.004",
+            "version": "9.1.260",
+            "build": "20261225.005",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.259",
-            "build": "20261225.004",
-            "sw_version": "v20261225004",
+            "version": "9.1.260",
+            "build": "20261225.005",
+            "sw_version": "v20261225005",
             "min_supported_version": null
         },
         "android": {
