@@ -29,7 +29,12 @@ use App\Services\AnalyticsService;
 use App\Services\SubjectScheduleService;
 use App\Services\ClassScheduleLock;
 use App\Services\LocationIntegrityService;
+use App\Services\MisImport\MisValues;
+use App\Services\RosterImport\RosterReader;
+use App\Services\RosterImport\RosterReport;
+use App\Exceptions\MisFileRejected;
 use App\Rules\ValidCoordinate;
+use App\Rules\ValidStudentId;
 use App\View\Composers\SidebarComposer;
 use App\Http\Requests\UpdateStudentRequest;
 use App\Http\Requests\SendWarningRequest;
@@ -576,119 +581,119 @@ class AdminController extends Controller
     }
 
     /**
-     * Stream-parse a CSV file with UTF-8 BOM stripping and a synchronous row cap.
+     * Read an uploaded list of people. Nothing is saved when the file cannot be read.
      *
-     * @return array{headers: array<int, string>, rows: array<int, array<int, string|null>>}
+     * @param array<string, list<string>> $fields
+     * @return array<int, array<string, string>>
      */
-    private function readCsvRows(string $path, int $maxRows = 500): array
+    private function readRoster(Request $request, array $fields, RosterReport $report): array
     {
-        $handle = fopen($path, 'rb');
-        if ($handle === false) {
-            return ['headers' => [], 'rows' => []];
+        $request->validate(['csv_file' => 'required|file|max:5120'], [
+            'csv_file.required' => 'Choose an Excel or CSV file.',
+            'csv_file.max' => 'The file can be up to 5 MB.',
+        ]);
+
+        return app(RosterReader::class)->read((string) $request->file('csv_file')->getRealPath(), $fields, $report);
+    }
+
+    /** @param array<string, string> $row */
+    private function noteUnreadStudentValues(RosterReport $report, int $number, array $row, ?int $yearLevel, ?string $semester): void
+    {
+        if (($row['year_level'] ?? '') !== '' && $yearLevel === null) {
+            $report->noteRow($number, $row['name'], 'Year level "' . mb_substr($row['year_level'], 0, 30) . '" was not used. Use 1 to 4.');
         }
-
-        try {
-            $headers = fgetcsv($handle, 0, ',', '"', '') ?: [];
-            if (isset($headers[0]) && is_string($headers[0])) {
-                $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', $headers[0]) ?? $headers[0];
-            }
-
-            $rows = [];
-            while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
-                if ($row === [null] || count(array_filter($row, static fn ($v) => trim((string) $v) !== '')) === 0) {
-                    continue;
-                }
-                if (count($rows) >= $maxRows) {
-                    throw ValidationException::withMessages([
-                        'csv_file' => "CSV import is limited to {$maxRows} rows per upload. Please split larger files into batches.",
-                    ]);
-                }
-                $rows[] = $row;
-            }
-
-            return ['headers' => $headers, 'rows' => $rows];
-        } finally {
-            fclose($handle);
+        if (($row['semester'] ?? '') !== '' && $semester === null) {
+            $report->noteRow($number, $row['name'], 'Semester "' . mb_substr($row['semester'], 0, 30) . '" was not used. Use 1, 2 or Summer.');
         }
     }
 
+    private function rosterSemester(string $text): ?string
+    {
+        return match (preg_replace('/(semester|sem|term)$/', '', MisValues::key($text))) {
+            '1', '1st', 'first' => '1',
+            '2', '2nd', 'second' => '2',
+            '3', '3rd', 'third', 'summer', 'midyear' => 'Summer',
+            default => null,
+        };
+    }
+
+    /** Why the name and email of an imported row cannot be used. Null when they can. */
+    private function rosterRowProblem(string $name, string $email): ?string
+    {
+        return match (true) {
+            $name === '' => 'The name is missing.',
+            mb_strlen($name) > 255 => 'The name is too long.',
+            // Excel's plain CSV turns "ñ" into "?" or another sign when the file is read the wrong way.
+            preg_match('/[?¤\x{FFFD}]/u', $name) === 1 => 'A letter in the name is damaged, often an "ñ". Correct it and save the file as Excel or as "CSV UTF-8".',
+            $email === '' => 'The email is missing.',
+            mb_strlen($email) > 255 || !\App\Services\OtpService::isValidGmailFormat($email) => 'The email is not a valid Gmail address.',
+            default => null,
+        };
+    }
+
+    private function rosterDone(string $route, string $people, int $created, int $updated, RosterReport $report, string $extra = ''): \Illuminate\Http\RedirectResponse
+    {
+        $skipped = $report->skippedCount();
+        $message = "Import completed: {$created} new {$people} added, {$updated} updated.";
+        if ($skipped > 0) {
+            $message .= " {$skipped} " . ($skipped === 1 ? 'row was' : 'rows were') . ' not imported. The reasons are on this page.';
+        }
+
+        return redirect()->route($route)
+            ->with($created + $updated > 0 ? 'success' : 'error', $created + $updated > 0 ? $message . $extra : "Nothing was imported. {$skipped} " . ($skipped === 1 ? 'row has' : 'rows have') . ' a problem. The reasons are on this page.')
+            ->with('import_report', $report->forPage());
+    }
+
     /**
-     * Bulk import students from a CSV file.
+     * Bulk import students from an Excel or CSV file.
      */
     public function importStudentsCsv(Request $request)
     {
-        $request->validate([
-            'csv_file' => 'required|file|mimes:csv,txt|max:5120',
-        ]);
-
-        $parsed = $this->readCsvRows($request->file('csv_file')->getRealPath(), 500);
-        $rawHeaders = $parsed['headers'];
-        $rows = $parsed['rows'];
-        if (empty($rawHeaders) || empty($rows)) {
-            return back()->with('error', 'The uploaded CSV file is empty or missing data rows.');
-        }
-
-        // Normalize headers
-        $headerMap = [];
-        foreach ($rawHeaders as $idx => $headerName) {
-            $clean = strtolower(trim(str_replace([' ', '_', '-'], '', (string) $headerName)));
-            $headerMap[$clean] = $idx;
-        }
-
-        // Expected keys matching variations
-        $nameIdx     = $headerMap['name'] ?? null;
-        $idIdx       = $headerMap['studentnumber'] ?? ($headerMap['studentid'] ?? ($headerMap['studentno'] ?? ($headerMap['id'] ?? null)));
-        $emailIdx    = $headerMap['email'] ?? ($headerMap['emailaddress'] ?? null);
-        $courseIdx   = $headerMap['course'] ?? ($headerMap['program'] ?? null);
-        $yearIdx     = $headerMap['yearlevel'] ?? ($headerMap['year'] ?? null);
-        $semIdx      = $headerMap['semester'] ?? ($headerMap['sem'] ?? null);
-        $sectionIdx  = $headerMap['section'] ?? null;
-        $passIdx     = $headerMap['password'] ?? null;
-
-        if ($nameIdx === null || $emailIdx === null) {
-            return back()->with('error', 'CSV header must include at least "Name" and "Email" columns.');
+        $report = new RosterReport();
+        try {
+            $rows = $this->readRoster($request, RosterReader::STUDENTS, $report);
+        } catch (MisFileRejected $e) {
+            return back()->with('error', $e->getMessage());
         }
 
         $created = 0;
         $updated = 0;
-        $skipped = 0;
-        $passwordSkipped = 0;
         $unassignedSections = 0;
         $usedPasswordFingerprints = [];
 
-        $chunks = array_chunk($rows, 100);
+        $chunks = array_chunk($rows, 100, true);
         foreach ($chunks as $chunk) {
-            DB::transaction(function () use ($chunk, $nameIdx, $emailIdx, $idIdx, $courseIdx, $yearIdx, $semIdx, $sectionIdx, $passIdx, &$created, &$updated, &$skipped, &$passwordSkipped, &$unassignedSections, &$usedPasswordFingerprints) {
-                foreach ($chunk as $row) {
-                    $name  = isset($row[$nameIdx]) ? trim((string) $row[$nameIdx]) : '';
-                    $email = isset($row[$emailIdx]) ? strtolower(trim((string) $row[$emailIdx])) : '';
-
-                    if ($name === '' || mb_strlen($name) > 255 || $email === '' || mb_strlen($email) > 255
-                        || !filter_var($email, FILTER_VALIDATE_EMAIL)
-                        || !\App\Services\OtpService::isValidGmailFormat($email)) {
-                        $skipped++;
+            DB::transaction(function () use ($chunk, $report, &$created, &$updated, &$unassignedSections, &$usedPasswordFingerprints) {
+                foreach ($chunk as $number => $row) {
+                    $name = $row['name'];
+                    $email = strtolower($row['email']);
+                    if ($problem = $this->rosterRowProblem($name, $email)) {
+                        $report->skip($number, $name, $problem);
                         continue;
                     }
 
-                    $studentNumber = ($idIdx !== null && isset($row[$idIdx]) && trim((string) $row[$idIdx]) !== '') ? trim((string) $row[$idIdx]) : null;
-                    if ($studentNumber !== null && mb_strlen($studentNumber) > 50) {
-                        $skipped++;
+                    $studentNumber = ($row['student_number'] ?? '') !== '' ? $row['student_number'] : null;
+                    // An older account may keep the number it already has.
+                    if ($studentNumber !== null && !ValidStudentId::isValid($studentNumber)
+                        && !User::withTrashed()->where('student_number', $studentNumber)->exists()) {
+                        $report->skip($number, $name, 'The student number "' . mb_substr($studentNumber, 0, 30) . '" is not valid. It must have 7 digits.');
                         continue;
                     }
-                    $course        = ($courseIdx !== null && isset($row[$courseIdx]) && trim((string) $row[$courseIdx]) !== '') ? mb_substr(trim((string) $row[$courseIdx]), 0, 50) : null;
-                    $rawYear       = ($yearIdx !== null && isset($row[$yearIdx])) ? trim((string) $row[$yearIdx]) : '';
-                    $yearLevel     = ($rawYear !== '' && ctype_digit($rawYear) && (int) $rawYear >= 1 && (int) $rawYear <= 4) ? (int) $rawYear : null;
-                    $rawSem        = ($semIdx !== null && isset($row[$semIdx])) ? trim((string) $row[$semIdx]) : '';
-                    $semester      = in_array($rawSem, ['1', '2', 'Summer'], true) ? $rawSem : null;
-                    $sectionInput  = ($sectionIdx !== null && isset($row[$sectionIdx])) ? mb_substr(trim((string) $row[$sectionIdx]), 0, 50) : '';
-                    $plainPassword = ($passIdx !== null && isset($row[$passIdx]) && trim((string) $row[$passIdx]) !== '') ? trim((string) $row[$passIdx]) : null;
+                    $course = ($row['course'] ?? '') !== '' ? mb_substr($row['course'], 0, 50) : null;
+                    $yearLevel = MisValues::yearLevel($row['year_level'] ?? '');
+                    if ($yearLevel !== null && $yearLevel > 4) {
+                        $yearLevel = null;
+                    }
+                    $semester = $this->rosterSemester($row['semester'] ?? '');
+                    $sectionInput = mb_substr($row['section'] ?? '', 0, 50);
+                    $plainPassword = ($row['password'] ?? '') !== '' ? $row['password'] : null;
 
                     $byEmail = User::withTrashed()->where('email', $email)->first();
                     $byNumber = $studentNumber !== null ? User::withTrashed()->where('student_number', $studentNumber)->first() : null;
 
                     // Cross-record unique conflict (email belongs to one user and student_number to another)
                     if ($byEmail && $byNumber && (int) $byEmail->id !== (int) $byNumber->id) {
-                        $skipped++;
+                        $report->skip($number, $name, 'The email and the student number belong to two different accounts.');
                         continue;
                     }
 
@@ -697,14 +702,14 @@ class AdminController extends Controller
                     if ($existing) {
                         // Security check: Refuse to downgrade or overwrite existing non-student accounts (e.g. admins, teachers)
                         if ($existing->role !== 'student') {
-                            $skipped++;
+                            $report->skip($number, $name, 'This email or number belongs to an account that is not a student.');
                             \Illuminate\Support\Facades\Log::warning("CSV Student Import skipped row for '{$email}': Account exists with elevated role '{$existing->role}'.");
                             continue;
                         }
 
                         // Do not silently reactivate deactivated or soft-deleted accounts via bulk CSV import
                         if ($existing->trashed() || !$existing->isActive()) {
-                            $skipped++;
+                            $report->skip($number, $name, 'This account is deactivated or deleted. Restore it first.');
                             continue;
                         }
 
@@ -731,11 +736,12 @@ class AdminController extends Controller
                                 $this->revokeUserSessionsAndTokens($existing);
                             }
                             $updated++;
+                            $this->noteUnreadStudentValues($report, $number, $row, $yearLevel, $semester);
                             if (blank($existing->section)) {
                                 $unassignedSections++;
                             }
                         } catch (\Illuminate\Database\QueryException) {
-                            $skipped++;
+                            $report->skip($number, $name, 'The row could not be saved.');
                         }
                     } else {
                         $passValidator = \Illuminate\Support\Facades\Validator::make(
@@ -743,15 +749,13 @@ class AdminController extends Controller
                             ['password' => ['required', strong_password_rule()]]
                         );
                         if ($passValidator->fails()) {
-                            $skipped++;
-                            $passwordSkipped++;
+                            $report->skip($number, $name, 'A new account needs a strong password in the file.');
                             continue;
                         }
 
                         $passwordFingerprint = hash('sha256', (string) $plainPassword);
                         if (isset($usedPasswordFingerprints[$passwordFingerprint])) {
-                            $skipped++;
-                            $passwordSkipped++;
+                            $report->skip($number, $name, 'Another row has the same password. Each new account needs its own.');
                             continue;
                         }
                         $usedPasswordFingerprints[$passwordFingerprint] = true;
@@ -774,11 +778,15 @@ class AdminController extends Controller
                                 ]);
                             });
                             $created++;
+                            if ($studentNumber === null) {
+                                $report->noteRow($number, $name, "There was no student number in the file, so {$createdStudent->student_number} was given.");
+                            }
+                            $this->noteUnreadStudentValues($report, $number, $row, $yearLevel, $semester);
                             if (blank($createdStudent->section)) {
                                 $unassignedSections++;
                             }
                         } catch (\Illuminate\Database\QueryException) {
-                            $skipped++;
+                            $report->skip($number, $name, 'The row could not be saved.');
                         }
                     }
                 }
@@ -787,22 +795,15 @@ class AdminController extends Controller
 
         activity('system')
             ->causedBy(Auth::user())
-            ->withProperties(['created' => $created, 'updated' => $updated, 'skipped' => $skipped, 'ip' => $request->ip()])
-            ->log('Imported students via CSV');
+            ->withProperties(['created' => $created, 'updated' => $updated, 'skipped' => $report->skippedCount(), 'ip' => $request->ip()])
+            ->log('Imported students from a file');
         AnalyticsService::forgetAdminDashboardCache();
 
-        $message = "Import completed: {$created} new students added, {$updated} updated.";
-        if ($passwordSkipped > 0) {
-            $message .= " ({$passwordSkipped} new rows skipped because each needs a distinct strong password.)";
-        }
-        if ($skipped > $passwordSkipped) {
-            $message .= ' (' . ($skipped - $passwordSkipped) . ' invalid or conflicting rows skipped).';
-        }
-        if ($unassignedSections > 0) {
-            $message .= " {$unassignedSections} imported account(s) still need a section assigned before section-based schedules can appear.";
-        }
+        $extra = $unassignedSections > 0
+            ? " {$unassignedSections} imported account(s) still need a section assigned before section-based schedules can appear."
+            : '';
 
-        return redirect()->route('admin.students')->with('success', $message);
+        return $this->rosterDone('admin.students', 'students', $created, $updated, $report, $extra);
     }
 
 
@@ -2561,70 +2562,42 @@ class AdminController extends Controller
      */
     public function importTeachersCsv(Request $request)
     {
-        $request->validate([
-            'csv_file' => 'required|file|mimes:csv,txt|max:5120',
-        ]);
-
-        $parsed = $this->readCsvRows($request->file('csv_file')->getRealPath(), 500);
-        $rawHeaders = $parsed['headers'];
-        $rows = $parsed['rows'];
-        if (empty($rawHeaders) || empty($rows)) {
-            return back()->with('error', 'The uploaded CSV file is empty or missing data rows.');
-        }
-
-        // Normalize headers
-        $headerMap = [];
-        foreach ($rawHeaders as $idx => $headerName) {
-            $clean = strtolower(trim(str_replace([' ', '_', '-'], '', (string) $headerName)));
-            $headerMap[$clean] = $idx;
-        }
-
-        $nameIdx     = $headerMap['name'] ?? null;
-        $idIdx       = $headerMap['employeeid'] ?? ($headerMap['employee_id'] ?? ($headerMap['id'] ?? null));
-        $emailIdx    = $headerMap['email'] ?? ($headerMap['emailaddress'] ?? null);
-        $deptIdx     = $headerMap['department'] ?? ($headerMap['dept'] ?? null);
-        $posIdx      = $headerMap['position'] ?? ($headerMap['pos'] ?? ($headerMap['title'] ?? null));
-        $specIdx     = $headerMap['specialization'] ?? ($headerMap['spec'] ?? null);
-        $passIdx     = $headerMap['password'] ?? null;
-
-        if ($nameIdx === null || $emailIdx === null) {
-            return back()->with('error', 'CSV header must include at least "Name" and "Email" columns.');
+        $report = new RosterReport();
+        try {
+            $rows = $this->readRoster($request, RosterReader::TEACHERS, $report);
+        } catch (MisFileRejected $e) {
+            return back()->with('error', $e->getMessage());
         }
 
         $created = 0;
         $updated = 0;
-        $skipped = 0;
-        $passwordSkipped = 0;
         $usedPasswordFingerprints = [];
 
-        foreach (array_chunk($rows, 100) as $chunk) {
-            DB::transaction(function () use ($chunk, $nameIdx, $emailIdx, $idIdx, $deptIdx, $posIdx, $specIdx, $passIdx, &$created, &$updated, &$skipped, &$passwordSkipped, &$usedPasswordFingerprints) {
-                foreach ($chunk as $row) {
-                    $name  = isset($row[$nameIdx]) ? trim((string) $row[$nameIdx]) : '';
-                    $email = isset($row[$emailIdx]) ? strtolower(trim((string) $row[$emailIdx])) : '';
-
-                    if ($name === '' || mb_strlen($name) > 255 || $email === '' || mb_strlen($email) > 255
-                        || !filter_var($email, FILTER_VALIDATE_EMAIL)
-                        || !\App\Services\OtpService::isValidGmailFormat($email)) {
-                        $skipped++;
+        foreach (array_chunk($rows, 100, true) as $chunk) {
+            DB::transaction(function () use ($chunk, $report, &$created, &$updated, &$usedPasswordFingerprints) {
+                foreach ($chunk as $number => $row) {
+                    $name = $row['name'];
+                    $email = strtolower($row['email']);
+                    if ($problem = $this->rosterRowProblem($name, $email)) {
+                        $report->skip($number, $name, $problem);
                         continue;
                     }
 
-                    $employeeId     = ($idIdx !== null && isset($row[$idIdx]) && trim((string) $row[$idIdx]) !== '') ? trim((string) $row[$idIdx]) : null;
-                    if ($employeeId !== null && mb_strlen($employeeId) > 50) {
-                        $skipped++;
+                    $employeeId = ($row['employee_id'] ?? '') !== '' ? $row['employee_id'] : null;
+                    if ($employeeId !== null && (mb_strlen($employeeId) > 50 || preg_match('/^\d+(\.\d+)?E\+?\d+$/i', $employeeId))) {
+                        $report->skip($number, $name, 'The employee ID "' . mb_substr($employeeId, 0, 30) . '" is not valid. Excel may have shortened it.');
                         continue;
                     }
-                    $department     = ($deptIdx !== null && isset($row[$deptIdx]) && trim((string) $row[$deptIdx]) !== '') ? mb_substr(trim((string) $row[$deptIdx]), 0, 100) : null;
-                    $position       = ($posIdx !== null && isset($row[$posIdx]) && trim((string) $row[$posIdx]) !== '') ? mb_substr(trim((string) $row[$posIdx]), 0, 100) : null;
-                    $specialization = ($specIdx !== null && isset($row[$specIdx]) && trim((string) $row[$specIdx]) !== '') ? mb_substr(trim((string) $row[$specIdx]), 0, 150) : null;
-                    $plainPassword  = ($passIdx !== null && isset($row[$passIdx]) && trim((string) $row[$passIdx]) !== '') ? trim((string) $row[$passIdx]) : null;
+                    $department = ($row['department'] ?? '') !== '' ? mb_substr($row['department'], 0, 100) : null;
+                    $position = ($row['position'] ?? '') !== '' ? mb_substr($row['position'], 0, 100) : null;
+                    $specialization = ($row['specialization'] ?? '') !== '' ? mb_substr($row['specialization'], 0, 150) : null;
+                    $plainPassword = ($row['password'] ?? '') !== '' ? $row['password'] : null;
 
                     $byEmail = User::withTrashed()->where('email', $email)->first();
                     $byEmpId = $employeeId !== null ? User::withTrashed()->where('employee_id', $employeeId)->first() : null;
 
                     if ($byEmail && $byEmpId && (int) $byEmail->id !== (int) $byEmpId->id) {
-                        $skipped++;
+                        $report->skip($number, $name, 'The email and the employee ID belong to two different accounts.');
                         continue;
                     }
 
@@ -2633,14 +2606,14 @@ class AdminController extends Controller
                     if ($existing) {
                         // CRITICAL SECURITY CHECK: Never overwrite, promote, or demote non-teacher accounts (e.g. admin, student, parent)
                         if ($existing->role !== 'teacher') {
-                            $skipped++;
+                            $report->skip($number, $name, 'This email or ID belongs to an account that is not a teacher.');
                             \Illuminate\Support\Facades\Log::warning("CSV Teacher Import skipped row for '{$email}': Account exists with role '{$existing->role}'.");
                             continue;
                         }
 
                         // Do not silently reactivate deactivated or soft-deleted accounts via bulk CSV import
                         if ($existing->trashed() || !$existing->isActive()) {
-                            $skipped++;
+                            $report->skip($number, $name, 'This account is deactivated or deleted. Restore it first.');
                             continue;
                         }
 
@@ -2667,7 +2640,7 @@ class AdminController extends Controller
                             }
                             $updated++;
                         } catch (\Illuminate\Database\QueryException) {
-                            $skipped++;
+                            $report->skip($number, $name, 'The row could not be saved.');
                         }
                     } else {
                         $passValidator = \Illuminate\Support\Facades\Validator::make(
@@ -2675,15 +2648,13 @@ class AdminController extends Controller
                             ['password' => ['required', strong_password_rule()]]
                         );
                         if ($passValidator->fails()) {
-                            $skipped++;
-                            $passwordSkipped++;
+                            $report->skip($number, $name, 'A new account needs a strong password in the file.');
                             continue;
                         }
 
                         $passwordFingerprint = hash('sha256', (string) $plainPassword);
                         if (isset($usedPasswordFingerprints[$passwordFingerprint])) {
-                            $skipped++;
-                            $passwordSkipped++;
+                            $report->skip($number, $name, 'Another row has the same password. Each new account needs its own.');
                             continue;
                         }
                         $usedPasswordFingerprints[$passwordFingerprint] = true;
@@ -2706,7 +2677,7 @@ class AdminController extends Controller
                             });
                             $created++;
                         } catch (\Illuminate\Database\QueryException) {
-                            $skipped++;
+                            $report->skip($number, $name, 'The row could not be saved.');
                         }
                     }
                 }
@@ -2715,19 +2686,11 @@ class AdminController extends Controller
 
         activity('system')
             ->causedBy(Auth::user())
-            ->withProperties(['created' => $created, 'updated' => $updated, 'skipped' => $skipped, 'ip' => $request->ip()])
-            ->log('Imported teachers via CSV');
+            ->withProperties(['created' => $created, 'updated' => $updated, 'skipped' => $report->skippedCount(), 'ip' => $request->ip()])
+            ->log('Imported teachers from a file');
         AnalyticsService::forgetAdminDashboardCache();
 
-        $message = "Import completed: {$created} new instructors added, {$updated} updated.";
-        if ($passwordSkipped > 0) {
-            $message .= " ({$passwordSkipped} new rows skipped because each needs a distinct strong password.)";
-        }
-        if ($skipped > $passwordSkipped) {
-            $message .= ' (' . ($skipped - $passwordSkipped) . ' invalid or conflicting rows skipped).';
-        }
-
-        return redirect()->route('admin.teachers')->with('success', $message);
+        return $this->rosterDone('admin.teachers', 'instructors', $created, $updated, $report);
     }
 
     public function exportTeachersCsv(Request $request)

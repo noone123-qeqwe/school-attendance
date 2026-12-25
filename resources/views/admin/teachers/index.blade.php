@@ -41,6 +41,8 @@
     </div>
 </div>
 
+@include('admin.partials.import-report')
+
 @if($errors->any())
 <div class="af-flash-banner is-error mb-4" role="alert">
     <ul class="mb-0 ps-3">
@@ -262,7 +264,7 @@ document.addEventListener('keydown', function(e) {
         </div>
 
         <p style="font-size:0.85rem; color:var(--af-text-secondary); margin-bottom:16px; line-height:1.5;">
-            Upload a CSV file containing instructor records. Existing instructors (matched by Employee ID or Email) will be updated, and new instructors will be registered automatically.
+            Upload an Excel or CSV file with instructor records. Existing instructors (matched by Employee ID or Email) will be updated, and new instructors will be registered automatically.
         </p>
 
         <div style="background:var(--af-surface-2); border:1px dashed var(--af-border-strong); border-radius:10px; padding:14px; margin-bottom:20px; font-size:0.82rem;">
@@ -274,14 +276,15 @@ document.addEventListener('keydown', function(e) {
             </div>
             <div style="color:var(--af-text-muted); margin-top:6px; font-size:0.775rem;">
                 <strong>Optional headers:</strong> <code>Employee ID</code>, <code>Department</code>, <code>Position</code>, <code>Specialization</code>, <code>Password</code>
+                <br>Up to 500 rows. New accounts need a Gmail address and their own strong password.
             </div>
         </div>
 
         <form action="{{ route('admin.teachers.import') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <div class="mb-4">
-                <label for="teacher_csv_file" class="form-label" style="font-size:0.85rem; font-weight:600; color:var(--af-text); margin-bottom:8px;">Select CSV File</label>
-                <input type="file" name="csv_file" id="teacher_csv_file" accept=".csv,text/csv,text/plain" required
+                <label for="teacher_csv_file" class="form-label" style="font-size:0.85rem; font-weight:600; color:var(--af-text); margin-bottom:8px;">Select Excel or CSV file</label>
+                <input type="file" name="csv_file" id="teacher_csv_file" accept=".xlsx,.xls,.csv" required
                        class="form-control">
             </div>
 

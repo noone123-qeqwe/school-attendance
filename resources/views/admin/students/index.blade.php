@@ -77,6 +77,8 @@
 </div>
 @endif
 
+@include('admin.partials.import-report')
+
 @if($errors->any())
 <div class="af-flash-banner is-error mb-4" role="alert">
     <ul class="mb-0 ps-3">
@@ -333,7 +335,7 @@ function copyCreatedId(id) {
         </div>
 
         <p style="font-size:0.85rem; color:var(--af-text-secondary); margin-bottom:16px; line-height:1.5;">
-            Upload a CSV file containing your student records. Existing students (matched by Student Number or Email) will be updated, and new students will be created automatically.
+            Upload an Excel or CSV file with your student records. Existing students (matched by Student Number or Email) will be updated, and new students will be created automatically.
         </p>
 
         <div style="background:var(--af-surface-2); border:1px dashed var(--af-border-strong); border-radius:10px; padding:14px; margin-bottom:20px; font-size:0.82rem;">
@@ -345,14 +347,15 @@ function copyCreatedId(id) {
             </div>
             <div style="color:var(--af-text-muted); margin-top:6px; font-size:0.775rem;">
                 <strong>Optional headers:</strong> <code>Student Number</code>, <code>Course</code>, <code>Year Level</code>, <code>Semester</code>, <code>Section</code>, <code>Password</code>
+                <br>Up to 500 rows. Student numbers must have 7 digits. New accounts need a Gmail address and their own strong password.
             </div>
         </div>
 
         <form action="{{ route('admin.students.import') }}" method="POST" enctype="multipart/form-data">
             @csrf
             <div class="mb-4">
-                <label for="csv_file" class="form-label" style="font-size:0.85rem; font-weight:600; color:var(--af-text); margin-bottom:8px;">Select CSV File</label>
-                <input type="file" name="csv_file" id="csv_file" accept=".csv,text/csv,text/plain" required
+                <label for="csv_file" class="form-label" style="font-size:0.85rem; font-weight:600; color:var(--af-text); margin-bottom:8px;">Select Excel or CSV file</label>
+                <input type="file" name="csv_file" id="csv_file" accept=".xlsx,.xls,.csv" required
                        class="form-control">
             </div>
 

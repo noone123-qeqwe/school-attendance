@@ -276,6 +276,34 @@ class MisSpreadsheetTest extends TestCase
         }
     }
 
+    public function test_a_web_page_with_an_excel_name_says_how_to_fix_it(): void
+    {
+        foreach (["<html><table><tr><td>Section :</td></tr></table></html>", "\xEF\xBB\xBF\r\n<!DOCTYPE html>", '<?xml version="1.0"?><Workbook/>', "MIME-Version: 1.0\r\n"] as $contents) {
+            try {
+                app(SpreadsheetReader::class)->format($this->misFile($contents));
+                $this->fail('The web page was accepted.');
+            } catch (MisFileRejected $e) {
+                $this->assertStringContainsString('.xlsx', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_an_old_excel_file_with_a_password_says_so(): void
+    {
+        // A tiny workbook stream with the record that marks an encrypted file, inside a normal container.
+        $workbook = pack('v2', 0x0809, 16) . pack('v8', 0x0600, 0x0005, 0, 0, 0, 0, 0, 0) . pack('v2', 0x002F, 6) . pack('v3', 1, 1, 1) . pack('v2', 0x000A, 0);
+        $stream = new \PhpOffice\PhpSpreadsheet\Shared\OLE\PPS\File(\PhpOffice\PhpSpreadsheet\Shared\OLE::ascToUcs('Workbook'));
+        $stream->append(str_pad($workbook, 5000, "\0"));
+        $path = $this->misFile('');
+        $handle = fopen($path, 'wb');
+        (new \PhpOffice\PhpSpreadsheet\Shared\OLE\PPS\Root(0, 0, [$stream]))->save($handle);
+        fclose($handle);
+
+        $this->expectException(MisFileRejected::class);
+        $this->expectExceptionMessage('password');
+        app(SpreadsheetReader::class)->read($path);
+    }
+
     public function test_a_sheet_with_too_many_rows_is_refused(): void
     {
         $this->expectException(MisFileRejected::class);

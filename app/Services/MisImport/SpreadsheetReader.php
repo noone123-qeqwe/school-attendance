@@ -38,10 +38,15 @@ class SpreadsheetReader
             return 'xlsx';
         }
         if (str_starts_with($contents, '%PDF') || str_starts_with($contents, "\x89PNG") || str_starts_with($contents, "\xFF\xD8\xFF")) {
-            throw new MisFileRejected('PDF files and pictures cannot be read yet. Upload the Excel file from MIS.');
+            throw new MisFileRejected('PDF files and pictures cannot be read. Upload the list as an Excel or CSV file.');
         }
-        if (str_contains($this->toUtf8($contents), "\0")) {
+        $text = $this->toUtf8($contents);
+        if (str_contains($text, "\0")) {
             throw new MisFileRejected('This is not an Excel or CSV file.');
+        }
+        // Some systems and Excel's "Web Page" and "XML" formats write these, often with an .xls name.
+        if (preg_match('/^\s*(<(!doctype|html|head|meta|table|style|\?xml|!--)|mime-version:)/i', $text) === 1) {
+            throw new MisFileRejected('This file is a web page or XML, not a normal Excel file. Open it in Excel, save it as an Excel Workbook (.xlsx) and upload that file.');
         }
 
         return 'csv';
@@ -63,7 +68,7 @@ class SpreadsheetReader
     {
         $utf16 = static fn (string $text): string => implode("\0", str_split($text));
         if (str_contains($contents, $utf16('EncryptedPackage'))) {
-            throw new MisFileRejected('This file has a password. Save it without a password and upload it again.');
+            throw $this->hasPassword();
         }
         if (str_contains($contents, $utf16('_VBA_PROJECT'))) {
             throw new MisFileRejected('This file contains macros. Save it as a normal Excel file and upload it again.');
@@ -137,6 +142,9 @@ class SpreadsheetReader
         } catch (MisFileRejected $e) {
             throw $e;
         } catch (Throwable $e) {
+            if (preg_match('/file ?pass|decryption|encrypt/i', $e->getMessage()) === 1) {
+                throw $this->hasPassword($e);
+            }
             // The original message can quote cell contents, so only its type is kept.
             throw new MisFileRejected('This file is damaged or is not a normal Excel file.', 0, $e);
         } finally {
@@ -235,8 +243,13 @@ class SpreadsheetReader
         $sheets[] = new MisSheet($name, $rows);
     }
 
+    private function hasPassword(?Throwable $cause = null): MisFileRejected
+    {
+        return new MisFileRejected('This file has a password. Save it without a password and upload it again.', 0, $cause);
+    }
+
     private function tooLarge(): MisFileRejected
     {
-        return new MisFileRejected('This file is too large to read. Upload one class per file.');
+        return new MisFileRejected('This file is too large to read. Split it into smaller files.');
     }
 }

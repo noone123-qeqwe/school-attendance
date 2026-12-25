@@ -188,6 +188,18 @@ html[data-admin-theme="dark"] {
     border-color: var(--af-sky-border);
     color: var(--af-sky);
 }
+.af-import-report {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    max-height: 320px;
+    overflow-y: auto;
+    background: var(--af-surface);
+    border-color: var(--af-amber, var(--af-border-strong));
+    color: var(--af-text);
+}
+.af-import-report ul { margin: 6px 0 0; padding-left: 20px; }
+.af-import-report li { overflow-wrap: anywhere; }
 .af-flash-banner i {
     font-size: 15px;
     flex-shrink: 0;

@@ -1,0 +1,235 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Testing\TestResponse;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\BuildsClasses;
+use Tests\Concerns\BuildsMisFiles;
+use Tests\TestCase;
+
+/** Importing student and teacher lists from Excel and CSV files. */
+class RosterImportTest extends TestCase
+{
+    use BuildsClasses;
+    use BuildsMisFiles;
+    use RefreshDatabase;
+
+    private const HEADINGS = ['Name', 'Student Number', 'Email', 'Course', 'Year Level', 'Semester', 'Section', 'Password'];
+    private const JOSE = ['Peñaflor, Jose', '2411002', 'jose.sample@gmail.com', 'BSCS', '3', '1', '3A', 'Wz4$nB8!cYu6Hd'];
+
+    private function import(string $path, string $kind = 'students', string $name = 'list.csv'): TestResponse
+    {
+        $admin = User::where('role', 'admin')->first() ?? $this->makeUser('admin', ['admin_sub_role' => 'admin', 'section' => null]);
+
+        return $this->actingAs($admin)->withSession([
+            'admin_2fa_verified' => true, 'admin_2fa_user_id' => $admin->id, 'admin_2fa_verified_at' => now()->timestamp,
+        ])->post(route("admin.{$kind}.import"), ['csv_file' => new UploadedFile($path, $name, null, null, true)]);
+    }
+
+    /** @param list<list<string>> $rows */
+    private function csv(array $rows, string $separator = ','): string
+    {
+        $lines = array_map(static fn (array $row): string => implode($separator, array_map(
+            static fn (string $cell): string => '"' . str_replace('"', '""', $cell) . '"', $row)), $rows);
+
+        return implode("\r\n", $lines) . "\r\n";
+    }
+
+    /** @param list<list<string>> $rows */
+    private function excel(array $rows, string $type): string
+    {
+        $book = new Spreadsheet();
+        // Numbers are typed as numbers, as a person would do in Excel.
+        $book->getActiveSheet()->fromArray($rows);
+
+        return $this->saveMisBook($book, $type);
+    }
+
+    /** @return array<int, string> */
+    private function skipped(TestResponse $response): array
+    {
+        return $response->getSession()->get('import_report')['skipped'] ?? [];
+    }
+
+    /** @return array<string, array{string}> */
+    public static function formats(): array
+    {
+        return array_combine($names = ['xlsx', 'xls', 'utf8', 'utf8 with mark', 'ansi', 'semicolon', 'tab', 'utf16', 'sep line', 'blank first lines', 'title above'],
+            array_map(static fn (string $name): array => [$name], $names));
+    }
+
+    #[DataProvider('formats')]
+    public function test_a_student_list_is_read_the_same_from_every_format(string $format): void
+    {
+        $rows = [self::HEADINGS, self::JOSE];
+        $text = $this->csv($rows);
+        $path = match ($format) {
+            'xlsx' => $this->excel($rows, 'Xlsx'),
+            'xls' => $this->excel($rows, 'Xls'),
+            'utf8' => $this->misFile($text),
+            'utf8 with mark' => $this->misFile("\xEF\xBB\xBF" . $text),
+            'ansi' => $this->misFile((string) mb_convert_encoding($text, 'Windows-1252', 'UTF-8')),
+            'semicolon' => $this->misFile($this->csv($rows, ';')),
+            'tab' => $this->misFile($this->csv($rows, "\t")),
+            'utf16' => $this->misFile("\xFF\xFE" . mb_convert_encoding($this->csv($rows, "\t"), 'UTF-16LE', 'UTF-8')),
+            'sep line' => $this->misFile("sep=;\r\n" . $this->csv($rows, ';')),
+            'blank first lines' => $this->misFile("\r\n\r\n" . $text),
+            'title above' => $this->excel([['Class list 3A'], [], ...$rows], 'Xlsx'),
+        };
+
+        $this->import($path)->assertSessionHas('success');
+
+        $student = User::where('email', 'jose.sample@gmail.com')->sole();
+        $this->assertSame(['Peñaflor, Jose', '2411002', 'BSCS', '3', '1', '3A'], [$student->name, $student->student_number,
+            $student->course, (string) $student->year_level, (string) $student->semester, $student->section]);
+        $this->assertTrue((bool) $student->must_change_password);
+    }
+
+    public function test_headings_may_be_written_in_other_ways(): void
+    {
+        $this->import($this->misFile($this->csv([
+            ['Full Name', 'Student No.', 'E-mail Address', 'Program', 'Year', 'Sem.', 'Section', 'Password'], self::JOSE,
+        ])))->assertSessionHas('success');
+
+        $this->assertSame('2411002', User::where('email', 'jose.sample@gmail.com')->sole()->student_number);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function badNumbers(): array
+    {
+        return ['letter' => ['24J1002'], 'six digits' => ['241100'], 'shortened by Excel' => ['2.41E+06'], 'no sequence' => ['2400000']];
+    }
+
+    #[DataProvider('badNumbers')]
+    public function test_a_wrong_student_number_is_never_saved(string $number): void
+    {
+        $existing = $this->makeUser('student', ['student_number' => '2411003', 'name' => 'Carla Reyes', 'email' => 'carla.sample@gmail.com']);
+        $new = self::JOSE;
+        $new[1] = $number;
+
+        $response = $this->import($this->misFile($this->csv([self::HEADINGS, $new, ['Carla Changed', $number, 'carla.sample@gmail.com']])));
+
+        $response->assertSessionHas('error');
+        $this->assertStringContainsString('7 digits', implode(' ', $this->skipped($response)));
+        $this->assertStringContainsString('Row 2', $this->skipped($response)[0]);
+        $this->assertFalse(User::where('email', 'jose.sample@gmail.com')->exists());
+        $this->assertSame(['2411003', 'Carla Reyes'], [$existing->fresh()->student_number, $existing->fresh()->name]);
+    }
+
+    public function test_an_older_account_can_still_be_updated_with_the_number_it_has(): void
+    {
+        $student = $this->makeUser('student', ['student_number' => '20260001', 'email' => 'older.sample@gmail.com']);
+
+        $this->import($this->misFile($this->csv([['Name', 'Student Number', 'Email'], ['New Name', '20260001', 'older.sample@gmail.com']])))
+            ->assertSessionHas('success');
+
+        $this->assertSame('New Name', $student->fresh()->name);
+    }
+
+    public function test_a_damaged_name_does_not_replace_a_correct_one(): void
+    {
+        $student = $this->makeUser('student', ['student_number' => '2411002', 'name' => 'Jose Peñaflor', 'email' => 'jose.sample@gmail.com']);
+
+        foreach (['Jose Pe?aflor', 'Jose Pe¤aflor', "Jose Pe\u{FFFD}aflor"] as $name) {
+            $response = $this->import($this->misFile($this->csv([['Name', 'Student Number', 'Email'], [$name, '2411002', 'jose.sample@gmail.com']])));
+            $this->assertStringContainsString('damaged', $this->skipped($response)[0]);
+        }
+
+        $this->assertSame('Jose Peñaflor', $student->fresh()->name);
+    }
+
+    public function test_what_could_not_be_used_is_reported(): void
+    {
+        $rows = [
+            [...self::HEADINGS, 'Favourite colour'],
+            ['Santos, Ana', '', 'anasantos@gmail.com', 'BSCS', '5', 'First Semester', '3A', 'Kx7#mQ2!vRt9Lp', 'Blue'],
+            ['Reyes, Carla', '2411003', 'carla.sample@gmail.com', 'BSCS', '3rd year', '2nd', '3A', 'weak', ''],
+            ['', '2411004', 'noname@gmail.com', '', '', '', '', '', ''],
+            ['Cruz, Leo', '2411005', 'not-an-email', '', '', '', '', '', ''],
+        ];
+        $response = $this->import($this->misFile($this->csv($rows)))->assertSessionHas('success');
+
+        $ana = User::where('email', 'anasantos@gmail.com')->sole();
+        $this->assertSame('1', (string) $ana->semester);
+        $this->assertNull($ana->year_level);
+        $skipped = $this->skipped($response);
+        $this->assertCount(3, $skipped);
+        $this->assertStringContainsString('Row 3 (Reyes, Carla)', $skipped[0]);
+        $this->assertStringContainsString('password', $skipped[0]);
+        $this->assertStringContainsString('name is missing', $skipped[1]);
+        $this->assertStringContainsString('Gmail', $skipped[2]);
+        $notes = implode(' ', $response->getSession()->get('import_report')['notes']);
+        $this->assertStringContainsString('Favourite colour', $notes);
+        $this->assertStringContainsString('Year level "5"', $notes);
+        $this->assertStringContainsString($ana->student_number, $notes);
+        $this->assertStringNotContainsString('Kx7#mQ2!vRt9Lp', (string) json_encode($response->getSession()->get('import_report')));
+
+        $this->get(route('admin.students'))->assertOk()->assertSee('Row 3 (Reyes, Carla)')->assertSee('Favourite colour');
+        $this->get(route('admin.students'))->assertOk()->assertDontSee('Row 3 (Reyes, Carla)');
+    }
+
+    public function test_names_in_the_report_are_shown_as_text(): void
+    {
+        $this->import($this->misFile($this->csv([['Name', 'Email'], ['<script>alert(1)</script>', 'bad']])));
+
+        $this->get(route('admin.students'))->assertOk()->assertDontSee('<script>alert(1)</script>', false)->assertSee('&lt;script&gt;alert(1)', false);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function refused(): array
+    {
+        return [
+            'pdf' => ['%PDF-1.7 text', 'PDF'],
+            'empty' => ["  \r\n", 'empty'],
+            'no table' => ["Hello, this is a letter.\nNo table here.\n", 'headings'],
+            'headings only' => ["Name,Email\r\n", 'no rows'],
+            'web page' => ['<html><table><tr><td>Name</td><td>Email</td></tr></table></html>', 'web page'],
+        ];
+    }
+
+    #[DataProvider('refused')]
+    public function test_a_file_without_a_list_says_why(string $contents, string $reason): void
+    {
+        $this->import($this->misFile($contents))->assertSessionHas('error', fn (string $message) => str_contains($message, $reason));
+    }
+
+    public function test_more_than_500_rows_are_refused_and_nothing_is_saved(): void
+    {
+        $rows = [self::HEADINGS, self::JOSE];
+        for ($i = 0; $i < 500; $i++) {
+            $rows[] = ["Student {$i}", (string) (2500001 + $i), "student{$i}@gmail.com", '', '', '', '', ''];
+        }
+
+        $this->import($this->misFile($this->csv($rows)))->assertSessionHas('error', fn (string $message) => str_contains($message, '500'));
+        $this->assertFalse(User::where('role', 'student')->exists());
+    }
+
+    public function test_teachers_can_be_imported_from_excel(): void
+    {
+        $response = $this->import($this->excel([
+            ['Full Name', 'Employee No.', 'Email', 'Department', 'Position', 'Password'],
+            ['Pedro Peña', 'FAC-9001', 'pedro.sample@gmail.com', 'CCS', 'Instructor', 'Kx7#mQ2!vRt9Lp'],
+            ['Maria Pe?a', 'FAC-9002', 'maria.sample@gmail.com', 'CCS', 'Instructor', 'Wz4$nB8!cYu6Hd'],
+        ], 'Xlsx'), 'teachers', 'teachers.xlsx')->assertSessionHas('success');
+
+        $teacher = User::where('role', 'teacher')->sole();
+        $this->assertSame(['Pedro Peña', 'FAC-9001', 'CCS'], [$teacher->name, $teacher->employee_id, $teacher->department]);
+        $this->assertCount(1, $this->skipped($response));
+        $this->get(route('admin.teachers'))->assertOk()->assertSee('Row 3 (Maria Pe?a)');
+    }
+
+    public function test_an_employee_id_that_excel_shortened_is_not_saved(): void
+    {
+        $response = $this->import($this->misFile($this->csv([
+            ['Name', 'Employee ID', 'Email', 'Password'], ['Leo Cruz', '9.01E+05', 'leocruz@gmail.com', 'Kx7#mQ2!vRt9Lp'],
+        ])), 'teachers')->assertSessionHas('error');
+
+        $this->assertStringContainsString('9.01E+05', $this->skipped($response)[0]);
+        $this->assertFalse(User::where('role', 'teacher')->exists());
+    }
+}
