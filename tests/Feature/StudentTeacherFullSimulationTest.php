@@ -948,7 +948,11 @@ class StudentTeacherFullSimulationTest extends TestCase
                 ->assertOk()
                 ->assertJsonPath('status', 'Present');
 
-            // Simulate student abandoning presence monitoring for 8 minutes (> 5 min grace period)
+            // Student blocks location, then 7 more minutes pass (> 5 min grace period)
+            Carbon::setTestNow($clock->copy()->addMinute());
+            $this->asActor($alice)->withHeaders(['X-Device-Key' => $aliceDeviceKey])
+                ->postJson(route('student.presence.verify'), ['session_id' => $sessionId, 'error_code' => 'permission_denied'])
+                ->assertOk()->assertJsonPath('monitoring_status', 'warning');
             Carbon::setTestNow($clock->copy()->addMinutes(8));
 
             $this->asActor($teacher)
@@ -961,7 +965,7 @@ class StudentTeacherFullSimulationTest extends TestCase
                 ->firstOrFail();
             $this->assertSame('Escaped', $attendance->status);
 
-            // Teacher verifies student is still in room (phone battery died) and overrides live status back to Present
+            // Teacher verifies student is still in room and overrides live status back to Present
             $this->asActor($teacher)
                 ->postJson(route('teacher.qr.override'), [
                     'session_id' => $sessionId,

@@ -1106,14 +1106,8 @@ class QrAttendanceController extends Controller
                     continue;
                 }
 
-                $minutesSinceCheck = max(0, (int) $record->presenceContactAt($session->created_at)->diffInMinutes($now, false));
-                $minutesOutside = $record->outside_since
-                    ? max(0, (int) Carbon::parse($record->outside_since)->diffInMinutes($now, false))
-                    : 0;
-                $exceededGrace = $minutesSinceCheck >= $graceMinutes
-                    || ($record->outside_since !== null && $minutesOutside >= $graceMinutes && (($record->consecutive_outside_count ?? 0) >= 2 || $minutesSinceCheck >= 1));
-
-                if ($exceededGrace) {
+                // A silent phone (locked screen, closed page) is flagged below, never marked Escaped by itself.
+                if ($record->hasExceededPresenceGrace($graceMinutes, $now)) {
                     $transitioned = DB::transaction(function () use ($record, $session, $now, $graceMinutes): ?Attendance {
                         $locked = Attendance::whereKey($record->id)->lockForUpdate()->first();
                         if (!$locked
@@ -1126,22 +1120,13 @@ class QrAttendanceController extends Controller
                             return null;
                         }
 
-                        $lockedLastCheck = $locked->presenceContactAt($session->created_at);
-                        $lockedMinutesSince = max(0, (int) Carbon::parse($lockedLastCheck)->diffInMinutes($now, false));
-                        $lockedMinutesOutside = $locked->outside_since
-                            ? max(0, (int) Carbon::parse($locked->outside_since)->diffInMinutes($now, false))
-                            : 0;
-                        $lockedExceeded = $lockedMinutesSince >= $graceMinutes
-                            || ($locked->outside_since !== null && $lockedMinutesOutside >= $graceMinutes && (($locked->consecutive_outside_count ?? 0) >= 2 || $lockedMinutesSince >= 1));
-                        if (!$lockedExceeded) {
+                        if (!$locked->hasExceededPresenceGrace($graceMinutes, $now)) {
                             return null;
                         }
 
-                        $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : Carbon::parse($lockedLastCheck);
                         $locked->update([
                             'status'                    => 'Escaped',
                             'escaped_at'                => $now,
-                            'outside_since'             => $outsideSince,
                             'monitoring_status'         => 'escaped',
                             'consecutive_outside_count' => max(3, ($locked->consecutive_outside_count ?? 0) + 1),
                         ]);
@@ -1168,37 +1153,6 @@ class QrAttendanceController extends Controller
                             ));
                         } catch (\Throwable $e) {}
                     }
-                } elseif ($minutesSinceCheck >= ($graceMinutes <= 1 ? 1 : min(2, $graceMinutes - 1)) && $record->monitoring_status !== 'warning') {
-                    $warningThresholdMinutes = $graceMinutes <= 1 ? 1 : min(2, $graceMinutes - 1);
-                    $warned = DB::transaction(function () use ($record, $session, $now, $warningThresholdMinutes): bool {
-                        $locked = Attendance::whereKey($record->id)->lockForUpdate()->first();
-                        if (!$locked
-                            || (int) $locked->session_id !== (int) $session->id
-                            || $locked->monitoring_status === 'completed'
-                            || $locked->monitoring_status === 'disabled'
-                            || $locked->monitoring_status === 'warning'
-                            || $locked->isPresenceMonitoringExempt()
-                            || !in_array($locked->status, ['Present', 'Late'], true)
-                            || (bool) $locked->excused) {
-                            return false;
-                        }
-
-                        $lockedLastCheck = $locked->presenceContactAt($session->created_at);
-                        if (max(0, Carbon::parse($lockedLastCheck)->diffInMinutes($now, false)) < $warningThresholdMinutes) {
-                            return false;
-                        }
-
-                        $locked->update([
-                            'outside_since'     => $locked->outside_since ?? Carbon::parse($lockedLastCheck),
-                            'monitoring_status' => 'warning',
-                        ]);
-
-                        return true;
-                    }, 3);
-
-                    if ($warned) {
-                        $record->monitoring_status = 'warning';
-                    }
                 }
             }
         }
@@ -1223,10 +1177,10 @@ class QrAttendanceController extends Controller
                 $status = $rawStatus;
             }
 
-            // Weak signal alone never marks a student Escaped; the teacher is asked to look instead.
+            // Weak signal or a silent phone never marks a student Escaped; the teacher is asked to look instead.
             $lastClearCheck = $record?->last_location_check_at ?? $record?->checked_in_at;
             $needsCheck = $sessionActive && $gpsMonitoringActive && $inSession
-                && $monitoringStatus === 'unreliable_gps'
+                && !in_array($monitoringStatus, ['warning', 'disabled', 'completed'], true) && !$record->isPresenceMonitoringExempt()
                 && in_array($rawStatus, ['Present', 'Late'], true) && !$record->excused
                 && ($lastClearCheck === null || $lastClearCheck->diffInMinutes($now, false) >= $graceMinutes);
 
@@ -1823,20 +1777,10 @@ class QrAttendanceController extends Controller
                         'consecutive_outside_count' => 0,
                     ]);
                 } else {
-                    $lockedLastCheck = $locked->presenceContactAt($lockedSession->created_at);
-                    $minutesSinceLast = max(0, (int) Carbon::parse($lockedLastCheck)->diffInMinutes($now, false));
-                    $minutesOutside = $locked->outside_since
-                        ? max(0, (int) Carbon::parse($locked->outside_since)->diffInMinutes($now, false))
-                        : 0;
-                    $alreadyExpiredGrace = $minutesSinceLast >= $currentGrace
-                        || ($locked->outside_since !== null && $minutesOutside >= $currentGrace && (($locked->consecutive_outside_count ?? 0) >= 2 || $minutesSinceLast >= 1));
-
-                    if ($alreadyExpiredGrace) {
-                        $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : Carbon::parse($lockedLastCheck);
+                    if ($locked->hasExceededPresenceGrace($currentGrace, $now)) {
                         $locked->update(array_merge([
                             'status'                    => 'Escaped',
                             'escaped_at'                => $now,
-                            'outside_since'             => $outsideSince,
                             'consecutive_outside_count' => max(3, ($locked->consecutive_outside_count ?? 0) + 1),
                             'monitoring_status'         => 'escaped',
                         ], $escapeExtraFields ?? []));
@@ -1899,10 +1843,7 @@ class QrAttendanceController extends Controller
                 }
 
                 $currentGrace = $lockedSession->getGracePeriodMinutes();
-                // Count from the last contact, so blocking location late gives no extra time.
-                $outsideSince = $locked->outside_since
-                    ? Carbon::parse($locked->outside_since)
-                    : $locked->presenceContactAt($lockedSession->created_at);
+                $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : $now;
                 $newConsecutiveCount = ($locked->consecutive_outside_count ?? 0) + 1;
                 $elapsedSeconds = max(0, (int) $outsideSince->diffInSeconds($now, false));
                 $elapsedMinutes = max(0, (int) $outsideSince->diffInMinutes($now, false));
@@ -2135,9 +2076,7 @@ class QrAttendanceController extends Controller
                                         'seconds_elapsed' => $secondsElapsed,
                                     ]);
 
-                                    $outsideSince = $locked->outside_since
-                                        ? Carbon::parse($locked->outside_since)
-                                        : $locked->presenceContactAt($lockedSession->created_at);
+                                    $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : $now;
                                     $newConsecutiveCount = ($locked->consecutive_outside_count ?? 0) + 1;
                                     $elapsedSeconds = max(0, (int) $outsideSince->diffInSeconds($now, false));
                                     $elapsedMinutes = max(0, (int) $outsideSince->diffInMinutes($now, false));
@@ -2410,29 +2349,14 @@ class QrAttendanceController extends Controller
                     return $locked;
                 }
 
-                $lockedLastCheck = $locked->presenceContactAt($session->created_at);
-                $minutesSinceLast = max(0, (int) Carbon::parse($lockedLastCheck)->diffInMinutes($now, false));
-                $minutesOutside = $locked->outside_since
-                    ? max(0, (int) Carbon::parse($locked->outside_since)->diffInMinutes($now, false))
-                    : 0;
-                $exceededGrace = $minutesSinceLast >= $graceMinutes
-                    || ($locked->outside_since !== null && $minutesOutside >= $graceMinutes && (($locked->consecutive_outside_count ?? 0) >= 2 || $minutesSinceLast >= 1));
-                $warningThresholdMinutes = $graceMinutes <= 1 ? 1 : min(2, $graceMinutes - 1);
-
-                if ($exceededGrace) {
+                if ($locked->hasExceededPresenceGrace($graceMinutes, $now)) {
                     $locked->update([
                         'status'                    => 'Escaped',
                         'escaped_at'                => $now,
-                        'outside_since'             => $locked->outside_since ?? Carbon::parse($lockedLastCheck),
                         'monitoring_status'         => 'escaped',
                         'consecutive_outside_count' => max(3, ($locked->consecutive_outside_count ?? 0) + 1),
                     ]);
                     $transitionedToEscaped = true;
-                } elseif ($minutesSinceLast >= $warningThresholdMinutes && $locked->monitoring_status !== 'warning') {
-                    $locked->update([
-                        'outside_since'     => $locked->outside_since ?? Carbon::parse($lockedLastCheck),
-                        'monitoring_status' => 'warning',
-                    ]);
                 }
 
                 return $locked;

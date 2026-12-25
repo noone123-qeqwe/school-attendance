@@ -299,7 +299,7 @@ test('a student with weak GPS keeps their status and is listed under Alerts for 
     const row = { attendance_id: 1, student_number: '2026001', status: 'Present', raw_status: 'Present', is_checked_in: true, time: '09:10 AM', checked_in_at: 1700000100, last_verified: '09:12 AM', has_captured_selfie: true, selfie_url: '/selfie/1' };
     monitor.applyPayload({
         stats: { total_students: 2, clocked_in: 2, present: 2, late: 0, outside_area: 0, escaped: 0, absent: 0, needs_check: 1 },
-        clockins: [{ ...row, id: 1, name: 'Weak Phone', needs_check: true }, { ...row, id: 2, name: 'Clear Phone', needs_check: false }],
+        clockins: [{ ...row, id: 1, name: 'Weak Phone', needs_check: true, monitoring_status: 'unreliable_gps' }, { ...row, id: 2, name: 'Clear Phone', needs_check: false }],
     });
 
     const html = root._map['[data-lam-feed]'].innerHTML;
@@ -309,4 +309,11 @@ test('a student with weak GPS keeps their status and is listed under Alerts for 
     assert.equal(root._map['[data-lam-alerts-tab]'].hidden, false);
     monitor.activeFilter = 'alerts';
     assert.deepEqual(monitor.getFilteredStudents().map((s) => s.name), ['Weak Phone']);
+});
+
+test('a silent phone is described as not responding, not as weak GPS', () => {
+    const label = LiveAttendanceMonitor._helpers.methodLabel;
+    const student = { needs_check: true, last_verified: '09:12 AM' };
+    assert.equal(label({ ...student, monitoring_status: 'active' }), 'Phone not responding · Last confirmed 09:12 AM');
+    assert.equal(label({ ...student, monitoring_status: 'unreliable_gps' }), 'Weak GPS · Last confirmed 09:12 AM');
 });

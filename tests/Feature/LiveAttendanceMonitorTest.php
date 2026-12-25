@@ -171,7 +171,9 @@ class LiveAttendanceMonitorTest extends TestCase
             'status' => 'Late', 'monitoring_status' => 'warning',
             'outside_since' => now()->subMinute(), 'consecutive_outside_count' => 2,
         ]);
-        $unreleased = $record();
+        $unreleased = $record([
+            'monitoring_status' => 'warning', 'outside_since' => now(), 'consecutive_outside_count' => 1,
+        ]);
         $releaseUrl = route('teacher.qr.release', ['session' => $session->id]);
         $this->asActor($teacher)->postJson($releaseUrl, [])->assertUnprocessable();
         $this->postJson($releaseUrl, ['scope' => 'student'])->assertUnprocessable();

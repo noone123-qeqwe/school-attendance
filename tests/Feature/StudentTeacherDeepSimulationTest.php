@@ -200,7 +200,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
             $sessionId = (int) $startRes->json('session_id');
             $token = (string) $startRes->json('token');
 
-            // s1 checks in via QR, then stops pinging and gets marked Escaped, then Teacher overrides s1 back to Present
+            // s1 checks in via QR, then blocks location and gets marked Escaped, then Teacher overrides s1 back to Present
             $s1Dev = 'dev-s1-' . bin2hex(random_bytes(6));
             $this->asActor($s1)->withHeaders(['X-Device-Key' => $s1Dev])->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $s1Dev])->assertOk();
             $this->asActor($s1)->withHeaders(['X-Device-Key' => $s1Dev])->postJson(route('qr.scan.direct'), [
@@ -219,14 +219,18 @@ class StudentTeacherDeepSimulationTest extends TestCase
                 'can_submit_attendance' => true,
             ])->assertRedirect()->assertSessionHasNoErrors();
 
-            // Advance 7 minutes (> 5-min grace): s1 has no heartbeats -> Escaped on poll
+            // s1 blocks location, then 6 more minutes pass (> 5-min grace) -> Escaped on poll
+            Carbon::setTestNow($clock->copy()->addMinute());
+            $this->asActor($s1)->withHeaders(['X-Device-Key' => $s1Dev])->postJson(route('student.presence.verify'), [
+                'session_id' => $sessionId, 'error_code' => 'permission_denied',
+            ])->assertOk()->assertJsonPath('monitoring_status', 'warning');
             Carbon::setTestNow($clock->copy()->addMinutes(7));
             $this->asActor($teacherA)->getJson(route('teacher.qr.clockins', ['session_id' => $sessionId]))->assertOk();
 
             $s1Att = Attendance::where('user_id', $s1->id)->where('date', $todayDate)->firstOrFail();
             $this->assertSame('Escaped', $s1Att->status);
 
-            // Teacher manually overrides s1 back to Present (dead phone)
+            // Teacher manually overrides s1 back to Present
             $this->asActor($teacherA)->postJson(route('teacher.qr.override'), [
                 'session_id' => $sessionId,
                 'student_id' => $s1->id,

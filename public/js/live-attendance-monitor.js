@@ -19,7 +19,7 @@
             return student.has_captured_selfie ? 'Released · QR & Selfie' : 'Released · Checks complete';
         }
         if (student.needs_check) {
-            return 'Weak GPS' + (student.last_verified ? ' · Last confirmed ' + student.last_verified : '');
+            return (student.monitoring_status === 'unreliable_gps' ? 'Weak GPS' : 'Phone not responding') + (student.last_verified ? ' · Last confirmed ' + student.last_verified : '');
         }
         if (student.verification_channel === 'peer_biometric') {
             const voucher = student.voucher_student_name ? ' · ' + student.voucher_student_name : '';
@@ -738,7 +738,7 @@
                     raw_status: String(row.raw_status || row.status || 'Missing'),
                     can_release: row.can_release === true && typeof this.opts.onRelease === 'function',
                     released: row.released === true,
-                    needs_check: row.needs_check === true,
+                    needs_check: row.needs_check === true, monitoring_status: String(row.monitoring_status || ''),
                     is_checked_in: Boolean(row.is_checked_in || ['Present', 'Late', 'Outside Area', 'Escaped'].includes(row.status)),
                     time: String(row.time || '—'),
                     checked_in_at: row.checked_in_at ? Number(row.checked_in_at) : 0,

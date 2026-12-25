@@ -755,15 +755,23 @@ class GpsGeofencingHardeningTest extends TestCase
                 ->assertJsonPath('stats.present', 1);
             $this->assertSame('Present', $clockins->json('clockins.0.status'));
 
-            // 4. After grace period expires (blackout > 5 min), an inside ping CANNOT self-recover to active -> Escaped!
+            // 4. After a confirmed exit outlasts the grace period, an inside ping CANNOT self-recover to active -> Escaped!
             $this->actingAs($teacher)->postJson(route('teacher.qr.update-location'), [
                 'session_id' => $liveSession->id,
                 'radius_meters' => 50,
             ])->assertOk();
 
-            Carbon::setTestNow($now->copy()->addMinutes(12));
             auth()->logout();
             $this->flushSession();
+            $this->actingAs($student)->withHeaders($studentHeaders)->postJson(route('student.presence.verify'), [
+                'session_id' => $liveSession->id,
+                'latitude' => self::CLASSROOM_LAT + 0.002,
+                'longitude' => self::CLASSROOM_LNG,
+                'accuracy' => 8,
+                'location_timestamp_ms' => now()->getTimestampMs(),
+            ])->assertOk()->assertJsonPath('monitoring_status', 'warning');
+
+            Carbon::setTestNow($now->copy()->addMinutes(12));
             $this->actingAs($student)->withHeaders($studentHeaders)->postJson(route('student.presence.verify'), [
                 'session_id' => $liveSession->id,
                 'latitude' => self::CLASSROOM_LAT,

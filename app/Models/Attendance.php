@@ -107,44 +107,29 @@ class Attendance extends Model
     }
 
     /**
-     * When the server last heard from this student's phone, for deciding whether they went silent.
-     * Weak readings count as contact (updated_at), but never as proof of being in the classroom.
+     * Whether a confirmed exit or blocked location has lasted past the grace period.
+     * Weak signal and silence never count here: they leave no outside reading behind.
      */
-    public function presenceContactAt(?\DateTimeInterface $fallback = null): \Carbon\Carbon
+    public function hasExceededPresenceGrace(int $graceMinutes, \DateTimeInterface $now): bool
     {
-        $lastCheck = \Carbon\Carbon::parse($this->last_location_check_at ?? $this->checked_in_at ?? $fallback ?? now());
-        $contact = match ($this->monitoring_status) {
-            'unreliable_gps' => $this->updated_at,
-            'warning' => $this->outside_since,
-            default => null,
-        };
-
-        return $contact && $lastCheck->lt($contact) ? \Carbon\Carbon::parse($contact) : $lastCheck;
-    }
-
-    /**
-     * Record that the phone is responding but cannot give a clear position.
-     * A warning from a confirmed exit or blocked location stays; one caused only by silence is lifted.
-     */
-    public function recordWeakSignal(): string
-    {
-        if ($this->monitoring_status === 'warning') {
-            $lastCheck = $this->last_location_check_at ?? $this->checked_in_at;
-            $silenceOnly = (int) $this->consecutive_outside_count === 0
-                && $this->outside_since !== null
-                && ($lastCheck === null || $this->outside_since->gte($lastCheck));
-            if (!$silenceOnly) {
-                return 'warning';
-            }
+        $outsideReadings = (int) $this->consecutive_outside_count;
+        if ($this->outside_since === null || $outsideReadings < 1 || $this->outside_since->diffInMinutes($now, false) < $graceMinutes) {
+            return false;
         }
 
-        $this->forceFill([
-            'monitoring_status' => 'unreliable_gps',
-            'outside_since' => null,
-            'updated_at' => now(),
-        ])->save();
+        return $outsideReadings >= 2
+            || $this->last_location_check_at === null
+            || $this->last_location_check_at->diffInMinutes($now, false) >= 1;
+    }
 
-        return 'unreliable_gps';
+    /** Record that the phone gave no clear position. This never clears a warning. */
+    public function recordWeakSignal(): string
+    {
+        if (!in_array($this->monitoring_status, ['warning', 'unreliable_gps'], true)) {
+            $this->update(['monitoring_status' => 'unreliable_gps']);
+        }
+
+        return $this->monitoring_status;
     }
 
     protected static function booted()

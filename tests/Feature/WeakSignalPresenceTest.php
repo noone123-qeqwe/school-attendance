@@ -13,7 +13,7 @@ use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Weak signal alone asks the teacher to check a student; silence, blocked location and confirmed exits still mark Escaped. */
+/** Weak signal or a silent phone asks the teacher to check a student; only blocked location and confirmed exits mark Escaped. */
 class WeakSignalPresenceTest extends TestCase
 {
     use RefreshDatabase;
@@ -159,31 +159,40 @@ class WeakSignalPresenceTest extends TestCase
         $this->roster()->assertJsonPath('clockins.0.needs_check', false);
     }
 
-    public function test_silence_after_weak_signal_warns_then_marks_escaped(): void
+    public function test_a_silent_phone_asks_the_teacher_to_check_and_never_marks_escaped(): void
     {
-        $this->weakFrom(45, 900);
-        $this->at(900 + 130);
-        $this->roster()->assertJsonPath('clockins.0.status', 'Outside Area');
-        $this->at(900 + 290);
-        $this->roster()->assertJsonPath('clockins.0.status', 'Outside Area');
-        $this->at(900 + 301);
-        $this->roster()->assertJsonPath('clockins.0.status', 'Escaped');
+        $this->at(290);
+        $this->roster()->assertJsonPath('clockins.0.status', 'Present')->assertJsonPath('clockins.0.needs_check', false);
+        foreach ([301, 1200] as $second) {
+            $this->at($second);
+            $this->roster()
+                ->assertJsonPath('clockins.0.status', 'Present')->assertJsonPath('clockins.0.needs_check', true)
+                ->assertJsonPath('stats.needs_check', 1)->assertJsonPath('stats.outside_area', 0)->assertJsonPath('stats.escaped', 0);
+        }
+
+        // Unlocking the phone: the page asks for its state, then sends a clear reading.
+        $this->flushSession();
+        $this->actingAs($this->student)->getJson(route('student.presence.active'))
+            ->assertOk()->assertJsonPath('status', 'Present')->assertJsonPath('monitoring_status', 'active');
+        $this->ping($this->reading(5, 10))->assertJsonPath('status', 'Present')->assertJsonPath('monitoring_status', 'active');
+        $this->roster()->assertJsonPath('clockins.0.needs_check', false);
     }
 
-    public function test_weak_signal_returning_after_a_short_silence_is_flagged_not_escaped(): void
+    public function test_silence_after_weak_signal_stays_flagged(): void
     {
-        $this->at(150);
-        $this->roster()->assertJsonPath('clockins.0.status', 'Outside Area');
-        $this->weakFrom(180, 900);
+        $this->weakFrom(45, 900);
+        $this->at(2000);
         $this->roster()->assertJsonPath('clockins.0.status', 'Present')->assertJsonPath('clockins.0.needs_check', true);
     }
 
-    public function test_silence_from_the_start_still_marks_escaped_and_weak_signal_cannot_undo_it(): void
+    public function test_closing_the_page_cannot_hide_a_confirmed_exit(): void
     {
-        $this->at(301);
-        $this->ping($this->reading(10, 80))->assertJsonPath('status', 'Escaped');
-        $this->at(345);
-        $this->ping($this->reading(10, 80))->assertJsonPath('status', 'Escaped');
+        $this->at(600);
+        $this->ping($this->reading(120, 10))->assertJsonPath('monitoring_status', 'warning');
+        $this->at(890);
+        $this->roster()->assertJsonPath('clockins.0.status', 'Outside Area')->assertJsonPath('clockins.0.needs_check', false);
+        $this->at(901);
+        $this->roster()->assertJsonPath('clockins.0.status', 'Escaped');
     }
 
     public function test_weak_signal_cannot_hide_a_confirmed_exit(): void
@@ -197,22 +206,13 @@ class WeakSignalPresenceTest extends TestCase
         $this->ping($this->reading(120, 80))->assertJsonPath('status', 'Escaped');
     }
 
-    public function test_blocked_location_after_weak_signal_still_gets_a_full_grace_period_then_escapes(): void
+    public function test_blocked_location_after_a_silent_phone_gets_one_full_grace_period_then_escapes(): void
     {
-        $this->weakFrom(45, 900);
         $this->at(945);
         $this->ping(['error_code' => 'permission_denied'])->assertJsonPath('monitoring_status', 'warning');
-        $this->at(990);
+        $this->at(945 + 290);
         $this->ping(['error_code' => 'permission_denied'])->assertJsonPath('status', 'Present');
         $this->at(945 + 301);
         $this->ping(['error_code' => 'permission_denied'])->assertJsonPath('status', 'Escaped');
-    }
-
-    public function test_blocked_location_without_weak_signal_does_not_get_extra_time(): void
-    {
-        $this->at(270);
-        $this->ping(['error_code' => 'permission_denied'])->assertJsonPath('monitoring_status', 'warning');
-        $this->at(301);
-        $this->roster()->assertJsonPath('clockins.0.status', 'Escaped');
     }
 }
