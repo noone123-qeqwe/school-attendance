@@ -3029,7 +3029,7 @@ class QrAttendanceController extends Controller
                     'success' => false,
                     'error_type' => 'stale_location',
                     'gps_config' => $liveGpsConfig,
-                    'message' => 'Your location reading is no longer fresh. Please retry the location check.',
+                    'message' => 'Your location reading is no longer fresh. Retry the location check. If this keeps happening, turn on automatic date and time in your phone settings.',
                 ], 422, $noStore);
             }
 
@@ -4015,7 +4015,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success' => false,
                     'error_type' => 'stale_location',
-                    'message' => 'Your location reading is no longer fresh. Please retry the location check.',
+                    'message' => 'Your location reading is no longer fresh. Retry the location check. If this keeps happening, turn on automatic date and time in your phone settings.',
                 ], 422, $noStore);
             }
             try {

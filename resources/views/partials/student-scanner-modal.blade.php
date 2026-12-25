@@ -498,6 +498,15 @@ function refreshStudentLocation(force = false) {
     return studentGeoPromise;
 }
 
+// A scan that joins a capture already in progress only gets what is left of its 5 s.
+// Give it one full capture of its own before reporting that there is no location.
+async function acquireScanLocation() {
+    const joinedEarlierCapture = studentGeoPromise !== null;
+    const location = await refreshStudentLocation(false);
+    if (location || !joinedEarlierCapture || studentLocationWatchId === null || lastStudentGpsError?.reason === 'permission_denied') return location;
+    return refreshStudentLocation(false);
+}
+
 // Location watch starts cleanly inside openStudentScanner() on DOMContentLoaded
 
 function switchScannerMode(mode) {
@@ -1022,7 +1031,7 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
     if (scannerGpsVerificationEnabled) {
         if (processingText) processingText.textContent = 'Checking location...';
         if (hint) hint.textContent = 'Checking location...';
-        try { scanLocation = await refreshStudentLocation(false); } catch (e) {}
+        try { scanLocation = await acquireScanLocation(); } catch (e) {}
         if (!isScanInFlight || thisAttempt !== scanAttemptSerial) return;
         if (!scanLocation) {
             localGpsFailed = true;
@@ -1047,9 +1056,12 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
         location_timestamp_ms: scanLocation?.timestamp ?? null
     };
 
+    const scanRequestController = new AbortController();
+    const scanRequestTimer = setTimeout(() => scanRequestController.abort(), 35000);
     try {
         const response = await fetch('{{ route("qr.scan.process") }}', {
             method: 'POST',
+            signal: scanRequestController.signal,
             credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
@@ -1111,6 +1123,8 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
         if (!isScanInFlight || thisAttempt !== scanAttemptSerial) return;
         if (overlay) overlay.style.display = 'none';
         renderScanError({ message: 'Network connection failed. Please check your connection and try again.' });
+    } finally {
+        clearTimeout(scanRequestTimer);
     }
 }
 

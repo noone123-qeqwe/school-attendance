@@ -481,6 +481,11 @@ function requestLocation(options) {
         }
 
         if (pos.coords.accuracy <= GPS_MAX_FAST_ACCEPT) {
+            // The first check may already have run before this fix arrived. A still phone can stay
+            // silent afterwards, so check again instead of letting a good reading expire unused.
+            if (fastFallbackTimer === null) {
+                fastFallbackTimer = setTimeout(checkSettledLocation, GPS_FAST_FALLBACK_MS);
+            }
             showMsg('info', 'Refining GPS fix (±' + Math.round(evalAcc) + 'm)...', 'bi bi-info-circle');
             return;
         }
@@ -530,8 +535,8 @@ function requestLocation(options) {
         btn.style.display = 'flex';
     };
 
-    locationWatcher = navigator.geolocation.watchPosition(onSuccess, onError, options);
-    fastFallbackTimer = setTimeout(function() {
+    var checkSettledLocation = function() {
+        fastFallbackTimer = null;
         if (locationAccepted) return;
         var fastNow = Date.now();
         locationReadings = locationReadings.filter(function(r) {
@@ -561,7 +566,10 @@ function requestLocation(options) {
                 acceptBestLocation(fastCandidate, 'Using best available location');
             }
         }
-    }, GPS_FAST_FALLBACK_MS);
+    };
+
+    fastFallbackTimer = setTimeout(checkSettledLocation, GPS_FAST_FALLBACK_MS);
+    locationWatcher = navigator.geolocation.watchPosition(onSuccess, onError, options);
 
     locationTimeoutId = setTimeout(function() {
         if (locationAccepted) return;
