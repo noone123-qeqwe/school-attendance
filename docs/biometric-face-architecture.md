@@ -136,13 +136,17 @@ All local camera flows (registration, login, attendance, borrowed device, peer c
 
 - **Camera:** `preferSmoothVideo()` steps an HD camera running below 20 fps down to 640 x 480 once, before the preview
   starts. Delivered frame rate is then measured, because the advertised rate is often wrong.
-- **Outline:** `resources/js/face-outline.js` draws rounded corner brackets around the detected face. They tilt and turn
-- **Outline tracking:** between quality checks the outline runs the face detector on a 320 px copy, about 30 times a second, and also during head turns. It never feeds the checks and stops itself on a device where one look takes over 28 ms. Simulated on two recorded videos of the user's head turns, the average position error fell from 6% to 4-5% of the face size and the turn error by 36-55%.
-  with the head, close in when the checks pass, grow along a faint full frame with each captured sample, and fade out
-  when no single face is found. `createFaceFollower()` estimates the position between detections: noise barely moves the
-  frame, real movement is followed and predicted for at most 120 ms. They show the raw detection and the state from the
-  checks, and never affect them. A green frame is not proof of liveness. WebViews without CSS `translate` keep a fixed,
-  centred rounded frame.
+- **Outline:** `resources/js/face-outline.js` draws a line around the edge of the detected face. `traceOutline()` takes the outer
+  edge of the 478 landmark points, so the line fits a tilted or turned face. It shows as four arcs that close in when
+  the checks pass and grow along a faint full line with each captured sample, and it fades out when no single face is
+  found. `createFaceFollower()` estimates the position between detections: noise barely moves the line, real movement
+  is followed and predicted for at most 70 ms. It shows the raw detection and the state from the checks, and never
+  affects them. A green line is not proof of liveness. WebViews without CSS `translate` keep a fixed, centred rounded frame.
+- **Outline tracking:** between quality checks the outline runs the face detector on a 320 px copy, up to 30 times a
+  second. The landmark model takes about 40-55 ms on a 2018 laptop, so a second copy in video mode traces the edge up to
+  5 times a second, and `carryOutline()` moves that line with the detector's eye, nose and mouth points in between.
+  Devices with 2 GB of memory or 2 cores, or where tracing takes over 110 ms, use a plain head shape instead. The
+  outline stops itself where even the detector takes over 28 ms a look. Head turns reuse the landmarks already found there.
 - **Checked area:** `createGuideTracker()` moves and resizes an unseen oval to fit the face, within `guideRange`. A dead band ignores
   detector jitter. `guide_center()` in `scripts/match_profile_face.py` enforces the same range on the server; change both
   together. Away from the middle, the server also requires the full anti-spoof crop to be inside the picture.

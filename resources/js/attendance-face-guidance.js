@@ -5,7 +5,7 @@ import {
     isLightIssue, measureSurroundings, resolveCaptureLimits, retryDetectionClean, retryLandmarksClean,
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
-import { canShowOutline, createFaceOutline, createOutlineSampler, measureOutline } from './face-outline.js';
+import { canShowOutline, createFaceOutline, createOutlineSampler, measureOutline, traceOutline } from './face-outline.js';
 import { createFarFaceFinder, createFrameStack } from './face-frame-stack.js';
 import { createTurnArrow, createTurnTracker, isMirroredPreview, turnPoints, turnRules } from './face-head-turn.js';
 export {
@@ -18,6 +18,7 @@ import { createFaceDiagnostics, createFaceVerificationDiagnostics } from './face
 let runtimePromise = null;
 let detectorPromise = null;
 let landmarkPromise = null;
+let edgePromise = null, edgeModel = null;
 let activeDetector = null;
 let lastVideoTimestampMs = 0;
 let gpuProbeRejected = false;
@@ -82,7 +83,10 @@ export function acquireDetector() {
         });
     }
     // Load in parallel with camera startup. Reuse both graphs on retakes.
-    return Promise.all([detectorPromise, acquireLandmarker()]).then(([detector]) => detector);
+    return Promise.all([detectorPromise, acquireLandmarker()]).then(([detector]) => {
+        if (canShowOutline()) loadEdgeModel();
+        return detector;
+    });
 }
 
 function acquireLandmarker() {
@@ -98,6 +102,25 @@ function acquireLandmarker() {
     return landmarkPromise;
 }
 
+// A second copy of the landmark model, for the outline only. Following one face through a video is
+// about twice as fast as the separate pictures the checks need. Everything works without it.
+function loadEdgeModel() {
+    if (edgePromise || navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2) return;
+    const loading = edgePromise = getVisionRuntime().then(runtime => FaceLandmarker.createFromOptions(runtime, {
+        baseOptions: { modelAssetPath: '/face-guidance/v1/face-landmarker.task', delegate: 'CPU' },
+        runningMode: 'VIDEO', numFaces: 1,
+    })).then(model => {
+        if (edgePromise !== loading) return model.close();
+        // The first use includes slow setup. Do it now instead of during a scan.
+        const blank = document.createElement('canvas');
+        blank.width = 320;
+        blank.height = 240;
+        blank.getContext('2d').fillRect(0, 0, 320, 240);
+        model.detectForVideo(blank, nextVideoTimestamp());
+        edgeModel = model;
+    }).catch(() => {});
+}
+
 export function warmupDetector() {
     acquireDetector().catch(() => {});
 }
@@ -105,6 +128,8 @@ export function warmupDetector() {
 export function disposeDetector() {
     landmarkPromise?.then(model => model.close()).catch(() => {});
     landmarkPromise = null;
+    try { edgeModel?.close(); } catch (_) {}
+    edgePromise = edgeModel = null;
     const pending = detectorPromise;
     detectorPromise = null;
     if (activeDetector) {
@@ -392,6 +417,7 @@ export async function captureSequence({
         video, outline: controls?.outline, wait: waitWithSignal,
         detect: image => detector.detectForVideo(image, nextVideoTimestamp()).detections,
         measure: outlineFrom,
+        trace: (image, width, height) => edgeModel && traceOutline(edgeModel.detectForVideo(image, nextVideoTimestamp()), width, height),
     });
     const surroundView = document.createElement('canvas');
     let surroundings = null, surroundingsAt = -Infinity, lightIssueAt = null;
@@ -558,7 +584,7 @@ export async function captureSequence({
             const zone = guideTracker?.observe(detections.length === 1 ? detections[0].boundingBox : null,
                 canvas.width, canvas.height, frameLimits, now) || null;
             // The outline shows the detection itself, not the smoothed area used by the checks.
-            controls?.outline?.track(detections.length === 1 ? outlineFrom(detections[0], canvas.width, canvas.height) : null, now);
+            sampler.checked(detections, canvas, now);
             const sample = detections.length === 1
                 ? inspectFace(canvas, ctx, detections[0], frameLimits, hysteresis.holdState, zone)
                 : {
@@ -864,7 +890,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
     const tracker = createTurnTracker(turns);
     const mirrored = isMirroredPreview(video);
     const arrow = createTurnArrow(video, mirrored);
-    // The outline uses the plain face detector, which keeps hold of a face through much wider turns.
+    // Backup for the outline: the plain detector keeps hold of a face through much wider turns.
     const detector = await acquireDetector();
     signal.throwIfAborted();
     const outline = canShowOutline() ? createFaceOutline(video, mirrored) : null;
@@ -901,9 +927,12 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
                 continue;
             }
             previousTime = video.currentTime;
-            sampler.look();
             drawPreview(video, canvas, ctx, limits);
-            const step = tracker.observe(turnPoints(landmarker.detect(canvas), canvas.width, canvas.height), now);
+            const points = landmarker.detect(canvas);
+            const edge = outline && traceOutline(points, canvas.width, canvas.height);
+            if (edge) outline.track(edge, now);
+            else sampler.look();
+            const step = tracker.observe(turnPoints(points, canvas.width, canvas.height), now);
             if (step.failed) throw new Error('The turns did not follow the arrows. Try again: look straight, wait for each arrow, then turn.');
             if (step.failed === false) {
                 // A forgiven mistake starts this turn over, with new pictures and its full time.

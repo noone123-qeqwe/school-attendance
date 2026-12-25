@@ -70,7 +70,7 @@
     box-shadow: 0 0 0 560px rgba(10, 3, 6, .42), 0 0 0 3px rgba(52, 211, 153, .28), inset 0 0 20px rgba(52, 211, 153, .14) !important;
 }
 
-/* Corner brackets drawn around the detected face by face-outline.js. */
+/* Line drawn around the edge of the detected face by face-outline.js. */
 .face-outline {
     --face-outline-color: #fff;
     position: absolute;
@@ -90,7 +90,7 @@
 .bio-login-reticle-corner { transition: opacity .25s ease; }
 .bio-login-reticle-corner:has(~ .face-outline[data-visible="1"]) { opacity: 0; }
 .face-outline path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-/* The faint full frame shows how far the corners still have to grow. */
+/* The faint full line shows how far the arcs still have to grow. */
 .face-outline-guide { stroke: var(--face-outline-color); stroke-width: 1.5; stroke-opacity: .28; }
 /* A soft dark edge keeps the light line visible on bright walls and pale skin. */
 .face-outline-shade { stroke: rgba(10, 3, 6, .34); stroke-width: calc(var(--face-outline-width, 3.5px) + 3px); }

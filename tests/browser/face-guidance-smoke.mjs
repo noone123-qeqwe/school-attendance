@@ -172,7 +172,7 @@ try {
         outlineShown ||= outline.dataset.visible === '1';
         // The outline eases into place, so read it once the checks have passed.
         const line = outline.querySelector('.face-outline-line'), drawn = line.getBBox();
-        if (state === 'valid' && drawn.width) outlineLengths.push(line.getTotalLength() / (drawn.width + drawn.height));
+        if (state === 'valid' && drawn.width) outlineLengths.push(Number.parseFloat(line.getAttribute('stroke-dasharray')) || 25);
         if (state === 'valid' && drawn.width) outlineX = drawn.x + drawn.width / 2 - video.clientWidth / 2;
       },
       onProgress: count => {

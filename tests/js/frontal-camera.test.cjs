@@ -1066,29 +1066,72 @@ test('the outline tilts with the head and ignores unusable eye points', () => {
     const view = { videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480 };
     const face = context.measureOutline(bounds, eyes, 640, 480);
     assert.equal(context.placeOutline(face, view, true).tilt, -context.placeOutline(face, view, false).tilt);
-    assert.match(context.bracketPath(context.placeOutline(face, view, false)), /^(M[-\d. ]+L[-\d. ]+C[-\d. ]+L[-\d. ]+){4}$/);
+    assert.match(context.outlinePath(context.placeOutline(face, view, false)), /^M[-\d. ]+(C[-\d. ]+){32}Z$/);
 });
 
-test('the frame is four corner brackets whose arms meet when the scan is done', () => {
+test('the line is four arcs that meet when the scan is done', () => {
     const { context } = camera();
-    const spot = { x: 100, y: 200, rx: 50, ry: 80, tilt: 0 };
-    // End points of each corner: [vertical arm, horizontal arm].
-    const ends = closed => context.bracketPath(spot, closed).split('M').slice(1).map(part => {
-        const n = part.match(/-?[\d.]+/g).map(Number);
-        return [n.slice(0, 2), n.slice(-2)];
-    });
-    const open = ends(0), half = ends(.5), done = ends(1);
-    assert.equal(open.length, 4);
-    for (let i = 0; i < 4; i++) {
-        assert.ok([50, 150].includes(open[i][0][0]) && [120, 280].includes(open[i][1][1]), 'corners sit on the head box');
-        assert.ok(Math.abs(open[i][0][1] - 200) > Math.abs(half[i][0][1] - 200), 'arms grow with progress');
-        assert.deepEqual(done[i], [[open[i][0][0], 200], [100, open[i][1][1]]]);
-    }
-    assert.deepEqual(ends(7), done);
-    assert.deepEqual(ends(-1), open);
+    const arc = closed => Number.parseFloat(context.outlineDashes(closed).array);
+    assert.ok(arc(0) > 5 && arc(0) < arc(.5) && arc(.5) < 25);
+    assert.equal(arc(0) + Number(context.outlineDashes(0).array.split(' ')[1]), 25, 'the pattern repeats four times in 100');
+    assert.equal(context.outlineDashes(1).array, 'none');
+    assert.deepEqual(context.outlineDashes(7), context.outlineDashes(1));
+    assert.deepEqual(context.outlineDashes(-1), context.outlineDashes(0));
 });
 
-test('the frame turns with the head, and the side turned away gets shorter', () => {
+// 478 points on an egg-shaped face: 80 px wide, 120 px high, seen in a 640 x 480 picture.
+function facePoints(tilt, bulge = 0) {
+    const place = (u, v) => ({ x: (320 + u * Math.cos(tilt) - v * Math.sin(tilt)) / 640, y: (240 + u * Math.sin(tilt) + v * Math.cos(tilt)) / 480 });
+    const points = Array.from({ length: 478 }, (_, i) => {
+        const a = i / 478 * Math.PI * 2, u = Math.cos(a) * 40;
+        return place(u > 0 ? u + bulge * Math.max(0, Math.sin(a)) : u, Math.sin(a) * 60);
+    });
+    points[10] = place(0, -60);
+    points[152] = place(0, 60);
+    return { faceLandmarks: [points] };
+}
+
+test('the outline traces the edge of the face at any tilt', () => {
+    const { context } = camera();
+    for (const tilt of [0, .4, -.9, 1.3]) {
+        const face = context.traceOutline(facePoints(tilt), 640, 480);
+        assert.ok(Math.abs(face.tilt - tilt) < 1e-6);
+        assert.ok(face.rx * 640 > 40 && face.rx * 640 < 45 && face.ry * 480 > 60 && face.ry * 480 < 67, 'just outside the skin');
+        assert.ok(Math.abs(face.cx * 640 - 320) < 5 && Math.abs(face.cy * 480 - 240) < 5);
+        assert.equal(face.shape.length, 32);
+        assert.ok(face.shape.every(r => Math.abs(r - 1) < .03), 'an oval face gives an oval line');
+    }
+    const view = { videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480 };
+    const turned = context.traceOutline(facePoints(0, 25), 640, 480);
+    const plain = context.placeOutline(turned, view, false), mirrored = context.placeOutline(turned, view, true);
+    assert.notEqual(plain.shape[4].toFixed(3), plain.shape[12].toFixed(3), 'a turned face is not symmetric');
+    assert.equal(mirrored.shape[4], plain.shape[12]);
+    assert.equal(mirrored.shape[0], plain.shape[16]);
+
+    const two = facePoints(0);
+    two.faceLandmarks.push(two.faceLandmarks[0]);
+    const broken = facePoints(0);
+    broken.faceLandmarks[0][3] = { x: NaN, y: 0 };
+    for (const bad of [null, {}, { faceLandmarks: [] }, two, broken]) assert.equal(context.traceOutline(bad, 640, 480), null);
+});
+
+test('a traced line is carried along by the detector points', () => {
+    const { context } = camera();
+    const face = context.traceOutline(facePoints(0), 640, 480);
+    const from = [[-15, -15], [15, -15], [0, 5], [0, 25]].map(([u, v]) => ({ x: (320 + u) / 640, y: (240 + v) / 480 }));
+    const a = .3, move = ({ x, y }) => {
+        const u = (x * 640 - 320) * 1.2, v = (y * 480 - 240) * 1.2;
+        return { x: (360 + u * Math.cos(a) - v * Math.sin(a)) / 640, y: (250 + u * Math.sin(a) + v * Math.cos(a)) / 480 };
+    };
+    const next = context.carryOutline(face, from, from.map(move), 640, 480), centre = move({ x: face.cx, y: face.cy });
+    assert.ok(Math.abs(next.tilt - a) < 1e-6 && Math.abs(next.rx / face.rx - 1.2) < 1e-6);
+    assert.ok(Math.abs(next.cx - centre.x) < 1e-6 && Math.abs(next.cy - centre.y) < 1e-6);
+    assert.equal(next.shape, face.shape);
+    assert.equal(context.carryOutline(face, from, from.slice(0, 2), 640, 480), null);
+    assert.equal(context.carryOutline(face, from, from.map(p => ({ x: p.x * 3, y: p.y * 3 })), 640, 480), null, 'a wild reading');
+});
+
+test('without face points, a turned head gets a narrower line', () => {
     const { context } = camera();
     const bounds = { cx: .5, cy: .5, rx: .1, ry: .2 };
     const points = nose => [{ x: .45, y: .45 }, { x: .55, y: .45 }, { x: nose, y: .52 }];
@@ -1101,20 +1144,9 @@ test('the frame turns with the head, and the side turned away gets shorter', () 
     const a = .3, w = 640, h = 480;
     const spin = (u, v) => ({ x: .5 + (u * Math.cos(a) - v * Math.sin(a)) / w, y: .5 + (u * Math.sin(a) + v * Math.cos(a)) / h });
     assert.ok(Math.abs(context.measureOutline(bounds, [spin(-30, 0), spin(30, 0), spin(0, 35)], w, h).turn) < 1e-9);
-
-    const view = { videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480 };
-    const face = context.measureOutline(bounds, points(.53), 640, 480);
-    assert.equal(context.placeOutline(face, view, true).turn, -context.placeOutline(face, view, false).turn);
-    const sides = turned => {
-        const n = context.bracketPath({ x: 0, y: 0, rx: 50, ry: 80, tilt: 0, turn: turned }, 0).match(/-?[\d.]+ -?[\d.]+/g).map(p => p.split(' ').map(Number));
-        const edge = Math.max(...n.map(([x]) => x));
-        const height = side => Math.max(...n.filter(([x]) => Math.abs(x - side) < .2).map(([, y]) => y));
-        return [height(-edge), height(edge), edge];
-    };
-    const [left, right, turnedWidth] = sides(1), [evenLeft, evenRight, width] = sides(0);
-    assert.ok(turnedWidth < width, 'a turned frame is narrower');
-    assert.equal(evenLeft, evenRight);
-    assert.ok(right < evenRight && left > evenLeft);
+    const front = context.headShape(0), side = context.headShape(1);
+    assert.ok(side[0] < front[0] && side[8] === front[8], 'narrower, not shorter');
+    assert.ok(front[4] < front[28], 'the jaw is narrower than the forehead');
 });
 
 test('the frame rests on a still face and keeps up with a moving one', () => {
@@ -1165,6 +1197,42 @@ test('the outline is followed between checks, never cleared by a miss, and stops
     const before = tracked;
     await sampler.rest(400);
     assert.equal(tracked, before, 'it gave up');
+
+    // The slow edge search runs now and then. In between its line is carried along.
+    let traced = 0, traceTakes = 30, shapes = [];
+    const eyes = [[.4, .4], [.6, .4], [.5, .5], [.5, .6]].map(([x, y]) => ({ x, y }));
+    const trace = () => context.createOutlineSampler({
+        video, outline: { track: face => shapes.push(face && face.shape) }, measure: () => ({ shape: 'plain' }),
+        detect: () => { clock += 5; return [{ keypoints: eyes }]; },
+        trace: () => { traced++; clock += traceTakes; return { cx: .5, cy: .5, rx: .1, ry: .2, tilt: 0, shape: 'edge' }; },
+        wait: async ms => { clock += ms; video.currentTime += .033; },
+    });
+    sampler = trace();
+    await sampler.rest(2000);
+    assert.ok(traced >= 5 && traced <= 11, traced + ' traces in two seconds');
+    assert.ok(shapes.length > 30 && shapes.every(shape => shape === 'edge'));
+    shapes = [];
+    sampler.checked([{}, {}], { width: 640, height: 480 }, clock);
+    assert.deepEqual(shapes, [null], 'two faces: no line');
+    // Samples are taken from a still face, so the line rests and leaves the time to the scan.
+    let ready = false;
+    sampler = context.createOutlineSampler({
+        video, outline: { track: face => shapes.push(face.shape), get ready() { return ready; } }, measure: () => ({ shape: 'plain' }),
+        detect: () => { clock += 5; return [{ keypoints: eyes }]; },
+        trace: () => { traced++; return { cx: .5, cy: .5, rx: .1, ry: .2, tilt: 0, shape: 'edge' }; },
+        wait: async ms => { clock += ms; video.currentTime += .033; },
+    });
+    await sampler.rest(300);
+    ready = true; traced = 0; shapes = [];
+    await sampler.rest(2000);
+    assert.equal(traced, 0);
+    assert.ok(shapes.length > 30 && shapes.every(shape => shape === 'edge'));
+    traceTakes = 400;
+    sampler = trace();
+    await sampler.rest(9000);
+    shapes = [];
+    await sampler.rest(1500);
+    assert.ok(traced <= 3 && shapes.length > 20 && shapes.every(shape => shape === 'plain'), 'too slow: keeps the plain shape');
     const start = clock;
     await context.createOutlineSampler({ video, outline: null, wait: async ms => { clock += ms; } }).rest(50);
     assert.equal(clock - start, 50);

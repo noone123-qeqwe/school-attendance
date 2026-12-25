@@ -1,17 +1,26 @@
-// Rounded corner brackets drawn around the detected face. They only show where the face was
-// found and what the capture gate decided. They never take part in that decision.
+// A line drawn around the edge of the detected face. It only shows where the face was found and
+// what the capture gate decided. It never takes part in that decision.
 
-// Room around the measured head, so the frame stays off the skin. The detector's box
-// ends low on the forehead, so the frame also sits slightly higher.
-const margin = { x: 1.14, y: 1.2, lift: .12 };
-// The frame sits a little wider until the face is ready, then closes in.
-const relaxed = 1.07;
+// Room around the detector's box, which ends low on the forehead. Only used without face points.
+const margin = { x: 1.06, y: 1.12, lift: .06 };
+// Room around the traced face, so the line stays off the skin. The points end below the hairline.
+const traced = { x: 1.06, y: 1.08, lift: .04 };
+// The line sits a little wider until the face is ready, then closes in.
+const relaxed = 1.03;
 // A fast turn often hides the face for a moment. Wait it out instead of blinking.
 const lostMs = 500;
 const glideMs = 18;
 const settleMs = 150;
-// The frame arrives slightly large and closes in, so the eye catches where the face was found.
-const arriving = 1.2;
+const reshapeMs = 60;
+// The line arrives slightly large and closes in, so the eye catches where the face was found.
+const arriving = 1.12;
+// The shape is stored as distances from the middle of the face in this many directions, clockwise
+// from the right, as a share of its half width and half height. Must be a multiple of 4.
+const spokes = 32;
+const directions = Array.from({ length: spokes }, (_, i) => {
+    const angle = i / spokes * Math.PI * 2;
+    return [Math.cos(angle), Math.sin(angle)];
+});
 
 const tracked = ['cx', 'cy', 'rx', 'ry', 'tilt', 'turn'];
 
@@ -38,14 +47,14 @@ export function createFaceFollower({ rest = .12, chase = 1, chaseAt = .08, learn
                     next[key] = guess + miss * (rest + (chase - rest) * real);
                     speed[key] = speed[key] * .8 + miss / dt * real * learn * Math.max(1, Math.min(3, dt / 33));
                 }
-                at = next;
+                at = { ...next, shape: face.shape };
             }
             time = now;
         },
         where(now) {
             if (!at) return null;
             const ahead = Math.max(0, Math.min(maxAheadMs, now - time));
-            return Object.fromEntries(tracked.map(key => [key, at[key] + speed[key] * ahead]));
+            return { ...Object.fromEntries(tracked.map(key => [key, at[key] + speed[key] * ahead])), shape: at.shape };
         },
         // True while the estimate itself is still moving, by more than 2% of the face per second.
         moving: now => Boolean(at) && now - time < maxAheadMs
@@ -54,8 +63,75 @@ export function createFaceFollower({ rest = .12, chase = 1, chaseAt = .08, learn
     };
 }
 
+/** A plain head shape for when only the detector's box is known: rounded, with a narrower chin. */
+export function headShape(turn = 0) {
+    return directions.map(([c, s]) => {
+        const round = (Math.abs(c) ** 2.3 + Math.abs(s) ** 2.3) ** (-1 / 2.3);
+        return round * (1 - (s > 0 ? .24 * s * Math.abs(c) : 0)) * (1 - .06 * turn * turn * Math.abs(c));
+    });
+}
+
+// Outer points only, in order. A turned nose or cheekbone is then part of the edge.
+function convexHull(points) {
+    const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const half = list => {
+        const chain = [];
+        for (const p of list) {
+            while (chain.length > 1) {
+                const [ax, ay] = chain[chain.length - 2], [bx, by] = chain[chain.length - 1];
+                if ((bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax) > 0) break;
+                chain.pop();
+            }
+            chain.push(p);
+        }
+        return chain.slice(0, -1);
+    };
+    return [...half(sorted), ...half(sorted.reverse())];
+}
+
 /**
- * Where to draw the frame, in fractions of the camera picture, with the head tilt in radians.
+ * Follows the real edge of the face, from the detailed face points (fractions of the picture).
+ * Works at any head tilt and through turns. Null when there is not exactly one face.
+ */
+export function traceOutline(result, width, height) {
+    const marks = result?.faceLandmarks?.length === 1 ? result.faceLandmarks[0] : null;
+    const top = marks?.[10], chin = marks?.[152];
+    if (!top || !chin || !marks.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) return null;
+    const dx = (chin.x - top.x) * width, dy = (chin.y - top.y) * height;
+    if (!(Math.hypot(dx, dy) > 1)) return null;
+    const tilt = Math.atan2(-dx, dy), cos = Math.cos(tilt), sin = Math.sin(tilt);
+    // Straighten the head first, then measure it.
+    const hull = convexHull(marks.map(p => {
+        const x = p.x * width, y = p.y * height;
+        return [x * cos + y * sin, y * cos - x * sin];
+    }));
+    const us = hull.map(p => p[0]), vs = hull.map(p => p[1]);
+    const left = Math.min(...us), right = Math.max(...us), high = Math.min(...vs), low = Math.max(...vs);
+    const u = (left + right) / 2, v = (high + low) / 2, rx = (right - left) / 2, ry = (low - high) / 2;
+    if (!(rx > 0) || !(ry > 0)) return null;
+    const edge = hull.map(p => [(p[0] - u) / rx, (p[1] - v) / ry]);
+    const reach = directions.map(([c, s]) => {
+        let far = 0;
+        edge.forEach(([ax, ay], i) => {
+            const [bx, by] = edge[(i + 1) % edge.length], ex = bx - ax, ey = by - ay, det = ex * s - ey * c;
+            if (Math.abs(det) < 1e-9) return;
+            const along = (ay * c - ax * s) / det;
+            if (along >= -1e-6 && along <= 1 + 1e-6) far = Math.max(far, (ex * ay - ey * ax) / det);
+        });
+        return far;
+    });
+    if (!reach.every(r => r > .3 && r < 2)) return null;
+    // Round off the corners between single points.
+    const shape = reach.map((r, i) => (reach.at(i - 1) + 2 * r + reach[(i + 1) % spokes]) / 4);
+    const lifted = v - ry * traced.lift;
+    return {
+        cx: (u * cos - lifted * sin) / width, cy: (u * sin + lifted * cos) / height,
+        rx: rx * traced.x / width, ry: ry * traced.y / height, tilt, turn: 0, shape,
+    };
+}
+
+/**
+ * Where to draw the line, in fractions of the camera picture, with the head tilt in radians.
  * `bounds` is the full head box (forehead to chin). `points` are the detector keypoints: both
  * eyes, then the nose. `turn` is how far the nose points to the side, from -1 to 1.
  */
@@ -78,7 +154,7 @@ export function measureOutline(bounds, points, width, height) {
             tilt *= 1 - .8 * turn * turn;
         }
     }
-    return { cx: bounds.cx, cy: bounds.cy - bounds.ry * margin.lift, rx: bounds.rx * margin.x, ry: bounds.ry * margin.y, tilt, turn };
+    return { cx: bounds.cx, cy: bounds.cy - bounds.ry * margin.lift, rx: bounds.rx * margin.x, ry: bounds.ry * margin.y, tilt, turn, shape: headShape(turn) };
 }
 
 // Position on the page, in pixels. The camera image is fitted inside the video element.
@@ -86,36 +162,39 @@ export function placeOutline(face, view, mirrored) {
     const scale = Math.min(view.clientWidth / view.videoWidth, view.clientHeight / view.videoHeight);
     const w = view.videoWidth * scale, h = view.videoHeight * scale;
     if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return null;
-    const turn = (mirrored ? -1 : 1) * (face.turn || 0);
+    const shape = face.shape || headShape(face.turn);
     return {
-        // The detector finds the front of the face. On a turned head the rest of it is behind that.
-        x: (view.offsetLeft || 0) + view.clientWidth / 2 + (face.cx - .5) * w * (mirrored ? -1 : 1) - turn * face.rx * w * .16,
+        x: (view.offsetLeft || 0) + view.clientWidth / 2 + (face.cx - .5) * w * (mirrored ? -1 : 1),
         y: (view.offsetTop || 0) + view.clientHeight / 2 + (face.cy - .5) * h,
         rx: face.rx * w, ry: face.ry * h, tilt: mirrored ? -face.tilt : face.tilt,
-        turn,
+        // Swap left and right for a mirrored picture.
+        shape: mirrored ? shape.map((_, i) => shape[(spokes + spokes / 2 - i) % spokes]) : shape,
     };
 }
 
-/**
- * Four rounded corners around the head. They lean with it. As it turns, the frame gets narrower
- * and the side turned away shorter, like a card held in front of the face. `closed` (0 to 1) grows the arms along the
- * sides until they meet.
- */
-export function bracketPath({ x, y, rx, ry, tilt, turn = 0 }, closed = 0) {
+/** One smooth closed line around the face. */
+export function outlinePath({ x, y, rx, ry, tilt, shape }) {
     const cos = Math.cos(tilt), sin = Math.sin(tilt);
-    const side3d = Math.max(-1, Math.min(1, turn));
-    const lean = side3d * .15, narrow = 1 - .06 * side3d * side3d;
-    const at = (along, side) => {
-        const u = along * narrow, v = side * (1 - lean * along / rx);
-        return (x + u * cos - v * sin).toFixed(1) + ' ' + (y + u * sin + v * cos).toFixed(1);
-    };
-    const corner = rx * .42, bend = corner * .45;
-    const done = Math.max(0, Math.min(1, closed));
-    const armX = (rx - corner) * (.16 + .84 * done), armY = (ry - corner) * (.16 + .84 * done);
-    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([h, v]) => 'M' + at(h * rx, v * (ry - corner - armY))
-        + 'L' + at(h * rx, v * (ry - corner))
-        + 'C' + [at(h * rx, v * (ry - bend)), at(h * (rx - bend), v * ry), at(h * (rx - corner), v * ry)].join(' ')
-        + 'L' + at(h * (rx - corner - armX), v * ry)).join('');
+    const points = directions.map(([c, s], i) => {
+        const u = c * shape[i] * rx, v = s * shape[i] * ry;
+        return [x + u * cos - v * sin, y + u * sin + v * cos];
+    });
+    const at = i => points[(i + spokes) % spokes], text = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    return 'M' + text(points[0]) + points.map((p, i) => {
+        const before = at(i - 1), next = at(i + 1), after = at(i + 2);
+        return 'C' + [[p[0] + (next[0] - before[0]) / 6, p[1] + (next[1] - before[1]) / 6],
+            [next[0] - (after[0] - p[0]) / 6, next[1] - (after[1] - p[1]) / 6], next].map(text).join(' ');
+    }).join('') + 'Z';
+}
+
+/**
+ * Dashes for a line whose length counts as 100: four arcs, over the temples and along the jaw,
+ * that grow with `closed` (0 to 1) until they meet.
+ */
+export function outlineDashes(closed = 0) {
+    const arc = 13 + 12 * Math.max(0, Math.min(1, closed));
+    return arc >= 25 ? { array: 'none', offset: '0' }
+        : { array: arc.toFixed(2) + ' ' + (25 - arc).toFixed(2), offset: (arc / 2 - 12.5).toFixed(2) };
 }
 
 // Older WebViews cannot hide the page's own oval, so they keep it instead of the outline.
@@ -124,14 +203,66 @@ export function canShowOutline() {
 }
 
 /**
+ * Moves a traced face to where the detector sees it now. `from` and `to` are the detector's points
+ * (eyes, nose, mouth) at both moments. Finds the shift, turn and size change that fit them best.
+ */
+export function carryOutline(face, from, to, width, height) {
+    const pairs = [0, 1, 2, 3].map(i => [from?.[i], to?.[i]]);
+    if (!pairs.every(pair => pair.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)))) return null;
+    const mean = (side, key) => pairs.reduce((sum, pair) => sum + pair[side][key], 0) / 4;
+    const ax = mean(0, 'x') * width, ay = mean(0, 'y') * height, bx = mean(1, 'x') * width, by = mean(1, 'y') * height;
+    let along = 0, across = 0, size = 0;
+    for (const [a, b] of pairs) {
+        const px = a.x * width - ax, py = a.y * height - ay, qx = b.x * width - bx, qy = b.y * height - by;
+        along += px * qx + py * qy;
+        across += px * qy - py * qx;
+        size += px * px + py * py;
+    }
+    if (!(size > 1)) return null;
+    const p = along / size, q = across / size, scale = Math.hypot(p, q);
+    // More than this between two looks is a bad reading, not a movement.
+    if (!(scale > .6 && scale < 1.6)) return null;
+    const x = face.cx * width - ax, y = face.cy * height - ay;
+    return {
+        ...face, cx: (bx + p * x - q * y) / width, cy: (by + q * x + p * y) / height,
+        rx: face.rx * scale, ry: face.ry * scale, tilt: face.tilt + Math.atan2(q, p),
+    };
+}
+
+/**
  * Keeps the outline on the face between the slower quality checks. It runs the face detector on a
  * small copy of the picture, about 30 times a second, and only moves the outline: nothing it finds
  * reaches the checks. It stops by itself on a device where a look takes too long.
+ *
+ * `trace` finds the edge of the face. It is slower, so it runs a few times a second and the
+ * detector carries its line along in between. Without it, `measure` gives a plain head shape.
  */
-export function createOutlineSampler({ video, outline, detect, measure, wait, tooSlowMs = 28, stepMs = 33 }) {
+export function createOutlineSampler({ video, outline, detect, measure, trace, wait, tooSlowMs = 28, stepMs = 33, traceTooSlowMs = 110 }) {
     const view = document.createElement('canvas');
     const ctx = view.getContext('2d');
     let cost = 8, looks = 0, off = !outline || !ctx, lastTime = -1;
+    let tracing = Boolean(trace), traceCost = 0, traces = 0, triedAt = -Infinity, anchor = null;
+
+    // Returns how long tracing took.
+    function follow(found, image, width, height, now) {
+        const [face] = found, started = performance.now();
+        // While samples are taken the face is still. Its last line is good enough, and the scan stays fast.
+        const resting = outline.ready && anchor;
+        if (tracing && !resting && now - triedAt >= Math.max(200, traceCost * 6)) {
+            triedAt = now;
+            let edge = null;
+            try { edge = trace(image, width, height); } catch (_) { tracing = false; }
+            if (edge) anchor = { edge, points: face.keypoints, at: now };
+            // The first trace includes one-time setup.
+            const took = performance.now() - started;
+            if (edge && traces++) traceCost += (took - traceCost) * (traces > 2 ? .3 : 1);
+            if (traceCost > traceTooSlowMs) tracing = false;
+        }
+        const carried = anchor && (resting || now - anchor.at < 700)
+            ? carryOutline(anchor.edge, anchor.points, face.keypoints, width, height) : null;
+        outline.track(carried || measure(face, width, height), now);
+        return performance.now() - started;
+    }
     function look() {
         if (off || video.readyState < 2 || video.currentTime === lastTime) return;
         lastTime = video.currentTime;
@@ -140,18 +271,29 @@ export function createOutlineSampler({ video, outline, detect, measure, wait, to
         const width = Math.round(w * scale), height = Math.round(h * scale);
         if (view.width !== width || view.height !== height) { view.width = width; view.height = height; }
         const started = performance.now();
+        let extra = 0;
         try {
             ctx.drawImage(video, 0, 0, width, height);
             const found = detect(view);
             // A miss here is not proof that the face left. The full check decides that.
-            if (found?.length === 1) outline.track(measure(found[0], width, height), started);
+            if (found?.length === 1) extra = follow(found, view, width, height, started);
         } catch (_) { off = true; return; }
         // The first look includes one-time setup.
-        if (looks++) cost += (performance.now() - started - cost) * .2;
-        if (looks > 5 && cost > tooSlowMs) off = true;
+        if (looks++) cost += (performance.now() - started - extra - cost) * .2;
+        if (looks > 5 && cost > tooSlowMs) {
+            // Keep following the face for as long as possible: give up the finer line first.
+            if (tracing) { tracing = false; cost = 8; looks = 0; }
+            else off = true;
+        }
     }
     return {
         look,
+        /** Takes the faces found by a full check of `image`. */
+        checked(found, image, now) {
+            if (!outline) return;
+            if (found.length === 1) follow(found, image, image.width, image.height, now);
+            else { anchor = null; outline.track(null, now); }
+        },
         /** Waits like `wait(ms)`, and keeps the outline moving meanwhile. */
         async rest(ms, signal) {
             const end = performance.now() + ms;
@@ -176,6 +318,7 @@ export function createFaceOutline(video, mirrored) {
     const svg = make('svg', 'face-outline');
     svg.setAttribute('aria-hidden', 'true');
     const paths = ['face-outline-guide', 'face-outline-shade', 'face-outline-glow', 'face-outline-line'].map(name => make('path', name));
+    for (const path of paths) path.setAttribute('pathLength', '100');
     svg.append(...paths);
     svg.dataset.state = 'invalid';
     stage.append(svg);
@@ -195,16 +338,27 @@ export function createFaceOutline(video, mirrored) {
         shown ||= { ...target, room: still ? target.room : arriving, closed: 0 };
         const size = target.ry, next = {};
         const glide = 1 - Math.exp(-dt / glideMs), settle = 1 - Math.exp(-dt / settleMs);
+        const reshape = 1 - Math.exp(-dt / reshapeMs);
         let left = 0;
-        for (const key of ['x', 'y', 'rx', 'ry', 'tilt', 'turn', 'room', 'closed']) {
+        for (const key of ['x', 'y', 'rx', 'ry', 'tilt', 'room', 'closed']) {
             next[key] = shown[key] + (target[key] - shown[key]) * (key === 'room' || key === 'closed' ? settle : glide);
             left = Math.max(left, Math.abs(target[key] - next[key]) * (['x', 'y', 'rx', 'ry'].includes(key) ? 1 : size));
         }
+        next.shape = shown.shape.map((r, i) => {
+            const mixed = r + (target.shape[i] - r) * reshape;
+            left = Math.max(left, Math.abs(target.shape[i] - mixed) * size);
+            return mixed;
+        });
         shown = next;
         const box = { ...shown, rx: shown.rx * shown.room, ry: shown.ry * shown.room };
-        const d = bracketPath(box, shown.closed);
-        paths[0].setAttribute('d', bracketPath(box, 1));
-        for (const path of paths.slice(1)) path.setAttribute('d', d);
+        const d = outlinePath(box), dashes = outlineDashes(shown.closed);
+        paths.forEach((path, i) => {
+            path.setAttribute('d', d);
+            // The first path is the faint full line.
+            if (!i) return;
+            path.setAttribute('stroke-dasharray', dashes.array);
+            path.setAttribute('stroke-dashoffset', dashes.offset);
+        });
         // Lines keep their weight on a small far face and on a large near one.
         svg.style.setProperty('--face-outline-width', Math.max(2.5, Math.min(4.5, box.rx * .045)).toFixed(2) + 'px');
         if (left > .2 || follower.moving(now)) frame = requestAnimationFrame(draw);
@@ -240,5 +394,5 @@ export function createFaceOutline(video, mirrored) {
         svg.dataset.visible = '0';
         svg.remove();
     }
-    return { track, show, redraw, dispose };
+    return { track, show, redraw, dispose, get ready() { return ready; } };
 }
