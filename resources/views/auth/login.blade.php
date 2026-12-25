@@ -38,6 +38,20 @@
 
 </div>
 
+{{-- Messages float above the page so the sign-in form never moves. They sit outside
+     .login-layout because its containment would pin fixed children to it. --}}
+<div class="login-alerts">
+    @if(session('success'))
+    <div class="glass-success-alert" role="status" data-alert-transient><i class="bi bi-check-circle me-2" aria-hidden="true"></i>{{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+    <div class="glass-alert" role="alert" data-alert-transient><i class="bi bi-exclamation-circle me-2" aria-hidden="true"></i>{{ session('error') }}</div>
+    @endif
+    @if($errors->any())
+    <div class="glass-alert" id="loginErrorAlert" role="alert" data-alert-transient><i class="bi bi-exclamation-circle me-2" aria-hidden="true"></i>{{ implode(' ', array_unique($errors->all())) }}</div>
+    @endif
+</div>
+
 <div class="login-layout">
 <header class="login-topbar">
     <img src="/images/815973132_28114561508245819_4078090034639789685_n.jpg" alt="" class="campus-photo" fetchpriority="high">
@@ -330,17 +344,6 @@ if (document.readyState === 'loading') {
             <p class="glass-sub" id="loginIntro">Sign in with your ID number, email, or mobile</p>
         </header>
 
-        <!-- Errors -->
-        @if(session('success'))
-        <div class="glass-success-alert" role="status" data-alert-transient><i class="bi bi-check-circle me-2" aria-hidden="true"></i>{{ session('success') }}</div>
-        @endif
-        @if(session('error'))
-        <div class="glass-alert" role="alert" data-alert-transient><i class="bi bi-exclamation-circle me-2"></i>{{ session('error') }}</div>
-        @endif
-        @if($errors->any())
-        <div class="glass-alert" role="alert" data-alert-transient><i class="bi bi-exclamation-circle me-2"></i>{{ $errors->first() }}</div>
-        @endif
-
         <!-- Single unified form -->
         <form method="POST" action="{{ route('login.submit') }}" id="loginForm" autocomplete="off"
               data-device-url="{{ route('login.device.challenge', [], false) }}"
@@ -365,14 +368,11 @@ if (document.readyState === 'loading') {
                            placeholder="e.g. 1234569"
                            autocomplete="off" autocapitalize="none" spellcheck="false"
                            value="{{ old('identifier') }}" required
-                           @error('identifier') aria-invalid="true" aria-describedby="identifierError" @enderror>
+                           @error('identifier') aria-invalid="true" aria-describedby="loginErrorAlert" @enderror>
                     <button type="button" id="clearIdBtn" class="field-clear" aria-label="Clear account" hidden>
                         <svg class="clear-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
                     </button>
                 </div>
-                @error('identifier')
-                    <div class="invalid-feedback-custom" id="identifierError">{{ $message }}</div>
-                @enderror
             </div>
 
             <div class="login-field-group login-field-group--password">
@@ -383,15 +383,12 @@ if (document.readyState === 'loading') {
                            class="glass-input has-action @error('password') is-invalid @enderror"
                            placeholder="Enter your password"
                            required autocomplete="off"
-                           @error('password') aria-invalid="true" aria-describedby="passwordError" @enderror>
+                           @error('password') aria-invalid="true" aria-describedby="loginErrorAlert" @enderror>
                     <button type="button" id="toggleLoginPassword" class="eye-toggle" data-toggle-password="loginPassword" aria-controls="loginPassword" aria-label="Show password" title="Show password" aria-pressed="false">
                         <svg class="eye-svg eye-svg--show" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                         <svg class="eye-svg eye-svg--hide" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
                     </button>
                 </div>
-                @error('password')
-                    <div class="invalid-feedback-custom" id="passwordError">{{ $message }}</div>
-                @enderror
                 <div class="login-forgot-row">
                     <span id="loginDeviceChoice" aria-live="polite">
                         <label class="glass-remember-label" id="rememberChoice">
@@ -659,7 +656,7 @@ if (clearIdBtn) {
 
 
 function clearErrorStates() {
-    var alerts = document.querySelectorAll('.glass-alert, .invalid-feedback-custom');
+    var alerts = document.querySelectorAll('.glass-alert');
     alerts.forEach(function(el) { el.style.display = 'none'; });
     if (idInput) idInput.classList.remove('is-invalid');
     var pass = document.getElementById('loginPassword');

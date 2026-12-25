@@ -123,11 +123,12 @@
 
     function renderStatus(nextState, customTitle, customDesc) {
         state = nextState;
+        choice.title = ['temporary', 'unavailable'].includes(nextState)
+            ? 'Only available on a device registered to this account' : '';
 
         if (nextState === 'idle') {
             clearAuthorizationCredentials();
             desiredRemember = false;
-            choice.hidden = false;
             checkbox.disabled = false;
             checkbox.checked = false;
             if (statusBox) {
@@ -140,7 +141,6 @@
         // Only automatic sign-in has progress worth showing. Checks while typing stay quiet.
         if (nextState === 'checking' && customTitle) {
             clearAuthorizationCredentials();
-            choice.hidden = true;
             if (statusBox) {
                 statusBox.dataset.deviceState = 'checking';
                 if (statusIcon) statusIcon.innerHTML = '';
@@ -152,7 +152,6 @@
         }
 
         if (nextState === 'personal') {
-            choice.hidden = false;
             checkbox.disabled = false;
             checkbox.checked = desiredRemember;
             ticket.disabled = false;
@@ -166,11 +165,10 @@
             return;
         }
 
-        // Checking, temporary or unavailable: Remember me is off and nothing is announced.
+        // Checking, temporary or unavailable: Remember me stays in place but off, and nothing is announced.
         // The server answers the same for an unknown account and an unregistered device, so a
         // warning here could be wrong. A temporary session is announced after sign-in instead.
         clearAuthorizationCredentials();
-        choice.hidden = true;
         if (statusBox) {
             statusBox.dataset.deviceState = nextState;
             statusBox.hidden = true;

@@ -680,13 +680,6 @@
             border: 1px solid rgba(220,38,38,0.5) !important;
             background: rgba(220,38,38,0.05) !important;
         }
-        .invalid-feedback-custom {
-            color: #fca5a5;
-            font-size: 0.75rem;
-            margin-top: 4px;
-            padding-left: 12px;
-            animation: fadeIn 0.3s ease;
-        }
 
         /* Fingerprint section */
         #fingerprintSection { display: block; }
@@ -2508,4 +2501,37 @@ html.login-page .login-layout { background: transparent; }
     #forgotPasswordLink,
     #useRecoveryCodeLink,
     html body .glass-link-row a { display: inline-flex; align-items: center; min-height: 40px; }
+}
+
+/* Sign-in messages float over the page, so showing or closing one never moves the form. */
+.login-alerts {
+    position: fixed;
+    top: calc(12px + var(--sat));
+    left: max(12px, var(--sal));
+    right: max(12px, var(--sar));
+    z-index: 50;
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+    pointer-events: none;
+}
+.login-alerts > * {
+    width: min(100%, 440px);
+    margin: 0;
+    padding-block: 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.4;
+    box-shadow: 0 12px 32px rgba(8, 4, 8, .55);
+    pointer-events: auto;
+}
+.login-alerts > .glass-alert { border-color: #a63a45; background: #4a151d; color: #ffd9dc; }
+.login-alerts > .glass-success-alert { border-color: #2f8566; background: #0f3a2c; color: #c9f7e2; }
+
+/* Remember me keeps its place when this device cannot be remembered for the account. */
+.login-page .glass-remember-label:has(input:disabled),
+.login-page .glass-remember-check:disabled { color: #a8979c; cursor: not-allowed; }
+.login-page .glass-remember-check:disabled { opacity: .55; }
+@media (prefers-reduced-motion: reduce) {
+    .login-alerts > .glass-alert { animation: none; }
 }

@@ -164,4 +164,16 @@ class LoginPageUiTest extends TestCase
         $this->assertStringContainsString('.eye-toggle .eye-svg[hidden]', $css);
         $this->assertSame(substr_count($css, '{'), substr_count($css, '}'));
     }
+
+    public function test_a_failed_sign_in_shows_one_message_outside_the_form(): void
+    {
+        $html = $this->followingRedirects()->from('/login')
+            ->post(route('login.submit'), ['identifier' => 'nobody@gmail.com', 'password' => 'wrong-password'])
+            ->assertOk()->getContent();
+
+        $this->assertSame(1, substr_count($html, 'class="glass-alert"'));
+        $this->assertLessThan(strpos($html, '<div class="login-layout">'), strpos($html, 'id="loginErrorAlert"'));
+        $this->assertStringContainsString('aria-describedby="loginErrorAlert"', $html);
+        $this->assertStringContainsString('id="rememberDevice"', $html);
+    }
 }

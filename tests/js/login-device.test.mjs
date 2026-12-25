@@ -252,7 +252,7 @@ test('dynamically offers Remember Me only to the recognized account when switchi
     h.identifier.value = '2026-1001';
     h.identifier.dispatchEvent({ type: 'input' });
     assert.equal(h.window.LoginDevice.state(), 'checking');
-    assert.equal(h.choice.hidden, true);
+    assert.equal(h.choice.hidden, false);
     assert.equal(h.statusBox.hidden, true);
 
     // Wait for debounce + async RSA sign & backend recognize.
@@ -281,7 +281,7 @@ test('dynamically offers Remember Me only to the recognized account when switchi
 
     // Immediately revokes Kevin's Remember Me, ticket, and stale client hints while checking.
     assert.equal(h.window.LoginDevice.state(), 'checking');
-    assert.equal(h.choice.hidden, true);
+    assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.checked, false);
     assert.equal(h.remember.disabled, true);
     assert.equal(h.ticket.value, '');
@@ -290,7 +290,7 @@ test('dynamically offers Remember Me only to the recognized account when switchi
 
     await wait(350);
     assert.equal(h.window.LoginDevice.state(), 'temporary');
-    assert.equal(h.choice.hidden, true);
+    assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, true);
     assert.equal(h.statusBox.hidden, true);
 
@@ -348,12 +348,12 @@ test('disregards out-of-order delayed response when student switches accounts mi
     releaseKevin?.();
     await wait(60);
     assert.equal(h.window.LoginDevice.state(), 'temporary');
-    assert.equal(h.choice.hidden, true);
+    assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, true);
     assert.equal(h.ticket.value, '');
 });
 
-test('quietly disables Remember Me on network error or missing WebCrypto', async () => {
+test('quietly disables Remember Me but keeps it in view on network error or missing WebCrypto', async () => {
     const kevinKey = await generateNonExtractablePair();
 
     // Case 1: Backend returns 503.
@@ -366,7 +366,7 @@ test('quietly disables Remember Me on network error or missing WebCrypto', async
     await wait(120);
     assert.equal(hErr.window.LoginDevice.state(), 'unavailable');
     assert.equal(hErr.statusBox.hidden, true);
-    assert.equal(hErr.choice.hidden, true);
+    assert.equal(hErr.choice.hidden, false);
     assert.equal(hErr.remember.disabled, true);
 
     // Case 2: Non-secure browser context without WebCrypto.
@@ -379,7 +379,7 @@ test('quietly disables Remember Me on network error or missing WebCrypto', async
     hInsecure.identifier.dispatchEvent({ type: 'change' });
     await wait(80);
     assert.equal(hInsecure.window.LoginDevice.state(), 'unavailable');
-    assert.equal(hInsecure.choice.hidden, true);
+    assert.equal(hInsecure.choice.hidden, false);
     assert.equal(hInsecure.remember.disabled, true);
 });
 
@@ -395,7 +395,7 @@ test('treats browser without registered keypair as temporary and strips tampered
 
     assert.equal(h.window.LoginDevice.state(), 'temporary');
     assert.equal(h.statusBox.hidden, true);
-    assert.equal(h.choice.hidden, true);
+    assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, true);
 
     // Simulate DevTools tampering: attacker enables & checks Remember Me and injects fake ticket.
@@ -449,7 +449,7 @@ test('preserves Remember me choice from default idle state for recognized owner,
     await wait(120);
 
     assert.equal(h.window.LoginDevice.state(), 'temporary');
-    assert.equal(h.choice.hidden, true);
+    assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, true);
     assert.equal(h.remember.checked, false);
 });
