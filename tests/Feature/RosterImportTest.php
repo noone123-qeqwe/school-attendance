@@ -285,4 +285,41 @@ class RosterImportTest extends TestCase
         $this->assertSame('Ramos, Eli', $student->name);
         $this->assertTrue(Hash::check('aB3,"x  Y9!kLm#4', $student->password));
     }
+
+    /** @return array<string, array{string, string, string, bool}> Kind, name in the file, email in the file, whether the account changes */
+    public static function rowsWithAKnownNumber(): array
+    {
+        return [
+            'student, other name and email' => ['students', 'Cruz, Leo', 'leocruz@gmail.com', false],
+            'student, corrected email' => ['students', 'Ana B. Santos', 'ana.correct@gmail.com', true],
+            'student, corrected email and surname first' => ['students', 'SANTOS, ANA', 'ana.correct@gmail.com', true],
+            'student, corrected email and full middle name' => ['students', 'Ana Bautista Santos', 'ana.correct@gmail.com', true],
+            'student, corrected name' => ['students', 'Ana Santos Reyes', 'ana.old@gmail.com', true],
+            'teacher, other name and email' => ['teachers', 'Leo Cruz', 'leocruz@gmail.com', false],
+            'teacher, corrected email and a title' => ['teachers', 'Dr. Ana Santos', 'ana.correct@gmail.com', true],
+            'teacher, corrected name' => ['teachers', 'Ana Santos Reyes', 'ana.old@gmail.com', true],
+        ];
+    }
+
+    #[DataProvider('rowsWithAKnownNumber')]
+    public function test_a_mistyped_number_does_not_change_the_account_of_someone_else(string $kind, string $name, string $email, bool $changes): void
+    {
+        $role = rtrim($kind, 's');
+        $column = $kind === 'students' ? 'student_number' : 'employee_id';
+        $account = $this->makeUser($role, [$column => '2411001', 'name' => 'Ana B. Santos', 'email' => 'ana.old@gmail.com']);
+        $heading = $kind === 'students' ? 'Student Number' : 'Employee ID';
+
+        $response = $this->import($this->misFile($this->csv([['Name', $heading, 'Email', 'Password'], [$name, '2411001', $email, 'Kx7#mQ2!vRt9Lp']])), $kind);
+
+        $account->refresh();
+        $this->assertSame(1, User::where('role', $role)->count());
+        if ($changes) {
+            $this->assertSame([], $this->skipped($response));
+            $this->assertSame($email, $account->email);
+            $this->assertSame(User::make(['name' => $name])->name, $account->name);
+        } else {
+            $this->assertSame(['Ana B. Santos', 'ana.old@gmail.com'], [$account->name, $account->email]);
+            $this->assertStringContainsString('belongs to Ana B. Santos', $this->skipped($response)[0]);
+        }
+    }
 }

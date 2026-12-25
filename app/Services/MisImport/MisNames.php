@@ -103,6 +103,14 @@ final class MisNames
         return $a !== [] && $b !== [] && $a[0] === $b[0] && end($a) === end($b);
     }
 
+    /** Whether two names can belong to one person, in any order and with or without a middle name or title. */
+    public static function maySamePerson(string $a, string $b): bool
+    {
+        return self::compare($a, $b) !== self::DIFFERENT
+            || self::compare($b, $a) !== self::DIFFERENT
+            || self::looksLikeTeacher($a, $b);
+    }
+
     /** The last word of the surname, to look up accounts that may have the same name. */
     public static function lastWord(string $name): string
     {

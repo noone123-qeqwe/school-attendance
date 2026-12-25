@@ -29,6 +29,7 @@ use App\Services\AnalyticsService;
 use App\Services\SubjectScheduleService;
 use App\Services\ClassScheduleLock;
 use App\Services\LocationIntegrityService;
+use App\Services\MisImport\MisNames;
 use App\Services\MisImport\MisValues;
 use App\Services\RosterImport\RosterReader;
 use App\Services\RosterImport\RosterReport;
@@ -719,6 +720,12 @@ class AdminController extends Controller
                         // Do not silently reactivate deactivated or soft-deleted accounts via bulk CSV import
                         if ($existing->trashed() || !$existing->isActive()) {
                             $report->skip($number, $name, 'This account is deactivated or deleted. Restore it first.');
+                            continue;
+                        }
+
+                        // Found by its number only: another name and email mean that the number is probably mistyped.
+                        if (!$byEmail && !MisNames::maySamePerson($name, (string) $existing->name)) {
+                            $report->skip($number, $name, "The student number belongs to {$existing->name}, and the name and email are both different. Check the number.");
                             continue;
                         }
 
@@ -2634,6 +2641,12 @@ class AdminController extends Controller
                         // Do not silently reactivate deactivated or soft-deleted accounts via bulk CSV import
                         if ($existing->trashed() || !$existing->isActive()) {
                             $report->skip($number, $name, 'This account is deactivated or deleted. Restore it first.');
+                            continue;
+                        }
+
+                        // Found by its number only: another name and email mean that the number is probably mistyped.
+                        if (!$byEmail && !MisNames::maySamePerson($name, (string) $existing->name)) {
+                            $report->skip($number, $name, "The employee ID belongs to {$existing->name}, and the name and email are both different. Check the number.");
                             continue;
                         }
 
