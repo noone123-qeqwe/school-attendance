@@ -1,33 +1,33 @@
 {
-    "version": "9.1.271",
-    "installed_version": "9.1.271",
-    "release_id": "20261225.016",
-    "build": "20261225.016",
-    "commit": "211be76",
+    "version": "9.1.272",
+    "installed_version": "9.1.272",
+    "release_id": "20261225.017",
+    "build": "20261225.017",
+    "commit": "2c87562",
     "release_date": "2026-12-25",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.271",
+        "version": "9.1.272",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Skip import rows whose number belongs to someone else"
+            "Let live notifications connect"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.271",
-            "build": "20261225.016",
+            "version": "9.1.272",
+            "build": "20261225.017",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.271",
-            "build": "20261225.016",
-            "sw_version": "v20261225016",
+            "version": "9.1.272",
+            "build": "20261225.017",
+            "sw_version": "v20261225017",
             "min_supported_version": null
         },
         "android": {
