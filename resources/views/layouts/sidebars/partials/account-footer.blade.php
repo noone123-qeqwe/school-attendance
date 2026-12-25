@@ -13,6 +13,7 @@
     $initials = (string) ($initials ?? 'US');
     $avatarUrl = $avatarUrl ?? null;
     $items = $items ?? [];
+    $showDevices = $showDevices ?? true;
     $logoutAttrs = is_array($logoutAttrs ?? null) ? $logoutAttrs : ['data-trigger-logout' => true];
 @endphp
 
@@ -30,9 +31,11 @@
                 <span>{{ $item['label'] }}</span>
             </a>
         @endforeach
+        @if($showDevices)
         <a href="{{ route('device.usage.show') }}" class="{{ $popoverItemClass }}" role="menuitem" data-device-usage-open>
             <span>Manage devices</span>
         </a>
+        @endif
         <button type="button"
                 class="{{ $popoverItemClass }} is-danger"
                 @foreach($logoutAttrs as $lKey => $lVal)

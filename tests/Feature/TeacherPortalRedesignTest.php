@@ -92,6 +92,15 @@ class TeacherPortalRedesignTest extends TestCase
         $this->assertStringNotContainsString('Take Attendance', $sidebarHtml);
         $this->assertStringNotContainsString('Student Roster', $sidebarHtml);
         $this->assertStringNotContainsString('Student Record', $sidebarHtml);
+
+        // Neither the desktop nor the phone account menu lists Student Record or Manage devices.
+        $this->assertSame(1, preg_match('/id="tfAccountPopover".*?Log out/s', $html, $menu));
+        $this->assertSame(1, preg_match('/id="tfMobileAccountModal".*?Log out/s', $html, $phoneMenu));
+        foreach ([$menu[0], $phoneMenu[0]] as $menuHtml) {
+            $this->assertStringContainsString('Settings', $menuHtml);
+            $this->assertStringNotContainsString('Student Record', $menuHtml);
+            $this->assertStringNotContainsString('Manage devices', $menuHtml);
+        }
         $this->assertStringNotContainsString('Absent Report', $sidebarHtml);
         $this->assertStringNotContainsString('Attendance Records', $sidebarHtml);
         $this->assertStringNotContainsString(route('teacher.attendance'), $sidebarHtml);
