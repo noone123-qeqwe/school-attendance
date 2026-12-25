@@ -1854,7 +1854,7 @@ body.tf-body .adm-table tbody td {
     gap: 3px;
     padding: 4px 2px;
     color: var(--tf-text-muted);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 500;
     transition: color 150ms ease;
 }
@@ -1902,7 +1902,7 @@ body.tf-body .adm-table tbody td {
 .tf-bn-fab svg { width: 24px; height: 24px; }
 .tf-bn-fab-slot:active .tf-bn-fab { transform: scale(0.95); }
 .tf-bn-fab-label {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 650;
     color: var(--tf-rose);
     margin-top: 4px;

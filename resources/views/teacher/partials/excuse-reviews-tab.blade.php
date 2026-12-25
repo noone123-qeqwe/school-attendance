@@ -962,7 +962,7 @@ if (bulkRejectForm) {
             bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkRejectModal')).hide();
             location.reload();
         } catch (err) {
-            window.showToast?.(err.message || 'Failed to execute bulk rejection.', 'error');
+            window.showToast?.(err.message || 'Could not decline the selected excuses.', 'error');
         } finally {
             if (submitBtn) submitBtn.disabled = false;
         }
@@ -1019,7 +1019,7 @@ document.getElementById('rejectExcuseForm')?.addEventListener('submit', async fu
         bootstrap.Modal.getOrCreateInstance(document.getElementById('rejectExcuseModal')).hide();
         location.reload();
     } catch (error) {
-        window.showToast?.(error.message || 'An error occurred while rejecting the excuse.', 'error');
+        window.showToast?.(error.message || 'Could not decline the excuse.', 'error');
     } finally {
         if (submitBtn) submitBtn.disabled = false;
     }

@@ -73,7 +73,7 @@ final class MobileNavigation
                 fn (array $tab) => array_merge(...array_column($tab['items'], 3)),
                 AdminNavigation::academicTabs($user)
             )), 'Academic'),
-            self::tab('admin.announcements.index', 'Announcements', 'admin.announcements.index', 'megaphone', ['admin.announcements*'], $canMutate ? 'Announce' : 'Announcements', [], $canMutate),
+            self::tab('admin.announcements.index', 'Announcements', 'admin.announcements.index', 'megaphone', ['admin.announcements*'], $canMutate ? 'Announce' : 'News', [], $canMutate),
             self::tab('admin.calendar', 'School Calendar', 'admin.calendar', 'calendar-event', ['admin.calendar*'], 'Calendar'),
         ];
 

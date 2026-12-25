@@ -10,7 +10,7 @@
         <div>
             <h1 class="saas-heading saas-heading-lg">Excuse reviews</h1>
             <p class="saas-text-muted" style="margin:0;">
-                {{ $canMutate ? 'Approve or reject the excuses students sent.' : 'Read-only overview of student excuse submissions' }}
+                {{ $canMutate ? 'Approve or decline the excuses students sent.' : 'Read-only overview of student excuse submissions' }}
             </p>
         </div>
     </div>
@@ -66,15 +66,28 @@
                 </thead>
                 <tbody>
                     @forelse($excuses as $excuse)
-                    <tr>
+                    @php $compact = $excuse->status !== 'pending' || !$canMutate; @endphp
+                    <tr @class(['row-compact' => $compact])>
                         @if($canMutate)
-                        <td>
+                        <td class="row-skip">
                             @if($excuse->status === 'pending')
                             <input type="checkbox" name="ids[]" value="{{ $excuse->id }}" aria-label="Select the request of {{ $excuse->user?->name }}" form="bulkForm" class="excuse-cb" style="accent-color:var(--gold);">
                             @endif
                         </td>
                         @endif
-                        <td class="ac-lead"><div class="ac-title">{{ $excuse->user?->name ?? '—' }}</div><div class="ac-sub ac-code">{{ $excuse->user?->student_number ?? '' }}</div>
+                        <td class="ac-lead">
+                            <div class="ac-person">
+                                <div>
+                                    <div class="ac-title">{{ $excuse->user?->name ?? '—' }}</div>
+                                    <div class="ac-sub ac-code row-more">{{ $excuse->user?->student_number ?? '' }}</div>
+                                    @if($compact)
+                                    <div class="ac-sub row-brief">{{ $excuse->attendance?->subject_code ?? '—' }}@if($excuse->attendance?->date) · {{ \Carbon\Carbon::parse($excuse->attendance->date)->format('M j') }}@endif · <span class="{{ $excuse->status === 'pending' ? 'is-amber' : ($excuse->status === 'approved' ? 'is-ok' : 'is-danger') }}">{{ $excuse->status === 'rejected' ? 'Declined' : ucfirst($excuse->status) }}</span></div>
+                                    @endif
+                                </div>
+                                @if($compact)
+                                <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $excuse->user?->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                                @endif
+                            </div>
                         </td>
                         <td data-label="Subject">
                             {{ $excuse->attendance?->subject?->name ?? $excuse->attendance?->subject_code ?? '—' }}
@@ -82,7 +95,7 @@
                         <td data-label="Date">
                             {{ $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M d, Y') : '—' }}
                         </td>
-                        <td data-label="Reason" style="max-width:260px;">
+                        <td data-label="Reason" class="ac-reason">
                             <div class="ac-clip" title="{{ $excuse->reason }}">
                                 {{ $excuse->reason }}
                             </div>

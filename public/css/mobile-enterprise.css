@@ -484,7 +484,7 @@
     }
 
     .mobile-bottom-nav .mbn-item span {
-        font-size: 0.68rem !important;
+        font-size: 0.75rem !important;
         font-weight: 600 !important;
         letter-spacing: 0.3px !important;
         line-height: 1.2 !important;
@@ -576,7 +576,7 @@
         font-weight: 700 !important;
         opacity: 1 !important;
         margin-top: 0 !important;
-        font-size: 0.66rem !important;
+        font-size: 0.75rem !important;
     }
 
     /* ── Active & Open tab styling ── */
@@ -2329,7 +2329,7 @@
         }
 
         .mobile-bottom-nav .mbn-item span {
-            font-size: 0.62rem !important;
+            font-size: 0.75rem !important;
         }
 
         .modal-content {

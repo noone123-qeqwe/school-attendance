@@ -4082,7 +4082,7 @@ body.sf-gate-mode .sf-main-wrap {
     gap: 3px;
     height: 100%;
     color: var(--sf-text-muted);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 500;
     position: relative;
     transition: color 140ms ease;
@@ -4109,9 +4109,9 @@ body.sf-gate-mode .sf-main-wrap {
 
 .sf-bn-fab-label {
     position: absolute;
-    bottom: 4px;
+    bottom: 11px;
     color: var(--sf-text-muted);
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 500;
     line-height: 1;
 }
@@ -4128,13 +4128,13 @@ body.sf-gate-mode .sf-main-wrap {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transform: translateY(-12px);
+    transform: translateY(-22px);
     box-shadow: 0 8px 24px rgba(78, 28, 40, 0.52), 0 0 0 4px var(--sf-bg);
     transition: transform 140ms var(--sf-ease), box-shadow 140ms ease;
 }
 
 .sf-bn-fab:active {
-    transform: translateY(-10px) scale(0.95);
+    transform: translateY(-20px) scale(0.95);
 }
 
 .sf-bn-fab svg {

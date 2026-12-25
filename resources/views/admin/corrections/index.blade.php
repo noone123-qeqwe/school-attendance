@@ -10,7 +10,7 @@
         <div>
             <h1 class="saas-heading saas-heading-lg">Correction requests</h1>
             <p class="saas-text-muted" style="margin:0;">
-                {{ $canMutate ? 'Approve or reject requests to change an attendance record.' : 'Read-only overview of student attendance correction requests' }}
+                {{ $canMutate ? 'Approve or decline requests to change an attendance record.' : 'Read-only overview of student attendance correction requests' }}
             </p>
         </div>
     </div>
@@ -66,15 +66,28 @@
                 </thead>
                 <tbody>
                     @forelse($corrections as $correction)
-                    <tr>
+                    @php $compact = $correction->status !== 'pending' || !$canMutate; @endphp
+                    <tr @class(['row-compact' => $compact])>
                         @if($canMutate)
-                        <td>
+                        <td class="row-skip">
                             @if($correction->status === 'pending')
                             <input type="checkbox" name="ids[]" value="{{ $correction->id }}" aria-label="Select the request of {{ $correction->user?->name }}" form="bulkForm" class="correction-cb" style="accent-color:var(--gold);">
                             @endif
                         </td>
                         @endif
-                        <td class="ac-lead"><div class="ac-title">{{ $correction->user?->name ?? '—' }}</div><div class="ac-sub ac-code">{{ $correction->user?->student_number ?? '' }}</div>
+                        <td class="ac-lead">
+                            <div class="ac-person">
+                                <div>
+                                    <div class="ac-title">{{ $correction->user?->name ?? '—' }}</div>
+                                    <div class="ac-sub ac-code row-more">{{ $correction->user?->student_number ?? '' }}</div>
+                                    @if($compact)
+                                    <div class="ac-sub row-brief">{{ $correction->attendance?->subject_code ?? '—' }}@if($correction->attendance?->date) · {{ \Carbon\Carbon::parse($correction->attendance->date)->format('M j') }}@endif · <span class="{{ $correction->status === 'pending' ? 'is-amber' : ($correction->status === 'approved' ? 'is-ok' : 'is-danger') }}">{{ $correction->status === 'rejected' ? 'Declined' : ucfirst($correction->status) }}</span></div>
+                                    @endif
+                                </div>
+                                @if($compact)
+                                <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $correction->user?->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                                @endif
+                            </div>
                         </td>
                         <td data-label="Subject">
                             {{ $correction->attendance?->subject?->name ?? $correction->attendance?->subject_code ?? '—' }}
@@ -82,7 +95,7 @@
                         <td data-label="Date">
                             {{ $correction->attendance?->date ? \Carbon\Carbon::parse($correction->attendance->date)->format('M d, Y') : '—' }}
                         </td>
-                        <td data-label="Reason" style="max-width:260px;">
+                        <td data-label="Reason" class="ac-reason">
                             <span class="ac-clip" style="display:block;" title="{{ $correction->reason }}">{{ $correction->reason ?: '—' }}</span>
                         </td>
                         <td data-label="Status">

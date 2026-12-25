@@ -142,8 +142,22 @@ class AcademicPagesTest extends TestCase
         $this->signIn($this->makeUser('admin', ['admin_sub_role' => 'auditor', 'section' => null]));
         $this->get(route('admin.class-schedules.index'))->assertOk()
             ->assertSee('See each class time')->assertDontSee('Set each class time')->assertDontSee('Set Current Term')
-            ->assertSee('<span>Announcements</span>', false)->assertDontSee('<span>Announce</span>', false);
+            ->assertSee('<span>News</span>', false)->assertDontSee('<span>Announce</span>', false);
         $this->get(route('admin.mis-imports.index'))->assertOk()
             ->assertSee('See the class lists')->assertDontSee('Bring class lists from MIS');
+    }
+
+    public function test_only_reviewed_excuses_fold_up_so_pending_ones_keep_their_buttons(): void
+    {
+        $student = $this->makeUser('student', ['student_number' => '2411999']);
+        foreach (['pending', 'rejected'] as $i => $status) {
+            $attendance = \App\Models\Attendance::create(['user_id' => $student->id, 'subject_code' => 'FOLD1', 'date' => now()->subDays($i)->toDateString(), 'status' => 'Absent']);
+            \App\Models\ExcuseSubmission::create(['user_id' => $student->id, 'attendance_id' => $attendance->id, 'reason' => 'Sick', 'description' => 'Fever', 'status' => $status]);
+        }
+
+        $this->get(route('admin.excuses', ['status' => 'pending']))->assertOk()
+            ->assertDontSee('data-row-toggle', false)->assertSee('title="Approve Excuse"', false);
+        $this->get(route('admin.excuses', ['status' => 'rejected']))->assertOk()
+            ->assertSee('data-row-toggle', false)->assertSee('<span class="is-danger">Declined</span>', false);
     }
 }

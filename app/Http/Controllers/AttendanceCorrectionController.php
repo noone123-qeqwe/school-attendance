@@ -184,7 +184,7 @@ class AttendanceCorrectionController extends Controller
             $notesSuffix = $request->filled('notes') ? ' Note: ' . $request->notes : '';
             $studentMsg = $request->action === 'approve'
                 ? "Your attendance correction for {$attendance->subject_code} ({$dateLabel}) was approved ({$outcome['target_status']}).{$notesSuffix}"
-                : "Your attendance correction for {$attendance->subject_code} ({$dateLabel}) was rejected.{$notesSuffix}";
+                : "Your attendance correction for {$attendance->subject_code} ({$dateLabel}) was declined.{$notesSuffix}";
 
             Notification::create([
                 'user_id' => $attendance->user_id,

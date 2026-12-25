@@ -3362,7 +3362,7 @@ body.pf-body .ppm-btn-remove {
     gap: 4px;
     padding: 4px 2px;
     color: var(--pf-text-muted);
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 500;
     text-decoration: none;
     transition: color 140ms ease;
@@ -3420,7 +3420,7 @@ body.pf-body .ppm-btn-remove {
     height: 24px;
 }
 .pf-bn-fab-label {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--pf-rose);
     margin-top: 4px;

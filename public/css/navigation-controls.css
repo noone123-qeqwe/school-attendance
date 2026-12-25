@@ -48,6 +48,9 @@
     .ac-sub.row-brief { margin-left: 0; }
     .row-brief .is-danger { color: var(--oc-danger); }
     .row-brief .is-amber { color: var(--oc-amber-text); }
+    .row-brief .is-ok { color: var(--oc-emerald); }
+    /* An empty checkbox cell before the name. */
+    body :is(table.ac-table, .tf-table) tbody tr.row-compact > td.row-skip { display: none !important; }
     .row-compact.is-open .row-brief { display: none; }
     .row-toggle {
         display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: 0 -6px 0 auto; padding: 0;
@@ -60,10 +63,10 @@
     .row-toggle .bi { transition: transform 150ms ease; }
     .row-compact.is-open .row-toggle .bi { transform: rotate(180deg); }
     body :is(table.ac-table, .tf-table) tbody tr.row-compact { padding: 0 12px !important; }
-    body :is(table.ac-table, .tf-table) tbody tr.row-compact > td:first-child { position: relative; padding: 6px 0 !important; }
-    body :is(table.ac-table, .tf-table) tbody tr.row-compact > td:first-child::before { content: none !important; }
-    body :is(table.ac-table, .tf-table) tbody tr.row-compact:not(.is-open) > td:first-child { border-bottom: 0 !important; }
-    body :is(table.ac-table, .tf-table) tbody tr.row-compact:not(.is-open) > td:not(:first-child),
+    body :is(table.ac-table, .tf-table) tbody tr.row-compact > td:is(:first-child, .row-skip + *) { position: relative; padding: 6px 0 !important; }
+    body :is(table.ac-table, .tf-table) tbody tr.row-compact > td:is(:first-child, .row-skip + *)::before { content: none !important; }
+    body :is(table.ac-table, .tf-table) tbody tr.row-compact:not(.is-open) > td:is(:first-child, .row-skip + *) { border-bottom: 0 !important; }
+    body :is(table.ac-table, .tf-table) tbody tr.row-compact:not(.is-open) > td:not(:first-child, .row-skip + *),
     .row-compact:not(.is-open) .row-more { display: none !important; }
     body :is(table.ac-table, .tf-table) tbody:has(> .row-compact) { gap: 6px !important; }
 }

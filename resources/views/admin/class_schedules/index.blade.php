@@ -215,10 +215,13 @@
             </thead>
             <tbody>
                 @forelse($schedules as $schedule)
-                <tr>
+                <tr class="row-compact">
                     <td class="ac-lead">
+                        <div class="ac-person"><div>
                         <div class="ac-title">{{ $schedule->subject->name ?? 'Untitled Subject' }}</div>
-                        <div class="ac-sub"><span class="ac-code">{{ $schedule->subject->code ?? 'N/A' }}</span> · {{ $schedule->subject->course ?? 'General' }} · {{ $schedule->subject->units ?? 3 }} units</div>
+                        <div class="ac-sub row-more"><span class="ac-code">{{ $schedule->subject->code ?? 'N/A' }}</span> · {{ $schedule->subject->course ?? 'General' }} · {{ $schedule->subject->units ?? 3 }} units</div>
+                        <div class="ac-sub row-brief">{{ substr($schedule->day_of_week, 0, 3) }} {{ \Carbon\Carbon::parse($schedule->start_time)->format('g:i A') }} &ndash; {{ \Carbon\Carbon::parse($schedule->end_time)->format('g:i A') }} · {!! $schedule->teacher ? e($schedule->section->name ?? 'No section') : '<span class="is-amber">No teacher</span>' !!}</div>
+                        </div><button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $schedule->subject->name ?? 'this class' }}, {{ $schedule->day_of_week }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
                     </td>
                     <td data-label="Section">{{ $schedule->section->name ?? 'N/A' }}</td>
                     <td data-label="Teacher">
@@ -305,8 +308,10 @@
             </thead>
             <tbody>
                 @foreach($misSlots as $slot)
-                <tr>
-                    <td class="ac-lead"><div class="ac-title">{{ $slot->subject->name }}</div><div class="ac-sub ac-code">{{ $slot->subject->code }}</div></td>
+                <tr class="row-compact">
+                    <td class="ac-lead"><div class="ac-person"><div><div class="ac-title">{{ $slot->subject->name }}</div><div class="ac-sub ac-code row-more">{{ $slot->subject->code }}</div>
+                        <div class="ac-sub row-brief">{{ substr($slot->day, 0, 3) }} {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }} &ndash; {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }} · {!! $slot->subject->instructorUser ? e($slot->subject->code) : '<span class="is-amber">No teacher</span>' !!}</div>
+                        </div><button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $slot->subject->name }}, {{ $slot->day }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button></div></td>
                     <td data-label="MIS section"><div>{{ $slot->subject->mis_section_no }}@if($slot->subject->academicYear)<div class="ac-sub">{{ $slot->subject->academicYear->name }}, {{ $slot->subject->academicYear->semester_label }}</div>@endif</div></td>
                     <td data-label="Teacher">
                         @if($slot->subject->instructorUser)
