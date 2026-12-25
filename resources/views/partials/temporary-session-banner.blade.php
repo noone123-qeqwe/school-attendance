@@ -8,13 +8,20 @@
         @csrf
         <button type="submit">Log Out</button>
     </form>
+    <button type="button" class="temp-session-close" aria-label="Close this notice" title="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
 </div>
-{{-- Explained in full once for each sign-in, then one line. Runs before the page is drawn, so nothing jumps. --}}
+{{-- Explained in full once for each sign-in, then one line. Closing it lasts until the next sign-in. Runs before the page is drawn, so nothing jumps. --}}
 <script @cspNonce>
 (() => {
     const seen = @json(Auth::id() . ':' . session('device_usage.authenticated_at'));
+    const banner = document.getElementById('temporarySessionBanner');
+    banner.querySelector('.temp-session-close').addEventListener('click', () => {
+        banner.remove();
+        try { sessionStorage.setItem('temporaryNoticeClosed', seen); } catch (_) { /* Closed on this page only. */ }
+    });
     try {
-        if (sessionStorage.getItem('temporaryNoticeSeen') === seen) document.querySelector('#temporarySessionBanner details').open = false;
+        if (sessionStorage.getItem('temporaryNoticeClosed') === seen) return banner.remove();
+        if (sessionStorage.getItem('temporaryNoticeSeen') === seen) banner.querySelector('details').open = false;
         sessionStorage.setItem('temporaryNoticeSeen', seen);
     } catch (_) { /* Without storage the full notice stays. */ }
 })();

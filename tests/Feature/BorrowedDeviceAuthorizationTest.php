@@ -244,7 +244,8 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         // Student portal displays Temporary Session Active banner.
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Temporary Session Active');
+            ->assertSee('Temporary Session Active')
+            ->assertSee('aria-label="Close this notice"', false);
 
         // Borrowed device was NOT permanently registered under John, and Kevin's device remains intact.
         $this->assertSame(0, AuthorizedLoginDevice::where('user_id', $john->id)->count());

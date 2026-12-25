@@ -89,3 +89,5 @@
     min-height: 40px; padding: 5px 12px; border: 1px solid var(--oc-amber-border, rgba(251, 191, 36, .38)); border-radius: 8px;
     background: transparent; color: var(--oc-amber-text, #fde68a); font-size: 12px; font-weight: 700; cursor: pointer;
 }
+.temp-session-banner .temp-session-close { flex: none; width: 40px; margin-left: -4px; padding: 0; border-color: transparent; font-size: 14px; }
+.temp-session-banner .temp-session-close:hover { background: var(--oc-amber-bg, rgba(245, 158, 11, .11)); }
