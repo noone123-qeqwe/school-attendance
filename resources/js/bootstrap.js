@@ -45,7 +45,9 @@ if (canConnectReverb) {
                 wsPort: port,
                 wssPort: port,
                 forceTLS: true,
-                enabledTransports: ['wss'],
+                // 'ws' names the WebSocket transport itself; without it nothing can connect.
+                // forceTLS above still keeps every connection on wss://.
+                enabledTransports: ['ws', 'wss'],
             });
             window.adminEcho = window.Echo;
             window.teacherEcho = window.Echo;
