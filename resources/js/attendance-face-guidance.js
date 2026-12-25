@@ -903,7 +903,13 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             previousTime = video.currentTime;
             sampler.look();
             drawPreview(video, canvas, ctx, limits);
-            const step = tracker.observe(turnPoints(landmarker.detect(canvas), canvas.width, canvas.height));
+            const step = tracker.observe(turnPoints(landmarker.detect(canvas), canvas.width, canvas.height), now);
+            if (step.failed) throw new Error('The turns did not follow the arrows. Try again: look straight, wait for each arrow, then turn.');
+            if (step.failed === false) {
+                // A forgiven mistake starts this turn over, with new pictures and its full time.
+                pictures[step.turn] = [];
+                stepAt = performance.now();
+            }
             if (step.keep && step.turn < 0) {
                 front = copy(Infinity);
                 stepAt = performance.now();
@@ -913,15 +919,15 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
                 stepAt = performance.now();
                 onProgress?.(step.turn + 1, turns.length);
             }
-            // The arms grow with the turn itself and meet when both sides are done.
+            // The arms grow with the turn itself and meet when every turn is done.
             if (step.turn >= 0) {
                 const reached = step.finished ? 1 : step.keep ? .95 : step.amount;
                 if (reached !== null) turned = Math.max(step.turn / turns.length, (step.turn + reached) / turns.length);
             }
             outline?.show(step.state === 'invalid' ? 'invalid' : 'valid', turned);
-            // Point to the next side at once, without waiting for another picture.
-            arrow.point(step.finished ? turns[step.turn + 1] : step.side || (front ? turns[0] : null));
-            onGuide?.(step.finished && turns[step.turn + 1] ? `Now turn to the ${turns[step.turn + 1]}.` : step.message, step.state);
+            // Only once the random wait is over, so the next side is never shown early.
+            arrow.point(step.side);
+            onGuide?.(step.message, step.state);
             // Leave the page time to draw, but do not miss a fast turn.
             await waitWithSignal(Math.max(8, 40 - (performance.now() - now)), signal);
         }

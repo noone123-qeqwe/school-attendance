@@ -13,7 +13,7 @@ class FaceAttendanceChallenge
     public const FRAME_COUNT = 5;
     public const ENROLL_COUNT = 3;
     public const MIN_ELAPSED_MS = 3500;
-    public const TURN_COUNT = 2;
+    public const TURN_COUNT = 3;
     public const TURN_PICTURES = 3;
     public const TURN_TTL_SECONDS = 110;
     public const MAX_FRAME_LENGTH = 240000;
@@ -75,10 +75,13 @@ class FaceAttendanceChallenge
         return in_array('*', $ids, true) || in_array((string) $user->getKey(), $ids, true);
     }
 
-    /** @return list<string> One turn to each side, in a random order. */
+    /** @return list<string> Three turns in a random order, with at least one to each side. */
     private function randomTurns(): array
     {
-        return random_int(0, 1) === 1 ? ['left', 'right'] : ['right', 'left'];
+        // 1 to 6 in three binary digits: every mix except three times the same side.
+        $mix = random_int(1, 2 ** self::TURN_COUNT - 2);
+
+        return array_map(fn (int $i): string => ($mix >> $i) & 1 ? 'left' : 'right', range(0, self::TURN_COUNT - 1));
     }
 
     /** @return array<string, list<string>> One frontal picture and one to three pictures of each turn. */

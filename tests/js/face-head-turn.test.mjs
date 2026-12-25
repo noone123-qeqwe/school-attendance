@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTurnTracker, noseShift, turnPoints } from '../../resources/js/face-head-turn.js';
+import { createTurnTracker, noseShift, turnPoints, turnRules } from '../../resources/js/face-head-turn.js';
 
 const head = [[-32, -35, 0], [32, -35, 0], [0, 0, 32], [-25, 35, 2], [25, 35, 2]];
 function seen(yaw, flat = false) {
@@ -11,7 +11,19 @@ function seen(yaw, flat = false) {
         return { x: 320 + 1100 * (x * Math.cos(a) + z0 * Math.sin(a)) / d, y: 240 + 1100 * y / d };
     });
 }
-const run = (tracker, yaws, flat) => yaws.map(yaw => tracker.observe(yaw === null ? null : seen(yaw, flat)));
+// One picture every 100 ms. The random wait before each arrow is always 1500 ms here.
+const middle = () => .5;
+const start = (turns = ['left', 'right', 'left']) => {
+    const tracker = createTurnTracker(turns, turnRules, middle);
+    let now = 0;
+    const look = (yaw, flat) => tracker.observe(yaw === null ? null : seen(yaw, flat), now += 100);
+    const show = (yaws, flat) => yaws.map(yaw => look(yaw, flat));
+    // Looks ahead until the arrow appears.
+    const arrow = () => { for (let i = 0; i < 60; i++) { const s = look(0); if (s.side) return s; } throw new Error('no arrow'); };
+    show([0, 0]);
+    return { tracker, look, show, arrow };
+};
+const kept = steps => steps.map(s => s.keep);
 
 test('a turned head shifts the nose and a tilted photo does not', () => {
     assert.ok(noseShift(seen(0), seen(45)) > .40);
@@ -19,38 +31,88 @@ test('a turned head shifts the nose and a tilted photo does not', () => {
     for (let yaw = -60; yaw <= 60; yaw += 5) assert.ok(Math.abs(noseShift(seen(0, true), seen(yaw, true))) < .15);
 });
 
-const kept = steps => steps.map((s, i) => s.keep ? i : -1).filter(i => i >= 0);
-
-test('follows a fast turn straight through to the other side without stopping', () => {
-    const tracker = createTurnTracker(['left', 'right']);
-    const steps = run(tracker, [0, 0, 30, 45, 50, 40, 10, -20, -45, -50, -45]);
-    assert.deepEqual(kept(steps), [1, 3, 4, 5, 8, 9, 10]);
-    assert.deepEqual(steps.filter(s => s.keep).map(s => s.turn), [-1, 0, 0, 0, 1, 1, 1]);
+test('shows each arrow only after a random wait, and finishes in the given order', () => {
+    const { tracker, look, show, arrow } = start(['left', 'left', 'right']);
+    const waits = show(Array(15).fill(0));
+    assert.ok(waits.every(s => s.side === null && !s.keep && /wait for the arrow/.test(s.message)), 'the next side stays hidden');
+    assert.equal(arrow().side, 'left');
+    assert.deepEqual(kept(show([20, 45, 50, 45])), [false, true, true, true]);
+    assert.equal(look(45).side, null, 'the arrow goes away between turns');
+    // The head may take its time to come back.
+    show([40, 30, 15]);
+    assert.equal(arrow().side, 'left');
+    show([45, 45, 45, 0]);
+    assert.equal(tracker.done(), false);
+    assert.equal(arrow().side, 'right');
+    assert.equal(show([-45, -45, -45]).at(-1).finished, true);
     assert.equal(tracker.done(), true);
+
+    const waitFor = random => {
+        const tracker = createTurnTracker(['left'], turnRules, () => random);
+        for (let now = 0; ; now += 50) if (tracker.observe(seen(0), now).side) return now;
+    };
+    assert.ok(waitFor(.99) - waitFor(0) > 1500);
+});
+
+test('a second turn that comes too early, too late or to the wrong side stops the scan', () => {
+    const early = [45, 45], wrong = [-45, -45], late = Array(27).fill(0);
+    for (const mistake of [early, wrong, late]) {
+        const { tracker, show, arrow } = start();
+        const again = () => {
+            if (mistake === early) show([0, 0, 0]);
+            else arrow();
+            const last = show(mistake).findLast(s => 'failed' in s);
+            show([0, 0]);
+            return last;
+        };
+        const first = again();
+        assert.equal(first.failed, false, 'one mistake is forgiven');
+        assert.match(first.message, /wait for the arrow/);
+        assert.equal(again().failed, true);
+        assert.equal(tracker.done(), false);
+    }
+});
+
+test('a recording of turns that ignores the arrows does not get through', () => {
+    // Left and right again and again, at many speeds and starting points. A real wait is random.
+    let seed = 7, passed = 0;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 300; i++) {
+        const mix = 1 + Math.floor(random() * 6), length = 900 + random() * 2600, offset = random() * 4 * length;
+        const tracker = createTurnTracker([0, 1, 2].map(n => (mix >> n) & 1 ? 'left' : 'right'), turnRules, random);
+        for (let now = 0; now < 60000 && !tracker.done(); now += 70) {
+            const p = (now + offset) % (4 * length) / length;
+            const yaw = p < 1 || (p >= 2 && p < 3) ? 0 : Math.sin((p % 1) * Math.PI) * (p < 2 ? 45 : -45);
+            if (tracker.observe(seen(yaw), now).failed) break;
+        }
+        passed += tracker.done();
+    }
+    assert.ok(passed < 300 * .25, passed + ' of 300 passed');
 });
 
 test('keeps pictures when a fast turn hides the face, and accepts a short turn that is already over', () => {
-    const lost = createTurnTracker(['left', 'right']);
-    assert.deepEqual(kept(run(lost, [0, 0, 20, null, null, null, null])), [1, 3, 4, 5]);
-    const short = createTurnTracker(['left', 'right']);
-    const steps = run(short, [0, 0, 45, 5, -45, 0]);
-    assert.deepEqual(kept(steps), [1, 2, 4]);
-    assert.equal(short.done(), true);
+    const lost = start();
+    lost.arrow();
+    assert.deepEqual(kept(lost.show([20, null, null, null, null])), [false, true, true, true, false]);
+    const short = start();
+    short.arrow();
+    assert.deepEqual(kept(short.show([45, 5])), [true, false]);
+    assert.equal(short.arrow().side, 'right');
 });
 
 test('never keeps the wrong side, a tilted photo, a missing face or a short tracking flip', () => {
-    const wrong = run(createTurnTracker(['left', 'right']), [0, 0, -45, -45, null, null, -45]);
-    assert.deepEqual(kept(wrong), [1]);
-    assert.match(wrong.at(-1).message, /Other way/);
-    assert.deepEqual(kept(run(createTurnTracker(['left', 'right']), [0, 0, 50, 50, -50, null, null], true)), [1]);
-    assert.deepEqual(kept(run(createTurnTracker(['left', 'right']), [0, 0, null, null, null, null])), [1]);
-    assert.deepEqual(kept(run(createTurnTracker(['left', 'right']), [null, 0, null, 0])), []);
-    const flip = run(createTurnTracker(['left', 'right']), [0, 0, 45, 45, 45, 45, -55, -55, -55, 45, null, null]);
-    assert.deepEqual(kept(flip), [1, 2, 3, 4]);
-    const atOnce = run(createTurnTracker(['left', 'right']), [0, 0, 45, 45, 45, -55, -55, null]);
-    assert.deepEqual(kept(atOnce), [1, 2, 3, 4]);
-    const stays = run(createTurnTracker(['left', 'right']), [0, 0, 45, 45, 45, 45, null, -45, -45, -45, -45, -45]);
-    assert.deepEqual(kept(stays), [1, 2, 3, 4, 11]);
+    const turn = (yaws, flat) => { const t = start(); t.arrow(); return kept(t.show(yaws, flat)); };
+    const none = list => assert.ok(!list.includes(true), String(list));
+    none(turn([-45, -45, null, null, -45]));
+    none(turn([50, 50, -50, null, null], true));
+    none(turn([null, null, null, null]));
+    // Tracking flips a turned face to the other side for a moment. That is no mistake and no picture.
+    const flip = start();
+    flip.arrow();
+    const steps = flip.show([20, -55, -55, -55, 45, null]);
+    none(kept(steps));
+    assert.ok(!steps.some(s => s.failed !== undefined));
+    assert.deepEqual(kept([null, 0, null, 0].map(yaw => createTurnTracker(['left']).observe(yaw === null ? null : seen(yaw)))), [false, false, false, false]);
 });
 
 test('needs exactly one face', () => {

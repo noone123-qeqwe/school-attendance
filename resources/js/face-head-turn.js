@@ -3,7 +3,10 @@
 
 // The same five points as the server's detector: right eye, left eye, nose tip, mouth corners.
 const pairs = [[33, 133], [263, 362], [1, 1], [61, 61], [291, 291]];
-export const turnRules = { reach: .40, started: .08, keep: 3, trust: 5, front: .10, turnMs: 12000 };
+export const turnRules = { reach: .40, started: .08, keep: 3, trust: 5, front: .10, turnMs: 12000,
+    // Between turns: how straight counts as looking ahead, the random wait in ms, the time to react
+    // to the arrow, and the mistakes allowed. Chosen on recorded head turns, see the docs.
+    centre: .20, waitMin: 500, waitMax: 2500, reactMs: 2500, strikes: 1 };
 
 export function turnPoints(result, width, height) {
     if (result?.faceLandmarks?.length !== 1) return null;
@@ -46,30 +49,58 @@ export function noseShift(front, turned) {
 
 /**
  * Decides from one picture at a time what to say and which pictures to keep.
- * Nobody has to hold still or stop in the middle. Up to three pictures are kept as the head passes
- * through a turn, and the server needs only one good one. The face is often lost during a fast or
- * wide turn, so pictures taken right after it moved the right way are kept too.
+ * Before every turn the person looks straight ahead until the arrow appears, after a random wait.
+ * A recording cannot know that moment, so it turns too early or to the wrong side. A few such
+ * mistakes are allowed, because people make them too. Then the scan has `failed`.
+ * Up to three pictures are kept as the head passes through a turn, and the server needs only one
+ * good one. The face is often lost during a fast or wide turn, so pictures taken right after it
+ * moved the right way are kept too.
  */
-export function createTurnTracker(turns, rules = turnRules) {
-    let front = null, steady = 0, step = 0, taken = 0, sure = 0, toward = null, flipped = false, across = 0;
-    const finish = () => { step++; taken = sure = 0; toward = toward === null ? null : -toward; flipped = toward !== null && toward <= -rules.reach; across = 0; };
+export function createTurnTracker(turns, rules = turnRules, random = Math.random) {
+    let front = null, steady = 0, step = 0, strikes = 0;
+    // While waiting: pictures in a row that look ahead, and when the arrow appears.
+    let waiting = true, ahead = 0, arrowAt = null, away = 0;
+    // During a turn.
+    let shownAt = 0, taken = 0, sure = 0, toward = null, best = 0, wrong = 0, flipped = false, across = 0;
+    const wait = () => { waiting = true; ahead = away = 0; arrowAt = null; };
+    const begin = now => { shownAt = now; waiting = flipped = false; taken = sure = best = wrong = across = 0; toward = null; };
+    const strike = message => {
+        strikes++;
+        wait();
+        return { keep: false, turn: step, side: null, finished: false, amount: null, state: 'adjust', message, failed: strikes > rules.strikes };
+    };
     return {
         done: () => step >= turns.length,
-        observe(points) {
+        observe(points, now = 0) {
             if (!front) {
                 steady = points && Math.abs(frontOffset(points)) <= rules.front ? steady + 1 : 0;
                 if (steady >= 2) front = points;
-                return { keep: Boolean(front), turn: -1, state: front ? 'valid' : points ? 'adjust' : 'invalid',
+                return { keep: Boolean(front), turn: -1, side: null, state: front ? 'valid' : points ? 'adjust' : 'invalid',
                     message: points ? 'Look straight at the camera.' : 'Keep your face in the picture.' };
             }
             const turn = step, side = turns[step];
             const shift = points ? noseShift(front, points) : NaN;
             const seen = Number.isFinite(shift);
+            if (waiting) {
+                const straight = seen && Math.abs(shift) <= rules.centre;
+                ahead = straight ? ahead + 1 : 0;
+                if (ahead >= 2) arrowAt ??= now + rules.waitMin + random() * (rules.waitMax - rules.waitMin);
+                away = arrowAt !== null && seen && Math.abs(shift) >= rules.reach ? away + 1 : 0;
+                // Two in a row, so one bad reading is not a mistake.
+                if (away >= 2) return strike('Too early. Look straight and wait for the arrow.');
+                if (straight && arrowAt !== null && now >= arrowAt) begin(now);
+                else return { keep: false, turn, side: null, finished: false, amount: null,
+                    state: seen ? 'adjust' : 'invalid', message: seen ? 'Look straight and wait for the arrow.' : 'Come back into the picture.' };
+            }
             if (seen) toward = side === 'left' ? shift : -shift;
+            if (seen) best = Math.max(best, toward);
+            wrong = seen && toward <= -rules.reach && best < rules.started * 2 ? wrong + 1 : 0;
+            if (wrong >= 2) return strike('Other way. Look straight and wait for the arrow.');
             // Tracking can flip a turned face to the other side for a few pictures. A real head
             // passes the middle on its way there, or stays on the new side.
             if (seen && toward <= -rules.reach) { flipped = true; across = 0; }
             else if (seen && flipped) flipped = toward >= rules.reach && ++across < rules.trust;
+            if (!taken && best < rules.reach && now - shownAt > rules.reactMs) return strike('Too slow. Look straight and wait for the arrow.');
             const reached = seen && toward >= rules.reach && !flipped;
             const lostInTurn = !seen && toward !== null && toward >= rules.started && !flipped;
             const keep = reached || (lostInTurn && taken < rules.keep);
@@ -77,12 +108,11 @@ export function createTurnTracker(turns, rules = turnRules) {
             // The head already came back, or enough pictures were taken.
             const finished = taken >= rules.keep || (!keep && sure > 0);
             const moving = keep || taken > 0;
-            const message = moving ? 'Good.'
-                : seen && toward <= -rules.reach ? `Other way. Turn to the ${side}.`
+            const message = finished ? 'Good. Look straight again.' : moving ? 'Good.'
                 : seen ? `Turn your head to the ${side}.` : 'Come back into the picture.';
             const amount = !seen ? null : Math.max(0, Math.min(1, toward / rules.reach));
-            if (finished) finish();
-            return { keep, turn, side, finished, amount, state: moving ? 'valid' : seen ? 'adjust' : 'invalid', message };
+            if (finished) { step++; wait(); }
+            return { keep, turn, side: finished ? null : side, finished, amount, state: moving ? 'valid' : seen ? 'adjust' : 'invalid', message };
         },
     };
 }

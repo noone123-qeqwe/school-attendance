@@ -38,7 +38,7 @@ class HeadTurnTests(unittest.TestCase):
         self.rec.match.return_value = .6
         self.rec.alignCrop.return_value = np.full((112, 112, 3), 120, np.uint8)
         self.req = {
-            "mode": "head_turns", "turns": ["left", "right"], "threshold": .363,
+            "mode": "head_turns", "turns": ["left", "right", "left"], "threshold": .363,
             "detector_model": "d", "recognizer_model": "r",
             "reference_embeddings": [m.encode_embedding(np.ones((1, 128), dtype="float32"))],
         }
@@ -66,35 +66,38 @@ class HeadTurnTests(unittest.TestCase):
             self.assertLess(abs(turn.nose_shift(seen(0, flat=True), seen(yaw, flat=True))), .15)
 
     def test_one_good_picture_of_each_turn_is_enough(self):
-        result = self.execute(seen(0), [None, seen(15), seen(40)], [seen(-42)])
+        result = self.execute(seen(0), [None, seen(15), seen(40), seen(41)][:3], [seen(-42)], [seen(38), seen(39)])
         self.assertTrue(result["ok"])
         self.assertEqual(result["code"], "HEAD_TURNS_PASSED")
-        self.assertEqual([len(group) for group in result["shifts"]], [3, 1])
+        self.assertEqual([len(group) for group in result["shifts"]], [3, 1, 1], "no need to look at more pictures after a good one")
         self.assertIsNone(result["shifts"][0][0])
         self.assertEqual(self.detector.setScoreThreshold.call_args_list[-1], mock.call(.9))
 
     def test_wrong_side_no_turn_flat_photo_and_a_single_side_are_refused(self):
-        for groups in ([[seen(-40)] * 3, [seen(40)] * 3], [[seen(0)] * 3, [seen(5)] * 3], [[seen(40)] * 3, [None] * 3],
-                       [[seen(40, flat=True)] * 3, [seen(-40, flat=True)] * 3], [[seen(40)], [seen(40), seen(42)]]):
+        for groups in ([[seen(-40)] * 3, [seen(40)] * 3, [seen(-40)] * 3], [[seen(0)] * 3, [seen(5)] * 3, [seen(1)] * 3],
+                       [[seen(40)] * 3, [None] * 3, [seen(40)] * 3], [[seen(40)] * 3, [seen(-40)] * 3, [seen(-40)] * 3],
+                       [[seen(40, flat=True)] * 3, [seen(-40, flat=True)] * 3, [seen(40, flat=True)] * 3],
+                       [[seen(40)], [seen(40), seen(42)], [seen(40)]]):
             result = self.execute(seen(0), *groups)
             self.assertFalse(result["ok"])
             self.assertEqual(result["code"], "HEAD_TURN_FAILED")
 
     def test_first_picture_must_look_straight_ahead(self):
-        self.assertEqual(self.execute(seen(25), [seen(60)], [seen(-40)])["code"], "LIVE_POSE_MISMATCH")
+        self.assertEqual(self.execute(seen(25), [seen(60)], [seen(-40)], [seen(60)])["code"], "LIVE_POSE_MISMATCH")
 
     def test_the_turn_and_the_same_head_must_be_in_one_picture(self):
         self.rec.match.return_value = .36
-        self.assertEqual(self.execute(seen(0), [seen(40)], [seen(-40)])["code"], "BIOMETRIC_MISMATCH")
+        self.assertEqual(self.execute(seen(0), [seen(40)], [seen(-40)], [seen(40)])["code"], "BIOMETRIC_MISMATCH")
         self.rec.match.side_effect = [.6] + [.19] * 20
-        self.assertEqual(self.execute(seen(0), [seen(5), seen(40)], [seen(-40)])["code"], "HEAD_TURN_FAILED")
+        self.assertEqual(self.execute(seen(0), [seen(5), seen(40)], [seen(-40)], [seen(40)])["code"], "HEAD_TURN_FAILED")
 
     def test_malformed_and_repeated_pictures_are_refused(self):
-        left, right = [seen(40)], [seen(-40)]
-        self.assertEqual(self.execute(seen(0), left, right, turns_b64=[["AA=="], ["Ag=="]])["code"], "LIVENESS_FAILED")
-        for change in ({"turns": ["left"]}, {"turns": ["left", "left"]}, {"turns_b64": [["AQ=="]]}, {"threshold": 0},
-                       {"turns_b64": [[], ["AQ=="]]}, {"turns_b64": [["AQ==", "Ag==", "Aw==", "BA=="], ["BQ=="]]}):
-            self.assertFalse(self.execute(seen(0), left, right, **change)["ok"])
+        groups = [seen(40)], [seen(-40)], [seen(41)]
+        self.assertEqual(self.execute(seen(0), *groups, turns_b64=[["AA=="], ["Ag=="], ["Aw=="]])["code"], "LIVENESS_FAILED")
+        for change in ({"turns": ["left"]}, {"turns": ["left"] * 3}, {"turns": ["left", "right"]}, {"turns_b64": [["AQ=="]]}, {"threshold": 0},
+                       {"turns_b64": [[], ["AQ=="], ["Ag=="]]},
+                       {"turns_b64": [["AQ==", "Ag==", "Aw==", "BA=="], ["BQ=="], ["Bg=="]]}):
+            self.assertFalse(self.execute(seen(0), *groups, **change)["ok"])
 
 
 if __name__ == "__main__":

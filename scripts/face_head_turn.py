@@ -1,4 +1,4 @@
-"""Check that a real head followed the requested left and right turns.
+"""Check that a real head followed the requested turns to the left and right.
 
 The first frame looks straight ahead. The eyes and mouth corners of every later frame are
 mapped back onto it. On a flat photo or screen the nose moves with them however it is
@@ -6,7 +6,8 @@ tilted. On a real head it sticks out, so it shifts sideways when the head turns.
 
 Measured on 23 December 2026 with one person and one laptop webcam: a phone photo tilted
 by hand never passed 0.20, and every one of eight real turns passed 0.55. This does not
-stop a video of the person making the same turns, or a synthetic camera.
+stop a video of the person making the same turns in the same order, or a synthetic camera.
+The page also hides each turn until a random moment, which a recording cannot follow.
 """
 import math
 
@@ -20,7 +21,7 @@ MAX_FRONT_OFFSET = 0.18
 # the frontal samples of the same scan still have to pass the full match threshold.
 MIN_TURNED_MATCH = 0.20
 DETECTION_SCORE = 0.70
-TURNS = 2
+TURNS = 3
 MAX_PICTURES = 3
 
 
@@ -103,8 +104,11 @@ def run(req, runtime, m):
         shifts, matches, passed = [], [], []
         # One good picture is enough for a turn: the others are often blurred or taken too early or late.
         for turn, group in zip(turns, sources):
-            judged = [_judge_picture(source, turn, front, [feature, *references], detector, state, recognizer, m)
-                      for source in group]
+            judged = []
+            for source in group:
+                judged.append(_judge_picture(source, turn, front, [feature, *references], detector, state, recognizer, m))
+                if judged[-1][2]:
+                    break
             shifts.append([item[0] for item in judged])
             matches.append([item[1] for item in judged])
             passed.append(any(item[2] for item in judged))
