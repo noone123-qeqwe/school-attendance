@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -231,5 +232,57 @@ class RosterImportTest extends TestCase
 
         $this->assertStringContainsString('9.01E+05', $this->skipped($response)[0]);
         $this->assertFalse(User::where('role', 'teacher')->exists());
+    }
+
+    /** @return array<string, array{string, list<string>, list<string>}> */
+    public static function sharedDetails(): array
+    {
+        $ana = ['Ana Uno', '2411011', 'anauno@gmail.com', 'Kx7#mQ2!vRt9Lp'];
+
+        return [
+            'students, same number' => ['students', $ana, ['Bea Dos', '2411011', 'beados@gmail.com', 'Wz4$nB8!cYu6Hd']],
+            'students, same email' => ['students', $ana, ['Bea Dos', '2411012', 'anauno@gmail.com', 'Wz4$nB8!cYu6Hd']],
+            'teachers, same ID' => ['teachers', $ana, ['Bea Dos', '2411011', 'beados@gmail.com', 'Wz4$nB8!cYu6Hd']],
+            'teachers, same email' => ['teachers', $ana, ['Bea Dos', '2411012', 'anauno@gmail.com', 'Wz4$nB8!cYu6Hd']],
+        ];
+    }
+
+    /**
+     * @param list<string> $first
+     * @param list<string> $second
+     */
+    #[DataProvider('sharedDetails')]
+    public function test_a_second_person_in_the_file_never_takes_over_the_account_of_the_first(string $kind, array $first, array $second): void
+    {
+        $heading = $kind === 'students' ? 'Student Number' : 'Employee ID';
+        $path = $this->misFile($this->csv([['Name', $heading, 'Email', 'Password'], $first, $second]));
+
+        // The second time the first person already has an account.
+        foreach ([1, 2] as $time) {
+            $response = $this->import($path, $kind)->assertSessionHas('success');
+
+            $person = User::where('role', rtrim($kind, 's'))->sole();
+            $this->assertSame(array_slice($first, 0, 3), [$person->name, $person->student_number ?? $person->employee_id, $person->email]);
+            $this->assertStringContainsString('row 2', $this->skipped($response)[0]);
+        }
+    }
+
+    public function test_the_same_person_twice_in_the_file_is_fine(): void
+    {
+        $rows = [['Name', 'Student Number', 'Email', 'Password'], ['Ana Uno', '2411011', 'anauno@gmail.com', 'Kx7#mQ2!vRt9Lp']];
+
+        $response = $this->import($this->misFile($this->csv([...$rows, $rows[1]])));
+
+        $this->assertSame([], $this->skipped($response));
+        $this->assertSame(1, User::where('role', 'student')->count());
+    }
+
+    public function test_line_breaks_and_double_spaces_in_a_cell_become_one_space_but_a_password_is_kept(): void
+    {
+        $this->import($this->misFile($this->csv([['Name', 'Student Number', 'Email', 'Password'], ["Ramos,\n Eli", '2411016', 'eliramos@gmail.com', 'aB3,"x  Y9!kLm#4']])));
+
+        $student = User::where('email', 'eliramos@gmail.com')->sole();
+        $this->assertSame('Ramos, Eli', $student->name);
+        $this->assertTrue(Hash::check('aB3,"x  Y9!kLm#4', $student->password));
     }
 }

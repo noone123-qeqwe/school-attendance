@@ -660,10 +660,11 @@ class AdminController extends Controller
         $updated = 0;
         $unassignedSections = 0;
         $usedPasswordFingerprints = [];
+        $seen = [];
 
         $chunks = array_chunk($rows, 100, true);
         foreach ($chunks as $chunk) {
-            DB::transaction(function () use ($chunk, $report, &$created, &$updated, &$unassignedSections, &$usedPasswordFingerprints) {
+            DB::transaction(function () use ($chunk, $report, &$created, &$updated, &$unassignedSections, &$usedPasswordFingerprints, &$seen) {
                 foreach ($chunk as $number => $row) {
                     $name = $row['name'];
                     $email = strtolower($row['email']);
@@ -698,6 +699,14 @@ class AdminController extends Controller
                     }
 
                     $existing = $byEmail ?: $byNumber;
+
+                    // Two people in one file must not end up in one account.
+                    $first = $existing ? ($seen[$existing->id] ?? null) : null;
+                    if ($first !== null && ($first['email'] !== $email || ($studentNumber !== null && $first['number'] !== null && $first['number'] !== $studentNumber))) {
+                        $report->skip($number, $name, "The email or student number is also in row {$first['row']}, for another person.");
+                        continue;
+                    }
+                    $details = ['row' => $number, 'email' => $email, 'number' => $studentNumber];
 
                     if ($existing) {
                         // Security check: Refuse to downgrade or overwrite existing non-student accounts (e.g. admins, teachers)
@@ -736,6 +745,7 @@ class AdminController extends Controller
                                 $this->revokeUserSessionsAndTokens($existing);
                             }
                             $updated++;
+                            $seen[$existing->id] ??= $details;
                             $this->noteUnreadStudentValues($report, $number, $row, $yearLevel, $semester);
                             if (blank($existing->section)) {
                                 $unassignedSections++;
@@ -778,6 +788,7 @@ class AdminController extends Controller
                                 ]);
                             });
                             $created++;
+                            $seen[$createdStudent->id] = $details;
                             if ($studentNumber === null) {
                                 $report->noteRow($number, $name, "There was no student number in the file, so {$createdStudent->student_number} was given.");
                             }
@@ -2572,9 +2583,10 @@ class AdminController extends Controller
         $created = 0;
         $updated = 0;
         $usedPasswordFingerprints = [];
+        $seen = [];
 
         foreach (array_chunk($rows, 100, true) as $chunk) {
-            DB::transaction(function () use ($chunk, $report, &$created, &$updated, &$usedPasswordFingerprints) {
+            DB::transaction(function () use ($chunk, $report, &$created, &$updated, &$usedPasswordFingerprints, &$seen) {
                 foreach ($chunk as $number => $row) {
                     $name = $row['name'];
                     $email = strtolower($row['email']);
@@ -2602,6 +2614,14 @@ class AdminController extends Controller
                     }
 
                     $existing = $byEmail ?: $byEmpId;
+
+                    // Two people in one file must not end up in one account.
+                    $first = $existing ? ($seen[$existing->id] ?? null) : null;
+                    if ($first !== null && ($first['email'] !== $email || ($employeeId !== null && $first['number'] !== null && $first['number'] !== $employeeId))) {
+                        $report->skip($number, $name, "The email or employee ID is also in row {$first['row']}, for another person.");
+                        continue;
+                    }
+                    $details = ['row' => $number, 'email' => $email, 'number' => $employeeId];
 
                     if ($existing) {
                         // CRITICAL SECURITY CHECK: Never overwrite, promote, or demote non-teacher accounts (e.g. admin, student, parent)
@@ -2639,6 +2659,7 @@ class AdminController extends Controller
                                 $this->revokeUserSessionsAndTokens($existing);
                             }
                             $updated++;
+                            $seen[$existing->id] ??= $details;
                         } catch (\Illuminate\Database\QueryException) {
                             $report->skip($number, $name, 'The row could not be saved.');
                         }
@@ -2660,8 +2681,8 @@ class AdminController extends Controller
                         $usedPasswordFingerprints[$passwordFingerprint] = true;
 
                         try {
-                            DB::transaction(function () use ($name, $email, $employeeId, $department, $position, $specialization, $plainPassword): void {
-                                User::forceCreate([
+                            $createdTeacher = DB::transaction(function () use ($name, $email, $employeeId, $department, $position, $specialization, $plainPassword): User {
+                                return User::forceCreate([
                                     'name'                 => $name,
                                     'email'                => $email,
                                     'employee_id'          => $employeeId,
@@ -2676,6 +2697,7 @@ class AdminController extends Controller
                                 ]);
                             });
                             $created++;
+                            $seen[$createdTeacher->id] = $details;
                         } catch (\Illuminate\Database\QueryException) {
                             $report->skip($number, $name, 'The row could not be saved.');
                         }

@@ -69,7 +69,9 @@ class RosterReader
                 continue;
             }
             foreach ($columns as $field => $column) {
-                $rows[$number][$field] = $this->trim($cells[$column] ?? '');
+                $text = $this->trim($cells[$column] ?? '');
+                // A line break or a double space means nothing, except in a password.
+                $rows[$number][$field] = $field === 'password' ? $text : (string) preg_replace('/[\s\x{00A0}]+/u', ' ', $text);
             }
         }
         if ($rows === []) {
@@ -79,7 +81,7 @@ class RosterReader
             throw new MisFileRejected('One file can have up to ' . self::MAX_ROWS . ' rows. Split the list into smaller files.');
         }
 
-        $unused = array_map($this->trim(...), array_diff_key($sheet->rows[$headingRow], array_flip($columns)));
+        $unused = array_map(fn (string $text): string => (string) preg_replace('/\s+/u', ' ', $this->trim($text)), array_diff_key($sheet->rows[$headingRow], array_flip($columns)));
         if ($unused !== []) {
             $report->note('These columns were not used: ' . implode(', ', $unused) . '.');
         }
