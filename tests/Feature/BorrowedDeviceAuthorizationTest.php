@@ -491,7 +491,7 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         $john = $this->createEnrolledStudent('John Recovery', '2026-1006', 'john6@gmail.com', '09174445555', 'JohnPass123!');
 
         // Generate 8 single-use recovery codes via settings endpoint.
-        $gen = $this->actingAs($john)->postJson(route('recovery.generate'))
+        $gen = $this->actingAs($john)->postJson(route('recovery.generate'), ['current_password' => 'JohnPass123!'])
             ->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('remaining_count', 8);
@@ -532,7 +532,7 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         $this->postJson(route('device.auth.recovery.verify'), ['recovery_code' => $secondCode])->assertOk();
         $thirdOldCode = $codes[2];
 
-        $this->postJson(route('recovery.generate'))->assertOk()->assertJsonPath('remaining_count', 8);
+        $this->postJson(route('recovery.generate'), ['current_password' => 'JohnPass123!'])->assertOk()->assertJsonPath('remaining_count', 8);
         $this->post(route('logout'));
         $this->freshBrowserSession();
 
@@ -551,7 +551,7 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         $john = $this->createEnrolledStudent('John Borrower', '2026-1008', 'john8@gmail.com', '09176667777', 'JohnPass123!');
         $kevinKey = $this->authorizePersonalDevice($kevin, 'KevinPass123!', 'Kevin Galaxy');
 
-        $gen = $this->actingAs($john)->postJson(route('recovery.generate'))->assertOk();
+        $gen = $this->actingAs($john)->postJson(route('recovery.generate'), ['current_password' => 'JohnPass123!'])->assertOk();
         $johnCode = $gen->json('codes.0');
         $this->post(route('logout'));
         $this->freshBrowserSession();
@@ -658,7 +658,7 @@ class BorrowedDeviceAuthorizationTest extends TestCase
     public function test_08_temporary_session_expiration_revokes_access_automatically(): void
     {
         $john = $this->createEnrolledStudent('John Expiry', '2026-1012', 'john12@gmail.com', '09172220000', 'JohnPass123!');
-        $gen = $this->actingAs($john)->postJson(route('recovery.generate'))->assertOk();
+        $gen = $this->actingAs($john)->postJson(route('recovery.generate'), ['current_password' => 'JohnPass123!'])->assertOk();
         $johnCode = $gen->json('codes.0');
         $this->post(route('logout'));
         $this->freshBrowserSession();
@@ -724,11 +724,11 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         $john = $this->createEnrolledStudent('John Borrower', '2026-1015', 'john.borrower@gmail.com', '09178884321', 'JohnPass123!');
 
         // Generate recovery codes for BOTH Kevin and John.
-        $kevinCode = $this->actingAs($kevin)->postJson(route('recovery.generate'))->assertOk()->json('codes.0');
+        $kevinCode = $this->actingAs($kevin)->postJson(route('recovery.generate'), ['current_password' => 'KevinPass123!'])->assertOk()->json('codes.0');
         $this->post(route('logout'));
         $this->freshBrowserSession();
 
-        $johnCode = $this->actingAs($john)->postJson(route('recovery.generate'))->assertOk()->json('codes.0');
+        $johnCode = $this->actingAs($john)->postJson(route('recovery.generate'), ['current_password' => 'JohnPass123!'])->assertOk()->json('codes.0');
         $this->post(route('logout'));
         $this->freshBrowserSession();
 
@@ -814,7 +814,7 @@ class BorrowedDeviceAuthorizationTest extends TestCase
     public function test_12_security_settings_displays_devices_contacts_recovery_and_audit_without_leaking_secrets(): void
     {
         $john = $this->createEnrolledStudent('John Settings', '2026-1017', 'john17@gmail.com', '09176664567', 'JohnPass123!');
-        $gen = $this->actingAs($john)->postJson(route('recovery.generate'))->assertOk();
+        $gen = $this->actingAs($john)->postJson(route('recovery.generate'), ['current_password' => 'JohnPass123!'])->assertOk();
         $secretCode = $gen->json('codes.0');
 
         // Verify student settings page renders all required Account Security sections.
@@ -843,7 +843,7 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         $john = $this->createEnrolledStudent('John Borrower', '2026-1019', 'john19@gmail.com', '09172228888', 'JohnPass123!');
 
         // Generate recovery codes for John before simulating Kevin's active laptop session.
-        $johnCodes = $this->actingAs($john)->postJson(route('recovery.generate'))->assertOk()->json('codes');
+        $johnCodes = $this->actingAs($john)->postJson(route('recovery.generate'), ['current_password' => 'JohnPass123!'])->assertOk()->json('codes');
         $this->post(route('logout'));
         $this->freshBrowserSession();
 

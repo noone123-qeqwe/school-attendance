@@ -649,6 +649,8 @@
                     });
                     if (!res.confirmed) return;
                 }
+                const authorization = await window.requestBiometricAuthorization('create new recovery codes', 'recovery.generate');
+                if (!authorization) return;
                 const orig = generateBtn.innerHTML;
                 let generatedSuccessfully = false;
                 generateBtn.disabled = true;
@@ -658,6 +660,7 @@
                     const response = await fetch(config.routes?.recoveryGenerate || '', {
                         method: 'POST',
                         headers: {
+                            'X-Biometric-Authorization': authorization,
                             'X-CSRF-TOKEN': config.csrfToken || '',
                             'Content-Type': 'application/json',
                             'Accept': 'application/json',
@@ -666,6 +669,7 @@
                     const data = await response.json().catch(() => ({}));
                     if (response.ok && data.success && Array.isArray(data.codes)) {
                         generatedSuccessfully = true;
+                        window.invalidateBiometricAuthorization('recovery.generate', authorization);
                         renderRecoveryChips(data.codes);
                         if (ackCheckbox) ackCheckbox.checked = false;
                         if (hideVaultBtn) hideVaultBtn.disabled = true;

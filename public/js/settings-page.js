@@ -1094,7 +1094,9 @@ async function generateRecoveryCodes() {
         true
     );
     if (!confirmed) return;
-    
+    const authorization = await window.requestBiometricAuthorization('create new recovery codes', 'recovery.generate');
+    if (!authorization) return;
+
     const btn = document.getElementById('generateCodesBtn');
     const originalText = btn.innerHTML;
     btn.disabled = true;
@@ -1103,6 +1105,7 @@ async function generateRecoveryCodes() {
     fetch(((window.__SETTINGS_CONFIG__ || {}).routes?.recoveryGenerate || ''), {
         method: 'POST',
         headers: {
+            'X-Biometric-Authorization': authorization,
             'X-CSRF-TOKEN': ((window.__SETTINGS_CONFIG__ || {}).csrfToken || ''),
             'Content-Type': 'application/json',
             'Accept': 'application/json'
@@ -1113,6 +1116,7 @@ async function generateRecoveryCodes() {
         btn.disabled = false;
         btn.innerHTML = originalText;
         if(data.success) {
+            window.invalidateBiometricAuthorization('recovery.generate', authorization);
             const container = document.getElementById('codesContainer');
             container.innerHTML = '';
             data.codes.forEach(code => {

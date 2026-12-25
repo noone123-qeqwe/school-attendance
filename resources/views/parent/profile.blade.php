@@ -759,6 +759,8 @@
             })
             : window.confirm('Are you sure? Generating new recovery codes will invalidate all old codes.');
         if (!confirmed) return;
+        const authorization = await window.requestBiometricAuthorization('create new recovery codes', 'recovery.generate');
+        if (!authorization) return;
 
         const btn = document.getElementById('generateCodesBtn');
         const orig = btn.textContent;
@@ -768,6 +770,7 @@
         fetch('{{ route("recovery.generate") }}', {
             method: 'POST',
             headers: {
+                'X-Biometric-Authorization': authorization,
                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
                 'Content-Type': 'application/json',
                 'Accept': 'application/json'
@@ -776,6 +779,7 @@
             btn.disabled = false;
             btn.textContent = orig;
             if (data.success && Array.isArray(data.codes)) {
+                window.invalidateBiometricAuthorization('recovery.generate', authorization);
                 generatedRecoveryCodes = data.codes;
                 const container = document.getElementById('codesContainer');
                 container.replaceChildren();

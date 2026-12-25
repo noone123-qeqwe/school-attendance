@@ -42,6 +42,7 @@ class BiometricReauthGrantService
         'native_biometric.register' => ['biometric.native.register.challenge', 'biometric.native.register'],
         'native_biometric.replace' => ['biometric.native.replace.challenge', 'biometric.native.replace'],
         'native_biometric.revoke' => ['biometric.native.revoke'],
+        'recovery.generate' => ['recovery.generate'],
         'device.bind' => ['device.bind'],
         'device.unlock' => ['device.unlock'],
         'device.unbind' => ['device.unbind'],

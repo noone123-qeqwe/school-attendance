@@ -477,7 +477,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/otp/change-email', [App\Http\Controllers\OtpController::class, 'changeEmail'])->middleware('throttle:otp.verify')->name('otp.email.change');
 
         // Generate Recovery Codes
-        Route::post('/recovery/generate', [App\Http\Controllers\RecoveryCodeController::class, 'generate'])->middleware('throttle:10,1')->name('recovery.generate');
+        Route::post('/recovery/generate', [App\Http\Controllers\RecoveryCodeController::class, 'generate'])->middleware(['throttle:10,1', App\Http\Middleware\RequireBiometricPassword::class])->name('recovery.generate');
 
         // Profile Image Management (all authenticated roles)
         Route::post('/profile/face-enrollment/challenge', [App\Http\Controllers\ProfilePhotoController::class, 'startFaceEnrollment'])->middleware(['throttle:10,1,face-enrollment-start', App\Http\Middleware\RequireBiometricPassword::class])->name('profile.face.start');
