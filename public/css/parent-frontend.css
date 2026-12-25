@@ -1082,7 +1082,7 @@ body.pf-sidebar-collapsed .pf-main-wrap {
     max-width: 1320px;
     margin: 0 auto;
     padding: 16px 20px 36px;
-    animation: pfViewFade 200ms var(--pf-ease) both;
+    animation: pfViewFade 200ms var(--pf-ease) backwards;
 }
 .pf-content.is-narrow {
     max-width: 1120px;
@@ -2284,8 +2284,10 @@ a.pf-kpi-card:hover {
 }
 .pf-day-slot.is-live {
     border-color: var(--pf-emerald-border);
-    background: linear-gradient(90deg, rgba(69, 201, 151, 0.10), var(--pf-surface-2) 60%);
+    background: linear-gradient(90deg, rgba(69, 201, 151, 0.05), var(--pf-surface-2) 60%);
 }
+.pf-day-slot.is-live :is(.pf-card-sub, .pf-day-slot-meta) { color: var(--pf-text-secondary); }
+.pf-day-slot.is-live .pf-pill-emerald { background: rgba(69, 201, 151, 0.05); }
 .pf-day-slot.is-next {
     border-color: var(--pf-brand-pill-border);
     background: linear-gradient(90deg, rgba(78, 28, 40, 0.22), var(--pf-surface-2) 60%);
@@ -2604,7 +2606,7 @@ a.pf-kpi-card:hover {
 }
 .pf-settings-panel.active {
     display: block;
-    animation: pfViewFade 180ms var(--pf-ease) both;
+    animation: pfViewFade 180ms var(--pf-ease) backwards;
 }
 .pf-setting-row {
     padding: 12px 0;
@@ -3780,7 +3782,7 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     }
     .pf-child-row-actions {
         display: grid;
-        grid-template-columns: 1fr 1fr auto;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
         gap: 8px;
         width: 100%;
         padding-top: 10px;
@@ -3886,10 +3888,15 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         min-height: 44px;
     }
     .pf-filter-pill {
-        min-height: 38px;
         min-width: 44px;
         padding: 0 14px;
     }
+    /* desktop-content.css sets smaller sizes for a mouse, so these name the page. */
+    body.pf-body .pf-content :is(.pf-btn, .pf-filter-pill, .pf-alert-mark-btn, .pf-cal-nav-btn, .pf-cal-nav-today) { min-height: 40px; }
+    body.pf-body .pf-content .pf-cal-nav-btn { min-width: 40px; }
+    body.pf-body .pf-content .pf-link { position: relative; }
+    body.pf-body .pf-content .pf-link::after { content: ""; position: absolute; inset: -12px -6px; }
+    .pf-child-switcher-select { height: 100%; }
     body.pf-body .ppm-badge-btn {
         width: 40px;
         height: 40px;
@@ -3921,7 +3928,8 @@ body.pf-body.pf-gate-route .pf-main-wrap {
 /* ── Animations ──────────────────────────────────────────────────────────── */
 @keyframes pfViewFade {
     from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: translateY(0); }
+    /* No transform may stay behind: it would trap dialogs inside the page. */
+    to { opacity: 1; transform: none; }
 }
 @keyframes pfFadeIn {
     from { opacity: 0; }
@@ -3942,4 +3950,17 @@ body.pf-body.pf-gate-route .pf-main-wrap {
 @keyframes pfToastBar {
     from { transform: scaleX(1); }
     to { transform: scaleX(0); }
+}
+
+/* Page columns and the child filter may never be wider than the screen. */
+.pf-children-grid > *,
+.pf-child-row-card > * { min-width: 0; }
+.pf-content form:has(> .pf-filter-select) { max-width: 100%; }
+@media (max-width: 767.98px) {
+    .pf-children-grid { grid-template-columns: minmax(0, 1fr); }
+    .pf-content :is(div, form):has(> .pf-filter-select, > form > .pf-filter-select) { flex: 1 1 200px; min-width: 0; }
+    .pf-content .pf-filter-select { width: 100%; min-width: 0; }
+}
+@media (min-width: 768px) and (max-width: 1099.98px) {
+    .pf-child-switcher-select { max-width: 120px; }
 }

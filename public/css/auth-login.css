@@ -2503,3 +2503,9 @@ html.login-page .login-layout { background: transparent; }
         margin: 0;
     }
 }
+
+@media (pointer: coarse) {
+    #forgotPasswordLink,
+    #useRecoveryCodeLink,
+    html body .glass-link-row a { display: inline-flex; align-items: center; min-height: 40px; }
+}

@@ -919,3 +919,12 @@ body:has(.otp-wrapper) .main-content.guest-mode > .page-enter {
         min-height: calc(var(--oc-stable-h, 100lvh) - 58px - var(--sat, env(safe-area-inset-top, 0px)));
     }
 }
+
+/* Touch sizes, and 16px fields so phones do not zoom in. */
+@media (pointer: coarse) {
+    .guest-signin-pill { min-height: 40px; }
+    .recovery-legal-footer a { display: inline-flex; align-items: center; min-height: 40px; }
+}
+@media (max-width: 767.98px) {
+    .otp-wrapper .otp-card input.field-input:not([type="checkbox"]):not([type="radio"]) { font-size: 16px !important; }
+}

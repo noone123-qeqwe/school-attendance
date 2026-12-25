@@ -1898,3 +1898,8 @@ body::after {
         padding-top: 18px;
     }
 }
+
+@media (pointer: coarse) {
+    .topbar-signin-pill { min-height: 40px; }
+    .reg-legal-footer a { display: inline-flex; align-items: center; min-height: 40px; }
+}

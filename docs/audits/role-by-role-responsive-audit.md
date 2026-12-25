@@ -13,8 +13,8 @@ Statuses: Not Started, In Progress, Issues Found, Improvements Implemented, Veri
 | Auditor (view-only admin) | Pass | Pass | Pass | Pass | Pass | Verified |
 | Teacher | Pass | Pass | Pass | Pass | Pass | Verified |
 | Student and student assistant | Pass | Pass | Pass | Pass | Pass | Verified |
-| Parent / Guardian | | | | | | Not Started |
-| Sign-in and public pages | | | | | | Not Started |
+| Parent / Guardian | Pass | Pass | Pass | Pass | Pass | Verified |
+| Sign-in and public pages | Pass | Pass | Pass | Pass | Pass | Verified, see limits |
 
 No role colors, permissions, routes, database structure or business rules were changed.
 No major visual redesign was needed, so Superdesign was not used: every fix stays inside the
@@ -76,3 +76,46 @@ the assistant's live session. A student with no classes was checked too.
 | Should | Phones zoomed in on the assistant's search and report fields | 16px fields |
 | Should | "Outside classroom range" ignored the keyboard | Takes focus and closes with Esc |
 | Nice | Page title cut off by the search box at 768px; two equal main buttons in Authorized devices | Search shrinks to an icon; Close is secondary |
+
+## Parent / Guardian
+
+Pages: family overview, attendance and calendar, records, warnings, schedule, excuses and excuse
+forms, alerts, my children, account settings (all tabs). A parent with no linked child was
+checked too.
+
+| Severity | Issue | Fix |
+|---|---|---|
+| Must | My Children ran off the right side of phones, cutting off "Unlink" | Cards fit the screen |
+| Must | The "All Children" filter ran off the screen on phones | Fits, and shares its row |
+| Should | Page fade-in could trap a dialog inside the page (same cause as Admin) | No transform is left behind |
+| Should | Filters, links and "Mark read" 17 to 38px on touch screens | At least 40px to tap |
+| Should | Room and "In progress" text hard to read on the current class | Stronger contrast |
+| Nice | Long child names cut off; search box had no name for screen readers | Names wrap; label added |
+
+## Sign-in and public pages
+
+Pages: intro, sign in, register (steps 1 and 2 for students), forgot password, code entry, new password, admin
+two-factor, new-device authorization (first step), forced password change, registration review,
+guest excuse form, scan result, privacy, terms, 403 and 404.
+
+| Severity | Issue | Fix |
+|---|---|---|
+| Must | Guest excuse form cut off the class, date and teacher on phones and tablets | Text wraps, boxes fit |
+| Must | New-device page was wider than the phone, cutting off "Cancel" | Fits the screen |
+| Should | Phones zoomed in on the password recovery field | 16px field |
+| Should | Sign in, privacy and recovery links under 40px on touch screens | Larger tap area |
+
+## Limits
+
+- Live camera, fingerprint, GPS and real email delivery were not tested; they need real devices.
+  Their pages, permission messages and forms were.
+- Registration step 3 (email code) was not opened, because it would create an account.
+- PDF reports were not reviewed.
+- Sizes were emulated in desktop Chrome, not on physical phones or in Safari.
+- On a local developer copy only, the admin two-factor page shows a scrambled test code.
+
+## Left as they are
+
+- Long event names in the desktop calendar end with "...". The full name opens on click.
+- The intro title is light on a light animation for a moment.
+- "Register here" on the sign-in page is 30px tall, inside a line of text.

@@ -172,7 +172,7 @@
         /* Class Details Grid */
         .info-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 12px;
             margin-bottom: 24px;
         }
@@ -196,9 +196,7 @@
             font-size: 0.88rem;
             font-weight: 600;
             color: #f1f5f9;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            overflow-wrap: anywhere;
         }
 
         /* Form Controls */
@@ -408,7 +406,7 @@
                 padding: 20px;
             }
             .info-grid {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
             .student-banner {
                 flex-direction: column;

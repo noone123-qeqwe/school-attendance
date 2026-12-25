@@ -38,7 +38,7 @@
                             @endif
                         </div>
                         <div style="min-width:0;flex:1;">
-                            <div style="font-size:13.5px;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $child->name }}</div>
+                            <div style="font-size:13.5px;font-weight:600;color:var(--pf-text);overflow-wrap:anywhere;">{{ $child->name }}</div>
                             <div class="pf-card-sub" style="margin-top:2px;line-height:1.4;">
                                 @if($child->student_number)
                                     <span class="pf-mono" style="color:var(--pf-rose);">{{ $child->student_number }}</span> ·

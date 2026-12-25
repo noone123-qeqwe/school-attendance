@@ -10,6 +10,7 @@ body.device-auth-page {
 }
 
 .da-shell {
+    box-sizing: border-box;
     width: min(100%, 580px);
     margin: 0 auto;
     padding: max(20px, env(safe-area-inset-top, 0px)) 16px max(32px, env(safe-area-inset-bottom, 0px));
