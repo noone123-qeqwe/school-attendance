@@ -102,7 +102,7 @@ class ParentManagementController extends Controller
                 'max:255',
                 'unique:users,email',
                 function ($attribute, $value, $fail) {
-                    if (!OtpService::isValidGmailFormat((string) $value)) {
+                    if (!OtpService::isValidGmailFormat(is_string($value) ? $value : '')) {
                         $fail('The email must be a valid Gmail address (e.g., username@gmail.com).');
                     }
                 },
@@ -237,7 +237,7 @@ class ParentManagementController extends Controller
                 'max:255',
                 Rule::unique('users', 'email')->ignore($parent->id),
                 function ($attribute, $value, $fail) {
-                    if (!OtpService::isValidGmailFormat((string) $value)) {
+                    if (!OtpService::isValidGmailFormat(is_string($value) ? $value : '')) {
                         $fail('The email must be a valid Gmail address (e.g., username@gmail.com).');
                     }
                 },

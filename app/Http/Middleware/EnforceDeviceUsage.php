@@ -12,6 +12,11 @@ class EnforceDeviceUsage
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Public version checks run without a session, so there is no signed-in session to enforce.
+        if (!$request->hasSession()) {
+            return $next($request);
+        }
+
         $usage = app(DeviceUsageService::class);
         $guard = Auth::guard('web');
         $user = $guard->user();

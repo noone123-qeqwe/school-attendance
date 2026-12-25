@@ -18,7 +18,7 @@ class UpdateStudentRequest extends FormRequest
         $merged = [
             'course' => $this->input('course') ?: ($student?->course ?: 'BSCS'),
         ];
-        if ($this->filled('email')) {
+        if ($this->filled('email') && is_string($this->input('email'))) {
             $merged['email'] = strtolower(trim((string) $this->input('email')));
         }
         $this->merge($merged);
@@ -40,7 +40,7 @@ class UpdateStudentRequest extends FormRequest
                 'max:255',
                 'unique:users,email,' . $studentId,
                 function ($attribute, $value, $fail) {
-                    if (!\App\Services\OtpService::isValidGmailFormat((string) $value)) {
+                    if (!\App\Services\OtpService::isValidGmailFormat(is_string($value) ? $value : '')) {
                         $fail('The email must be a valid Gmail address (e.g., username@gmail.com).');
                     }
                 },
@@ -51,7 +51,8 @@ class UpdateStudentRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            if (!$this->filled('section_id')) {
+            if (!is_scalar($this->input('section_id')) || !$this->filled('section_id')
+                || !is_scalar($this->input('year_level') ?? '') || !is_scalar($this->input('course') ?: 'BSCS')) {
                 return;
             }
 

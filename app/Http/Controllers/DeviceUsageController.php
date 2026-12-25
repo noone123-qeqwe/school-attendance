@@ -68,7 +68,7 @@ class DeviceUsageController extends Controller
     public function authorizeBrowser(Request $request, LoginDeviceProof $proof, DeviceUsageService $usage): JsonResponse
     {
         $data = $request->validate([
-            'password' => ['required', 'string', 'max:1024', 'current_password:web'],
+            'password' => ['bail', 'required', 'string', 'max:1024', 'current_password:web'],
             'label' => ['required', 'string', 'max:64'],
         ]);
         $pem = $proof->verify($request, 'authorize');
@@ -98,7 +98,7 @@ class DeviceUsageController extends Controller
 
     public function revoke(Request $request, string $device, DeviceUsageService $usage): JsonResponse
     {
-        $request->validate(['password' => ['required', 'string', 'max:1024', 'current_password:web']]);
+        $request->validate(['password' => ['bail', 'required', 'string', 'max:1024', 'current_password:web']]);
         $revokedLabel = null;
         DB::transaction(function () use ($request, $device, &$revokedLabel) {
             $record = AuthorizedLoginDevice::forAccount($request->user())->lockForUpdate()->findOrFail($device);

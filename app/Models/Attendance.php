@@ -91,6 +91,21 @@ class Attendance extends Model
         return $value ? ucfirst(strtolower(trim($value))) : 'Absent';
     }
 
+    /**
+     * Arrival time for a record marked Present or Late by hand. A real check-in time is kept.
+     * For an earlier day nobody knows the time, so it stays blank instead of showing when it was reviewed.
+     */
+    public static function manualTimeIn(?string $existing, mixed $date): ?string
+    {
+        if (!empty($existing)) {
+            return $existing;
+        }
+
+        $now = now('Asia/Manila');
+
+        return $date && \Carbon\Carbon::parse($date)->toDateString() === $now->toDateString() ? $now->format('H:i:s') : null;
+    }
+
     public function isPresenceMonitoringExempt(): bool
     {
         return in_array($this->verification_channel, ['peer_biometric', 'assistant_review'], true)

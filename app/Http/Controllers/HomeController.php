@@ -37,7 +37,7 @@ class HomeController extends Controller
                 return redirect()->route('admin.2fa.form')->with('error', 'Admin verification is required.');
             }
             $request->validate([
-                'current_password' => ['required', 'current_password'],
+                'current_password' => ['bail', 'required', 'string', 'current_password'],
                 'password' => ['required', strong_password_rule(), 'confirmed'],
             ]);
         } else {

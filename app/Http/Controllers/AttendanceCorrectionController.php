@@ -149,7 +149,7 @@ class AttendanceCorrectionController extends Controller
                     'consecutive_outside_count' => 0,
                 ];
                 if (in_array($actualStatus, ['Present', 'Late'], true) && empty($attendance->time_in)) {
-                    $updatePayload['time_in'] = now('Asia/Manila')->format('H:i:s');
+                    $updatePayload['time_in'] = Attendance::manualTimeIn(null, $attendance->date);
                 }
                 $attendance->update($updatePayload);
 

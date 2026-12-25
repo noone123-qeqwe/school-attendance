@@ -45,7 +45,9 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\SecurityHeaders::class,
         ]);
 
-        $middleware->web(append: [
+        $middleware->web(prepend: [
+            \App\Http\Middleware\DropListQueryValues::class,
+        ], append: [
             \App\Http\Middleware\EnforceDeviceUsage::class,
             \Illuminate\Session\Middleware\AuthenticateSession::class,
             \App\Http\Middleware\CheckAccountStatus::class,

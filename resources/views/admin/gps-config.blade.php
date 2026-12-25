@@ -101,26 +101,33 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentLng = Number.isFinite(parsedLng) && Math.abs(parsedLng) <= 180 ? parsedLng : 123.62011;
     let currentRadius = Number.isFinite(parsedRadius) && parsedRadius >= 10 && parsedRadius <= 1000 ? parsedRadius : 50;
     
-    const map = L.map('map').setView([currentLat, currentLng], 17);
-    
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap'
-    }).addTo(map);
-    
-    let marker = L.marker([currentLat, currentLng], {
-        draggable: true,
-        title: 'Campus location. Drag to move.',
-        // The default pin is an image from a site the security policy blocks.
-        icon: L.divIcon({ className: 'gps-pin', html: '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i>', iconSize: [36, 36], iconAnchor: [18, 34] })
-    }).addTo(map);
-    let circle = L.circle([currentLat, currentLng], {
-        color: 'blue',
-        fillColor: '#3085d6',
-        fillOpacity: 0.2,
-        radius: currentRadius
-    }).addTo(map);
-    
+    // The map comes from another site. If it is blocked, the boxes and the location button still work.
+    const noMap = { setView() {}, on() {}, setLatLng() {}, setRadius() {} };
+    let map = noMap, marker = noMap, circle = noMap;
+    if (window.L) {
+        map = L.map('map').setView([currentLat, currentLng], 17);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        marker = L.marker([currentLat, currentLng], {
+            draggable: true,
+            title: 'Campus location. Drag to move.',
+            // The default pin is an image from a site the security policy blocks.
+            icon: L.divIcon({ className: 'gps-pin', html: '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i>', iconSize: [36, 36], iconAnchor: [18, 34] })
+        }).addTo(map);
+        circle = L.circle([currentLat, currentLng], {
+            color: 'blue',
+            fillColor: '#3085d6',
+            fillOpacity: 0.2,
+            radius: currentRadius
+        }).addTo(map);
+    } else {
+        document.getElementById('map').textContent = 'The map could not load. You can still type the coordinates or use your current location.';
+    }
+
     function updateInputs(lat, lng) {
         document.getElementById('latitude').value = lat.toFixed(6);
         document.getElementById('longitude').value = lng.toFixed(6);
@@ -150,7 +157,7 @@ document.addEventListener('DOMContentLoaded', function() {
         let lat = parseFloat(e.target.value);
         let lng = parseFloat(document.getElementById('longitude').value);
         if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
-        let newLatLng = new L.LatLng(lat, lng);
+        let newLatLng = [lat, lng];
         marker.setLatLng(newLatLng);
         circle.setLatLng(newLatLng);
         map.setView(newLatLng);
@@ -161,7 +168,7 @@ document.addEventListener('DOMContentLoaded', function() {
         let lat = parseFloat(document.getElementById('latitude').value);
         let lng = parseFloat(e.target.value);
         if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
-        let newLatLng = new L.LatLng(lat, lng);
+        let newLatLng = [lat, lng];
         marker.setLatLng(newLatLng);
         circle.setLatLng(newLatLng);
         map.setView(newLatLng);
@@ -213,7 +220,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const lng = result.fix.lng;
 
         updateInputs(lat, lng);
-        const newLatLng = new L.LatLng(lat, lng);
+        const newLatLng = [lat, lng];
         marker.setLatLng(newLatLng);
         circle.setLatLng(newLatLng);
         map.setView(newLatLng, 17);

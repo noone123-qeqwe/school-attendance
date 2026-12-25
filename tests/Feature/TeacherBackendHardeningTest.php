@@ -251,7 +251,7 @@ class TeacherBackendHardeningTest extends TestCase
         $att1->refresh();
         $this->assertSame('Present', $att1->status);
         $this->assertFalse((bool) $att1->excused);
-        $this->assertNotNull($att1->time_in);
+        $this->assertNull($att1->time_in, 'An earlier day has no known arrival time.');
         $this->assertNull($att1->escaped_at);
         $this->assertSame(0, (int) $att1->consecutive_outside_count);
 
@@ -770,7 +770,7 @@ class TeacherBackendHardeningTest extends TestCase
         $this->assertNull($attendance->escaped_at);
         $this->assertNull($attendance->outside_since);
         $this->assertSame(0, (int) $attendance->consecutive_outside_count);
-        $this->assertNotNull($attendance->time_in);
+        $this->assertNull($attendance->time_in, 'An earlier day has no known arrival time.');
 
         $this->assertTrue(
             Notification::where('user_id', $student->id)

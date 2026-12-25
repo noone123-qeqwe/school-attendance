@@ -40,6 +40,7 @@ class DemoSeeder extends Seeder
             'name' => 'System Administrator',
             'password' => Hash::make('password'),
             'role' => 'admin',
+            'admin_sub_role' => User::ADMIN_SUB_ROLE_FULL,
             'is_active' => true,
         ]);
 

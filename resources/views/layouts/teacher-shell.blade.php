@@ -214,7 +214,7 @@
     'tf-gate-mode' => $isGateRoute,
 ])
     data-notif-poll-url="{{ $isGateRoute ? '' : route('notifications.poll') }}"
-    data-notif-read-url="{{ $isGateRoute ? '' : route('notifications.read') }}">
+    data-notif-read-url="{{ $isGateRoute ? '' : route('teacher.notifications.read') }}">
 
     <a href="#mainContent" class="tf-skip-link">Skip to main content</a>
     <div class="tf-nav-progress" id="tfNavProgress" aria-hidden="true"></div>

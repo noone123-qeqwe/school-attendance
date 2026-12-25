@@ -65,7 +65,7 @@ class OfflineAttendanceController extends Controller
                 'subject_code' => 'required|string|max:50',
                 'user_id'      => 'required|integer|exists:users,id',
                 'status'       => 'required|string|in:Present,Absent,Late,Excused,present,absent,late,excused',
-                'date'         => 'required|date',
+                'date'         => 'required|date|before_or_equal:' . now('Asia/Manila')->toDateString(),
                 'time'         => ['nullable', 'string', 'regex:/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/'],
             ]);
 
@@ -147,6 +147,8 @@ class OfflineAttendanceController extends Controller
                     $isProtected = static fn (Attendance $row): bool => (bool) $row->excused
                         || $row->status === 'Escaped'
                         || $row->status === 'Excused'
+                        // An automatic absence that was corrected to Present or Late has been reviewed by a person.
+                        || ($row->method === Attendance::METHOD_AUTOMATIC_ABSENCE && $row->status !== 'Absent')
                         || !in_array((string) $row->method, $overwritableMethods, true);
 
                     $findLocked = static fn (): ?Attendance => Attendance::withTrashed()

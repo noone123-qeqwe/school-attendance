@@ -76,7 +76,7 @@
                 <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-3">
                     <div class="ds-form-group mb-0" style="min-width: 210px;">
                         <label class="ds-label" for="manualAttendanceDate">Session Date</label>
-                        <input type="date" id="manualAttendanceDate" name="date" class="ds-input" value="{{ now()->format('Y-m-d') }}" required>
+                        <input type="date" id="manualAttendanceDate" name="date" class="ds-input" value="{{ now()->format('Y-m-d') }}" max="{{ now()->format('Y-m-d') }}" required>
                     </div>
                     <div class="d-flex gap-2 flex-wrap">
                         <button type="button" id="markAllPresentBtn" class="ent-btn ent-btn-secondary">

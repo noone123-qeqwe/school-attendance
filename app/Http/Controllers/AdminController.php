@@ -1550,12 +1550,12 @@ class AdminController extends Controller
                 'outside_since' => null,
                 'consecutive_outside_count' => 0,
                 'monitoring_status' => in_array($actualStatus, ['Present', 'Late'], true)
-                    ? ($locked->monitoring_status === 'completed' ? 'completed' : 'verified')
+                    ? ($locked->monitoring_status === 'completed' ? 'completed' : 'manual_verified')
                     : 'cleared',
             ];
 
             if (in_array($actualStatus, ['Present', 'Late'], true) && empty($locked->time_in)) {
-                $updatePayload['time_in'] = now('Asia/Manila')->format('H:i:s');
+                $updatePayload['time_in'] = Attendance::manualTimeIn(null, $locked->date);
             }
 
             $locked->update($updatePayload);
@@ -1954,7 +1954,7 @@ class AdminController extends Controller
     public function updatePassword(Request $request)
     {
         $request->validate([
-            'current_password' => 'required',
+            'current_password' => 'required|string',
             'password' => ['required', strong_password_rule(), 'confirmed'],
         ]);
 
@@ -2242,7 +2242,7 @@ class AdminController extends Controller
         abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
 
         $request->merge([
-            'email' => strtolower(trim((string) $request->input('email', ''))),
+            'email' => is_string($request->input('email')) ? strtolower(trim($request->input('email'))) : '',
         ]);
 
         $request->validate([
@@ -2252,7 +2252,7 @@ class AdminController extends Controller
                 'email',
                 'unique:users,email',
                 function ($attribute, $value, $fail) {
-                    if (!\App\Services\OtpService::isValidGmailFormat((string) $value)) {
+                    if (!\App\Services\OtpService::isValidGmailFormat(is_string($value) ? $value : '')) {
                         $fail('The email must be a valid Gmail address (e.g., username@gmail.com).');
                     }
                 },
@@ -2298,7 +2298,7 @@ class AdminController extends Controller
         abort_if(!Auth::user()?->canMutateAsAdmin(), 403);
         abort_unless($admin->role === 'admin', 404);
 
-        $normalizedEmail = strtolower(trim((string) $request->input('email', '')));
+        $normalizedEmail = is_string($request->input('email')) ? strtolower(trim($request->input('email'))) : '';
         $request->merge(['email' => $normalizedEmail]);
 
         $request->validate([
@@ -2308,7 +2308,7 @@ class AdminController extends Controller
                 'email',
                 'unique:users,email,' . $admin->id,
                 function ($attribute, $value, $fail) {
-                    if (!\App\Services\OtpService::isValidGmailFormat((string) $value)) {
+                    if (!\App\Services\OtpService::isValidGmailFormat(is_string($value) ? $value : '')) {
                         $fail('The email must be a valid Gmail address (e.g., username@gmail.com).');
                     }
                 },
@@ -2886,7 +2886,7 @@ class AdminController extends Controller
     {
         abort_unless($teacher->role === 'teacher', 404);
 
-        $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
+        $request->merge(['email' => is_string($request->input('email')) ? strtolower(trim($request->input('email'))) : '']);
 
         $request->validate([
             'name'        => 'required|string|max:255',
@@ -2896,7 +2896,7 @@ class AdminController extends Controller
                 'email',
                 'unique:users,email,' . $teacher->id,
                 function ($attribute, $value, $fail) {
-                    if (!\App\Services\OtpService::isValidGmailFormat((string) $value)) {
+                    if (!\App\Services\OtpService::isValidGmailFormat(is_string($value) ? $value : '')) {
                         $fail('The email must be a valid Gmail address (e.g., username@gmail.com).');
                     }
                 },
@@ -3034,8 +3034,8 @@ class AdminController extends Controller
                         'escaped_at' => null,
                         'outside_since' => null,
                         'consecutive_outside_count' => 0,
-                        'monitoring_status' => $attendance->monitoring_status === 'completed' ? 'completed' : 'verified',
-                        'time_in' => $attendance->time_in ?: now('Asia/Manila')->format('H:i:s'),
+                        'monitoring_status' => $attendance->monitoring_status === 'completed' ? 'completed' : 'manual_verified',
+                        'time_in' => Attendance::manualTimeIn($attendance->time_in, $attendance->date),
                     ]);
                 }
 
@@ -3111,7 +3111,6 @@ class AdminController extends Controller
                 return collect();
             }
 
-            $nowTime = now('Asia/Manila')->format('H:i:s');
             foreach ($corrections as $item) {
                 $item->update([
                     'status' => 'approved',
@@ -3127,8 +3126,8 @@ class AdminController extends Controller
                             'escaped_at' => null,
                             'outside_since' => null,
                             'consecutive_outside_count' => 0,
-                            'monitoring_status' => $att->monitoring_status === 'completed' ? 'completed' : 'verified',
-                            'time_in' => $att->time_in ?: $nowTime,
+                            'monitoring_status' => $att->monitoring_status === 'completed' ? 'completed' : 'manual_verified',
+                            'time_in' => Attendance::manualTimeIn($att->time_in, $att->date),
                         ]);
                     }
                 }

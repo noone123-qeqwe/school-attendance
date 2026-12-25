@@ -103,7 +103,7 @@ class NativeBiometricAuthController extends Controller
 
     public function revoke(Request $request, string $credential): JsonResponse
     {
-        $reason = (string) ($request->input('reason') ?: 'user_revoked');
+        $reason = is_string($request->input('reason')) && $request->input('reason') !== '' ? $request->input('reason') : 'user_revoked';
         if (!$this->service->revokeCredential($request->user(), $credential, $reason)) {
             return $this->json([
                 'success' => false,

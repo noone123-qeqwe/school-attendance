@@ -27,20 +27,20 @@ class RegisterUserRequest extends FormRequest
             $this->merge(['role' => 'teacher']);
         }
 
-        if ($this->filled('email')) {
+        if ($this->filled('email') && is_string($this->input('email'))) {
             $this->merge(['email' => strtolower(trim((string) $this->input('email')))]);
         }
 
         foreach (['employee_id', 'department', 'position', 'specialization'] as $teacherField) {
-            if ($this->filled($teacherField)) {
+            if ($this->filled($teacherField) && is_string($this->input($teacherField))) {
                 $this->merge([$teacherField => trim((string) $this->input($teacherField))]);
             }
         }
 
-        if ($this->has('first_name') && $this->has('surname')) {
+        if (is_string($this->input('first_name')) && is_string($this->input('surname'))) {
             $name = trim($this->first_name);
-            $middleName = trim((string)$this->middle_name);
-            if (!$this->boolean('no_middle_name') && $this->filled('middle_name') && strtoupper($middleName) !== 'N/A') {
+            $middleName = is_string($this->middle_name) ? trim($this->middle_name) : '';
+            if (!$this->boolean('no_middle_name') && $middleName !== '' && strtoupper($middleName) !== 'N/A') {
                 $name .= ' ' . $middleName;
             }
             $name .= ' ' . trim($this->surname);
@@ -56,9 +56,9 @@ class RegisterUserRequest extends FormRequest
                     ? 'BSCS'
                     : ($this->input('course') ?: 'BSCS'),
             ]);
-            if ($this->filled('student_number')) {
+            if ($this->filled('student_number') && is_string($this->input('student_number'))) {
                 $this->merge([
-                    'student_number' => trim((string)$this->student_number),
+                    'student_number' => trim($this->input('student_number')),
                 ]);
             }
         }
@@ -78,7 +78,7 @@ class RegisterUserRequest extends FormRequest
                 'email',
                 'unique:users,email',
                 function ($attribute, $value, $fail) {
-                    if (!OtpService::isValidGmailFormat((string) $value)) {
+                    if (!OtpService::isValidGmailFormat(is_string($value) ? $value : '')) {
                         $fail('The email must be a valid Gmail address (e.g., username@gmail.com).');
                     }
                 },
@@ -129,7 +129,8 @@ class RegisterUserRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            if ($this->routeIs('admin.student.store') && $this->role === 'student' && $this->filled('section_id') && $this->filled('year_level')) {
+            if ($this->routeIs('admin.student.store') && $this->role === 'student' && $this->filled('section_id') && $this->filled('year_level')
+                && is_scalar($this->input('section_id')) && is_scalar($this->input('year_level')) && is_scalar($this->input('course') ?: 'BSCS')) {
                 $section = Section::with('course')->find($this->input('section_id'));
                 $courseCode = trim((string) ($this->input('course') ?: 'BSCS'));
 
@@ -140,7 +141,7 @@ class RegisterUserRequest extends FormRequest
                 }
             }
 
-            $email = strtolower(trim((string) $this->input('email', '')));
+            $email = is_string($this->input('email')) ? strtolower(trim($this->input('email'))) : '';
             if ($email === '') {
                 return;
             }

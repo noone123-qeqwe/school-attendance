@@ -70,7 +70,7 @@ class TeacherController extends Controller
     {
         $teacher = Auth::user();
 
-        $rawSemester = trim((string) $request->input('semester', ''));
+        $rawSemester = is_scalar($request->input('semester')) ? trim((string) $request->input('semester')) : '';
         $normalizedSemester = match (strtolower($rawSemester)) {
             '1', '1st', '1st semester', 'first', 'first semester' => 1,
             '2', '2nd', '2nd semester', 'second', 'second semester' => 2,
@@ -201,7 +201,7 @@ class TeacherController extends Controller
             return $this->misClassLocked();
         }
 
-        $rawSemester = trim((string) $request->input('semester', ''));
+        $rawSemester = is_scalar($request->input('semester')) ? trim((string) $request->input('semester')) : '';
         $normalizedSemester = match (strtolower($rawSemester)) {
             '1', '1st', '1st semester', 'first', 'first semester' => 1,
             '2', '2nd', '2nd semester', 'second', 'second semester' => 2,
@@ -668,7 +668,7 @@ class TeacherController extends Controller
             $attendance->excused = false;
             $attendance->excuse_note = null;
             if (in_array($newStatus, ['Present', 'Late'], true)) {
-                $attendance->time_in = $attendance->time_in ?: now('Asia/Manila')->format('H:i:s');
+                $attendance->time_in = Attendance::manualTimeIn($attendance->time_in, $attendance->date);
                 $attendance->method = $attendance->method ?: 'manual';
                 $attendance->monitoring_status = 'manual_verified';
                 $attendance->escaped_at = null;
@@ -1787,7 +1787,7 @@ class TeacherController extends Controller
                         $attendance->status = 'Excused';
                     }
                     if ($overrideToPresentOrLate) {
-                        $attendance->time_in = $attendance->time_in ?: now('Asia/Manila')->format('H:i:s');
+                        $attendance->time_in = Attendance::manualTimeIn($attendance->time_in, $attendance->date);
                         $attendance->method = $attendance->method ?: 'manual';
                         $attendance->monitoring_status = 'manual_verified';
                     } else {
@@ -2105,7 +2105,7 @@ class TeacherController extends Controller
                             $attendance->status = 'Excused';
                         }
                         if ($overrideToPresentOrLate) {
-                            $attendance->time_in = $attendance->time_in ?: now('Asia/Manila')->format('H:i:s');
+                            $attendance->time_in = Attendance::manualTimeIn($attendance->time_in, $attendance->date);
                             $attendance->method = $attendance->method ?: 'manual';
                             $attendance->monitoring_status = 'manual_verified';
                         } else {
@@ -3006,7 +3006,7 @@ class TeacherController extends Controller
             ->firstOrFail();
 
         $request->validate([
-            'date' => 'required|date',
+            'date' => 'required|date|before_or_equal:' . now('Asia/Manila')->toDateString(),
             'attendance' => 'required|array',
             'attendance.*' => 'required|string|in:Present,Late,Absent,Excused,present,late,absent,excused',
         ]);
@@ -3022,10 +3022,9 @@ class TeacherController extends Controller
 
         $date = Carbon::parse($request->date)->toDateString();
         $academicYearId = AcademicYear::currentId();
-        $nowTime = now('Asia/Manila')->format('H:i:s');
 
         $count = 0;
-        DB::transaction(function () use ($request, $subject, $rosterStudents, $submittedStudentIds, $date, $academicYearId, $nowTime, &$count) {
+        DB::transaction(function () use ($request, $subject, $rosterStudents, $submittedStudentIds, $date, $academicYearId, &$count) {
             $existingByUser = Attendance::withTrashed()
                 ->whereIn('user_id', $submittedStudentIds)
                 ->where('date', $date)
@@ -3076,7 +3075,7 @@ class TeacherController extends Controller
                 } elseif (in_array($statusNormalized, ['Present', 'Late'], true)) {
                     $updateData['excused'] = false;
                     $updateData['excuse_note'] = null;
-                    $updateData['time_in'] = $preserveVerifiedCheckIn ? $existing->time_in : ($existing?->time_in ?: $nowTime);
+                    $updateData['time_in'] = $preserveVerifiedCheckIn ? $existing->time_in : Attendance::manualTimeIn($existing?->time_in, $date);
                     $updateData['monitoring_status'] = $preserveVerifiedCheckIn ? ($existing->monitoring_status ?: 'active') : 'manual_verified';
                 } else {
                     $updateData['excused'] = false;
@@ -3117,16 +3116,15 @@ class TeacherController extends Controller
             ->firstOrFail();
 
         $request->validate([
-            'date' => 'required|date',
+            'date' => 'required|date|before_or_equal:' . now('Asia/Manila')->toDateString(),
         ]);
 
         $students = $subject->getAllStudents()->where('role', 'student')->values();
         $date = Carbon::parse($request->date)->toDateString();
         $academicYearId = AcademicYear::currentId();
-        $nowTime = now('Asia/Manila')->format('H:i:s');
 
         $count = 0;
-        DB::transaction(function () use ($students, $subject, $date, $academicYearId, $nowTime, &$count) {
+        DB::transaction(function () use ($students, $subject, $date, $academicYearId, &$count) {
             $existingByUser = Attendance::withTrashed()
                 ->whereIn('user_id', $students->pluck('id'))
                 ->where('date', $date)
@@ -3168,7 +3166,7 @@ class TeacherController extends Controller
                         'class' => $classLabel ?: null,
                         'academic_year_id' => $academicYearId,
                         'status' => 'Present',
-                        'time_in' => $existing?->time_in ?: $nowTime,
+                        'time_in' => Attendance::manualTimeIn($existing?->time_in, $date),
                         'method' => 'manual',
                         'excused' => false,
                         'excuse_note' => null,
