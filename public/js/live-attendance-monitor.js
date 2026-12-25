@@ -18,6 +18,9 @@
         if (student.released) {
             return student.has_captured_selfie ? 'Released · QR & Selfie' : 'Released · Checks complete';
         }
+        if (student.needs_check) {
+            return 'Weak GPS' + (student.last_verified ? ' · Last confirmed ' + student.last_verified : '');
+        }
         if (student.verification_channel === 'peer_biometric') {
             const voucher = student.voucher_student_name ? ' · ' + student.voucher_student_name : '';
             const dist = student.distance ? ' · ' + student.distance + ' GPS' : '';
@@ -735,6 +738,7 @@
                     raw_status: String(row.raw_status || row.status || 'Missing'),
                     can_release: row.can_release === true && typeof this.opts.onRelease === 'function',
                     released: row.released === true,
+                    needs_check: row.needs_check === true,
                     is_checked_in: Boolean(row.is_checked_in || ['Present', 'Late', 'Outside Area', 'Escaped'].includes(row.status)),
                     time: String(row.time || '—'),
                     checked_in_at: row.checked_in_at ? Number(row.checked_in_at) : 0,
@@ -809,7 +813,7 @@
             const pct = total > 0 ? Math.min(100, Math.round((clockedIn / total) * 100)) : 0;
             const presentPct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0;
             const latePct = total > 0 ? Math.min(100 - presentPct, Math.round((late / total) * 100)) : 0;
-            const alertsCount = outside + escaped;
+            const alertsCount = outside + escaped + Number(stats.needs_check || 0);
 
             this.lastStats = {
                 total: total,
@@ -872,7 +876,7 @@
             } else if (this.activeFilter === 'absent') {
                 list = all.filter(function (s) { return !s.is_checked_in; });
             } else if (this.activeFilter === 'alerts') {
-                list = all.filter(function (s) { return s.status === 'Outside Area' || s.status === 'Escaped'; });
+                list = all.filter(function (s) { return s.status === 'Outside Area' || s.status === 'Escaped' || s.needs_check; });
             } else if (this.activeFilter === 'unmarked') {
                 list = all.filter(function (s) { return !s.is_checked_in && s.status !== 'Absent'; });
             }
@@ -1013,6 +1017,9 @@
                 : '';
 
             const newBadge = isNew ? '<span class="lam-new-pill">New</span>' : '';
+            const checkBadge = student.needs_check
+                ? '<span class="lam-new-pill is-check" title="The phone cannot confirm this student is in class. Please look, then mark their status.">Check Student</span>'
+                : '';
 
             return '<article class="lam-student-row ' + meta.cls + (isNew ? ' is-new-arrival' : '') + (this.canOverride ? ' has-actions' : '') + '" data-lam-student-id="' + student.id + '">'
                 + '<div class="lam-row-identity">'
@@ -1024,6 +1031,7 @@
                 + '<div class="lam-row-name-wrap">'
                 + '<span class="lam-student-name">' + safeName + '</span>'
                 + newBadge
+                + checkBadge
                 + '</div>'
                 + '</div>'
                 + '<div class="lam-row-id lam-mono">ID: ' + safeId + '</div>'

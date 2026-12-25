@@ -324,6 +324,9 @@
                         return;
                     }
 
+                    // Tell the server the phone is still here, so weak signal is not mistaken for silence.
+                    if (await this.reportLocationFailure({ code: 3, message: result.reason })) return;
+
                     this.consecutiveLocalGpsFailures = (this.consecutiveLocalGpsFailures || 0) + 1;
                     if (this.activeSession?.monitoring_status !== 'warning') {
                         this.updateUiState({
@@ -357,6 +360,10 @@
                         },
                         async (error) => {
                             if (error && error.code === 3) {
+                                if (await this.reportLocationFailure(error)) {
+                                    resolve();
+                                    return;
+                                }
                                 this.consecutiveLocalGpsFailures = (this.consecutiveLocalGpsFailures || 0) + 1;
                                 if (this.consecutiveLocalGpsFailures >= 2) {
                                     this.consecutiveLocalGpsFailures = 0;
@@ -385,7 +392,7 @@
         async reportLocationFailure(error) {
             if (!this.activeSession) return;
             const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-            const errCode = (error && error.code === 1) ? 'permission_denied' : 'position_unavailable';
+            const errCode = { 1: 'permission_denied', 3: 'weak_signal' }[error?.code] || 'position_unavailable';
             const devKey = (typeof window.getOrCreateDeviceKey === 'function')
                 ? window.getOrCreateDeviceKey()
                 : (localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '');
@@ -626,7 +633,7 @@
                     this.titleEl.style.color = '#fbbf24';
                 }
                 if (this.subTitleEl) {
-                    this.subTitleEl.textContent = data.message || 'Retaining current presence while acquiring a clearer GPS fix.';
+                    this.subTitleEl.textContent = data.message || 'Stay in class; your instructor may be asked to check you.';
                     this.subTitleEl.style.color = '#fde68a';
                 }
                 if (this.graceContainer) this.graceContainer.style.display = 'none';

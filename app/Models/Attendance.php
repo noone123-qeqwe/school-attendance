@@ -106,6 +106,47 @@ class Attendance extends Model
             && !$this->isPresenceMonitoringExempt();
     }
 
+    /**
+     * When the server last heard from this student's phone, for deciding whether they went silent.
+     * Weak readings count as contact (updated_at), but never as proof of being in the classroom.
+     */
+    public function presenceContactAt(?\DateTimeInterface $fallback = null): \Carbon\Carbon
+    {
+        $lastCheck = \Carbon\Carbon::parse($this->last_location_check_at ?? $this->checked_in_at ?? $fallback ?? now());
+        $contact = match ($this->monitoring_status) {
+            'unreliable_gps' => $this->updated_at,
+            'warning' => $this->outside_since,
+            default => null,
+        };
+
+        return $contact && $lastCheck->lt($contact) ? \Carbon\Carbon::parse($contact) : $lastCheck;
+    }
+
+    /**
+     * Record that the phone is responding but cannot give a clear position.
+     * A warning from a confirmed exit or blocked location stays; one caused only by silence is lifted.
+     */
+    public function recordWeakSignal(): string
+    {
+        if ($this->monitoring_status === 'warning') {
+            $lastCheck = $this->last_location_check_at ?? $this->checked_in_at;
+            $silenceOnly = (int) $this->consecutive_outside_count === 0
+                && $this->outside_since !== null
+                && ($lastCheck === null || $this->outside_since->gte($lastCheck));
+            if (!$silenceOnly) {
+                return 'warning';
+            }
+        }
+
+        $this->forceFill([
+            'monitoring_status' => 'unreliable_gps',
+            'outside_since' => null,
+            'updated_at' => now(),
+        ])->save();
+
+        return 'unreliable_gps';
+    }
+
     protected static function booted()
     {
         static::creating(function (self $attendance) {

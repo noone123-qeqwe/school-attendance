@@ -1137,6 +1137,17 @@
     flex-shrink: 0;
 }
 
+.lam-new-pill.is-check {
+    background: rgba(234, 179, 84, 0.18);
+    color: var(--oc-amber-text, #EAB354);
+    white-space: nowrap;
+}
+
+.lam-row-name-wrap:has(.is-check) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+}
+
 /* Row Column 2 & 3: ID and Time */
 .lam-row-id,
 .lam-row-time {
