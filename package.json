@@ -1,6 +1,6 @@
 {
   "name": "smart-classroom-attendance",
-  "version": "9.1.268",
+  "version": "9.1.269",
   "description": "Smart Classroom Attendance System - QR, GPS, and Biometric-Based Attendance Monitoring",
   "main": "server.js",
   "scripts": {
