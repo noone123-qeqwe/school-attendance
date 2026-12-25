@@ -2535,3 +2535,38 @@ html.login-page .login-layout { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
     .login-alerts > .glass-alert { animation: none; }
 }
+
+/* Fit the whole form in short desktop windows, so the scroll wheel does not move it.
+   It still scrolls in very small or zoomed-in windows, where it cannot fit. */
+@media (min-width: 900px) and (min-aspect-ratio: 11/10) and (max-height: 800px) {
+    html.login-page .login-layout { padding-top: calc(66px + var(--sat)); }
+    .login-page .auth-scene { padding-block: 16px; }
+    .login-page .login-card-seal { margin-bottom: 6px; }
+    .login-page .login-heading { margin-bottom: 12px; }
+    .login-page .glass-title { font-size: 26px; }
+    .login-page .login-field-group { margin-bottom: 8px; }
+    .login-page .login-field-label { margin-bottom: 4px; }
+    .login-page .login-forgot-row { margin: 4px 0 6px; }
+    .login-page .glass-divider { margin-block: 8px; }
+    .login-page #fingerprintSection .fp-row { min-height: 54px !important; padding-block: 7px !important; }
+    .login-page .login-recovery-row { margin-top: 4px; }
+    .login-page .login-recovery-row button { min-height: 32px; }
+    .login-page .glass-link-row { margin-top: 2px; padding-top: 5px; }
+}
+
+/* The logo is already in the top corner. */
+@media (min-width: 900px) and (min-aspect-ratio: 11/10) and (max-height: 680px) {
+    html.login-page .login-layout { padding-top: calc(60px + var(--sat)); }
+    .login-page .auth-scene { padding-block: 12px 10px; }
+    .login-page .login-card-seal { display: none; }
+    .login-page .login-heading { margin-bottom: 8px; }
+    .login-page .glass-title { font-size: 24px; }
+    .login-page .glass-sub { margin-top: 2px; }
+    .login-page .login-field-group { margin-bottom: 6px; }
+    .login-page .glass-input { min-height: 42px; padding-block: 8px; }
+    .login-page .glass-btn-primary { min-height: 42px; }
+    .login-page .login-forgot-row { margin: 2px 0 4px; }
+    .login-page .glass-divider { margin-block: 6px; }
+    .login-page #fingerprintSection .fp-row { min-height: 50px !important; padding-block: 5px !important; }
+    .login-page .login-recovery-row { margin-top: 2px; }
+}
