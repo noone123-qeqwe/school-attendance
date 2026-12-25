@@ -132,6 +132,7 @@ class UnifiedCalendarUiTest extends TestCase
         $this->assertStringContainsString('tf-cal-today-tag', $html);
         $this->assertStringContainsString('tf-cal-dot is-today', $html);
         $this->assertStringNotContainsString('tf-cal-kbd-hint', $html);
+        $this->assertStringNotContainsString('tfCalTodayBtn', $html, 'One Today button is enough.');
         $this->assertStringNotContainsString('fullcalendar', strtolower($html));
     }
 

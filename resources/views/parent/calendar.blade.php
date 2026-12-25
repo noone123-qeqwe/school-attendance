@@ -109,6 +109,7 @@
 
                 {{-- Selected Day Inspector --}}
                 <aside class="pf-card pf-inspector-card" id="daySummaryPanel" aria-live="polite">
+                    <div data-calendar-day>
                     <div class="pf-inspector-head">
                         <div class="pf-inspector-leaf-group">
                             <div class="pf-cal-leaf" id="pfInspectorLeaf" aria-hidden="true">
@@ -125,6 +126,7 @@
 
                     <div id="daySummaryContent">
                         <div class="pf-inspector-empty">Loading attendance and school events…</div>
+                    </div>
                     </div>
 
                     <div class="pf-inspector-actions" id="pfInspectorActions" hidden>
@@ -320,7 +322,9 @@ function scalUpdateStats() {
     if (upCount) upCount.textContent = String(highlights.length);
     upList.replaceChildren();
 
-    highlights.forEach(({ dateStr, ev }) => {
+    const { items, earlierFrom } = calendarUpcomingFirst(highlights);
+    items.forEach(({ dateStr, ev }, index) => {
+        if (index === earlierFrom) upList.appendChild(calendarEl('p', 'ac-earlier', 'Earlier this month'));
         const dObj = new Date(dateStr + 'T00:00:00');
         const t = (ev.type || 'event').toLowerCase();
         const accentCls = t === 'holiday' ? 'is-holiday' : (t === 'exam' ? 'is-exam' : 'is-event');
@@ -330,7 +334,7 @@ function scalUpdateStats() {
         btn.type = 'button';
         btn.className = 'pf-inspector-upcoming-btn ' + accentCls + (dateStr === scalSelectedDate ? ' is-active' : '');
         btn.dataset.date = dateStr;
-        btn.addEventListener('click', () => scalRenderDay(dateStr));
+        btn.addEventListener('click', () => { scalRenderDay(dateStr); calendarRevealDay(); });
 
         const chip = document.createElement('span');
         chip.className = 'pf-inspector-upcoming-date';
@@ -465,7 +469,7 @@ function scalRenderDay(dateStr) {
                 <div class="pf-inspector-event ${accentCls}">
                     <div style="min-width:0;flex:1;">
                         <div style="font-size:12.5px;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.title)}</div>
-                        <div style="font-size:12px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(ev.location || 'Osmeña Colleges Mobo')}</div>
+                        <div style="font-size:12px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarEventTime(ev) + (ev.location ? ' · ' + ev.location : ''))}</div>
                     </div>
                     <span class="pf-pill ${pillCls}" style="text-transform:capitalize;">${parentEscapeHtml(typeLabel)}</span>
                 </div>

@@ -144,6 +144,7 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('id="hcalDetailsModalOverlay"', $calendarHtml);
         $this->assertStringContainsString('aria-current="date"', $calendarHtml);
         $this->assertStringContainsString('class="af-cal-today-pill"', $calendarHtml);
+        $this->assertMatchesRegularExpression('/class="af-cal-nav-today ac-today"[^>]*aria-disabled="true">Today</', $calendarHtml);
         $this->assertSame(1, preg_match_all('/<h1\b/', $calendarHtml), 'Calendar should have exactly one <h1>.');
 
         $holidayDate = now()->addMonth()->startOfMonth()->addDays(4);

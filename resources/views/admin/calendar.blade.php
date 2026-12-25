@@ -37,7 +37,7 @@
     .af-cal-content {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-        align-items: stretch;
+        align-items: start;
         gap: 16px;
     }
     .af-cal-board,
@@ -120,11 +120,6 @@
         text-decoration: none;
         transition: border-color 140ms ease, background-color 140ms ease;
     }
-    .af-cal-agenda-item.t-local { border-left-color: var(--af-amber); }
-    .af-cal-agenda-item.t-school { border-left-color: var(--af-rose); }
-    .af-cal-agenda-item.t-no_class { border-left-color: #A78BFA; }
-    .af-cal-agenda-item.t-announcement { border-left-color: var(--af-sky); }
-    .af-cal-agenda-item.t-school_event { border-left-color: var(--af-emerald); }
     .af-cal-agenda-item:hover {
         color: inherit;
         border-color: var(--af-border);
@@ -299,9 +294,6 @@
         font-variant-numeric: tabular-nums;
         text-align: center;
     }
-    .af-cal-tile.is-filtered-out { opacity: .38; }
-    .af-cal-tile.is-filtered-out:hover,
-    .af-cal-tile.is-filtered-out:focus-visible { opacity: .72; }
     .af-cal-tile-pill[hidden], .af-cal-dot[hidden], .af-cal-tile-more[hidden], .af-cal-agenda-item[hidden], .af-cal-agenda-filter-empty[hidden] { display: none; }
     .af-cal-agenda-filter-empty { margin-top: 8px; }
     /* Nocturne Chronicle 1px Hairline Matrix Frame */
@@ -419,13 +411,6 @@
         box-shadow: inset 0 0 0 2px #E5C7CF;
         z-index: 3;
     }
-    /* Semantic per-type surface washes (never painting happy events danger-red!) */
-    .af-cal-tile.has-type-national { background: linear-gradient(180deg, rgba(240, 113, 132, 0.11) 0%, #170D11 100%); }
-    .af-cal-tile.has-type-local { background: linear-gradient(180deg, rgba(245, 185, 76, 0.11) 0%, #170D11 100%); }
-    .af-cal-tile.has-type-school { background: linear-gradient(180deg, rgba(216, 190, 196, 0.12) 0%, #170D11 100%); }
-    .af-cal-tile.has-type-no_class { background: linear-gradient(180deg, rgba(167, 139, 250, 0.12) 0%, #170D11 100%); }
-    .af-cal-tile.has-type-announcement { background: linear-gradient(180deg, rgba(96, 178, 240, 0.11) 0%, #170D11 100%); }
-    .af-cal-tile.has-type-school_event { background: linear-gradient(180deg, rgba(52, 211, 153, 0.11) 0%, #170D11 100%); }
 
     /* High-visibility current-date spotlight */
     .af-cal-tile.today,
@@ -485,11 +470,6 @@
         background: rgba(240, 113, 132, 0.14);
         color: #FCD2DF;
     }
-    .af-cal-tile-pill.t-local { border-color: rgba(245, 185, 76, 0.26); border-left-color: #F5B94C; background: rgba(245, 185, 76, 0.14); color: #FDE0A6; }
-    .af-cal-tile-pill.t-school { border-color: rgba(216, 190, 196, 0.26); border-left-color: #D8BEC4; background: rgba(216, 190, 196, 0.14); color: #F5E6EA; }
-    .af-cal-tile-pill.t-no_class { border-color: rgba(167, 139, 250, 0.28); border-left-color: #B49BFC; background: rgba(167, 139, 250, 0.15); color: #E4DAFF; }
-    .af-cal-tile-pill.t-announcement { border-color: rgba(96, 178, 240, 0.26); border-left-color: #60B2F0; background: rgba(96, 178, 240, 0.14); color: #C5E5FD; }
-    .af-cal-tile-pill.t-school_event { border-color: rgba(52, 211, 153, 0.26); border-left-color: #34D399; background: rgba(52, 211, 153, 0.14); color: #9CF2D3; }
     .af-cal-tile-more {
         font-size: 12px;
         font-weight: 700;
@@ -510,14 +490,6 @@
         background: var(--af-danger);
         flex-shrink: 0;
     }
-    .af-cal-dot.t-local { background: var(--af-amber); }
-    .af-cal-dot.t-school { background: var(--af-rose); }
-    .af-cal-dot.t-no_class { background: #A78BFA; }
-    .af-cal-dot.t-announcement { background: var(--af-sky); }
-    .af-cal-dot.t-school_event { background: var(--af-emerald); }
-    .af-cal-dot.t-filter-holiday { background: var(--af-danger); }
-    .af-cal-dot.t-filter-announcement { background: var(--af-sky); }
-    .af-cal-dot.t-filter-school_event { background: var(--af-emerald); }
 
     .af-cal-legend {
         display: flex;
@@ -653,12 +625,9 @@
     .hcal-event-action-btn:hover { color: var(--af-rose); border-color: var(--af-border-strong); }
     .hcal-event-action-btn.danger:hover { color: var(--af-danger); border-color: var(--af-danger-border); }
 
-    @media (max-width: 1100px) {
-        .af-cal-content { grid-template-columns: minmax(0, 1fr) 280px; }
-    }
-    @media (max-width: 900px) {
+    /* Below this the month would be too narrow to show names beside the list. */
+    @media (max-width: 1359.98px) {
         .af-cal-content { grid-template-columns: minmax(0, 1fr); }
-        .af-cal-agenda-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 767.98px) {
         .af-cal-filterbar { align-items: stretch; flex-direction: column; gap: 8px; }
@@ -681,12 +650,10 @@
         .af-cal-pills-stack { display: none; }
         .af-cal-dots { display: flex; margin-top: 2px; }
         .af-cal-legend { justify-content: flex-start; gap: 8px 12px; }
-        .af-cal-agenda-list { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 420px) {
         .af-cal-month-title { font-size: 17px; }
         .af-cal-nav-row { gap: 7px; }
-        .af-cal-arrow { width: 34px; height: 34px; flex: 0 0 34px; }
     }
 </style>
 
@@ -750,8 +717,8 @@
         <div class="af-cal-nav-row">
             <div class="af-cal-month-title">{{ $hcalStart->format('F Y') }}</div>
             <div class="pg-step">
-                @unless($hcalIsCurrentMonth)<a href="?hcal_year={{ $hcalNow->year }}&hcal_month={{ $hcalNow->month }}" class="ac-act">Today</a>@endunless
                 <a href="?hcal_year={{ $hcalPrev->year }}&hcal_month={{ $hcalPrev->month }}" class="af-cal-arrow" title="Previous Month" aria-label="Previous Month"><i class="bi bi-chevron-left"></i></a>
+                <a @unless($hcalIsCurrentMonth) href="?hcal_year={{ $hcalNow->year }}&hcal_month={{ $hcalNow->month }}" @endunless class="af-cal-nav-today ac-today" role="link" aria-disabled="{{ $hcalIsCurrentMonth ? 'true' : 'false' }}">Today</a>
                 <a href="?hcal_year={{ $hcalNext->year }}&hcal_month={{ $hcalNext->month }}" class="af-cal-arrow" title="Next Month" aria-label="Next Month"><i class="bi bi-chevron-right"></i></a>
             </div>
         </div>
@@ -817,7 +784,7 @@
                         if ($hasEvents) $cls .= ' has-event has-type-' . $primaryType;
                         if ($isHoliday) $cls .= ' holiday-day';
                     @endphp
-                    <button type="button" class="af-cal-tile{{ $cls }}" data-hcal-category-counts='@json($dayCategoryCounts)' data-hcal-event-count="{{ count($dayEvents) }}" @if($isToday) aria-current="date" @endif onclick="openHcalDateDetails('{{ $dateKey }}', '{{ $formattedDate }}')" aria-label="{{ $formattedDate }}{{ $isToday ? ', today' : '' }}{{ $hasEvents ? ', ' . count($dayEvents) . ' scheduled ' . \Illuminate\Support\Str::plural('item', count($dayEvents)) : ', no scheduled events' }}" title="{{ $hasEvents ? collect($dayEvents)->pluck('name')->join(', ') : 'View or add events' }}">
+                    <button type="button" class="af-cal-tile{{ $cls }}" data-hcal-date="{{ $dateKey }}" data-hcal-category-counts='@json($dayCategoryCounts)' data-hcal-event-count="{{ count($dayEvents) }}" @if($isToday) aria-current="date" @endif onclick="openHcalDateDetails('{{ $dateKey }}', '{{ $formattedDate }}')" aria-label="{{ $formattedDate }}{{ $isToday ? ', today' : '' }}{{ $hasEvents ? ', ' . count($dayEvents) . ' scheduled ' . \Illuminate\Support\Str::plural('item', count($dayEvents)) : ', no scheduled events' }}" title="{{ $hasEvents ? collect($dayEvents)->map(fn ($event) => ($event['name'] ?? 'Event') . (filled($event['type_label'] ?? null) ? ' (' . $event['type_label'] . ')' : ''))->join(', ') : 'View or add events' }}">
                         <span class="af-cal-tile-head">
                             <span class="af-cal-day-num">{{ $d }}</span>
                             @if($isToday)
@@ -859,12 +826,9 @@
 
         <div class="af-cal-legend">
             <div class="af-cal-legend-item"><span class="af-cal-legend-dot is-today"></span> Today</div>
-            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-danger);"></span> National</div>
-            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-amber);"></span> Local</div>
-            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-rose);"></span> School</div>
-            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:#A78BFA;"></span> No Class</div>
-            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-sky);"></span> Announcement</div>
-            <div class="af-cal-legend-item"><span class="af-cal-legend-dot" style="background:var(--af-emerald);"></span> School Event</div>
+            <div class="af-cal-legend-item"><span class="af-cal-dot"></span> Holiday or no classes</div>
+            <div class="af-cal-legend-item"><span class="af-cal-dot t-school_event"></span> School event</div>
+            <div class="af-cal-legend-item"><span class="af-cal-dot t-announcement"></span> Announcement</div>
         </div>
     </section>
 
@@ -983,6 +947,9 @@ function openHcalDateDetails(dateKey, formattedDate) {
     selectedHcalDateFormatted = formattedDate;
 
     document.getElementById('hcalDetailsDateLabel').textContent = formattedDate;
+    document.querySelectorAll('.af-cal-tile[data-hcal-date]').forEach(tile => {
+        tile.classList.toggle('is-selected', tile.dataset.hcalDate === dateKey);
+    });
     const body = document.getElementById('hcalDetailsBody');
     const events = window.hcalEventsMap[dateKey] || [];
 
@@ -1002,15 +969,11 @@ function openHcalDateDetails(dateKey, formattedDate) {
         events.forEach((evt, idx) => {
             const isHoliday = evt.source === 'holiday';
             const typeColorMap = {
-                national: '#F07184',
-                local: '#EAB354',
-                school: '#D8BEC4',
-                no_class: '#B794E6',
-                announcement: '#6CB6E8',
-                event: '#45C997',
-                school_event: '#45C997'
+                announcement: 'var(--oc-sky)',
+                event: 'var(--oc-violet)',
+                school_event: 'var(--oc-violet)'
             };
-            const borderColor = typeColorMap[evt.type] || '#D8BEC4';
+            const borderColor = typeColorMap[evt.type] || 'var(--oc-teal)';
             const csrfToken = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '';
             const safeId = Number.parseInt(evt.id, 10);
 
@@ -1095,8 +1058,6 @@ function applyHcalFilter(category) {
         const matchingCount = category === 'all'
             ? Number(tile.dataset.hcalEventCount || 0)
             : Number(counts[category] || 0);
-
-        tile.classList.toggle('is-filtered-out', category !== 'all' && Number(tile.dataset.hcalEventCount || 0) > 0 && matchingCount === 0);
 
         let shownNames = 0;
         tile.querySelectorAll('.af-cal-tile-pill[data-hcal-item-category]').forEach(pill => {

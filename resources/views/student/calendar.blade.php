@@ -114,6 +114,7 @@
 
                 {{-- Selected day --}}
                 <section class="sf-card sf-cal-inspector" id="sdDesktopDayInspector" aria-label="Selected day" aria-live="polite">
+                    <div data-calendar-day>
                     <div class="sf-cal-inspector-head">
                         <div class="sf-cal-date-badge-group">
                             <div class="sf-cal-leaf" id="sdInspectorLeaf" aria-hidden="true">
@@ -130,6 +131,7 @@
 
                     <div class="sf-cal-inspector-list" id="sdInspectorContent">
                         <div class="sf-cal-empty-day">Loading calendar activity…</div>
+                    </div>
                     </div>
 
                     <div class="sf-cal-inspector-actions" id="sdInspectorActions" hidden>
@@ -212,10 +214,12 @@ function scalUpdatePulse() {
     if (upCount) upCount.textContent = String(highlights.length);
     upList.replaceChildren();
 
-    const visibleItems = (scalCampusExpanded || highlights.length <= 6) ? highlights : highlights.slice(0, 6);
+    const { items, earlierFrom } = calendarUpcomingFirst(highlights);
+    const visibleItems = (scalCampusExpanded || items.length <= 6) ? items : items.slice(0, 6);
     const activeDate = document.getElementById('daySummaryModal')?.dataset.date || '';
 
-    visibleItems.forEach(({ dateStr, ev }) => {
+    visibleItems.forEach(({ dateStr, ev }, index) => {
+        if (index === earlierFrom) upList.appendChild(calendarEl('p', 'ac-earlier', 'Earlier this month'));
         const dObj = new Date(dateStr + 'T00:00:00');
         const t = (ev.type || 'event').toLowerCase();
         const accentCls = t === 'holiday' ? 'is-holiday' : (t === 'exam' ? 'is-exam' : 'is-event');
@@ -225,7 +229,7 @@ function scalUpdatePulse() {
         btn.type = 'button';
         btn.className = 'sf-cal-upcoming-btn ' + accentCls + (dateStr === activeDate ? ' is-active' : '');
         btn.dataset.date = dateStr;
-        btn.addEventListener('click', () => scalRenderDay(dateStr));
+        btn.addEventListener('click', () => { scalRenderDay(dateStr); calendarRevealDay(); });
 
         const dateChip = document.createElement('span');
         dateChip.className = 'sf-cal-upcoming-date';
@@ -357,9 +361,9 @@ function scalRenderDay(dateStr) {
     if (badgeEl) {
         badgeEl.style.display = badge ? 'inline-flex' : 'none';
         if (badge) {
-            const tones = { present: 'is-emerald', late: 'is-amber', absent: 'is-danger', holiday: 'is-teal', exam: 'is-rose' };
+            const tones = { present: 'is-emerald', late: 'is-amber', absent: 'is-danger', holiday: 'is-teal', exam: 'is-rose', excused: 'is-sky', event: 'is-violet' };
             badgeEl.textContent = badge.text;
-            badgeEl.className = 'sf-pill ' + (tones[badge.kind] || 'is-sky');
+            badgeEl.className = 'sf-pill ' + tones[badge.kind];
         }
     }
 
@@ -433,7 +437,7 @@ function scalRenderDay(dateStr) {
             : (evType === 'holiday' ? 'is-holiday' : (evType === 'exam' ? 'is-exam' : 'is-event'));
         const pillClass = isAtt
             ? (isExcused ? 'is-sky' : (status === 'present' ? 'is-emerald' : (status === 'late' ? 'is-amber' : 'is-danger')))
-            : (evType === 'holiday' ? 'is-teal' : (evType === 'exam' ? 'is-rose' : 'is-sky'));
+            : (evType === 'holiday' ? 'is-teal' : (evType === 'exam' ? 'is-rose' : 'is-violet'));
 
         const row = document.createElement('div');
         row.className = 'sf-cal-event-item ' + accentCls;
@@ -452,7 +456,7 @@ function scalRenderDay(dateStr) {
             meta.textContent = calendarClassTime(ev) + (ev.instructor_name ? ' · ' + ev.instructor_name : '');
         } else {
             const loc = ev.location ? ' · ' + ev.location : '';
-            meta.textContent = (ev.time_string || 'All Day') + loc;
+            meta.textContent = calendarEventTime(ev) + loc;
         }
         left.append(name, meta);
 

@@ -1232,6 +1232,12 @@ body.sf-gate-mode .sf-main-wrap {
     color: var(--sf-teal);
 }
 
+.sf-pill.is-violet {
+    background: var(--oc-violet-bg);
+    border-color: var(--oc-violet-border);
+    color: var(--oc-violet);
+}
+
 /* Segmented Controls & Filter Pills */
 .sf-segmented {
     display: inline-flex;

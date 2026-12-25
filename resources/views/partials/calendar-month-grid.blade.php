@@ -54,6 +54,7 @@ calendarGrid.addEventListener('click', event => {
     const day = event.target.closest('button[data-date]');
     if (day) {
         scalDayClick(day.dataset.date);
+        calendarRevealDay();
         return;
     }
     const outside = event.target.closest('button[data-outside-date]');
@@ -99,6 +100,14 @@ function calendarTileHead(day, isToday = false) {
     return head;
 }
 
+/* On a phone the chosen day is listed below the month: bring it into view. */
+function calendarRevealDay() {
+    const panel = document.querySelector('[data-calendar-day]');
+    if (!panel || panel.getBoundingClientRect().top < calendarGrid.getBoundingClientRect().bottom) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panel.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+}
+
 const CALENDAR_CLASS_KINDS = ['present', 'late', 'excused', 'absent'];
 
 /* What an entry means on the calendar. Null for a status the page does not know. */
@@ -109,6 +118,34 @@ function calendarKind(event) {
     if (event.excused) return 'excused';
     if (status === 'escaped') return 'absent';
     return CALENDAR_CLASS_KINDS.includes(status) ? status : null;
+}
+
+/* Exams first, then holidays, then everything else. */
+function calendarCampusFirst(events) {
+    const order = ['exam', 'holiday', 'event'];
+    return events
+        .filter(event => calendarKind(event) && (event.type || '').toLowerCase() !== 'attendance')
+        .sort((a, b) => order.indexOf(calendarKind(a)) - order.indexOf(calendarKind(b)));
+}
+
+/* "10:00 AM – 11:30 AM", or "All day" when no time was set. */
+function calendarEventTime(event) {
+    if (event.time_string) return event.time_string;
+    const clock = value => {
+        const [hour, minute] = String(value || '').split('T')[1]?.split(':').map(Number) ?? [];
+        return Number.isInteger(hour) ? (hour % 12 || 12) + ':' + String(minute).padStart(2, '0') + (hour < 12 ? ' AM' : ' PM') : '';
+    };
+    const start = clock(event.start);
+    const end = clock(event.end);
+    if (event.allDay || !start || (start === '12:00 AM' && end === '11:59 PM')) return 'All day';
+    return end && end !== '11:59 PM' ? start + ' – ' + end : start;
+}
+
+/* This month's dates with today and later first, and where the earlier ones begin. */
+function calendarUpcomingFirst(highlights) {
+    const later = highlights.filter(item => item.dateStr >= CALENDAR_SERVER_TODAY);
+    const earlier = highlights.filter(item => item.dateStr < CALENDAR_SERVER_TODAY);
+    return { items: [...later, ...earlier], earlierFrom: later.length && earlier.length ? later.length : -1 };
 }
 
 function calendarCounts(events) {
@@ -126,13 +163,15 @@ function calendarCounts(events) {
 function renderCalendarTile(tile, events) {
     const marks = tile.querySelector('.scal-marks');
     const counts = calendarCounts(events);
-    const campus = events.filter(event => calendarKind(event) && (event.type || '').toLowerCase() !== 'attendance');
+    const campus = calendarCampusFirst(events);
     const spoken = [];
     marks.replaceChildren();
 
     if (campus.length) {
-        const more = campus.length > 1 ? ' +' + (campus.length - 1) : '';
-        marks.append(calendarEl('span', 'scal-chip is-' + calendarKind(campus[0]), (campus[0].title || 'Event') + more));
+        const chip = calendarEl('span', 'scal-chip is-' + calendarKind(campus[0]));
+        chip.append(calendarEl('span', 'scal-chip-name', campus[0].title || 'Event'));
+        if (campus.length > 1) chip.append(calendarEl('span', 'scal-chip-more', '+' + (campus.length - 1)));
+        marks.append(chip);
         spoken.push(...campus.map(event => event.title || 'Event'));
     }
     for (const kind of ['absent', 'late', 'excused', 'present']) {

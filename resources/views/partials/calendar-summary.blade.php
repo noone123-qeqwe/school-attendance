@@ -10,7 +10,7 @@
     <dl class="ac-counts">
         @foreach(['present' => 'Present', 'late' => 'Late', 'absent' => 'Absent', 'excused' => 'Excused', 'campus' => 'Events'] as $key => $label)
             <div>
-                <dt class="{{ $key === 'campus' ? 'is-holiday' : 'is-'.$key }}">{{ $label }}</dt>
+                <dt class="{{ $key === 'campus' ? 'is-event' : 'is-'.$key }}">{{ $label }}</dt>
                 <dd id="{{ $ids[$key] }}">0</dd>
             </div>
         @endforeach

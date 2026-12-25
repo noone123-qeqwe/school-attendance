@@ -284,12 +284,7 @@ body.af-body .ac-act.is-main:hover { filter: brightness(1.1); }
 body.af-body .directory-page-header .directory-page-actions :is(.btn, summary) { font-size: 13px; }
 .pg-nowrap { white-space: nowrap; }
 
-/* The month needs the width to show names; the list goes beside it only on wide screens. */
 #holidayCalendarPage .af-cal-month-title { flex: 1; text-align: left; }
-@media (max-width: 1499.98px) {
-    #holidayCalendarPage .af-cal-content { grid-template-columns: minmax(0, 1fr); }
-    #holidayCalendarPage .af-cal-agenda-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-}
 
 .pg-notice { max-width: 560px; overflow-wrap: anywhere; }
 .pg-more { margin-top: 2px; font-size: 12.5px; color: var(--af-text-muted); }

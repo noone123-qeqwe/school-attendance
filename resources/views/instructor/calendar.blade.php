@@ -17,14 +17,11 @@
 <style>
     #tfCalendarApp .tf-cal-filter-pill:focus-visible,
     #tfCalendarApp .tf-cal-nav-btn:focus-visible,
-    #tfCalendarApp .tf-cal-today-btn:focus-visible,
     #tfCalendarApp .tf-cal-upcoming-row:focus-visible {
         outline: 2px solid color-mix(in srgb, var(--tf-rose) 68%, transparent);
         outline-offset: 2px;
     }
     @media (max-width: 767.98px) {
-        #tfCalendarApp .tf-cal-nav-btn { width: 34px; height: 34px; }
-        #tfCalendarApp .tf-cal-today-btn { min-height: 30px; }
         #tfCalendarApp .tf-cal-upcoming-row { min-height: 46px; }
     }
     /* The smallest phones: filters in twos, so no label is squeezed. */
@@ -44,7 +41,6 @@
                     <h2 class="tf-cal-month-title" id="tfCalMonthLabel" aria-live="polite">
                         {{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}
                     </h2>
-                    <button type="button" class="tf-cal-today-btn" id="tfCalTodayBtn" hidden>Today</button>
                 </div>
 
                 <div class="tf-cal-head-actions">
@@ -56,7 +52,7 @@
                         <button type="button" class="tf-cal-nav-btn" id="tfCalPrevBtn" title="Previous month ([)" aria-label="Previous month">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
                         </button>
-                        <button type="button" class="tf-cal-nav-today" id="tfCalQuickToday" title="Jump to today (T)">Today</button>
+                        <button type="button" class="tf-cal-nav-today ac-today" id="tfCalQuickToday" title="Jump to today (T)">Today</button>
                         <button type="button" class="tf-cal-nav-btn" id="tfCalNextBtn" title="Next month (])" aria-label="Next month">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                         </button>
@@ -278,7 +274,7 @@
         meeting: 'Meeting',
         class: 'Class',
     };
-    const TYPE_PRIORITY = ['holiday', 'exam', 'meeting', 'school_event', 'class'];
+    const TYPE_PRIORITY = ['exam', 'holiday', 'meeting', 'school_event', 'class'];
     const DATA_ENDPOINT = @js(route('teacher.calendar.data', absolute: false));
     const RESCHEDULE_BASE = @js(url('/teacher/calendar/reschedule'));
     const CSRF_TOKEN = @js(csrf_token());
@@ -296,7 +292,6 @@
 
     const gridEl = document.getElementById('tfCalGrid');
     const monthLabelEl = document.getElementById('tfCalMonthLabel');
-    const todayBtn = document.getElementById('tfCalTodayBtn');
     const quickTodayBtn = document.getElementById('tfCalQuickToday');
     const searchInput = document.getElementById('tfCalSearchInput');
     const statusWrap = document.getElementById('tfCalStatusWrap');
@@ -336,9 +331,12 @@
     }
 
     function formatTimeRange(ev) {
-        if (ev.allDay || normalizeType(ev.type) === 'holiday') return 'All Day';
+        if (ev.allDay || normalizeType(ev.type) === 'holiday') return 'All day';
         const s = formatClock(ev.start);
         const e = formatClock(ev.end);
+        // No time was set: the server sends the whole day.
+        if (s === '12:00 AM' && e === '11:59 PM') return 'All day';
+        if (e === '11:59 PM') return s;
         if (s && e) return s + ' – ' + e;
         return s || 'Scheduled';
     }
@@ -422,10 +420,6 @@
         const todayStr = SERVER_TODAY || clientTodayStr;
         const [todayY, todayM] = todayStr.split('-').map(Number);
         const isCurrentMonth = currentYear === todayY && currentMonth === todayM;
-        if (todayBtn) todayBtn.hidden = isCurrentMonth;
-        if (quickTodayBtn) {
-            quickTodayBtn.classList.toggle('is-at-today', isCurrentMonth && selectedDate === todayStr);
-        }
 
         if (!selectedDate || !selectedDate.startsWith(key)) {
             selectedDate = isCurrentMonth ? todayStr : (key + '-01');
@@ -523,7 +517,8 @@
             if (evts.length > 0) {
                 const chipsWrap = document.createElement('div');
                 chipsWrap.className = 'tf-cal-chips';
-                evts.slice(0, 2).forEach(ev => {
+                const priority = ev => TYPE_PRIORITY.indexOf(normalizeType(ev.type));
+                [...evts].sort((a, b) => priority(a) - priority(b)).slice(0, 2).forEach(ev => {
                     const chip = document.createElement('span');
                     chip.className = 'tf-cal-chip is-' + normalizeType(ev.type);
                     chip.textContent = ev.title || 'Event';
@@ -665,6 +660,14 @@
         window.openTfModal?.('tfRescheduleModal');
     }
 
+    /* On a phone the chosen day is listed below the month: bring it into view. */
+    function revealAgenda() {
+        const panel = document.querySelector('#tfCalendarApp .tf-cal-agenda-card');
+        if (!panel || !gridEl || panel.getBoundingClientRect().top < gridEl.getBoundingClientRect().bottom) return;
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        panel.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    }
+
     function renderAgenda(dateStr) {
         selectedDate = dateStr;
         if (gridEl) {
@@ -675,7 +678,7 @@
             });
         }
         if (quickTodayBtn) {
-            quickTodayBtn.classList.toggle('is-at-today', dateStr === SERVER_TODAY);
+            quickTodayBtn.setAttribute('aria-disabled', String(dateStr === SERVER_TODAY));
         }
 
         const dObj = new Date(dateStr + 'T00:00:00');
@@ -821,7 +824,10 @@
         const cntEl = document.getElementById('tfUpcomingCount');
         if (subEl) subEl.textContent = MONTH_NAMES[currentMonth - 1] + ' ' + currentYear;
 
-        const items = [...filteredEvents()].sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+        const sorted = [...filteredEvents()].sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+        const later = sorted.filter(ev => eventDatePart(ev) >= SERVER_TODAY);
+        const earlier = sorted.filter(ev => eventDatePart(ev) < SERVER_TODAY);
+        const items = [...later, ...earlier];
         if (cntEl) cntEl.textContent = String(items.length);
         listEl.replaceChildren();
 
@@ -837,7 +843,13 @@
             return;
         }
 
-        items.forEach(ev => {
+        items.forEach((ev, index) => {
+            if (earlier.length && later.length && index === later.length) {
+                const heading = document.createElement('p');
+                heading.className = 'ac-earlier';
+                heading.textContent = 'Earlier this month';
+                listEl.appendChild(heading);
+            }
             const dStr = eventDatePart(ev);
             const dObj = new Date(dStr + 'T00:00:00');
             const t = normalizeType(ev.type);
@@ -847,7 +859,7 @@
             row.type = 'button';
             row.className = 'tf-cal-upcoming-row is-' + t + (dStr === selectedDate ? ' is-active' : '');
             row.dataset.date = dStr;
-            row.addEventListener('click', () => renderAgenda(dStr));
+            row.addEventListener('click', () => { renderAgenda(dStr); revealAgenda(); });
 
             const badge = document.createElement('span');
             badge.className = 'tf-cal-upcoming-date';
@@ -972,7 +984,6 @@
     // Bind navigation & clicks
     document.getElementById('tfCalPrevBtn')?.addEventListener('click', prevMonth);
     document.getElementById('tfCalNextBtn')?.addEventListener('click', nextMonth);
-    todayBtn?.addEventListener('click', goToday);
     quickTodayBtn?.addEventListener('click', goToday);
     retryBtn?.addEventListener('click', () => loadMonth('none'));
 
@@ -987,6 +998,7 @@
         const cell = e.target.closest('button[data-date]');
         if (cell) {
             renderAgenda(cell.dataset.date);
+            revealAgenda();
             return;
         }
         const outside = e.target.closest('button[data-outside-date]');
