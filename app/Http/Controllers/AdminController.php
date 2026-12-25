@@ -3064,7 +3064,7 @@ class AdminController extends Controller
         ]);
 
         $actor = Auth::user();
-        $notes = trim((string) $request->input('admin_notes', '')) ?: ('Rejected by Administrator ' . $actor->name);
+        $notes = trim((string) $request->input('admin_notes', '')) ?: ('Declined by Administrator ' . $actor->name);
 
         $result = DB::transaction(function () use ($correction, $notes): array {
             $locked = \App\Models\AttendanceCorrection::whereKey($correction->id)
@@ -3172,7 +3172,7 @@ class AdminController extends Controller
             foreach ($corrections as $item) {
                 $item->update([
                     'status' => 'rejected',
-                    'teacher_notes' => 'Bulk rejected by Administrator ' . $actor->name,
+                    'teacher_notes' => 'Declined by Administrator ' . $actor->name,
                 ]);
             }
 
