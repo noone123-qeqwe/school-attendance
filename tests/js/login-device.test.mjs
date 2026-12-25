@@ -222,6 +222,15 @@ function createHarness({ storedKey = null, failDb = false, secureContext = true,
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// A busy computer can take much longer than usual, so wait for the result and not for a fixed time.
+async function until(ready, what) {
+    for (const end = Date.now() + 15000; !ready();) {
+        if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`);
+        await wait(5);
+    }
+}
+const checked = h => until(() => h.window.LoginDevice.state() !== 'checking', 'the device check to finish');
+
 test('dynamically offers Remember Me only to the recognized account when switching Kevin and John without page refresh', async () => {
     const kevinKey = await generateNonExtractablePair();
     const kevinTicket = 'a'.repeat(64);
@@ -256,7 +265,7 @@ test('dynamically offers Remember Me only to the recognized account when switchi
     assert.equal(h.statusBox.hidden, true);
 
     // Wait for debounce + async RSA sign & backend recognize.
-    await wait(350);
+    await checked(h);
     assert.equal(h.window.LoginDevice.state(), 'personal');
     assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, false);
@@ -288,7 +297,7 @@ test('dynamically offers Remember Me only to the recognized account when switchi
     assert.equal(h.fpMessage.textContent, '');
     assert.equal(h.passkeyAvailability.hidden, true);
 
-    await wait(350);
+    await checked(h);
     assert.equal(h.window.LoginDevice.state(), 'temporary');
     assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, true);
@@ -297,7 +306,7 @@ test('dynamically offers Remember Me only to the recognized account when switchi
     // 3. Switch back to Kevin's ID -> Personal Device & Remember me reappear automatically.
     h.identifier.value = '2026-1001';
     h.identifier.dispatchEvent({ type: 'change' });
-    await wait(120);
+    await checked(h);
     assert.equal(h.window.LoginDevice.state(), 'personal');
     assert.equal(h.choice.hidden, false);
     assert.equal(h.remember.disabled, false);
@@ -336,16 +345,16 @@ test('disregards out-of-order delayed response when student switches accounts mi
     // Trigger immediate lookup for Kevin (hangs on slow network).
     h.identifier.value = '2026-1001';
     h.identifier.dispatchEvent({ type: 'change' });
-    await wait(60);
+    await until(() => releaseKevin, 'the lookup for Kevin to start');
 
     // Before Kevin's response returns, switch to John.
     h.identifier.value = '2026-1002';
     h.identifier.dispatchEvent({ type: 'change' });
-    await wait(100);
+    await checked(h);
     assert.equal(h.window.LoginDevice.state(), 'temporary');
 
     // Now Kevin's stale response finally arrives -> MUST be ignored!
-    releaseKevin?.();
+    releaseKevin();
     await wait(60);
     assert.equal(h.window.LoginDevice.state(), 'temporary');
     assert.equal(h.choice.hidden, false);
@@ -363,7 +372,7 @@ test('quietly disables Remember Me but keeps it in view on network error or miss
     });
     hErr.identifier.value = '2026-1001';
     hErr.identifier.dispatchEvent({ type: 'change' });
-    await wait(120);
+    await checked(hErr);
     assert.equal(hErr.window.LoginDevice.state(), 'unavailable');
     assert.equal(hErr.statusBox.hidden, true);
     assert.equal(hErr.choice.hidden, false);
@@ -377,7 +386,7 @@ test('quietly disables Remember Me but keeps it in view on network error or miss
     });
     hInsecure.identifier.value = '2026-1001';
     hInsecure.identifier.dispatchEvent({ type: 'change' });
-    await wait(80);
+    await checked(hInsecure);
     assert.equal(hInsecure.window.LoginDevice.state(), 'unavailable');
     assert.equal(hInsecure.choice.hidden, false);
     assert.equal(hInsecure.remember.disabled, true);
@@ -391,7 +400,7 @@ test('treats browser without registered keypair as temporary and strips tampered
 
     h.identifier.value = '2026-1002';
     h.identifier.dispatchEvent({ type: 'change' });
-    await wait(80);
+    await checked(h);
 
     assert.equal(h.window.LoginDevice.state(), 'temporary');
     assert.equal(h.statusBox.hidden, true);
@@ -436,7 +445,7 @@ test('preserves Remember me choice from default idle state for recognized owner,
 
     h.identifier.value = '2026-1001';
     h.identifier.dispatchEvent({ type: 'change' });
-    await wait(120);
+    await checked(h);
 
     assert.equal(h.window.LoginDevice.state(), 'personal');
     assert.equal(h.choice.hidden, false);
@@ -446,7 +455,7 @@ test('preserves Remember me choice from default idle state for recognized owner,
     // Switching to John immediately clears Remember me and switches to Temporary Session.
     h.identifier.value = '2026-1002';
     h.identifier.dispatchEvent({ type: 'change' });
-    await wait(120);
+    await checked(h);
 
     assert.equal(h.window.LoginDevice.state(), 'temporary');
     assert.equal(h.choice.hidden, false);
@@ -465,7 +474,7 @@ test('typing never shows a device warning, because the page cannot know whether 
             h.identifier.value = typed;
             h.identifier.dispatchEvent({ type: 'input' });
             assert.equal(h.statusBox.hidden, true, `while checking "${typed}"`);
-            await wait(300);
+            await checked(h);
             assert.equal(h.statusBox.hidden, true, `after checking "${typed}"`);
         }
         h.identifier.dispatchEvent({ type: 'blur' });
