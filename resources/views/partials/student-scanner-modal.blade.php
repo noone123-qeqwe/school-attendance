@@ -86,6 +86,10 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                 <span class="scanner-gps-text">Acquiring GPS location...</span>
             </div>
+            <div data-gps-help hidden style="width:100%;max-width:310px;margin:10px auto 0;">
+                <button type="button" class="sf-btn sf-btn-secondary sf-btn-block" data-action="allow-location">Turn on location</button>
+                <p data-gps-steps role="alert" data-alert-required hidden style="margin:8px 0 0;font-size:0.8125rem;line-height:1.5;color:var(--sf-text-secondary);text-align:left;"></p>
+            </div>
 
             <div style="display:flex;flex-direction:column;gap:8px;width:100%;max-width:310px;margin-top:14px;">
                 <button type="button" class="sf-btn sf-btn-secondary sf-btn-block" data-action="paste-copied-code" id="cameraPasteBtn">
@@ -125,6 +129,10 @@
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                     <span class="scanner-gps-text">Acquiring GPS location...</span>
                 </div>
+            <div data-gps-help hidden style="width:100%;max-width:none;margin:0 0 14px;">
+                <button type="button" class="sf-btn sf-btn-secondary sf-btn-block" data-action="allow-location">Turn on location</button>
+                <p data-gps-steps role="alert" data-alert-required hidden style="margin:8px 0 0;font-size:0.8125rem;line-height:1.5;color:var(--sf-text-secondary);text-align:left;"></p>
+            </div>
 
                 <div style="display:flex;flex-direction:column;gap:8px;">
                     <button type="button" id="codeSubmitBtn" class="sf-btn sf-btn-primary sf-btn-lg sf-btn-block" data-action="submit-code">
@@ -244,6 +252,7 @@ let studentGeoPromise = null;
 let studentGeoRequestSerial = 0;
 let studentGeoAbortController = null;
 let lastStudentGpsError = null;
+let locationAsked = false;
 let studentLocationWatchId = null;
 let scanAttemptSerial = 0;
 let currentScannerMode = 'scan';
@@ -300,6 +309,25 @@ function updateScannerGpsStatus(state, message) {
         const textEl = badge.querySelector('.scanner-gps-text');
         if (textEl) textEl.textContent = message;
     });
+    const blocked = scannerGpsVerificationEnabled && state === 'error' && lastStudentGpsError?.reason === 'permission_denied';
+    document.querySelectorAll('[data-gps-help]').forEach(help => {
+        help.hidden = !blocked;
+        const steps = help.querySelector('[data-gps-steps]');
+        steps.hidden = !locationAsked;
+        if (blocked && locationAsked) {
+            steps.textContent = window.AndroidBridge || window.AndroidDeviceBridge
+                ? 'Location is still blocked. Open your phone settings, choose Apps, then this app, then Permissions, and allow Location. Come back here afterwards.'
+                : 'Location is still blocked. Tap the icon beside the web address, open Permissions or Site settings, and allow Location. Come back here afterwards.';
+        }
+    });
+}
+
+// Asks again. A browser that was told "never" stays silent, so the steps appear instead.
+function requestLocationAccess() {
+    locationAsked = true;
+    stopContinuousLocationWatch();
+    startContinuousLocationWatch();
+    refreshStudentLocation(true);
 }
 
 function startContinuousLocationWatch() {
@@ -361,7 +389,7 @@ function startContinuousLocationWatch() {
         err => {
             if (err && err.code === 1) {
                 lastStudentGpsError = { reason: 'permission_denied', bestRawAccuracy: null };
-                updateScannerGpsStatus('error', 'Enable location permission to check in');
+                updateScannerGpsStatus('error', 'Location is off. It is needed to check in.');
             }
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
@@ -486,7 +514,7 @@ function refreshStudentLocation(force = false) {
             studentGeoTimestamp = 0;
         }
         const accMsg = result.reason === 'permission_denied'
-            ? 'Enable location permission to check in'
+            ? 'Location is off. It is needed to check in.'
             : (result.reason === 'unstable'
                 ? 'GPS unstable indoors — hold steady near window'
                 : (Number.isFinite(result.bestRawAccuracy)
@@ -630,6 +658,9 @@ function openStudentScanner(initialMode = 'scan', autoPaste = false) {
     if (scannerGpsVerificationEnabled) {
         startContinuousLocationWatch();
         refreshStudentLocation(true);
+        navigator.permissions?.query({ name: 'geolocation' }).then(permission => {
+            permission.onchange = () => { if (permission.state === 'granted') requestLocationAccess(); };
+        }).catch(() => {});
     } else {
         updateScannerGpsStatus('disabled', 'GPS check disabled');
     }
@@ -1348,6 +1379,7 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'switch-code': switchScannerMode('code'); break;
             case 'paste-copied-code': pasteCopiedCodeFromClipboard(); break;
             case 'allow-camera': requestCameraAgain(); break;
+            case 'allow-location': requestLocationAccess(); break;
             case 'submit-code': submitDirectCode(); break;
             case 'close-scanner': closeStudentScanner(); break;
             case 'toggle-torch': toggleTorch(); break;

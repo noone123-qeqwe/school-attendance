@@ -88,7 +88,7 @@ class LoginPageUiTest extends TestCase
         $response->assertSee('DevicePasskeys.authModality(capability)', false);
         $response->assertSee('DevicePasskeys.verificationMethod(capability)', false);
         $response->assertSee('startFingerprintWithIdentifier(identifier, method.verificationMethod)', false);
-        $response->assertSee('Your device may also accept its own face unlock or screen lock.', false);
+        $response->assertDontSee('Your device may also accept its own face unlock or screen lock.', false);
         $response->assertDontSee('Device Passkey', false);
         $response->assertDontSee('This browser cannot inspect fingerprint hardware', false);
         $response->assertSee('verifyFingerprint(opts, attemptObj.signal, authenticationMethod)', false);

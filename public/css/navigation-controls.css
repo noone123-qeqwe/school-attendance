@@ -89,6 +89,52 @@
 }
 @media (prefers-reduced-motion: reduce) { .row-toggle .bi { transition: none; } }
 
+/* A student's attendance history: ten rows, and on phones and tablets one line each.
+   :not(#_) outranks the portals' own "table as cards" rules. */
+.history-table tr[hidden] { display: none !important; }
+.history-more { display: flex; justify-content: center; padding: 12px; }
+.history-more button { min-height: 44px; }
+
+/* A missed field says so underneath. */
+.field-error-note { margin: 6px 0 0; font-size: 0.75rem; color: var(--oc-danger); }
+[data-inline-errors] [aria-invalid="true"] { border-color: var(--oc-danger) !important; }
+
+@media (max-width: 1023.98px) {
+    body table.history-table:not(#_) thead { display: none !important; }
+    body table.history-table:not(#_), body table.history-table:not(#_) tbody { display: block !important; width: 100% !important; padding: 0 !important; }
+    body table.history-table:not(#_) tbody tr:not([hidden]) {
+        display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; margin: 0 !important; padding: 10px 16px !important;
+        border: 0 !important; border-bottom: 1px solid var(--oc-border) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+    }
+    body table.history-table:not(#_) tbody tr:last-child { border-bottom: 0 !important; }
+    body table.history-table:not(#_) tbody td[data-label] {
+        display: block !important; width: auto !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; text-align: left !important;
+    }
+    body table.history-table:not(#_) tbody td[data-label]::before { content: none !important; }
+    body table.history-table:not(#_) tbody td[data-label="Subject"] { grid-area: 1 / 1; }
+    body table.history-table:not(#_) tbody td[data-label="Status"] { grid-area: 1 / 2; text-align: right !important; }
+    body table.history-table:not(#_) tbody td[data-label="Date"] { grid-area: 2 / 1; font-size: 0.75rem !important; font-weight: 400 !important; color: var(--oc-text-muted) !important; }
+    body table.history-table:not(#_) tbody td[data-label="Time In"] { grid-area: 2 / 2; font-size: 0.75rem !important; text-align: right !important; }
+    body table.history-table:not(#_) tbody td[data-label="Excused"].has-note { grid-column: 1 / -1; }
+    body table.history-table:not(#_) tbody td[data-label="Date"] > * { display: inline; font: inherit; color: inherit; }
+    body table.history-table:not(#_) tbody td:is([data-label="#"], [data-label="Excused"]:not(.has-note)) { display: none !important; }
+}
+
+/* Class days as buttons. */
+.day-picker { min-width: 0; margin: 0; padding: 0; border: 0; }
+.day-picker legend { float: none; width: auto; }
+.day-picker-row { display: flex; flex-wrap: wrap; gap: 6px; max-width: 420px; }
+.day-picker label { position: relative; flex: 1 1 40px; margin: 0; cursor: pointer; }
+.day-picker label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.day-picker label span {
+    display: grid; place-items: center; min-width: 40px; min-height: 44px; padding: 0 4px; border: 1px solid var(--oc-border-strong); border-radius: 10px;
+    background: var(--oc-surface-2); color: var(--oc-text-muted); font-size: 0.8125rem; font-weight: 600;
+}
+.day-picker input:checked + span { border-color: var(--oc-accent); background: #4E1C28; color: var(--oc-text); }
+.day-picker input:focus-visible + span { outline: 2px solid var(--oc-accent); outline-offset: 2px; }
+.day-picker:disabled label { cursor: not-allowed; }
+.day-picker:disabled span { opacity: .55; }
+
 /* Small print never goes under 12px. */
 :is(.sf-content, .tf-content, .pf-content, .af-content) :is(small, .small, code) { font-size: max(0.75rem, 0.875em); }
 

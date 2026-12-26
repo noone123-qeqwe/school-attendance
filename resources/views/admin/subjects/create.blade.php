@@ -5,12 +5,7 @@
 <x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:680px;">
-    <div class="adm-card-head">
-        <h1 class="adm-card-title">
-            <span class="adm-card-icon"><i class="bi bi-plus-circle-fill"></i></span>
-            Add New Subject
-        </h1>
-    </div>
+    <h1 data-same-title>Add Subject</h1>
     <div style="padding:24px;">
         @if($errors->any())
         <div class="af-flash-banner is-error" role="alert" style="margin-bottom:16px;">{{ $errors->first() }}</div>
@@ -52,22 +47,18 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="col-12">
+                    <x-day-picker id="days-field" label-class="adm-form-label" :value="old('days')" />
+                </div>
                 <div class="col-md-4">
                     <label class="adm-form-label">Units</label>
                     <input type="number" name="units" class="adm-input" value="{{ old('units') }}" min="1" max="6" style="width:100%;">
                 </div>
                 <div class="col-md-4">
-                    <label class="adm-form-label">Days (MWF, TTH, S)</label>
-                    <input type="text" name="days" class="adm-input" value="{{ old('days') }}" 
-                        style="width:100%;" placeholder="MWF" 
-                        id="days-field" maxlength="15"
-                        title="Enter class days using: M=Monday, T=Tuesday, W=Wednesday, TH=Thursday, F=Friday, S=Saturday">
-                </div>
-                <div class="col-md-2">
                     <label class="adm-form-label">Start Time</label>
                     <input type="time" name="start_time" class="adm-input" value="{{ old('start_time') }}" style="width:100%;">
                 </div>
-                <div class="col-md-2">
+                <div class="col-md-4">
                     <label class="adm-form-label">End Time</label>
                     <input type="time" name="end_time" class="adm-input" value="{{ old('end_time') }}" style="width:100%;">
                 </div>
@@ -95,30 +86,4 @@
     </div>
 </div>
 
-<script @cspNonce>
-// Enhance the days field functionality
-document.addEventListener('DOMContentLoaded', function() {
-    const daysField = document.getElementById('days-field');
-    if (daysField) {
-        // Add visual feedback
-        daysField.addEventListener('focus', function() {
-            this.style.borderColor = '#800000';
-            this.style.boxShadow = '0 0 0 3px rgba(128,0,0,0.1)';
-        });
-        
-        daysField.addEventListener('blur', function() {
-            this.style.borderColor = '#e2e8f0';
-            this.style.boxShadow = 'none';
-        });
-        
-        // Auto-uppercase and format input
-        daysField.addEventListener('input', function() {
-            let value = this.value.toUpperCase();
-            // Remove invalid characters
-            value = value.replace(/[^MTWTHFSU]/g, '');
-            this.value = value;
-        });
-    }
-});
-</script>
 @endsection

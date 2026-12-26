@@ -140,7 +140,7 @@
             @elseif($status === 419)
                 <a class="action" href="{{ route('login') }}">Return to Sign In</a>
             @else
-                @auth
+                @if(auth()->check())
                     @php
                         $user = auth()->user();
                         $destination = match (true) {
@@ -151,9 +151,12 @@
                         };
                     @endphp
                     <a class="action" href="{{ route($destination) }}"><x-back-arrow /> {{ $user->isStudent() ? 'Back to Home' : 'Back to Dashboard' }}</a>
+                @elseif(app()->bound('request') && !request()->hasSession())
+                    {{-- An address with no page never loads the sign-in, so nobody can say "signed out" here. --}}
+                    <a class="action" href="{{ $appHomeUrl }}">Return to App</a>
                 @else
                     <a class="action" href="{{ route('login') }}">Sign In</a>
-                @endauth
+                @endif
             @endif
         </section>
     </main>

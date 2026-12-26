@@ -21,11 +21,59 @@
 
     document.addEventListener('click', (event) => {
         if (event.target.closest('[data-close-cmd-palette]')) window.closeCommandPalette?.();
+        // A small menu closes when the next tap lands elsewhere.
+        document.querySelectorAll('details[data-close-outside][open]').forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });
+        // A long history: ten more rows at a time.
+        const more = event.target.closest('[data-show-more]');
+        if (more) {
+            const waiting = [...document.querySelectorAll(`#${more.dataset.showMore} > [hidden]`)];
+            waiting.slice(0, 10).forEach((row) => { row.hidden = false; });
+            if (waiting.length <= 10) more.parentElement.remove();
+        }
         // One row of a long list, or a panel such as the filters, opened on request.
         const toggle = event.target.closest('[data-row-toggle], [data-panel-toggle]');
         if (!toggle) return;
         const target = toggle.matches('[data-row-toggle]') ? toggle.closest('tr, [data-row]') : document.getElementById(toggle.getAttribute('aria-controls'));
         if (target) toggle.setAttribute('aria-expanded', String(target.classList.toggle('is-open')));
+    });
+
+    /* ── Missed fields: the message goes under the field, not in a browser bubble over the next one ── */
+    const fieldNote = (field) => document.getElementById(field.getAttribute('data-error-note'));
+    document.addEventListener('invalid', (event) => {
+        const field = event.target;
+        const form = field.closest('form[data-inline-errors]');
+        if (!form) return;
+        event.preventDefault();
+        let note = fieldNote(field);
+        if (!note) {
+            note = document.createElement('p');
+            note.className = 'field-error-note';
+            note.id = `${field.id || field.name}-error-note`;
+            field.setAttribute('data-error-note', note.id);
+            field.setAttribute('aria-describedby', `${field.getAttribute('aria-describedby') || ''} ${note.id}`.trim());
+            field.after(note);
+        }
+        note.textContent = !field.validity.valueMissing ? field.validationMessage
+            : (field.tagName === 'SELECT' ? 'Please choose one.' : (field.type === 'date' ? 'Please choose a date.' : 'Please fill this in.'));
+        field.setAttribute('aria-invalid', 'true');
+        if (form.querySelector(':invalid:not(fieldset)') === field) field.focus();
+    }, true);
+    const clearFieldNote = (event) => {
+        const field = event.target;
+        if (!field.hasAttribute?.('data-error-note') || !field.validity.valid) return;
+        fieldNote(field)?.remove();
+        field.removeAttribute('data-error-note');
+        field.removeAttribute('aria-invalid');
+    };
+    document.addEventListener('input', clearFieldNote);
+    document.addEventListener('change', clearFieldNote);
+
+    /* ── Class days ───────────────────────────────────────────────────────── */
+    // Commas keep Tuesday and Sunday ("T,U") from being read as "TU".
+    document.addEventListener('change', (event) => {
+        const picker = event.target.closest('[data-day-picker]');
+        if (!picker) return;
+        picker.querySelector('[name="days"]').value = [...picker.querySelectorAll('input:checked')].map((day) => day.value).join(',');
     });
 
     /* ── Dialog names ─────────────────────────────────────────────────────── */

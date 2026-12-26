@@ -463,29 +463,82 @@
         <div class="sf-settings-head">
             <div>
                 <h1>Attendance device</h1>
-                <p>Anti-proxy hardware binding restricts attendance check-ins to your personal device</p>
+                <p>Choose the phone you check in with, and see where you stay signed in</p>
             </div>
             <span class="sf-pill {{ $deviceBinding ? ($deviceBinding->isLocked() ? 'is-danger' : 'is-emerald') : '' }}" id="deviceTabAuthorizedBadge">
                 <span id="deviceTabAuthorizedBadgeText">
                     @if(!$deviceBinding)
-                        Unregistered
+                        Not set
                     @elseif($deviceBinding->isLocked())
                         Locked
                     @else
-                        Authorized
+                        Ready
                     @endif
                 </span>
             </span>
         </div>
 
-        @include('partials.device-usage-settings')
+        <div id="deviceLockedAlert" class="sf-flash is-error" style="display:{{ ($deviceBinding && $deviceBinding->isLocked()) ? 'flex' : 'none' }};justify-content:space-between;flex-wrap:wrap;">
+            <div>
+                <strong>Check-ins are locked</strong>
+                <div id="deviceLockedReasonText" style="font-size:0.75rem;opacity:0.9;">
+                    {{ $deviceBinding?->locked_reason ? 'Reason: ' . $deviceBinding->locked_reason : 'Check-ins are paused until you unlock this device.' }}
+                </div>
+            </div>
+            <button type="button" id="tabDeviceUnlockBtn" onclick="handleUnlockDevice()" class="sf-btn sf-btn-primary sf-btn-sm">Unlock</button>
+        </div>
+
+        <div class="sf-card">
+            <div class="sf-card-head">
+                <h3 class="sf-card-title">Phone for check-in</h3>
+                <span class="sf-pill is-emerald" id="currentDeviceMatchBadge" style="display:none;">Authorized</span>
+            </div>
+            <div class="sf-card-body">
+                <div id="deviceTabBoundTile" style="display:{{ $deviceBinding ? 'block' : 'none' }};">
+                    <div class="sf-drawer-info-grid" style="margin-bottom:14px;">
+                        <div class="sf-info-tile">
+                            <small>Device</small>
+                            <strong id="deviceTabBoundName">{{ $deviceBinding?->device_name ?: 'Registered Device' }}</strong>
+                            <span id="deviceTabBoundTime">{{ $deviceBinding?->last_seen_at ? $deviceBinding->last_seen_at->diffForHumans() : 'Recently active' }}</span>
+                        </div>
+                        <div class="sf-info-tile">
+                            <small>Security check</small>
+                            <strong id="deviceTabBoundTrust" style="color:var(--sf-emerald);">{{ $deviceBinding ? ($deviceBinding->getTrustLevel() . ' (' . ($deviceBinding->trust_score ?? 85) . '/100)') : '—' }}</strong>
+                            <span class="sf-mono"><span id="deviceTabBoundIp">{{ $deviceBinding?->ip_address ?: '—' }}</span> <span id="deviceTabBoundChanges">({{ (int) ($deviceBinding?->change_count ?? 0) }} changes)</span></span>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" onclick="handleBindCurrentDevice()" id="tabDeviceBindBtn" class="sf-btn sf-btn-primary">
+                            <span id="tabDeviceBindBtnText">Check this device again</span>
+                        </button>
+                        <button type="button" onclick="handleLockDevice()" id="tabDeviceLockBtn" class="sf-btn sf-btn-secondary">
+                            Lock check-ins
+                        </button>
+                        <button type="button" onclick="handleUnbindDevice()" id="tabDeviceUnbindBtn" class="sf-btn sf-btn-danger">
+                            Remove
+                        </button>
+                    </div>
+                </div>
+
+                <div id="deviceTabUnboundTile" style="display:{{ $deviceBinding ? 'none' : 'block' }};text-align:center;padding:24px 16px;border-radius:11px;border:1px dashed var(--sf-border-strong);">
+                    <div style="font-size:0.875rem;font-weight:700;color:var(--sf-text);margin-bottom:4px;">No phone chosen yet</div>
+                    <p style="margin:0 0 14px;font-size:0.75rem;color:var(--sf-text-muted);">
+                        Attendance can only be recorded from the one device you choose here.
+                    </p>
+                    <button type="button" onclick="handleBindCurrentDevice()" class="sf-btn sf-btn-primary">
+                        Use this device
+                    </button>
+                </div>
+            </div>
+        </div>
 
         {{-- Registered Authorized Sign-In Devices --}}
         <div class="sf-card" id="registeredDevicesCard">
             <div class="sf-card-head">
-                <h3 class="sf-card-title">Registered devices</h3>
+                <h3 class="sf-card-title">Devices that stay signed in</h3>
                 <span class="sf-pill {{ isset($authorizedDevices) && $authorizedDevices->isNotEmpty() ? 'is-emerald' : '' }}">
-                    {{ isset($authorizedDevices) ? $authorizedDevices->count() : 0 }} authorized
+                    {{ isset($authorizedDevices) ? $authorizedDevices->count() : 0 }}
                 </span>
             </div>
             <div class="sf-card-body">
@@ -502,20 +555,19 @@
                                         @endif
                                     </div>
                                     <div style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:2px;">
-                                        Authorized · Registered {{ $authDev->created_at?->format('M j, Y') ?? '—' }} · Last used {{ $authDev->last_used_at?->diffForHumans() ?? '—' }}
+                                        Added {{ $authDev->created_at?->format('M j, Y') ?? '—' }} · Last used {{ $authDev->last_used_at?->diffForHumans() ?? '—' }}
                                     </div>
                                 </div>
-                                <button type="button" data-device-usage-open class="sf-btn sf-btn-secondary sf-btn-sm">Manage</button>
                             </div>
                         @endforeach
                     </div>
                 @else
                     <p style="margin:0 0 12px;font-size:0.78125rem;color:var(--sf-text-secondary);">
-                        No personal devices are authorized under your account yet. Authorize your own device to enable Remember me on future sign-ins.
+                        None yet. Add a device only you use, and Remember me will keep you signed in there.
                     </p>
                 @endif
-                <button type="button" data-device-usage-open class="sf-btn sf-btn-secondary sf-btn-sm">
-                    Manage &amp; Revoke Devices
+                <button type="button" data-device-usage-open aria-haspopup="dialog" aria-controls="deviceUsageDialog" class="sf-btn sf-btn-secondary sf-btn-sm">
+                    Manage devices
                 </button>
             </div>
         </div>
@@ -523,23 +575,22 @@
         {{-- Registered Contact Information (Used for Borrowed-Device OTP Verification) --}}
         <div class="sf-card" id="registeredContactsCard">
             <div class="sf-card-head">
-                <h3 class="sf-card-title">Registered contact information</h3>
-                <span class="sf-pill">OTP verification</span>
+                <h3 class="sf-card-title">Where we send codes</h3>
             </div>
             <div class="sf-card-body">
                 <p style="margin:0 0 12px;font-size:0.75rem;color:var(--sf-text-secondary);">
-                    Borrowed-device verification codes are sent strictly to the contact details registered on your account. Contact details cannot be changed during borrowed-device authorization.
+                    When you sign in on someone else's device, the code goes only to these. You cannot change them during that sign-in.
                 </p>
                 <div class="sf-drawer-info-grid">
                     <div class="sf-info-tile">
-                        <small>Registered Mobile Number (SMS OTP)</small>
+                        <small>Mobile number</small>
                         <strong class="sf-mono">{{ $user->phone ?: 'Not registered' }}</strong>
-                        <span>{{ $user->phone ? 'Active for SMS verification' : 'Add in Profile to enable SMS OTP' }}</span>
+                        <span>{{ $user->phone ? 'Gets codes by text' : 'Add it in Profile' }}</span>
                     </div>
                     <div class="sf-info-tile">
-                        <small>Registered Email Address (Email OTP)</small>
+                        <small>Email address</small>
                         <strong>{{ $user->email ?: 'Not registered' }}</strong>
-                        <span>{{ $user->email ? 'Active for Email verification' : 'Add in Password & email' }}</span>
+                        <span>{{ $user->email ? 'Gets codes by email' : 'Add it in Password & email' }}</span>
                     </div>
                 </div>
             </div>
@@ -578,61 +629,6 @@
                         No device authorization, revocation, or sign-in security events recorded yet.
                     </p>
                 @endif
-            </div>
-        </div>
-
-        <div id="deviceLockedAlert" class="sf-flash is-error" style="display:{{ ($deviceBinding && $deviceBinding->isLocked()) ? 'flex' : 'none' }};justify-content:space-between;flex-wrap:wrap;">
-            <div>
-                <strong>Attendance Device Locked</strong>
-                <div id="deviceLockedReasonText" style="font-size:0.75rem;opacity:0.9;">
-                    {{ $deviceBinding?->locked_reason ? 'Reason: ' . $deviceBinding->locked_reason : 'Check-ins are paused until you unlock this device.' }}
-                </div>
-            </div>
-            <button type="button" id="tabDeviceUnlockBtn" onclick="handleUnlockDevice()" class="sf-btn sf-btn-primary sf-btn-sm">Unlock Device</button>
-        </div>
-
-        <div class="sf-card">
-            <div class="sf-card-head">
-                <h3 class="sf-card-title">Registered hardware</h3>
-                <span class="sf-pill is-emerald" id="currentDeviceMatchBadge" style="display:none;">Authorized</span>
-            </div>
-            <div class="sf-card-body">
-                <div id="deviceTabBoundTile" style="display:{{ $deviceBinding ? 'block' : 'none' }};">
-                    <div class="sf-drawer-info-grid" style="margin-bottom:14px;">
-                        <div class="sf-info-tile">
-                            <small>Device Model</small>
-                            <strong id="deviceTabBoundName">{{ $deviceBinding?->device_name ?: 'Registered Device' }}</strong>
-                            <span id="deviceTabBoundTime">{{ $deviceBinding?->last_seen_at ? $deviceBinding->last_seen_at->diffForHumans() : 'Recently active' }}</span>
-                        </div>
-                        <div class="sf-info-tile">
-                            <small>Trust &amp; Network</small>
-                            <strong id="deviceTabBoundTrust" style="color:var(--sf-emerald);">{{ $deviceBinding ? ($deviceBinding->getTrustLevel() . ' (' . ($deviceBinding->trust_score ?? 85) . '/100)') : '—' }}</strong>
-                            <span class="sf-mono"><span id="deviceTabBoundIp">{{ $deviceBinding?->ip_address ?: '—' }}</span> <span id="deviceTabBoundChanges">({{ (int) ($deviceBinding?->change_count ?? 0) }} switches)</span></span>
-                        </div>
-                    </div>
-
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        <button type="button" onclick="handleBindCurrentDevice()" id="tabDeviceBindBtn" class="sf-btn sf-btn-primary">
-                            <span id="tabDeviceBindBtnText">Re-verify Current Device</span>
-                        </button>
-                        <button type="button" onclick="handleLockDevice()" id="tabDeviceLockBtn" class="sf-btn sf-btn-secondary">
-                            Freeze / Lock
-                        </button>
-                        <button type="button" onclick="handleUnbindDevice()" id="tabDeviceUnbindBtn" class="sf-btn sf-btn-danger">
-                            Unbind
-                        </button>
-                    </div>
-                </div>
-
-                <div id="deviceTabUnboundTile" style="display:{{ $deviceBinding ? 'none' : 'block' }};text-align:center;padding:24px 16px;border-radius:11px;border:1px dashed var(--sf-border-strong);">
-                    <div style="font-size:0.875rem;font-weight:700;color:var(--sf-text);margin-bottom:4px;">No Device Bound Yet</div>
-                    <p style="margin:0 0 14px;font-size:0.75rem;color:var(--sf-text-muted);">
-                        Bind this phone or computer to authorize verified QR &amp; PIN attendance check-ins.
-                    </p>
-                    <button type="button" onclick="handleBindCurrentDevice()" class="sf-btn sf-btn-primary">
-                        Bind to This Device
-                    </button>
-                </div>
             </div>
         </div>
     </section>

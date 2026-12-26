@@ -304,7 +304,7 @@ class LiveAttendanceMonitorTest extends TestCase
                 ->getContent();
             $this->assertStringContainsString('id="idleQrStage"', $idleHtml);
             $this->assertStringContainsString('id="startBtn"', $idleHtml);
-            $this->assertStringContainsString('Click "Start Session" to generate QR code', $idleHtml);
+            $this->assertStringContainsString('Start the session to show the QR code students scan.', $idleHtml);
             $this->assertStringNotContainsString('id="headerGeofenceBadge"', $idleHtml);
             $this->assertStringNotContainsString('id="locationStatus"', $idleHtml);
             $this->assertMatchesRegularExpression('/<section id="liveAttendanceMonitor"[^>]*\bhidden\b/', $idleHtml);

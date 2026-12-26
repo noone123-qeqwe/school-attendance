@@ -424,7 +424,8 @@ class TeacherRequestsHubTest extends TestCase
 
         $this->assertStringContainsString('class="texc-workspace"', $workspaceHtml);
         $this->assertStringContainsString('class="texc-grid"', $workspaceHtml);
-        $this->assertStringContainsString('data-reason-chip=', $workspaceHtml);
+        $this->assertStringNotContainsString('data-reason-chip=', $workspaceHtml);
+        $this->assertStringContainsString('name="reason"', $workspaceHtml);
         $this->assertStringContainsString('id="dropZone" class="texc-dropzone"', $workspaceHtml);
         $this->assertStringContainsString('maxlength="1000"', $workspaceHtml);
         $this->assertStringContainsString(route('teacher.excuses.store'), $workspaceHtml);
@@ -440,7 +441,7 @@ class TeacherRequestsHubTest extends TestCase
         $this->assertIsString($teacherCss);
         $this->assertStringContainsString('.texc-workspace', $teacherCss);
         $this->assertStringContainsString('.texc-row-2', $teacherCss);
-        $this->assertStringContainsString('.texc-reason-chip', $teacherCss);
+        $this->assertStringContainsString('.texc-steps', $teacherCss);
     }
 
     public function test_excuses_waiting_for_an_answer_are_listed_first(): void

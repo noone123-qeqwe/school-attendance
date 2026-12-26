@@ -33,7 +33,7 @@
                 
                 // Build days string from schedule day names e.g. "Monday,Thursday" -> "MTH"
                 $dayCodeMap  = ['Monday'=>'M','Tuesday'=>'T','Wednesday'=>'W','Thursday'=>'TH','Friday'=>'F','Saturday'=>'S','Sunday'=>'U'];
-                $existingDays = $schedules->map(fn($s) => $dayCodeMap[$s->day] ?? '')->filter()->implode('');
+                $existingDays = $schedules->map(fn($s) => $dayCodeMap[$s->day] ?? '')->filter()->implode(',');
                 $existingStart = $firstSched ? \Carbon\Carbon::parse($firstSched->start_time)->format('H:i') : '';
                 $existingEnd   = $firstSched ? \Carbon\Carbon::parse($firstSched->end_time)->format('H:i') : '';
             @endphp
@@ -81,6 +81,9 @@
                     </select>
                 </div>
 
+                <div class="col-12">
+                    <x-day-picker id="editDays" label-class="adm-form-label" :value="old('days', $existingDays)" :disabled="$hasClassSchedules || $subject->isFromMis()" />
+                </div>
                 <div class="col-md-4">
                     <label class="adm-form-label">Units</label>
                     <input type="number" name="units" class="adm-input"
@@ -88,22 +91,15 @@
                         min="1" max="6" style="width:100%;">
                 </div>
 
-                <div class="col-md-4">
-                    <label class="adm-form-label">Days (MWF, TTH, S)</label>
-                    <input type="text" name="days" class="adm-input" @disabled($hasClassSchedules || $subject->isFromMis())
-                        value="{{ old('days', $existingDays) }}"
-                        style="width:100%;" placeholder="e.g. MWF, TTHS"
-                        maxlength="15">
-                </div>
 
-                <div class="col-md-2">
+                <div class="col-md-4">
                     <label class="adm-form-label">Start Time</label>
                     <input type="time" name="start_time" class="adm-input" @disabled($hasClassSchedules || $subject->isFromMis())
                         value="{{ old('start_time', $existingStart) }}"
                         style="width:100%;">
                 </div>
 
-                <div class="col-md-2">
+                <div class="col-md-4">
                     <label class="adm-form-label">End Time</label>
                     <input type="time" name="end_time" class="adm-input" @disabled($hasClassSchedules || $subject->isFromMis())
                         value="{{ old('end_time', $existingEnd) }}"

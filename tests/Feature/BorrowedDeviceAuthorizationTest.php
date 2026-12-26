@@ -820,8 +820,8 @@ class BorrowedDeviceAuthorizationTest extends TestCase
 
         // Verify student settings page renders all required Account Security sections.
         $page = $this->actingAs($john)->get(route('settings'))->assertOk();
-        $page->assertSee('Registered devices')
-            ->assertSee('Registered contact information')
+        $page->assertSee('Devices that stay signed in')
+            ->assertSee('Where we send codes')
             ->assertSee('09176664567')
             ->assertSee('john17@gmail.com')
             ->assertSee('Security activity')

@@ -418,7 +418,7 @@ window.handleLockDevice = async function() {
     const confirmed = await requestConfirmation(
         'Freeze Attendance Device',
         'Attendance clock-ins will be paused on this device until you enter your password to unlock it.',
-        'Freeze / Lock',
+        'Lock check-ins',
         true
     );
     if (!confirmed) {
@@ -462,7 +462,7 @@ window.handleLockDevice = async function() {
     } finally {
         if (lockBtn) {
             lockBtn.disabled = false;
-            lockBtn.innerHTML = '<i class="bi bi-lock-fill me-1"></i> Freeze / Lock';
+            lockBtn.innerHTML = '<i class="bi bi-lock-fill me-1"></i> Lock check-ins';
         }
     }
 };
@@ -537,8 +537,8 @@ window.handleUnlockDevice = async function() {
 
 window.handleUnbindDevice = async function() {
     const confirmed = await requestConfirmation(
-        'Unbind Attendance Device',
-        'You will need to re-bind a device to record classroom attendance.',
+        'Remove check-in device',
+        'You cannot check in to class until you choose a device again.',
         'Continue',
         true
     );
@@ -553,9 +553,9 @@ window.handleUnbindDevice = async function() {
         if (!unbindAuthorization) return;
     } else {
         password = await requestMaskedPassword(
-            'Confirm Device Unbind',
-            'Enter your account password to unbind this attendance device.',
-            'Unbind Device',
+            'Remove check-in device',
+            'Enter your account password to remove this device.',
+            'Remove',
             true
         );
         if (!password) return;
@@ -565,7 +565,7 @@ window.handleUnbindDevice = async function() {
     unbindBtns.forEach(b => {
         b.disabled = true;
         b._origHtml = b.innerHTML;
-        b.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Unbinding...';
+        b.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Removing...';
     });
 
     try {
@@ -679,6 +679,12 @@ function updateDeviceBindingUI(data) {
     const tabLockBtn = document.getElementById('tabDeviceLockBtn');
     const currentDeviceMatchBadge = document.getElementById('currentDeviceMatchBadge');
     const deviceTabAuthorizedBadge = document.getElementById('deviceTabAuthorizedBadge');
+    // The student page draws badges as sf-pill, the shared page as sec-badge.
+    const paintBadge = (badge, tone) => {
+        badge.className = badge.classList.contains('sf-pill')
+            ? `sf-pill ${{ danger: 'is-danger', emerald: 'is-emerald', gold: 'is-amber' }[tone] || ''}`.trim()
+            : `sec-badge ${tone ? `sec-badge-${tone}` : ''}`.trim();
+    };
     const deviceTabAuthorizedBadgeText = document.getElementById('deviceTabAuthorizedBadgeText');
 
     if (isBound && binding) {
@@ -708,7 +714,7 @@ function updateDeviceBindingUI(data) {
         if (unboundStatusTile) unboundStatusTile.style.display = 'none';
         if (boundDeviceName) boundDeviceName.textContent = binding.device_name || 'Registered Attendance Device';
         if (boundDeviceIp) boundDeviceIp.textContent = binding.ip_address || 'Unknown IP';
-        if (boundDeviceChanges) boundDeviceChanges.textContent = `(${binding.change_count || 0} switches)`;
+        if (boundDeviceChanges) boundDeviceChanges.textContent = `(${binding.change_count || 0} changes)`;
         if (boundDeviceTime) boundDeviceTime.textContent = binding.last_seen_human || 'Just now';
         if (boundDeviceIcon) boundDeviceIcon.className = 'bi ' + (binding.device_icon || 'bi-phone');
         if (boundDeviceTrust) {
@@ -717,22 +723,22 @@ function updateDeviceBindingUI(data) {
         }
 
         if (deviceTabAuthorizedBadge) {
-            deviceTabAuthorizedBadge.className = 'sec-badge ' + (isLocked ? 'sec-badge-danger' : (isCurrent ? 'sec-badge-emerald' : 'sec-badge-gold'));
+            paintBadge(deviceTabAuthorizedBadge, isLocked ? 'danger' : (isCurrent ? 'emerald' : 'gold'));
         }
         if (deviceTabAuthorizedBadgeText) {
-            deviceTabAuthorizedBadgeText.textContent = isLocked ? 'Locked' : (isCurrent ? 'Authorized (This Device)' : 'Authorized (Other Device)');
+            deviceTabAuthorizedBadgeText.textContent = isLocked ? 'Locked' : (isCurrent ? 'Ready on this device' : 'Set to another device');
         }
 
-        if (tabBindBtnText) tabBindBtnText.textContent = isCurrent ? 'Re-verify Current Device' : 'Switch & Bind This Device';
+        if (tabBindBtnText) tabBindBtnText.textContent = isCurrent ? 'Check this device again' : 'Use this device instead';
         if (tabUnbindBtn) tabUnbindBtn.style.display = 'inline-flex';
         if (tabLockBtn) tabLockBtn.style.display = isLocked ? 'none' : 'inline-flex';
 
         if (currentDeviceMatchBadge) {
             currentDeviceMatchBadge.style.display = 'inline-flex';
-            currentDeviceMatchBadge.className = 'sec-badge ' + (isCurrent ? 'sec-badge-emerald' : 'sec-badge-gold');
+            paintBadge(currentDeviceMatchBadge, isCurrent ? 'emerald' : 'gold');
             currentDeviceMatchBadge.innerHTML = isCurrent 
-                ? '<i class="bi bi-check-circle-fill me-1"></i> Authorized Device' 
-                : '<i class="bi bi-exclamation-triangle-fill me-1"></i> Unmatched Device';
+                ? '<i class="bi bi-check-circle-fill me-1"></i> This device' 
+                : '<i class="bi bi-exclamation-triangle-fill me-1"></i> Another device';
         }
     } else {
         if (heroPill) heroPill.className = 'sec-health-pill';
@@ -741,9 +747,9 @@ function updateDeviceBindingUI(data) {
         if (lockedAlert) lockedAlert.style.display = 'none';
         if (boundStatusTile) boundStatusTile.style.display = 'none';
         if (unboundStatusTile) unboundStatusTile.style.display = 'block';
-        if (deviceTabAuthorizedBadge) deviceTabAuthorizedBadge.className = 'sec-badge';
-        if (deviceTabAuthorizedBadgeText) deviceTabAuthorizedBadgeText.textContent = 'Unregistered';
-        if (tabBindBtnText) tabBindBtnText.textContent = 'Bind to This Device';
+        if (deviceTabAuthorizedBadge) paintBadge(deviceTabAuthorizedBadge, '');
+        if (deviceTabAuthorizedBadgeText) deviceTabAuthorizedBadgeText.textContent = 'Not set';
+        if (tabBindBtnText) tabBindBtnText.textContent = 'Use this device';
         if (tabUnbindBtn) tabUnbindBtn.style.display = 'none';
         if (currentDeviceMatchBadge) {
             currentDeviceMatchBadge.style.display = 'none';

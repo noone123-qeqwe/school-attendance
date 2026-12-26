@@ -30,7 +30,7 @@
                 $schedules = $subject->schedules;
                 $firstSched = $schedules->first();
                 $dayCodeMap = ['Monday' => 'M', 'Tuesday' => 'T', 'Wednesday' => 'W', 'Thursday' => 'TH', 'Friday' => 'F', 'Saturday' => 'S', 'Sunday' => 'U'];
-                $existingDays = $schedules->map(fn ($s) => $dayCodeMap[$s->day] ?? '')->filter()->implode('');
+                $existingDays = $schedules->map(fn ($s) => $dayCodeMap[$s->day] ?? '')->filter()->implode(',');
                 $existingStart = $firstSched ? \Carbon\Carbon::parse($firstSched->start_time)->format('H:i') : '';
                 $existingEnd = $firstSched ? \Carbon\Carbon::parse($firstSched->end_time)->format('H:i') : '';
             @endphp
@@ -59,13 +59,12 @@
                         <option value="3" {{ old('semester', $subject->semester) == '3' ? 'selected' : '' }}>Summer</option>
                     </select>
                 </div>
+                <div class="col-12">
+                    <x-day-picker id="editSubjDays" label-class="tf-label" :value="old('days', $existingDays)" :disabled="$hasClassSchedules" />
+                </div>
                 <div class="col-md-4">
                     <label class="tf-label" for="editSubjUnits">Units</label>
                     <input type="number" id="editSubjUnits" name="units" class="tf-input" value="{{ old('units', $subject->units) }}" min="1" max="6">
-                </div>
-                <div class="col-md-4">
-                    <label class="tf-label" for="editSubjDays">Days (MWF, TTH)</label>
-                    <input type="text" id="editSubjDays" name="days" class="tf-input" @disabled($hasClassSchedules) value="{{ old('days', $existingDays) }}" placeholder="e.g. MWF">
                 </div>
                 <div class="col-md-4">
                     <label class="tf-label" for="editSubjStart">Start Time</label>

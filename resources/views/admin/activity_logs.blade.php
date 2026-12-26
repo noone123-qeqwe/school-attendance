@@ -91,11 +91,12 @@
                     $who = $log->causer?->name ?? 'System';
                     $thing = $log->subject_type ? \App\Support\ActivityLabel::subject($log) . ' #' . $log->subject_id : null;
                 @endphp
-                <tr>
+                <tr class="row-compact">
                     <td class="ac-lead">
                         <div class="ac-person">
                             <span class="pg-log-icon {{ $tone }}"><i class="bi {{ $icon }}" aria-hidden="true"></i></span>
-                            <div><div class="ac-title">{{ $label }}</div>@if($thing)<div class="ac-sub">{{ ucfirst($thing) }}</div>@endif</div>
+                            <div><div class="ac-title">{{ $label }}</div>@if($thing)<div class="ac-sub row-more">{{ ucfirst($thing) }}</div>@endif<div class="ac-sub row-brief">{{ $who }} · {{ $log->created_at->format('g:i A') }}</div></div>
+                            <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $label }}, {{ $log->created_at->format('g:i:s A') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                         </div>
                     </td>
                     <td data-label="Done by"><div><div>{{ $who }}</div><div class="ac-sub">{{ $log->causer ? ucfirst((string) $log->causer->role) : 'Automatic' }}</div></div></td>

@@ -16,7 +16,7 @@
     @endif
 
     <section class="sf-card">
-        <form data-guard-unsaved action="{{ route('excuses.store_general') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
+        <form data-guard-unsaved data-inline-errors action="{{ route('excuses.store_general') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
             @csrf
 
             <div class="sf-card-body" style="display:flex;flex-direction:column;gap:18px;">
@@ -24,7 +24,7 @@
                 <div class="sf-form-grid-2">
                     <div>
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-                            <label for="absenceDateInput" class="sf-label" style="margin-bottom:0;">Absence Date *</label>
+                            <label for="absenceDateInput" class="sf-label" style="margin-bottom:0;">Absence Date <span class="sf-required" aria-hidden="true">*</span></label>
                             <div style="display:flex;gap:6px;">
                                 <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" onclick="setDatePreset(0)">Today</button>
                                 <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" onclick="setDatePreset(-1)">Yesterday</button>
@@ -34,7 +34,7 @@
                     </div>
 
                     <div>
-                        <label for="excuseReason" class="sf-label">Reason for Absence *</label>
+                        <label for="excuseReason" class="sf-label">Reason for Absence <span class="sf-required" aria-hidden="true">*</span></label>
                         <select name="reason" id="excuseReason" class="sf-select" required>
                             <option value="">Select a reason</option>
                             <option value="Medical/Health Issues" @selected(old('reason') == 'Medical/Health Issues')>Medical / Health Issues</option>
@@ -53,7 +53,7 @@
                 <div>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
                         <div>
-                            <label class="sf-label" style="margin-bottom:2px;">Choose Subjects *</label>
+                            <label class="sf-label" style="margin-bottom:2px;">Choose Subjects <span class="sf-required" aria-hidden="true">*</span></label>
                             <div style="font-size:0.75rem;color:var(--sf-text-muted);">Select one or more enrolled classes missed on this date</div>
                         </div>
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -84,7 +84,7 @@
                 {{-- Detailed Explanation --}}
                 <div>
                     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
-                        <label for="descInput" class="sf-label" style="margin-bottom:0;">Detailed Explanation *</label>
+                        <label for="descInput" class="sf-label" style="margin-bottom:0;">Detailed Explanation <span class="sf-required" aria-hidden="true">*</span></label>
                         <span id="charCount" class="sf-mono" style="font-size:0.75rem;color:var(--sf-text-muted);">0 / 500</span>
                     </div>
                     <textarea name="description" id="descInput" rows="4" maxlength="500" class="sf-textarea" placeholder="Please provide a clear explanation for your absence..." required>{{ old('description') }}</textarea>
@@ -92,9 +92,13 @@
 
                 {{-- Attachments --}}
                 <div>
-                    <label for="attachments" class="sf-label">Supporting Documents (Optional)</label>
-                    <input type="file" name="attachments[]" id="attachments" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx" class="sf-input">
-                    <div id="generalAttachmentInfo" style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:5px;">Accepted formats: JPG, PNG, PDF, DOC, DOCX (Max 5 files · 5MB each)</div>
+                    <label for="attachments" class="sf-label">Supporting Documents (optional)</label>
+                    <div class="sf-dropzone">
+                        <input type="file" name="attachments[]" id="attachments" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx" aria-describedby="generalAttachmentInfo">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+                        <strong>Tap to add files, or drop them here</strong>
+                        <span id="generalAttachmentInfo" aria-live="polite">JPG, PNG, PDF, DOC or DOCX. Up to 5 files, 5 MB each</span>
+                    </div>
                 </div>
             </div>
 
@@ -160,7 +164,7 @@ document.getElementById('attachments')?.addEventListener('change', function () {
     }
     if (info) {
         info.style.color = 'var(--sf-text-muted)';
-        info.textContent = files.length ? (files.length + ' file(s): ' + files.map((f) => f.name).join(', ')) : 'Accepted formats: JPG, PNG, PDF, DOC, DOCX (Max 5 files · 5MB each)';
+        info.textContent = files.length ? (files.length + ' file(s): ' + files.map((f) => f.name).join(', ')) : 'JPG, PNG, PDF, DOC or DOCX. Up to 5 files, 5 MB each';
     }
 });
 

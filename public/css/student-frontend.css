@@ -1181,6 +1181,17 @@ body.sf-gate-mode .sf-main-wrap {
     color: var(--sf-rose);
 }
 
+/* Upload box, the same as in the parent and teacher excuse forms. */
+.sf-required { color: var(--sf-danger); }
+.sf-dropzone {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px 16px;
+    border: 1.5px dashed var(--sf-border-strong); border-radius: 12px; background: var(--sf-surface-2); color: var(--sf-rose); text-align: center;
+}
+.sf-dropzone input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.sf-dropzone strong { font-size: 0.8125rem; font-weight: 600; color: var(--sf-text); }
+.sf-dropzone span { max-width: 100%; overflow-wrap: anywhere; font-size: 0.75rem; color: var(--sf-text-muted); }
+.sf-dropzone:hover, .sf-dropzone:focus-within { border-color: var(--sf-rose); background: var(--sf-brand-soft); }
+
 .sf-pill {
     display: inline-flex;
     align-items: center;

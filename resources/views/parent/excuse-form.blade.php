@@ -51,12 +51,12 @@
                 <h2 class="pf-card-title">Excuse Letter Details</h2>
             </div>
 
-            <form data-guard-unsaved id="excuseForm" method="POST" action="{{ route('parent.excuse.store') }}" enctype="multipart/form-data" class="pf-stack">
+            <form data-guard-unsaved data-inline-errors id="excuseForm" method="POST" action="{{ route('parent.excuse.store') }}" enctype="multipart/form-data" class="pf-stack">
                 @csrf
                 <input type="hidden" name="attendance_id" value="{{ $attendance->id }}">
 
                 <div>
-                    <label class="pf-label" for="reasonType">Reason Category <span class="pf-card-sub">(optional quick-fill)</span></label>
+                    <label class="pf-label" for="reasonType">Reason for Absence <span class="pf-card-sub">(optional)</span></label>
                     <select id="reasonType" name="reason_type" class="pf-select">
                         <option value="">Select a reason...</option>
                         <option value="illness" @selected(old('reason_type') === 'illness')>Illness / Medical Condition</option>
@@ -83,8 +83,9 @@
                     <label class="pf-label" for="fileInput">Supporting Document <span class="pf-card-sub">(optional)</span></label>
                     <label for="fileInput" id="dropZone" class="pf-dropzone">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--pf-rose)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-                        <span id="uploadText" style="font-size:0.78125rem;color:var(--pf-text-secondary);">Click or drag to upload — PDF, JPG, or PNG (max 5MB)</span>
-                        <input type="file" name="document" id="fileInput" style="display:none;" accept=".pdf,.jpg,.jpeg,.png">
+                        <strong style="font-size:0.8125rem;font-weight:600;color:var(--pf-text);">Tap to add a file, or drop it here</strong>
+                    <span id="uploadText" style="font-size:0.75rem;color:var(--pf-text-secondary);">JPG, PNG or PDF, up to 5 MB</span>
+                        <input type="file" name="document" id="fileInput" class="visually-hidden" accept=".pdf,.jpg,.jpeg,.png">
                     </label>
                     <div id="filePreviewChip" class="pf-file-chip" hidden>
                         <div class="pf-file-chip-meta">
@@ -98,7 +99,7 @@
 
                 <div style="display:flex;justify-content:flex-end;gap:10px;">
                     <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-btn pf-btn-ghost">Cancel</a>
-                    <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit Excuse</button>
+                    <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit Excuse Letter</button>
                 </div>
             </form>
         </section>
@@ -168,7 +169,7 @@ function clearSelectedFile() {
     if (input) input.value = '';
     if (chip) chip.hidden = true;
     if (text) {
-        text.textContent = 'Click or drag to upload — PDF, JPG, or PNG (max 5MB)';
+        text.textContent = 'JPG, PNG or PDF, up to 5 MB';
         text.style.color = 'var(--pf-text-secondary)';
     }
 }

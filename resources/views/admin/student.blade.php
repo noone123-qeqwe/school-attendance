@@ -50,16 +50,6 @@
         </button>
         @endif
     </div>
-    <!-- Progress bar -->
-    <div style="padding:0 24px 20px;">
-        <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
-            <span style="font-size:.75rem;font-weight:600;color:var(--af-text-secondary);">Attendance Rate</span>
-            <span style="font-size:.75rem;font-weight:700;color:{{ $rate>=75?'#34d399':'#f87171' }};">{{ $rate }}%</span>
-        </div>
-        <div style="height:8px;background:var(--af-surface-2);border-radius:99px;overflow:hidden;">
-            <div style="height:100%;width:{{ $rate }}%;background:{{ $rate>=75?'linear-gradient(90deg,#16a34a,#34d399)':'linear-gradient(90deg,#dc2626,#f87171)' }};border-radius:99px;transition:width 1s;"></div>
-        </div>
-    </div>
 </div>
 
 <!-- Device Binding & Anti-Proxy Security Panel -->
@@ -299,13 +289,13 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
 <div class="adm-card">
     <div class="adm-card-head">
         <div class="adm-card-title">
-            <div class="adm-card-icon"><i class="bi bi-shield-check-fill"></i></div>
+            <div class="adm-card-icon"><i class="bi bi-clock-history"></i></div>
             Attendance History
         </div>
         <span style="font-size:.78rem;color:#94a3b8;">{{ $total }} total records</span>
     </div>
     <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
-        <table class="adm-table">
+        <table class="adm-table history-table">
             <thead>
                 <tr>
                     <th>#</th>
@@ -315,9 +305,9 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                     <th>Time In</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="attendanceHistoryRows">
                 @forelse($records as $i => $record)
-                <tr>
+                <tr @if($i >= 10) hidden @endif>
                     <td data-label="#" style="color:#cbd5e1;font-size:.78rem;">{{ $i + 1 }}</td>
                     <td data-label="Date">
                         <div class="attendance-date">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</div>
@@ -325,7 +315,9 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                     </td>
                     <td data-label="Subject" class="attendance-subject">{{ $record->subject->name ?? $record->subject_code }}</td>
                     <td data-label="Status">
-                        @if($record->status === 'Present')
+                        @if($record->excused || $record->status === 'Excused')
+                            <span class="badge-excused">Excused</span>
+                        @elseif($record->status === 'Present')
                             <span class="badge-present">Present</span>
                         @elseif($record->status === 'Late')
                             <span class="badge-late">Late</span>
@@ -348,6 +340,9 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
             </tbody>
         </table>
     </div>
+    @if($total > 10)
+        <div class="history-more"><button type="button" class="af-btn af-btn-ghost" data-show-more="attendanceHistoryRows">Show more</button></div>
+    @endif
 </div>
 
 @if($canMutate)

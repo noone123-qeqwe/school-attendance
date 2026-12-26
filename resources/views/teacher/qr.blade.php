@@ -253,8 +253,8 @@
             <div id="qrCodeContainer" class="qr-container" style="margin: 0 auto; max-width: 580px;">
                 <div style="color: var(--tf-text-secondary);">
                     <i class="bi bi-qr-code" style="font-size: 4rem; opacity: 0.45; margin-bottom: 1rem; color: var(--tf-rose); display: block;" aria-hidden="true"></i>
-                    <h2 style="color: var(--tf-text); font-weight: 700; margin-bottom: 6px; font-size: 1.15rem;">Click "Start Session" to generate QR code</h2>
-                    <p style="color: var(--tf-text-secondary); margin: 0; font-size: 0.9rem;">Students will scan this code to mark attendance and appear live on your monitor</p>
+                    <h2 style="color: var(--tf-text); font-weight: 700; margin-bottom: 6px; font-size: 1.15rem;">No session running</h2>
+                    <p id="idleQrHint" style="color: var(--tf-text-secondary); margin: 0; font-size: 0.9rem;">Start the session to show the QR code students scan.</p>
                 </div>
             </div>
 
@@ -631,14 +631,9 @@ function updateScheduleUI(scheduleData) {
             startBtn.disabled = false;
             startBtn.className = 'btn modern-btn btn-lg';
             startBtn.innerHTML = '<i class="bi bi-play-fill me-2" aria-hidden="true"></i> Start Session';
-            renderStatusAlert(
-                'qr-alert-success',
-                'bi-check-circle-fill',
-                '#10b981',
-                'bi-check2-circle',
-                'Ready to Start Session',
-                [scheduleData.message || 'Ready to launch the Live Attendance Monitor and QR code for this subject.']
-            );
+            // Ready needs no message of its own. A class with no schedule today says so.
+            document.getElementById('statusMessages')?.replaceChildren();
+            if (scheduleData.status === 'ad_hoc') document.getElementById('idleQrHint').textContent = scheduleData.message;
             break;
     }
 }

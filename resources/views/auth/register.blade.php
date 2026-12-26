@@ -897,7 +897,6 @@
         function validateStep1Full(showInlineErrors = true) {
             updateFullName();
             let isValid = true;
-            let firstErrorMsg = null;
 
             const fn = document.getElementById('first_name');
             const mn = document.getElementById('middle_name');
@@ -910,7 +909,6 @@
             if (!fnVal) {
                 if (showInlineErrors) setFieldFeedback('first_name', false, 'Please enter your first name.');
                 isValid = false;
-                if (!firstErrorMsg) firstErrorMsg = 'Please enter your first name.';
             } else {
                 if (showInlineErrors) setFieldFeedback('first_name', true, 'Valid');
             }
@@ -929,7 +927,6 @@
             if (!snVal) {
                 if (showInlineErrors) setFieldFeedback('surname', false, 'Please enter your surname.');
                 isValid = false;
-                if (!firstErrorMsg) firstErrorMsg = 'Please enter your surname.';
             } else {
                 if (showInlineErrors) setFieldFeedback('surname', true, 'Valid');
             }
@@ -940,7 +937,6 @@
                 if (wrapRole) wrapRole.classList.add('is-invalid');
                 if (showInlineErrors) setFieldFeedback('role', false, 'Please select whether you are registering as a Student, Parent, or Teacher.');
                 isValid = false;
-                if (!firstErrorMsg) firstErrorMsg = 'Please select whether you are registering as a Student, Parent, or Teacher.';
             } else {
                 const wrapRole = document.getElementById('wrap-role');
                 if (wrapRole) wrapRole.classList.remove('is-invalid');
@@ -962,7 +958,6 @@
                     if (!yLvlVal) {
                         if (showInlineErrors) setFieldFeedback('year_level', false, 'Please select your year level.');
                         isValid = false;
-                        if (!firstErrorMsg) firstErrorMsg = 'Please select your year level.';
                     } else {
                         if (showInlineErrors) setFieldFeedback('year_level', true, 'Valid');
                     }
@@ -972,7 +967,6 @@
                     if (!semVal) {
                         if (showInlineErrors) setFieldFeedback('semester', false, 'Please select your semester.');
                         isValid = false;
-                        if (!firstErrorMsg) firstErrorMsg = 'Please select your semester.';
                     } else {
                         if (showInlineErrors) setFieldFeedback('semester', true, 'Valid');
                     }
@@ -984,11 +978,9 @@
                         if (!snVal) {
                             if (showInlineErrors) setFieldFeedback('student_number', false, 'Please enter your official Student ID.');
                             isValid = false;
-                            if (!firstErrorMsg) firstErrorMsg = 'Please enter your official Student ID.';
                         } else if (!/^\d{7}$/.test(snVal) || Number(snVal.slice(2)) === 0) {
                             if (showInlineErrors) setFieldFeedback('student_number', false, 'Enter a valid 7-digit Student ID issued by your school.');
                             isValid = false;
-                            if (!firstErrorMsg) firstErrorMsg = 'Enter a valid 7-digit Student ID issued by your school.';
                         } else {
                             if (showInlineErrors) setFieldFeedback('student_number', true, 'Valid Student ID format');
                         }
@@ -1001,18 +993,14 @@
                     if (!employeeIdValue) {
                         if (showInlineErrors) setFieldFeedback('employee_id', false, 'Please enter your official Employee ID.');
                         isValid = false;
-                        if (!firstErrorMsg) firstErrorMsg = 'Please enter your official Employee ID.';
                     } else {
                         if (showInlineErrors) setFieldFeedback('employee_id', true, 'Valid');
                     }
                 }
             }
 
-            if (!isValid && firstErrorMsg && showInlineErrors) {
-                showAlert(firstErrorMsg);
-            } else if (isValid) {
-                hideAlert();
-            }
+            // Each field shows its own message, so no second one at the top.
+            if (isValid || showInlineErrors) hideAlert();
 
             return isValid;
         }

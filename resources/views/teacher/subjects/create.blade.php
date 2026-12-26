@@ -9,7 +9,7 @@
 <div class="tf-card" style="max-width:720px;">
     <div class="tf-card-head">
         <div>
-            <h1 class="tf-card-title">Add New Subject</h1>
+            <h1 data-same-title>Add Subject</h1>
             <p class="tf-card-sub">Create a class assignment and meeting schedule for QR attendance.</p>
         </div>
     </div>
@@ -47,13 +47,12 @@
                         <option value="3" {{ $semester == '3' ? 'selected' : '' }}>Summer</option>
                     </select>
                 </div>
+                <div class="col-12">
+                    <x-day-picker id="subjDays" label-class="tf-label" :value="old('days')" />
+                </div>
                 <div class="col-md-4">
                     <label class="tf-label" for="subjUnits">Units</label>
                     <input type="number" id="subjUnits" name="units" class="tf-input" value="{{ old('units') }}" min="1" max="6">
-                </div>
-                <div class="col-md-4">
-                    <label class="tf-label" for="subjDays">Days (MWF, TTH)</label>
-                    <input type="text" id="subjDays" name="days" class="tf-input" value="{{ old('days') }}" placeholder="MWF">
                 </div>
                 <div class="col-md-4">
                     <label class="tf-label" for="subjStart">Start Time</label>

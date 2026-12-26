@@ -1,16 +1,11 @@
 @extends('layouts.app')
 
-@section('portal-title', 'Submit Faculty Excuse')
-@section('page-title', 'Submit New Excuse')
+@section('portal-title', 'Submit Excuse Letter')
+@section('page-title', 'Submit Excuse Letter')
 
 @section('content')
 @php
-    $reasonOptions = [
-        'Medical / Illness' => 'bi-heart-pulse',
-        'Emergency' => 'bi-exclamation-diamond',
-        'Official Business' => 'bi-briefcase',
-        'Other' => 'bi-chat-left-text',
-    ];
+    $reasonOptions = ['Medical / Illness', 'Emergency', 'Official Business', 'Other'];
     $selectedReason = old('reason', '');
 @endphp
 
@@ -22,7 +17,7 @@
             variant="plain"
             class="texc-back-link"
         />
-        <h1 class="texc-title">Submit Faculty Excuse</h1>
+        <h1 data-same-title>Submit Excuse Letter</h1>
         <p class="texc-sub">Submit an absence notice and optional supporting documents for an assigned class.</p>
     </header>
 
@@ -59,14 +54,14 @@
                 </div>
             </div>
 
-            <form data-guard-unsaved action="{{ route('teacher.excuses.store') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
+            <form data-guard-unsaved data-inline-errors action="{{ route('teacher.excuses.store') }}" method="POST" enctype="multipart/form-data" id="excuseForm">
                 @csrf
 
                 <div class="texc-card-body">
                     <div class="texc-row-2">
                         <div class="texc-field">
                             <label for="subject_code" class="texc-label">
-                                Class / Subject <span class="texc-req" aria-hidden="true">*</span>
+                                Class <span class="texc-req" aria-hidden="true">*</span>
                             </label>
                             <select
                                 name="subject_code"
@@ -75,7 +70,7 @@
                                 style="width: 100%;"
                                 @disabled($subjects->isEmpty())
                                 required>
-                                <option value="">-- Choose Subject --</option>
+                                <option value="">Select a class</option>
                                 @foreach($subjects as $subject)
                                     <option value="{{ $subject->code }}" {{ old('subject_code') == $subject->code ? 'selected' : '' }}>
                                         {{ $subject->code }} &mdash; {{ $subject->name }}
@@ -89,7 +84,7 @@
 
                         <div class="texc-field">
                             <label for="date" class="texc-label">
-                                Date of Absence <span class="texc-req" aria-hidden="true">*</span>
+                                Absence Date <span class="texc-req" aria-hidden="true">*</span>
                             </label>
                             <input
                                 type="date"
@@ -108,28 +103,16 @@
 
                     <div class="texc-field">
                         <label for="reason" class="texc-label">
-                            Reason <span class="texc-req" aria-hidden="true">*</span>
+                            Reason for Absence <span class="texc-req" aria-hidden="true">*</span>
                         </label>
-                        <div class="texc-reason-chips" role="group" aria-label="Quick-select excuse reason">
-                            @foreach($reasonOptions as $reasonLabel => $reasonIcon)
-                                <button
-                                    type="button"
-                                    class="texc-reason-chip {{ $selectedReason === $reasonLabel ? 'is-active' : '' }}"
-                                    data-reason-chip="{{ $reasonLabel }}"
-                                    aria-pressed="{{ $selectedReason === $reasonLabel ? 'true' : 'false' }}">
-                                    <i class="bi {{ $reasonIcon }}" aria-hidden="true"></i>
-                                    <span>{{ $reasonLabel }}</span>
-                                </button>
-                            @endforeach
-                        </div>
                         <select
                             name="reason"
                             id="reason"
                             class="tch-input @error('reason') is-invalid @enderror"
                             style="width: 100%;"
                             required>
-                            <option value="">-- Select Reason --</option>
-                            @foreach(array_keys($reasonOptions) as $reasonLabel)
+                            <option value="">Select a reason</option>
+                            @foreach($reasonOptions as $reasonLabel)
                                 <option value="{{ $reasonLabel }}" {{ $selectedReason === $reasonLabel ? 'selected' : '' }}>
                                     {{ $reasonLabel }}
                                 </option>
@@ -163,7 +146,7 @@
 
                     <div class="texc-field">
                         <label for="attachments" class="texc-label">
-                            Supporting Documents (Optional)
+                            Supporting Documents (optional)
                         </label>
                         <input
                             type="file"
@@ -176,8 +159,8 @@
                             <div class="texc-dropzone-icon" aria-hidden="true">
                                 <i class="bi bi-cloud-arrow-up"></i>
                             </div>
-                            <span class="texc-dropzone-title">Click to upload or drag &amp; drop files here</span>
-                            <span class="texc-dropzone-sub">Medical slips, travel orders, or memos &middot; JPG, PNG, PDF, DOC, DOCX up to 5 MB each</span>
+                            <span class="texc-dropzone-title">Tap to add files, or drop them here</span>
+                            <span class="texc-dropzone-sub">JPG, PNG, PDF, DOC or DOCX, up to 5 MB each</span>
                         </label>
                         <div id="fileError" class="texc-file-error" role="alert" hidden></div>
                         <div id="fileList" class="texc-file-list" aria-live="polite"></div>
@@ -202,39 +185,27 @@
                             class="tch-btn tch-btn-primary"
                             @disabled($subjects->isEmpty())>
                             <i class="bi bi-send-fill" aria-hidden="true"></i>
-                            <span>Submit Excuse</span>
+                            <span>Submit Excuse Letter</span>
                         </button>
                     </div>
                 </div>
             </form>
         </section>
 
-        <aside class="texc-aside" aria-label="Submission guidelines">
-            <div class="texc-aside-head">
-                <i class="bi bi-info-circle" style="color: var(--tf-rose);" aria-hidden="true"></i>
-                <span>Before You Submit</span>
-            </div>
+        <aside class="texc-card texc-aside" aria-label="Submission guidelines">
+            <h2 class="texc-aside-head">Before you submit</h2>
             <ol class="texc-steps">
                 <li class="texc-step">
-                    <span class="texc-step-num" aria-hidden="true">1</span>
-                    <div>
-                        <div class="texc-step-title">One Submission Per Class Date</div>
-                        <div class="texc-step-desc">Each excuse links to one assigned class and date so records stay distinct.</div>
-                    </div>
+                    <div class="texc-step-title">One excuse per class and date</div>
+                    <div class="texc-step-desc">Send another one if you missed more classes.</div>
                 </li>
                 <li class="texc-step">
-                    <span class="texc-step-num" aria-hidden="true">2</span>
-                    <div>
-                        <div class="texc-step-title">Attach Supporting Proof</div>
-                        <div class="texc-step-desc">Add medical certificates or official memos when available to speed up approval.</div>
-                    </div>
+                    <div class="texc-step-title">Add proof if you have it</div>
+                    <div class="texc-step-desc">A medical certificate or memo helps it get approved sooner.</div>
                 </li>
                 <li class="texc-step">
-                    <span class="texc-step-num" aria-hidden="true">3</span>
-                    <div>
-                        <div class="texc-step-title">Track Review Status</div>
-                        <div class="texc-step-desc">Updates and reviewer feedback appear under the My Excuses tab once processed.</div>
-                    </div>
+                    <div class="texc-step-title">See the answer in My Excuses</div>
+                    <div class="texc-step-desc">The decision and any comments appear there.</div>
                 </li>
             </ol>
         </aside>
@@ -260,29 +231,6 @@
         descInput.addEventListener('input', updateCharCount);
         updateCharCount();
     }
-
-    const reasonSelect = document.getElementById('reason');
-    const reasonChips = Array.from(document.querySelectorAll('[data-reason-chip]'));
-
-    function syncChipsFromSelect() {
-        if (!reasonSelect) return;
-        const current = reasonSelect.value;
-        reasonChips.forEach((chip) => {
-            const match = chip.getAttribute('data-reason-chip') === current;
-            chip.classList.toggle('is-active', match);
-            chip.setAttribute('aria-pressed', match ? 'true' : 'false');
-        });
-    }
-
-    reasonChips.forEach((chip) => {
-        chip.addEventListener('click', () => {
-            if (!reasonSelect) return;
-            reasonSelect.value = chip.getAttribute('data-reason-chip') || '';
-            syncChipsFromSelect();
-        });
-    });
-
-    reasonSelect?.addEventListener('change', syncChipsFromSelect);
 
     const fileInput = document.getElementById('attachments');
     const dropZone = document.getElementById('dropZone');

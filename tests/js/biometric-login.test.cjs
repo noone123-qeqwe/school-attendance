@@ -697,7 +697,7 @@ test('clicking Sign in with Biometrics never flashes a Checking biometric option
     );
 });
 
-test('web browsers offer Fingerprint Verification and say the device may accept another unlock', async () => {
+test('web browsers offer Fingerprint Verification without an extra note', async () => {
     for (const [ua, camera, available] of [
         ['Windows Chrome', true, true], ['iPhone Safari', true, true],
         ['Macintosh Safari', false, true], ['Android Chrome', true, true],
@@ -716,7 +716,7 @@ test('web browsers offer Fingerprint Verification and say the device may accept 
             assert.equal(method.icon, 'bi-fingerprint');
             assert.equal(method.authModality, 'device_passkey');
             assert.equal(method.verificationMethod, 'device-passkey');
-            assert.match(method.availabilityNote, /may also accept its own face unlock or screen lock/i);
+            assert.equal(method.availabilityNote, '');
         } else {
             assert.equal(method.name, 'Fingerprint Verification');
             assert.equal(method.verificationMethod, null);

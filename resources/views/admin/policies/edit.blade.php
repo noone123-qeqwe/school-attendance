@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('portal-title', 'Policy Management')
-@section('page-title', 'Policy & Legal Management')
+@section('page-title', 'Privacy & Terms')
 @section('page-sub', 'Manage, version, and publish Privacy Policy and Terms & Conditions')
 
 @section('content')
@@ -9,14 +9,12 @@
     .policy-admin-card {
         background: rgba(255, 255, 255, 0.04);
         border: 1px solid rgba(212, 175, 55, 0.22);
-        border-radius: 20px;
-        backdrop-filter: blur(16px);
-        box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+        border-radius: 16px;
         overflow: hidden;
         margin-bottom: 30px;
     }
     .policy-admin-header {
-        padding: 24px 28px;
+        padding: 16px 24px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         display: flex;
         align-items: center;
@@ -28,7 +26,7 @@
         display: flex;
         gap: 8px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 0 28px;
+        padding: 0 24px;
         background: rgba(0, 0, 0, 0.15);
     }
     .policy-tab-btn {
@@ -64,15 +62,13 @@
         border-radius: 3px 3px 0 0;
     }
     .policy-admin-body {
-        padding: 32px 28px;
+        padding: 24px;
     }
     .field-label {
-        font-size: 0.8rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
+        font-size: 0.75rem;
+        font-weight: 600;
         color: rgba(248, 231, 211, 0.8);
-        margin-bottom: 8px;
+        margin-bottom: 6px;
         display: block;
     }
     .policy-editor-textarea {
@@ -136,11 +132,9 @@
     }
     .badge-status {
         padding: 4px 10px;
-        border-radius: 6px;
+        border-radius: 99px;
         font-size: 0.75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
+        font-weight: 600;
     }
     .badge-custom {
         background: rgba(59, 130, 246, 0.2);
@@ -159,6 +153,7 @@
         .policy-admin-tabs { padding: 0 8px; }
         .policy-tab-btn { flex: 1 1 0; flex-wrap: wrap; justify-content: center; min-height: 48px; padding: 12px 6px; }
         .policy-tab-btn .badge-status { margin: 0 !important; }
+        .policy-tab-btn > .bi { display: none; }
         .policy-editor-textarea { min-height: 360px; padding: 14px; }
     }
 </style>
@@ -173,21 +168,18 @@
     <div class="policy-admin-card">
         <div class="policy-admin-header">
             <div>
-                <h1 class="mb-1" style="font-weight:700; color:var(--af-text); font-size:1.35rem;">
-                    <i class="bi bi-journal-text me-2" style="color:var(--af-rose);"></i>
-                    Legal Policies & Notices
-                </h1>
+                <h1 data-same-title>Privacy &amp; Terms</h1>
                 <p class="mb-0 text-muted" style="font-size:0.88rem;">
-                    Control the published content, version numbers, and effective dates for your institutional Privacy Notice and Terms & Conditions.
+                    Edit what people read before they sign up.
                 </p>
             </div>
 
             <div class="d-flex align-items-center gap-2">
                 <a href="{{ route('privacy') }}" target="_blank" class="btn-outline-custom">
-                    <i class="bi bi-box-arrow-up-right"></i> Live Privacy
+                    <i class="bi bi-box-arrow-up-right"></i> Privacy page
                 </a>
                 <a href="{{ route('terms') }}" target="_blank" class="btn-outline-custom">
-                    <i class="bi bi-box-arrow-up-right"></i> Live Terms
+                    <i class="bi bi-box-arrow-up-right"></i> Terms page
                 </a>
             </div>
         </div>
@@ -203,7 +195,7 @@
                 @if($privacy['is_custom'])
                     <span class="badge-status badge-custom ms-1">Customized</span>
                 @else
-                    <span class="badge-status badge-default ms-1">System Default</span>
+                    <span class="badge-status badge-default ms-1">Standard text</span>
                 @endif
             </button>
             <button type="button" class="policy-tab-btn {{ $activeTab === 'terms' ? 'active' : '' }}" onclick="switchPolicyTab('terms')">
@@ -211,7 +203,7 @@
                 @if($terms['is_custom'])
                     <span class="badge-status badge-custom ms-1">Customized</span>
                 @else
-                    <span class="badge-status badge-default ms-1">System Default</span>
+                    <span class="badge-status badge-default ms-1">Standard text</span>
                 @endif
             </button>
         </div>
@@ -243,9 +235,9 @@
 
                     <div class="mb-4">
                         <div class="d-flex align-items-center justify-content-between mb-2">
-                            <label class="field-label mb-0" for="privacy_content">Document Content (HTML / Markdown Supported)</label>
+                            <label class="field-label mb-0" for="privacy_content">Text (HTML or Markdown)</label>
                             <button type="button" class="btn btn-sm btn-outline-secondary" onclick="previewPolicy('privacy')">
-                                <i class="bi bi-eye me-1"></i> Preview HTML
+                                <i class="bi bi-eye me-1"></i> Preview
                             </button>
                         </div>
                         <textarea name="privacy_content" id="privacy_content" class="policy-editor-textarea" required>{{ old('privacy_content', $privacy['content']) }}</textarea>
@@ -255,9 +247,6 @@
                         <div class="d-flex align-items-center gap-2">
                             <button type="submit" class="btn-gold">
                                 <i class="bi bi-check2-circle"></i> Save & Publish Privacy Notice
-                            </button>
-                            <button type="button" class="btn-outline-custom" onclick="previewPolicy('privacy')">
-                                <i class="bi bi-eye"></i> Preview
                             </button>
                         </div>
 
@@ -296,9 +285,9 @@
 
                     <div class="mb-4">
                         <div class="d-flex align-items-center justify-content-between mb-2">
-                            <label class="field-label mb-0" for="terms_content">Document Content (HTML / Markdown Supported)</label>
+                            <label class="field-label mb-0" for="terms_content">Text (HTML or Markdown)</label>
                             <button type="button" class="btn btn-sm btn-outline-secondary" onclick="previewPolicy('terms')">
-                                <i class="bi bi-eye me-1"></i> Preview HTML
+                                <i class="bi bi-eye me-1"></i> Preview
                             </button>
                         </div>
                         <textarea name="terms_content" id="terms_content" class="policy-editor-textarea" required>{{ old('terms_content', $terms['content']) }}</textarea>
@@ -308,9 +297,6 @@
                         <div class="d-flex align-items-center gap-2">
                             <button type="submit" class="btn-gold">
                                 <i class="bi bi-check2-circle"></i> Save & Publish Terms & Conditions
-                            </button>
-                            <button type="button" class="btn-outline-custom" onclick="previewPolicy('terms')">
-                                <i class="bi bi-eye"></i> Preview
                             </button>
                         </div>
 

@@ -5,12 +5,7 @@
 <x-back-link :href="route('admin.students')" label="Back to Students" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:700px;">
-    <div class="adm-card-head">
-        <h1 class="adm-card-title">
-            <span class="adm-card-icon"><i class="bi bi-person-plus-fill"></i></span>
-            Add New Student
-        </h1>
-    </div>
+    <h1 data-same-title>Add Student</h1>
     <div style="padding:24px;">
         @if($errors->any())
         <div class="af-flash-banner is-error" role="alert" style="margin-bottom:16px;">

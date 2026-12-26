@@ -2630,11 +2630,7 @@ async function openBiometricSignInChoices(identifier) {
             disabled: !methodReady,
             verificationMethod: verificationMethod,
             authModality: modality,
-            availabilityNote: isStrictFingerprint
-                ? ''
-                : (isWebPasskey
-                    ? 'Your device may also accept its own face unlock or screen lock.'
-                    : unavailableNote)
+            availabilityNote: isStrictFingerprint || isWebPasskey ? '' : unavailableNote
         };
         showChoices('Choose a verification method to securely sign in to your account.', [faceOption, deviceOption]);
     }

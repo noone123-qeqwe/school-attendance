@@ -2367,7 +2367,7 @@ a.pf-kpi-card:hover {
     cursor: pointer;
     transition: border-color 150ms ease, background-color 150ms ease;
 }
-.pf-dropzone:hover,
+.pf-dropzone:hover, .pf-dropzone:focus-within,
 .pf-dropzone.is-dragover {
     border-color: var(--pf-rose);
     background: var(--pf-brand-pill-bg);

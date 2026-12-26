@@ -2289,8 +2289,7 @@ body.tf-body .form-select:focus {
 body.tf-body select option { background: var(--tf-surface); color: var(--tf-text); }
 body.tf-body .ds-label,
 body.tf-body .tch-filter-label,
-body.tf-body .ts-label,
-body.tf-body .texc-label {
+body.tf-body .ts-label {
     display: block;
     font-size: 0.75rem;
     font-weight: 700;
@@ -3507,6 +3506,15 @@ body.tf-body .badge-year {
 }
 
 /* Submit Faculty Excuse (.texc-*) */
+body.tf-body .texc-label { display: block; margin-bottom: 6px; font-size: 0.75rem; font-weight: 600; color: var(--tf-text-secondary); }
+body.tf-body .texc-back-link { margin-bottom: 12px; }
+body.tf-body .texc-req { color: var(--tf-danger); }
+body.tf-body .texc-aside { margin-top: 16px; padding: 18px 20px; }
+body.tf-body .texc-aside-head { margin: 0 0 10px; font-size: 0.9375rem; font-weight: 700; color: var(--tf-text); }
+body.tf-body .texc-steps { display: grid; gap: 10px; margin: 0; padding-left: 20px; }
+body.tf-body .texc-step::marker { color: var(--tf-text-muted); font-size: 0.8125rem; }
+body.tf-body .texc-step-title { font-size: 0.8125rem; font-weight: 600; color: var(--tf-text); }
+body.tf-body .texc-step-desc { margin-top: 2px; font-size: 0.75rem; color: var(--tf-text-secondary); }
 body.tf-body .texc-workspace { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 body.tf-body .texc-title { margin: 8px 0 4px; font-size: 1.25rem; font-weight: 700; color: var(--tf-text); }
 body.tf-body .texc-sub { margin: 0; font-size: 0.8125rem; color: var(--tf-text-secondary); }
@@ -3514,25 +3522,6 @@ body.tf-body .texc-row-2 { display: grid; grid-template-columns: repeat(2, minma
 body.tf-body .texc-field { margin-bottom: 14px; }
 body.tf-body .texc-label-row { display: flex; justify-content: space-between; align-items: center; }
 body.tf-body .texc-char-count { font-family: var(--tf-font-mono); font-size: 0.75rem; color: var(--tf-text-muted); }
-body.tf-body .texc-reason-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-body.tf-body .texc-reason-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--tf-border);
-    background: var(--tf-surface-2);
-    color: var(--tf-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-body.tf-body .texc-reason-chip.is-active {
-    background: var(--tf-brand-pill-bg);
-    border-color: var(--tf-brand-pill-border);
-    color: var(--tf-text);
-}
 body.tf-body .texc-dropzone {
     display: flex;
     flex-direction: column;

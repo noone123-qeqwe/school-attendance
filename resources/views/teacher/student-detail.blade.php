@@ -33,7 +33,7 @@
                 <div style="min-width:0;">
                     <h1 style="margin:0;font-size:1.1875rem;font-weight:700;color:var(--tf-text);">{{ $student->name }}</h1>
                     <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-rose);margin-top:2px;">{{ $student->student_number }}</div>
-                    <div style="font-size:0.78125rem;color:var(--tf-text-secondary);margin-top:2px;">{{ $student->email }}</div>
+                    <div style="font-size:0.78125rem;color:var(--tf-text-secondary);margin-top:2px;overflow-wrap:anywhere;">{{ $student->email }}</div>
                     <div class="d-flex flex-wrap gap-1 mt-2">
                         @if($student->course)<span class="tf-code-pill">{{ $student->course }}</span>@endif
                         @if($student->year_level)<span class="tf-pill tf-pill-muted">{{ $student->year_level }}</span>@endif
@@ -41,24 +41,24 @@
                 </div>
             </div>
             <div class="col-md-5">
-                <div class="tc-stats-strip mb-0" style="grid-template-columns:repeat(auto-fit, minmax(96px, 1fr));">
-                    <div class="tc-stat-chip is-present">
+                <div class="tc-stats-strip mb-0" style="display:flex;flex-wrap:wrap;">
+                    <div style="flex:1 1 80px;" class="tc-stat-chip is-present">
                         <span class="tc-stat-label">Present</span>
                         <span class="tc-stat-value tf-mono">{{ $totalPresent }}</span>
                     </div>
-                    <div class="tc-stat-chip is-late">
+                    <div style="flex:1 1 80px;" class="tc-stat-chip is-late">
                         <span class="tc-stat-label">Late</span>
                         <span class="tc-stat-value tf-mono">{{ $totalLate }}</span>
                     </div>
-                    <div class="tc-stat-chip is-absent">
+                    <div style="flex:1 1 80px;" class="tc-stat-chip is-absent">
                         <span class="tc-stat-label">Absent</span>
                         <span class="tc-stat-value tf-mono">{{ $totalAbsent }}</span>
                     </div>
-                    <div class="tc-stat-chip is-excused">
+                    <div style="flex:1 1 80px;" class="tc-stat-chip is-excused">
                         <span class="tc-stat-label">Excused</span>
                         <span class="tc-stat-value tf-mono">{{ $totalExcused ?? 0 }}</span>
                     </div>
-                    <div class="tc-stat-chip">
+                    <div style="flex:1 1 80px;" class="tc-stat-chip">
                         <span class="tc-stat-label">Rate</span>
                         <span class="tc-stat-value tf-mono" style="color:var(--tf-rose);">{{ $rate }}%</span>
                     </div>
@@ -118,7 +118,7 @@
         <span class="tf-pill tf-pill-muted tf-mono">{{ $total }} records</span>
     </div>
     <div class="tf-table-wrap">
-        <table class="tf-table">
+        <table class="tf-table history-table">
             <thead>
                 <tr>
                     <th>Date</th>
@@ -128,9 +128,9 @@
                     <th>Excused</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="attendanceHistoryRows">
                 @forelse($records as $record)
-                    <tr>
+                    <tr @if($loop->index >= 10) hidden @endif>
                         <td data-label="Date" style="font-weight:650;">{{ $record->date->format('M j, Y') }}</td>
                         <td data-label="Subject">
                             <span class="tf-code-pill">{{ $record->subject_code }}</span>
@@ -148,7 +148,7 @@
                             @endif
                         </td>
                         <td data-label="Time In" class="tf-mono" style="color:var(--tf-text-secondary);">{{ $record->time_in ? \Carbon\Carbon::parse($record->time_in)->format('g:i A') : '—' }}</td>
-                        <td data-label="Excused">
+                        <td data-label="Excused" @class(['has-note' => $record->excused && $record->excuse_note])>
                             @if($record->excused)
                                 <span class="tf-pill tf-pill-sky">Yes</span>
                                 @if($record->excuse_note)
@@ -170,6 +170,9 @@
             </tbody>
         </table>
     </div>
+    @if($total > 10)
+        <div class="history-more"><button type="button" class="tf-btn tf-btn-ghost" data-show-more="attendanceHistoryRows">Show more</button></div>
+    @endif
 </div>
 
 <!-- Warning Modal -->
