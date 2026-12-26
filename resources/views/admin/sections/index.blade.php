@@ -40,8 +40,14 @@
             </thead>
             <tbody>
                 @forelse($sections as $section)
-                <tr>
-                    <td class="ac-lead"><span class="ac-title">{{ $section->name }}</span></td>
+                <tr class="row-compact">
+                    <td class="ac-lead"><div class="ac-person">
+                        <div>
+                            <div class="ac-title">{{ $section->name }}</div>
+                            <div class="ac-sub row-brief">{{ $section->course->code ?? 'No course' }} · Year {{ $section->year_level }} · {{ $section->schedules_count }} {{ Str::plural('class', $section->schedules_count) }}</div>
+                        </div>
+                        <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $section->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                    </div></td>
                     <td>
                         {{ $section->course->code ?? 'No course' }}
                     </td>

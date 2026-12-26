@@ -102,7 +102,9 @@
             banner.setAttribute('data-alert-enhanced', '');
         }
 
-        if (!banner.querySelector(':scope > [data-alert-close]')) {
+        // Pop-up messages bring their own close button.
+        const ownClose = '.af-toast-close, .pwa-nt-close, .btn-close, [aria-label="Dismiss notification"]';
+        if (!banner.querySelector(`:scope > [data-alert-close], ${ownClose}`)) {
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'alert-dismiss-button';

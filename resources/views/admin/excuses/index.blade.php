@@ -34,10 +34,10 @@
         </form>
         @if($excuses->contains('status', 'pending'))
         <div class="ac-bulk">
-            <button type="button" onclick="submitBulk('{{ route('admin.excuses.bulk.approve') }}')" class="ac-act is-emerald">
+            <button type="button" onclick="submitBulk('{{ route('admin.excuses.bulk.approve') }}')" data-bulk-action disabled class="ac-act is-emerald">
                 <i class="bi bi-check2-all" aria-hidden="true"></i> Approve selected
             </button>
-            <button type="button" onclick="submitBulk('{{ route('admin.excuses.bulk.reject') }}')" class="ac-act is-danger">
+            <button type="button" onclick="submitBulk('{{ route('admin.excuses.bulk.reject') }}')" data-bulk-action disabled class="ac-act is-danger">
                 <i class="bi bi-x-lg" aria-hidden="true"></i> Decline selected
             </button>
             <label>
@@ -158,9 +158,17 @@
 
 @if($canMutate)
 <script @cspNonce>
+function syncBulk() {
+    const none = !document.querySelector('.excuse-cb:checked');
+    document.querySelectorAll('[data-bulk-action]').forEach(button => { button.disabled = none; });
+}
 function toggleAll(cb) {
     document.querySelectorAll('.excuse-cb').forEach(el => el.checked = cb.checked);
+    syncBulk();
 }
+document.addEventListener('change', event => { if (event.target.matches('.excuse-cb')) syncBulk(); });
+// The browser may bring the ticks back when returning to this page.
+window.addEventListener('pageshow', syncBulk);
 function submitBulk(url) {
     const checked = document.querySelectorAll('.excuse-cb:checked');
     if (checked.length === 0) { window.showAfToast?.('Select at least one pending excuse.', 'warning'); return; }

@@ -24,13 +24,15 @@
         $totalStudents = $students->count();
         $studentsWithGoodAttendance = $students->filter(function ($student) use ($subject) {
             $totalRecords = $student->attendances->where('subject_code', $subject->code)->count();
-            $presentRecords = $student->attendances->where('subject_code', $subject->code)->whereIn('status', ['Present', 'Late'])->count();
-            return ($totalRecords > 0 ? round(($presentRecords / $totalRecords) * 100) : 0) >= 75;
+            $creditable = $student->attendances->where('subject_code', $subject->code)->where('excused', true)->count()
+                + $student->attendances->where('subject_code', $subject->code)->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
+            return ($totalRecords > 0 ? round(($creditable / $totalRecords) * 100) : 0) >= 75;
         })->count();
         $averageAttendance = $students->map(function ($student) use ($subject) {
             $totalRecords = $student->attendances->where('subject_code', $subject->code)->count();
-            $presentRecords = $student->attendances->where('subject_code', $subject->code)->whereIn('status', ['Present', 'Late'])->count();
-            return $totalRecords > 0 ? round(($presentRecords / $totalRecords) * 100) : 0;
+            $creditable = $student->attendances->where('subject_code', $subject->code)->where('excused', true)->count()
+                + $student->attendances->where('subject_code', $subject->code)->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
+            return $totalRecords > 0 ? round(($creditable / $totalRecords) * 100) : 0;
         })->avg();
     @endphp
     <div class="tc-stats-strip">
@@ -80,20 +82,24 @@
                 @forelse($students as $i => $student)
                     @php
                         $totalRecords = $student->attendances->where('subject_code', $subject->code)->count();
-                        $presentRecords = $student->attendances->where('subject_code', $subject->code)->whereIn('status', ['Present', 'Late'])->count();
-                        $absentRecords = $student->attendances->where('subject_code', $subject->code)->where('status', 'Absent')->count();
-                        $attendanceRate = $totalRecords > 0 ? round(($presentRecords / $totalRecords) * 100) : 0;
+                        $presentRecords = $student->attendances->where('subject_code', $subject->code)->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
+                        $creditable = $student->attendances->where('subject_code', $subject->code)->where('excused', true)->count()
+                            + $student->attendances->where('subject_code', $subject->code)->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
+                        $absentRecords = $student->attendances->where('subject_code', $subject->code)->where('excused', false)->where('status', 'Absent')->count();
+                        $attendanceRate = $totalRecords > 0 ? round(($creditable / $totalRecords) * 100) : 0;
                         $rateColor = $attendanceRate >= 75 ? 'var(--tf-emerald)' : 'var(--tf-danger)';
                     @endphp
-                    <tr>
-                        <td data-label="No." class="tf-mono" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
+                    <tr class="row-compact">
+                        <td data-label="No." class="tf-mono row-skip" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
                         <td data-label="Student">
-                            <div class="d-flex align-items-center gap-2">
+                            <div class="d-flex align-items-center gap-2 w-100">
                                 <span class="tf-avatar">{{ mb_strtoupper(mb_substr($student->name, 0, 2)) }}</span>
                                 <div>
                                     <div style="font-weight:650;">{{ $student->name }}</div>
                                     <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $student->student_number }}</div>
                                 </div>
+                                <span class="row-brief tf-mono" style="font-size:0.8125rem;font-weight:700;color:{{ $rateColor }};"><span class="visually-hidden">Attendance rate </span>{{ $attendanceRate }}%</span>
+                                <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $student->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                             </div>
                         </td>
                         <td data-label="Course"><span class="tf-code-pill">{{ $student->course }}</span></td>

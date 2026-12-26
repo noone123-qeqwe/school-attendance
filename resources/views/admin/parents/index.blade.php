@@ -69,14 +69,16 @@
             <tbody>
                 @foreach($parents as $parent)
                 @php $isActive = $parent->is_active ?? true; @endphp
-                <tr>
+                <tr class="row-compact">
                     <td class="ac-lead">
                         <div class="ac-person">
                             <span class="af-avatar" style="width:38px;height:38px;font-size:0.75rem;">{{ mb_strtoupper(mb_substr($parent->name, 0, 2)) }}</span>
                             <div>
                                 <div class="ac-title">{{ $parent->name }} @unless($isActive)<span class="saas-badge saas-badge-danger">Deactivated</span>@endunless</div>
-                                <div class="ac-sub pg-email">{{ $parent->email }}</div>
+                                <div class="ac-sub pg-email row-more">{{ $parent->email }}</div>
+                                <div class="ac-sub row-brief">{{ $parent->children->pluck('name')->join(', ') ?: 'No student yet' }}</div>
                             </div>
+                            <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $parent->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                         </div>
                     </td>
                     <td data-label="Phone" class="pg-nowrap">@if($parent->phone){{ $parent->phone }}@else<span class="ac-none">None</span>@endif</td>

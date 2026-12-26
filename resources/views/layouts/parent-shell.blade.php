@@ -24,7 +24,7 @@
     if ($resolvedPageTitle === '') {
         $resolvedPageTitle = match (true) {
             request()->routeIs('parent.dashboard') => 'Family Overview',
-            request()->routeIs('parent.calendar*', 'parent.attendance.calendar', 'parent.child') => 'Attendance & School Calendar',
+            request()->routeIs('parent.calendar*', 'parent.attendance.calendar', 'parent.child') => 'Attendance & Calendar',
             request()->routeIs('parent.child.warnings') => 'Warnings & Notices',
             request()->routeIs('parent.schedule') => 'Class Schedule',
             request()->routeIs('parent.excuses', 'parent.excuse.show') => 'Excuse Requests',
@@ -63,7 +63,7 @@
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>',
         ],
         [
-            'label' => 'Attendance & School Calendar',
+            'label' => 'Attendance & Calendar',
             'hint' => 'Monthly attendance calendar, detailed records, and warnings',
             'keywords' => 'calendar attendance records logs holidays events warnings',
             'url' => \App\Support\ParentNavigation::url('parent.calendar', $selectedChildId),
@@ -463,9 +463,6 @@
                 </a>
             </div>
         </div>
-        <button type="button" class="pf-modal-circle-close" data-close-modal="pfChildPickerModal" aria-label="Close child switcher">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
     </div>
     @endif
 

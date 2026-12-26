@@ -468,3 +468,4 @@ body.af-body .mis-find .ac-filters { flex: 1 1 320px; width: auto; }
 /* Buttons in a record card have room for a word next to the icon. */
 .ac-word { display: none; }
 @media (max-width: 1099.98px) { .ac-table .ac-word { display: inline; } }
+.ac-act:disabled { opacity: 0.5; cursor: not-allowed; }

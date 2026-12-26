@@ -2,7 +2,7 @@
     $canMutate = auth()->user()?->canMutateAsAdmin() ?? false;
 @endphp
 @forelse($teachers as $teacher)
-<tr>
+<tr class="row-compact">
     <td class="ac-lead">
         <div class="ac-person">
             <span class="af-avatar" style="width:38px;height:38px;font-size:0.75rem;">
@@ -23,8 +23,10 @@
                         <span class="saas-badge saas-badge-danger">Deactivated</span>
                     @endif
                 </div>
-                <div class="ac-sub">{{ $teacher->email }}</div>
+                <div class="ac-sub row-more">{{ $teacher->email }}</div>
+                <div class="ac-sub row-brief">{{ $teacher->employee_id ?? 'No ID' }} · {{ $teacher->department ?? 'General' }}</div>
             </div>
+            <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $teacher->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
         </div>
     </td>
     <td data-label="Employee ID"><span class="ac-code">{{ $teacher->employee_id ?? '—' }}</span></td>

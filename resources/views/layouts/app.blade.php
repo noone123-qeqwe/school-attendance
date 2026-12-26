@@ -1282,6 +1282,7 @@
         <script src="{{ asset('js/admin-workspace.js') }}?v={{ filemtime(public_path('js/admin-workspace.js')) }}" defer></script>
     @endif
     @include('partials.pwa-body')
+    @include('partials.field-errors')
 </body>
 </html>
 @endif

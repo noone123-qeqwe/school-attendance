@@ -3927,17 +3927,9 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
     body.tf-body .tf-content table:has(td.empty-state):not(:has(td[data-label])) { display: block; min-width: 0; }
 }
 
-/* Beside the sidebar: label left, value right, and room for each filter. */
+/* Beside the sidebar: room for each filter. */
 @media (min-width: 768px) and (max-width: 1099.98px) {
-    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):not(.ac-log):has(td[data-label]) tbody td[data-label] {
-        flex-direction: row;
-        justify-content: flex-end;
-        gap: 10px;
-        padding: 9px 14px;
-        text-align: right !important;
-        overflow-wrap: anywhere;
-    }
-    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):not(.ac-log) td[data-label]::before { flex: none; margin-right: auto; line-height: 1.7; }
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):not(.ac-log):has(td[data-label]) tbody td[data-label] { overflow-wrap: anywhere; }
     body.tf-body .tf-content form.row > [class*="col-md-"] { flex: 1 1 200px; width: auto; }
     body.tf-body .tf-card-body > .row > :is(.col-md-5, .col-md-7) { width: 100%; }
     body.tf-body :is(.tf-mc-kpi-label, .tf-mc-kpi-sub, .tf-mc-meta-row > span) { white-space: normal; }

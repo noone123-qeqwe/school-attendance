@@ -166,6 +166,8 @@
         width: auto;
         flex: 1 1 calc(50% - 8px);
     }
+    .tf-content .excuse-actions { display: grid; grid-template-columns: 1fr 1fr; }
+    .tf-content .excuse-actions .action-view { grid-column: 1 / -1; }
 }
 </style>
 
@@ -282,8 +284,8 @@
             </thead>
             <tbody>
                 @forelse($excuseSubmissions as $excuse)
-                    <tr data-excuse-id="{{ $excuse->id }}">
-                        <td style="width: 44px; text-align: center;" data-label="Select">
+                    <tr data-excuse-id="{{ $excuse->id }}" @class(['row-compact' => $excuse->status !== 'pending'])>
+                        <td style="width: 44px; text-align: center;" data-label="Select" @class(['row-skip' => $excuse->status !== 'pending'])>
                             <input type="checkbox" class="excuse-row-checkbox form-check-input" value="{{ $excuse->id }}" aria-label="Select excuse from {{ $excuse->user?->name ?? 'archived student' }}" data-status="{{ $excuse->status }}" {{ $excuse->status !== 'pending' ? 'disabled' : '' }} style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); cursor: pointer;">
                         </td>
                         <td data-label="Student">
@@ -302,8 +304,14 @@
                                 </span>
                                 <div class="student-meta">
                                     <div class="name">{{ $exStuName }}</div>
-                                    <div class="subtext">{{ $excuse->user?->student_number ?? 'No ID' }}</div>
+                                    <div class="subtext row-more">{{ $excuse->user?->student_number ?? 'No ID' }}</div>
+                                    @if($excuse->status !== 'pending')
+                                    <div class="subtext row-brief">{{ $excuse->attendance?->subject_code ?? '—' }}@if($excuse->attendance?->date) · {{ \Carbon\Carbon::parse($excuse->attendance->date)->format('M j') }}@endif · <span class="{{ $excuse->status === 'approved' ? 'is-ok' : 'is-danger' }}">{{ $excuse->status === 'approved' ? 'Approved' : 'Declined' }}</span></div>
+                                    @endif
                                 </div>
+                                @if($excuse->status !== 'pending')
+                                <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $exStuName }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                                @endif
                             </div>
                         </td>
                         <td data-label="Subject">

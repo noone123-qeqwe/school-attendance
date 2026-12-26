@@ -377,9 +377,6 @@
                     @endforeach
                 </div>
             </div>
-            <button type="button" class="af-modal-circle-close" data-close-modal="moreSheet" aria-label="Close workspace menu">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-            </button>
         </div>
 
         {{-- ── Mobile Account & Theme Modal ── --}}
@@ -414,9 +411,6 @@
                     </button>
                 </div>
             </div>
-            <button type="button" class="af-modal-circle-close" data-close-modal="afMobileAccountModal" aria-label="Close account menu">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-            </button>
         </div>
 
         {{-- ── Logout Confirmation Modal ── --}}

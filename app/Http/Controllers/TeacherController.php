@@ -1206,6 +1206,7 @@ class TeacherController extends Controller
             'warning_2' => (int) ($typeBreakdown['warning_2'] ?? 0),
             'warning_3' => (int) ($typeBreakdown['warning_3'] ?? 0),
             'warning_consecutive_3' => (int) ($typeBreakdown['warning_consecutive_3'] ?? 0),
+            'absence_alert' => (int) ($typeBreakdown['absence_alert'] ?? 0),
             'custom' => (int) ($typeBreakdown['custom'] ?? 0),
         ];
 
@@ -1681,6 +1682,7 @@ class TeacherController extends Controller
         }
 
         $absentRecords = $absentQuery->get();
+        $attendanceTakenOnDate = Attendance::where('date', $absentDate)->whereIn('subject_code', $subjectCodes)->exists();
 
         $absentRecordsCount = $absentRecords->count();
         $absentUnexcusedCount = $absentRecords->filter(fn ($r) => !(bool) $r->excused)->count();
@@ -1709,6 +1711,7 @@ class TeacherController extends Controller
             'pendingCorrectionsTotal',
             'absentRecords',
             'absentDate',
+            'attendanceTakenOnDate',
             'absentRecordsCount',
             'absentUnexcusedCount',
             'absentExcusedCount',

@@ -19,8 +19,10 @@
         'warning_2' => $notifications->where('type', 'warning_2')->count(),
         'warning_3' => $notifications->where('type', 'warning_3')->count(),
         'warning_consecutive_3' => $notifications->where('type', 'warning_consecutive_3')->count(),
+        'absence_alert' => $notifications->where('type', 'absence_alert')->count(),
         'custom' => $notifications->where('type', 'custom')->count(),
     ];
+    $typeLabels = ['system_update' => 'Update', 'warning_2' => '2nd Warning', 'warning_3' => 'Final Notice', 'warning_consecutive_3' => 'OSAS Warning'];
 @endphp
 
 <div class="tc-stats-strip">
@@ -39,6 +41,10 @@
     <div class="tc-stat-chip">
         <span class="tc-stat-label">OSAS Warnings</span>
         <span class="tc-stat-value tf-mono" style="color:var(--tf-rose);">{{ $counts['warning_consecutive_3'] }}</span>
+    </div>
+    <div class="tc-stat-chip is-absent">
+        <span class="tc-stat-label">Absence Alerts</span>
+        <span class="tc-stat-value tf-mono">{{ $counts['absence_alert'] }}</span>
     </div>
     <div class="tc-stat-chip is-present">
         <span class="tc-stat-label">Custom</span>
@@ -63,6 +69,7 @@
                     <option value="warning_2" {{ request('type') == 'warning_2' ? 'selected' : '' }}>2nd Warning</option>
                     <option value="warning_3" {{ request('type') == 'warning_3' ? 'selected' : '' }}>Final Notice</option>
                     <option value="warning_consecutive_3" {{ request('type') == 'warning_consecutive_3' ? 'selected' : '' }}>OSAS Warning</option>
+                    <option value="absence_alert" {{ request('type') == 'absence_alert' ? 'selected' : '' }}>Absence Alert</option>
                     <option value="custom" {{ request('type') == 'custom' ? 'selected' : '' }}>Custom</option>
                     <option value="announcement" {{ request('type') == 'announcement' ? 'selected' : '' }}>Announcement</option>
                 </select>
@@ -99,16 +106,21 @@
             </thead>
             <tbody>
                 @forelse($notifications as $notification)
-                    @php $isUnreadOwn = ((int) $notification->user_id === (int) auth()->id()) && !$notification->is_read; @endphp
-                    <tr data-notif-row="{{ $notification->id }}" data-notif-unread="{{ $isUnreadOwn ? 'true' : 'false' }}" style="{{ $notification->archived_at ? 'opacity:0.6;' : ($isUnreadOwn ? 'background:rgba(110,29,47,0.11);' : '') }}">
+                    @php $isUnreadOwn = ((int) $notification->user_id === (int) auth()->id()) && !$notification->is_read; $typeLabel = $typeLabels[$notification->type] ?? Str::headline($notification->type ?: 'notice'); @endphp
+                    <tr class="row-compact" data-notif-row="{{ $notification->id }}" data-notif-unread="{{ $isUnreadOwn ? 'true' : 'false' }}" style="{{ $notification->archived_at ? 'opacity:0.6;' : ($isUnreadOwn ? 'background:rgba(110,29,47,0.11);' : '') }}">
                         <td data-label="Recipient">
+                            <div class="d-flex align-items-center gap-2 w-100"><div>
                             <div style="font-weight:650;display:flex;align-items:center;gap:6px;">
                                 @if($isUnreadOwn)
                                     <span class="tf-notif-dd-dot" data-unread-dot style="margin-top:0;" title="Unread"></span>
                                 @endif
                                 <span>{{ $notification->user->name ?? 'User' }}</span>
                             </div>
-                            <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $notification->user->student_number ?? '' }}</div>
+                            <div class="tf-mono row-more" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $notification->user->student_number ?? '' }}</div>
+                            <div class="row-brief" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $typeLabel }} · {{ $notification->subject_code ?: 'General' }} · {{ $notification->created_at->format('M j') }}</div>
+                            </div>
+                            <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $notification->user->name ?? 'User' }}, {{ $typeLabel }}, {{ $notification->created_at->format('M j, g:i A') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                            </div>
                         </td>
                         <td data-label="Type">
                             @if($notification->type === 'system_update')
@@ -122,7 +134,7 @@
                             @elseif($notification->type === 'announcement')
                                 <span class="tf-pill tf-pill-sky">Announcement</span>
                             @else
-                                <span class="tf-pill tf-pill-sky">Custom</span>
+                                <span class="tf-pill tf-pill-sky">{{ $typeLabel }}</span>
                             @endif
                         </td>
                         <td data-label="Subject">

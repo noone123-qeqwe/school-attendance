@@ -10,3 +10,4 @@
     </div>
 </dialog>
 <script @cspNonce src="{{ asset('js/navigation-controls.js') }}?v={{ filemtime(public_path('js/navigation-controls.js')) }}"></script>
+@include('partials.field-errors')

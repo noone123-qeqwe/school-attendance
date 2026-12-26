@@ -1,0 +1,3 @@
+/* A missed field says so underneath. */
+.field-error-note { margin: 6px 0 0; font-size: 0.75rem; color: var(--oc-danger); }
+form [aria-invalid="true"][data-error-note] { border-color: var(--oc-danger) !important; }

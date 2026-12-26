@@ -108,7 +108,7 @@
             </thead>
             <tbody>
                 @forelse($absentRecords as $record)
-                    <tr>
+                    <tr class="row-compact">
                         <td data-label="Student">
                             @if($record->user)
                                 @php
@@ -125,8 +125,10 @@
                                     </span>
                                     <div class="student-meta">
                                         <div class="name">{{ $record->user->name }}</div>
-                                        <div class="subtext">{{ $record->user->student_number }}</div>
+                                        <div class="subtext row-more">{{ $record->user->student_number }}</div>
+                                        <div class="subtext row-brief">{{ $record->subject_code }} · <span class="{{ $record->excused ? 'is-ok' : 'is-danger' }}">{{ $record->excused ? 'Excused' : 'Unexcused' }}</span></div>
                                     </div>
+                                    <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $record->user->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                                 </div>
                             @else
                                 <div class="student-meta">
@@ -195,7 +197,7 @@
                         <td colspan="6" class="empty-state">
                             <i class="bi bi-calendar-check" aria-hidden="true"></i>
                             <div>No absent records found for {{ \Carbon\Carbon::parse($absentDate)->format('F j, Y') }}</div>
-                            <div style="font-size: 0.8rem; margin-top: 4px;">All students were present in your subjects!</div>
+                            <div style="font-size: 0.8rem; margin-top: 4px;">{{ $attendanceTakenOnDate ? 'No one was marked absent in your subjects.' : 'No attendance was taken in your subjects that day.' }}</div>
                         </td>
                     </tr>
                 @endforelse

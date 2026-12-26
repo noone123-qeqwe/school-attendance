@@ -2,6 +2,10 @@
 
 @section('title', 'Admins')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/admin-academic.css') }}?v={{ filemtime(public_path('css/admin-academic.css')) }}">
+@endpush
+
 @section('content')
 @include('partials.biometric-reauth')
 <div class="admin-page-heading">
@@ -47,7 +51,7 @@
     </form>
 
     <div class="saas-table-container" style="border:none; border-radius:0;">
-        <table class="saas-table">
+        <table class="saas-table ac-table">
             <thead>
                 <tr>
                     <th style="width:40px;"><input type="checkbox" aria-label="Select all administrators" style="accent-color:var(--saas-primary);" onclick="document.querySelectorAll('.admin-checkbox').forEach(c => c.checked = this.checked)"></th>
@@ -59,10 +63,10 @@
             </thead>
             <tbody>
                 @forelse($admins as $admin)
-                <tr>
-                    <td><input type="checkbox" class="admin-checkbox" aria-label="Select {{ $admin->name }}" name="selected_admins[]" value="{{ $admin->id }}" style="accent-color:var(--saas-primary);"></td>
-                    <td>
-                        <div style="display:flex;align-items:center;gap:12px;">
+                <tr class="row-compact">
+                    <td class="row-skip"><input type="checkbox" class="admin-checkbox" aria-label="Select {{ $admin->name }}" name="selected_admins[]" value="{{ $admin->id }}" style="accent-color:var(--saas-primary);"></td>
+                    <td class="ac-lead">
+                        <div class="ac-person">
                             <span class="af-avatar" style="width:36px;height:36px;font-size:0.75rem;">
                                 @if($admin->profile_image)
                                     <img src="{{ str_starts_with($admin->profile_image, 'http') ? $admin->profile_image : public_storage_url($admin->profile_image) }}" alt="{{ $admin->name }}">
@@ -74,13 +78,14 @@
                                 <div style="font-weight:600;font-size:0.875rem;">{{ $admin->name }}</div>
                                 <div class="saas-text-muted" style="font-size:0.75rem;">{{ $admin->email }}</div>
                             </div>
+                            <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $admin->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                         </div>
                     </td>
-                    <td><span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $admin->employee_id ?? 'N/A' }}</span></td>
-                    <td>
+                    <td data-label="Employee ID"><span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $admin->employee_id ?? 'N/A' }}</span></td>
+                    <td data-label="Department">
                         <span class="saas-badge saas-badge-info">{{ $admin->department ?? 'General' }}</span>
                     </td>
-                    <td style="text-align:right;">
+                    <td data-label="Actions" style="text-align:right;">
                         <x-action-menu label="Actions for {{ $admin->name }}">
                             <a href="{{ route('admin.activity.log', ['search' => $admin->name]) }}" aria-label="Activity history of {{ $admin->name }}">
                                 <i class="bi bi-clock-history" aria-hidden="true"></i> Activity history

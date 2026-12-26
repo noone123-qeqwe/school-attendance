@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Attendance & School Calendar')
+@section('page-title', 'Attendance & Calendar')
 
 @php
     $firstChild = $children->first();

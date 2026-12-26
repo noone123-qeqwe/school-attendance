@@ -220,7 +220,7 @@
                 <div style="font-size:1.1rem; font-weight:600; color: #b39b82;">{{ $log->excused_count }}</div>
             </td>
             <td data-label="Attendance Rate">
-                @php $rate = $log->total > 0 ? round((($log->present_count + $log->late_count) / $log->total) * 100) : 0; @endphp
+                @php $rate = $log->total > 0 ? round((($log->present_count + $log->late_count + $log->excused_count) / $log->total) * 100) : 0; @endphp
                 <div class="d-flex align-items-center gap-2">
                     <div style="flex:1; height:6px; background: rgba(255,255,255,0.05); border-radius:99px; overflow:hidden;">
                         <div style="height:100%; width:{{ $rate }}%; background:{{ $rate >= 80 ? '#4ade80' : ($rate >= 60 ? '#fbbf24' : '#f87171') }};"></div>

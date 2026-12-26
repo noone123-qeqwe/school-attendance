@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\Subject;
+use App\Models\User;
 use App\Services\SubjectScheduleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
@@ -65,6 +67,43 @@ class FormAndHistoryUiTest extends TestCase
     {
         foreach (['excuses/create', 'excuses/create_general', 'parent/excuse-form', 'parent/excuse-form-general', 'teacher/my_excuses/create'] as $view) {
             $this->assertStringContainsString('data-inline-errors', File::get(resource_path("views/{$view}.blade.php")), $view);
+        }
+    }
+
+    public function test_every_form_shows_missed_fields_in_the_page(): void
+    {
+        $this->assertStringContainsString("addEventListener('invalid'", File::get(public_path('js/field-errors.js')));
+        foreach (['partials/navigation-controls', 'layouts/app', 'parent/guest-excuse'] as $view) {
+            $this->assertStringContainsString("@include('partials.field-errors')", File::get(resource_path("views/{$view}.blade.php")), $view);
+        }
+        // A message under a field would move the sign-in form.
+        $this->assertStringNotContainsString('field-errors', File::get(resource_path('views/auth/login.blade.php')));
+    }
+
+    public function test_bulk_excuse_buttons_wait_for_a_selection(): void
+    {
+        $html = File::get(resource_path('views/admin/excuses/index.blade.php'));
+
+        $this->assertSame(2, substr_count($html, 'data-bulk-action disabled'));
+        $this->assertStringContainsString('syncBulk', $html);
+    }
+
+    public function test_the_absent_report_says_when_no_attendance_was_taken(): void
+    {
+        $teacher = User::forceCreate(['name' => 'Test Teacher', 'email' => 'teacher@example.test', 'password' => 'secret', 'role' => 'teacher', 'employee_id' => 'T-ABS', 'email_verified_at' => now()]);
+        $student = User::forceCreate(['name' => 'Test Student', 'email' => 'student@example.test', 'password' => 'secret', 'role' => 'student', 'student_number' => '7654321', 'email_verified_at' => now()]);
+        Subject::create(['code' => 'ABS101', 'name' => 'Absent', 'year_level' => '1', 'semester' => '1', 'instructor_id' => $teacher->id]);
+        $this->actingAs($teacher)->get('/teacher/absent?date=2026-01-05')->assertOk()
+            ->assertSee('No attendance was taken in your subjects that day.')->assertDontSee('No one was marked absent');
+
+        Attendance::create(['user_id' => $student->id, 'subject_code' => 'ABS101', 'date' => '2026-01-05', 'status' => 'Present']);
+        $this->actingAs($teacher)->get('/teacher/absent?date=2026-01-05')->assertOk()->assertSee('No one was marked absent in your subjects.');
+    }
+
+    public function test_excused_classes_count_as_attended_in_the_teacher_class_list(): void
+    {
+        foreach (['admin/attendance/index' => '$log->excused_count) / $log->total', 'teacher/subject-students' => '$creditable / $totalRecords'] as $view => $formula) {
+            $this->assertStringContainsString($formula, File::get(resource_path("views/{$view}.blade.php")), $view);
         }
     }
 }

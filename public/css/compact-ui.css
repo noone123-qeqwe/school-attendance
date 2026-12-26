@@ -74,7 +74,13 @@
     }
     body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label] > * { grid-column: 2; justify-self: start; max-width: 100%; }
     body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label]::before { grid-row: 1 / span 6; padding-top: 2px; text-transform: none; letter-spacing: 0; font-weight: 500; }
-    body.tf-body .tf-content .tf-table tbody tr.row-compact > td:first-child { display: block; }
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody tr.row-compact > td:is(:first-child:not(.row-skip), .row-skip + *) { display: block; }
+}
+
+/* Totals fill their rows; no blank boxes at the end. */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+    body.tf-body .tf-content .tc-stats-strip { display: flex; flex-wrap: wrap; }
+    body.tf-body .tf-content .tc-stats-strip > * { flex: 1 1 130px; }
 }
 
 /* ── Phone filters ── */
@@ -203,9 +209,11 @@ body.tf-body .tf-content .tf-mc-head { align-items: center; }
     body.tf-body .tf-content :is(.tc-stat-value, .tch-stat-val, .tf-mc-kpi-val) { font-size: 1.0625rem; }
     body.tf-body .tf-content :is(.tc-stat-label, .tch-stat-lbl), .tf-content .tf-mc-kpi-label { font-size: max(12px, min(0.75rem, 3.8vw)); line-height: 1.25; }
     .tf-content .tf-mc-kpi-sub { display: none; }
-    body.tf-body .tf-content .tc-tab-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-    body.tf-body .tf-content .tc-tab-nav::-webkit-scrollbar { display: none; }
-    body.tf-body .tf-content .tc-tab-btn { flex: none; white-space: nowrap; }
+    /* Four sections fit as two rows of two; none hides past the edge. */
+    body.tf-body .tf-content .tc-tab-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.tf-body .tf-content .tc-tab-btn { justify-content: flex-start; min-width: 0; padding-inline: 10px; text-align: left; white-space: normal; line-height: 1.2; }
+    .tc-tab-btn > .tc-tab-count:has(+ span) { display: none; }
+    .tc-tab-btn > .tc-tab-count + span { flex: none; white-space: nowrap; }
     .row.has-filter-toggle:not(.is-open) > :not(.filter-toggle, .is-extra) { flex: 1 1 0; width: auto; }
     .row.has-filter-toggle > .filter-toggle { flex: none; width: auto; margin-inline: 4px; }
     .has-filter-toggle > .filter-toggle { align-self: flex-end; }
