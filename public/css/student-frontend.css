@@ -1086,14 +1086,13 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 .sf-btn-primary {
-    background: var(--sf-cta-bg);
-    color: var(--sf-cta-text);
-    border-color: var(--sf-cta-bg);
+    background: var(--sf-brand);
+    color: #FFFFFF;
+    border-color: rgba(216, 190, 196, 0.35);
 }
 
 .sf-btn-primary:hover:not(:disabled) {
-    background: var(--sf-cta-hover);
-    border-color: var(--sf-cta-hover);
+    background: var(--sf-brand-hover);
 }
 
 .sf-btn-secondary {
@@ -1306,9 +1305,9 @@ body.sf-gate-mode .sf-main-wrap {
 }
 
 .sf-filter-pill.active {
-    background: var(--sf-cta-bg);
-    border-color: var(--sf-cta-bg);
-    color: var(--sf-cta-text);
+    background: var(--sf-brand);
+    border-color: rgba(216, 190, 196, 0.35);
+    color: #FFFFFF;
     font-weight: 600;
 }
 
@@ -4673,8 +4672,8 @@ body.sf-scanner-mode .presence-guardian-float {
     }
 
     /* desktop-content.css sets smaller sizes for a mouse, so these name the page. */
-    body.sf-body .sf-content :is(.sf-btn, .sf-btn-sm, .sf-filter-pill, .scal-nav-btn, .scal-nav-today) { min-height: 40px; }
-    body.sf-body .sf-content .scal-nav-btn { min-width: 40px; }
+    body.sf-body .sf-content :is(.sf-btn, .sf-btn-sm, .sf-filter-pill, .scal-nav-btn, .scal-nav-today, .sf-cal-empty-jump) { min-height: 44px; }
+    body.sf-body .sf-content .scal-nav-btn { min-width: 44px; }
     body.sf-body .sf-content :is(.sf-link, .sf-profile-id-pill) { position: relative; }
     body.sf-body .sf-content :is(.sf-link, .sf-profile-id-pill)::after { content: ""; position: absolute; inset: -11px -6px; }
 

@@ -14,7 +14,7 @@
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ route('teacher.qr', $subject->code) }}" class="tf-btn tf-btn-primary">
-            <i class="bi bi-qr-code" aria-hidden="true"></i> Start Live QR
+            <i class="bi bi-qr-code" aria-hidden="true"></i> Take Attendance
         </a>
     </div>
 </div>

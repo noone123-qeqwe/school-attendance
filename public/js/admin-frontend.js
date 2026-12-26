@@ -209,6 +209,8 @@
         const readSidebarPreference = () => {
             try {
                 const saved = localStorage.getItem(SIDEBAR_KEY);
+                // A tablet starts with the narrow bar, until the person chooses.
+                if (saved === null) return window.matchMedia('(max-width: 1099.98px)').matches;
                 return saved === 'true' || saved === '1';
             } catch (e) {
                 return false;

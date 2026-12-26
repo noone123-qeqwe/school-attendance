@@ -339,7 +339,7 @@ class TeacherDashboardService
         $recordedTodayCount = $todayRows->filter(fn ($r) => $r->hasAttendanceToday || $r->isQrLive)->count();
         $needsAttendanceTodayCount = $todayHoliday
             ? 0
-            : $todayRows->filter(fn ($r) => !$r->hasAttendanceToday && !$r->isQrLive && ($r->isScheduledNow || $r->isEndedToday))->count();
+            : $todayRows->filter(fn ($r) => !$r->hasAttendanceToday && !$r->isQrLive && $r->rosterCount > 0 && ($r->isScheduledNow || $r->isEndedToday))->count();
         $remainingTodayCount = $todayHoliday
             ? 0
             : max(0, $todayCount - $recordedTodayCount);
@@ -771,6 +771,8 @@ class TeacherDashboardService
                 $stateKey = 'holiday';
             } elseif ($isTodayClass && $hasAttendanceToday) {
                 $stateKey = 'completed';
+            } elseif ($rosterCount === 0 && $isTodayClass && ($isScheduledNow || $isEndedToday)) {
+                $stateKey = 'no_students'; // Nobody to take attendance for.
             } elseif ($isTodayClass && $isScheduledNow) {
                 $stateKey = 'needs_attendance_now';
             } elseif ($isTodayClass && $isEndedToday) {

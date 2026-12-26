@@ -148,8 +148,8 @@ function loadAdminFrontend(opts = {}) {
     const windowObj = {
         location: { origin: 'https://campus.test', pathname: '/admin/dashboard', search: '' },
         innerHeight: 800,
-        matchMedia: () => ({
-            matches: opts.isDesktop !== false,
+        matchMedia: (query) => ({
+            matches: query === '(max-width: 1099.98px)' ? opts.isTablet === true : opts.isDesktop !== false,
         }),
         getComputedStyle: () => ({ display: 'flex', visibility: 'visible' }),
         requestAnimationFrame: (cb) => cb(),
@@ -252,7 +252,7 @@ test('sidebarMini syncs aria-expanded and writes unified true/false on desktop',
     assert.equal(env.storage.get('sidebarMini'), 'false');
 });
 
-test('sidebar stays expanded by default on desktop and tablet widths unless saved collapsed', () => {
+test('sidebar stays expanded by default on a computer unless saved collapsed', () => {
     const env = loadAdminFrontend({ isDesktop: true });
     assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), false);
     assert.equal(env.sidebarBtn.getAttribute('aria-expanded'), 'true');
@@ -261,6 +261,16 @@ test('sidebar stays expanded by default on desktop and tablet widths unless save
     assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), true);
     assert.equal(env.sidebarBtn.getAttribute('aria-expanded'), 'false');
     assert.equal(env.storage.get('sidebarMini'), 'true');
+});
+
+test('sidebar starts narrow on a tablet until the person opens it', () => {
+    const env = loadAdminFrontend({ isDesktop: true, isTablet: true });
+    assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), true);
+    assert.equal(env.storage.has('sidebarMini'), false);
+
+    env.sidebarBtn.dispatch('click');
+    assert.equal(env.document.body.classList.contains('af-sidebar-collapsed'), false);
+    assert.equal(env.storage.get('sidebarMini'), 'false');
 });
 
 test('nav progress bar skips CSV/PDF/export URLs so downloads never hang', () => {

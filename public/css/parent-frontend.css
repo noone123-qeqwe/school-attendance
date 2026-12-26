@@ -3892,8 +3892,8 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         padding: 0 14px;
     }
     /* desktop-content.css sets smaller sizes for a mouse, so these name the page. */
-    body.pf-body .pf-content :is(.pf-btn, .pf-filter-pill, .pf-alert-mark-btn, .pf-cal-nav-btn, .pf-cal-nav-today) { min-height: 40px; }
-    body.pf-body .pf-content .pf-cal-nav-btn { min-width: 40px; }
+    body.pf-body .pf-content :is(.pf-btn, .pf-filter-pill, .pf-alert-mark-btn, .pf-cal-nav-btn, .pf-cal-nav-today) { min-height: 44px; }
+    body.pf-body .pf-content .pf-cal-nav-btn { min-width: 44px; }
     body.pf-body .pf-content .pf-link { position: relative; }
     body.pf-body .pf-content .pf-link::after { content: ""; position: absolute; inset: -12px -6px; }
     .pf-child-switcher-select { height: 100%; }

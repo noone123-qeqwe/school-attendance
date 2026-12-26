@@ -542,3 +542,10 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
         to { opacity: 1; transform: translateY(0); }
     }
 }
+
+/* On a phone the sections sit straight on the page, with one Save button at the end. */
+@media (max-width: 767.98px) {
+    body.admin-portal .admin-settings-page .admin-settings-form { padding: 0 !important; border: 0 !important; background: transparent !important; }
+    body.admin-portal .admin-settings-page .admin-settings-header .admin-page-actions { display: none; }
+    body.admin-portal .admin-settings-page .admin-settings-section-body { padding: 14px; }
+}

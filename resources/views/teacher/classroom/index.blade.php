@@ -49,7 +49,7 @@
             </p>
         </div>
         <div class="tf-mc-head-actions">
-            <a href="{{ route('teacher.subjects.create') }}" class="tf-btn {{ $attendanceMode ? 'tf-btn-ghost' : 'tf-btn-primary' }} tf-mc-add-btn">
+            <a href="{{ route('teacher.subjects.create') }}" class="tf-btn {{ $subjects->count() > 0 ? 'tf-btn-ghost' : 'tf-btn-primary' }} tf-mc-add-btn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                 <span>Add Subject</span>
             </a>
@@ -319,14 +319,14 @@
                             <a href="{{ route('teacher.qr', $subject->code) }}"
                                class="tf-mc-btn tf-mc-btn-ghost"
                                aria-label="Take attendance for {{ $subject->name }}">
-                                <span>Live QR</span>
+                                <span>Take Attendance</span>
                             </a>
                         @else
                             <a href="{{ route('teacher.qr', $subject->code) }}"
                                class="tf-mc-btn {{ $item->isLive ? 'tf-mc-btn-live' : 'tf-mc-btn-claret' }}"
                                aria-label="Take attendance for {{ $subject->name }}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
-                                <span>{{ $item->isLive ? 'Resume Live QR' : ($attendanceMode ? 'Start Live QR' : 'Take Attendance') }}</span>
+                                <span>{{ $item->isLive ? 'Resume Live QR' : 'Take Attendance' }}</span>
                             </a>
                             <a href="{{ route('teacher.classroom.show', $subject->code) }}"
                                class="tf-mc-btn tf-mc-btn-ghost"
@@ -405,7 +405,7 @@
                                     <div class="tf-mc-row-actions">
                                         <a href="{{ route('teacher.qr', $subject->code) }}"
                                            class="tf-mc-btn tf-mc-btn-sm {{ $item->isLive ? 'tf-mc-btn-live' : 'tf-mc-btn-claret' }}">
-                                            <span>{{ $item->isLive ? 'Resume QR' : 'Live QR' }}</span>
+                                            <span>{{ $item->isLive ? 'Resume Live QR' : 'Take Attendance' }}</span>
                                         </a>
                                         <a href="{{ route('teacher.classroom.show', $subject->code) }}"
                                            class="tf-mc-btn tf-mc-btn-sm tf-mc-btn-ghost">

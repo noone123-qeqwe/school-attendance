@@ -276,9 +276,40 @@ class TeacherDashboardRedesignTest extends TestCase
             $this->assertStringContainsString('LIVE QR', $html);
             $this->assertStringContainsString('Open Live QR (CS205)', $html);
             $this->assertStringContainsString('In Progress &middot; Record Now', $html);
-            $this->assertStringContainsString('Ended &middot; Missing Roll', $html);
+            $this->assertStringContainsString('Ended &middot; Not Recorded', $html);
             $this->assertStringContainsString('<span id="kpiClasses">1</span><span class="tf-kpi-slash"> / </span><span>3</span>', $html);
             $this->assertStringContainsString('Wed 2:30 PM', $html);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_a_class_without_students_is_never_reported_as_missing_attendance(): void
+    {
+        $frozenNow = Carbon::create(2026, 12, 14, 15, 0, 0, 'Asia/Manila'); // Monday 3:00 PM
+        Carbon::setTestNow($frozenNow);
+
+        try {
+            $teacher = $this->createUser('teacher');
+            $student = $this->createUser('student');
+            $make = function (string $code) use ($teacher): Subject {
+                $subject = Subject::create(['code' => $code, 'name' => 'Class ' . $code, 'year_level' => 1, 'semester' => 1, 'instructor_id' => $teacher->id]);
+                Schedule::create(['subject_id' => $subject->id, 'day' => 'Monday', 'start_time' => '07:00', 'end_time' => '08:30', 'room' => 'Room 1']);
+
+                return $subject;
+            };
+            $make('EMPTY1');
+
+            $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->assertViewHas('needsAttendanceTodayCount', 0)->getContent();
+            $this->assertStringContainsString('No students yet', $html);
+            $this->assertStringNotContainsString('Not Recorded', $html);
+
+            // With students, the class card has the one main button and the page header has none.
+            $make('FULL1')->enrolledStudents()->attach([$student->id]);
+            $html = $this->get(route('teacher.dashboard'))->assertOk()->assertViewHas('needsAttendanceTodayCount', 1)->getContent();
+            $this->assertStringContainsString('Ended &middot; Not Recorded', $html);
+            $this->assertSame(1, substr_count($html, '>Enter Attendance</a>'));
+            $this->assertStringNotContainsString('tf-btn-primary tf-take-att-btn', $html);
         } finally {
             Carbon::setTestNow();
         }
@@ -324,7 +355,7 @@ class TeacherDashboardRedesignTest extends TestCase
 
             $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
             $this->assertStringContainsString('Campus Foundation Day', $html);
-            $this->assertStringNotContainsString('Missing Roll', $html);
+            $this->assertStringNotContainsString('Not Recorded', $html);
         } finally {
             Carbon::setTestNow();
         }

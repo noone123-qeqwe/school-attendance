@@ -38,7 +38,7 @@ final class MobileNavigation
             $primary = [
                 'home' => 'Home',
                 'classes' => 'Classes',
-                'take-attendance' => 'Live QR',
+                'take-attendance' => 'Attendance',
                 'calendar' => 'Calendar',
                 'requests' => 'Excuses',
             ];

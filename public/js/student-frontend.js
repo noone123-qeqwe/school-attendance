@@ -571,7 +571,8 @@
         const syncSavedMini = () => {
             try {
                 const rawSaved = localStorage.getItem(SIDEBAR_KEY);
-                window.applyMini(rawSaved === 'true' || rawSaved === '1');
+                // A tablet starts with the narrow bar, until the person chooses.
+                window.applyMini(rawSaved === null ? window.matchMedia('(max-width: 1099.98px)').matches : rawSaved === 'true' || rawSaved === '1');
             } catch (e) {
                 window.applyMini(false);
             }

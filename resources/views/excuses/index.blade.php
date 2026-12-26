@@ -19,10 +19,10 @@
         <div class="sf-page-actions">
             <button type="button" class="sf-btn sf-btn-primary" id="sfOpenExcuseModalBtn" onclick="window.openSfModal?.('sfSubmitExcuseModal')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                <span>Submit an excuse</span>
+                <span>Excuse one class</span>
             </button>
-            <a href="{{ route('excuses.create_general') }}" class="sf-btn sf-btn-ghost" title="Open full multi-subject excuse form">
-                Full form
+            <a href="{{ route('excuses.create_general') }}" class="sf-btn sf-btn-ghost" >
+                Excuse several classes
             </a>
         </div>
     </header>

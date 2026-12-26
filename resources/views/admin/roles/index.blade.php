@@ -2,6 +2,10 @@
 
 @section('title', 'User Management')
 
+@push('styles')
+<link rel="stylesheet" href="{{ asset('css/admin-academic.css') }}?v={{ filemtime(public_path('css/admin-academic.css')) }}">
+@endpush
+
 @section('content')
 @include('partials.biometric-reauth')
 <div class="admin-page-heading">
@@ -49,7 +53,7 @@
     </form>
 
     <div class="saas-table-container" style="border:none; border-radius:0;">
-        <table class="saas-table">
+        <table class="saas-table ac-table">
             <thead>
                 <tr>
 
@@ -62,10 +66,10 @@
             </thead>
             <tbody>
                 @forelse($users as $user)
-                <tr>
+                <tr class="row-compact">
 
-                    <td>
-                        <div style="display:flex;align-items:center;gap:12px;">
+                    <td class="ac-lead">
+                        <div class="ac-person">
                             <span class="af-avatar" style="width:36px;height:36px;font-size:11px;">
                                 @if($user->profile_image)
                                     <img src="{{ str_starts_with($user->profile_image, 'http') ? $user->profile_image : public_storage_url($user->profile_image) }}" alt="{{ $user->name }}">
@@ -75,11 +79,13 @@
                             </span>
                             <div>
                                 <div style="font-weight:600;font-size:0.875rem;">{{ $user->name }}</div>
-                                <div class="saas-text-muted" style="font-size:0.75rem;">{{ $user->email }}</div>
+                                <div class="saas-text-muted row-more" style="font-size:0.75rem;">{{ $user->email }}</div>
+                                <div class="ac-sub row-brief">{{ $user->role === 'admin' ? ($user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR ? 'Auditor' : 'Administrator') : ['teacher' => 'Instructor', 'student' => 'Student'][$user->role] ?? 'Parent' }}@unless($user->isActive()) · <span class="is-danger">Inactive</span>@endunless</div>
                             </div>
+                            <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $user->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                         </div>
                     </td>
-                    <td>
+                    <td data-label="ID">
                         @if($user->student_number)
                             <span class="saas-badge saas-badge-default" style="font-family:monospace;" title="Student Number">STU: {{ $user->student_number }}</span>
                         @elseif($user->employee_id)
@@ -88,7 +94,7 @@
                             <span class="saas-text-muted" style="font-style:italic;">No ID Assigned</span>
                         @endif
                     </td>
-                    <td>
+                    <td data-label="Role">
                         @if($user->role === 'admin')
                             <span class="saas-badge saas-badge-danger"><i class="bi bi-shield-lock" style="margin-right:4px;"></i> Administrator</span>
                             @if($user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR)
@@ -102,7 +108,7 @@
                             <span class="saas-badge saas-badge-warning"><i class="bi bi-people" style="margin-right:4px;"></i> Parent</span>
                         @endif
                     </td>
-                    <td>
+                    <td data-label="Status">
                         @if($user->isActive())
                             <span class="saas-badge saas-badge-success" style="background:transparent; border:1px solid var(--saas-success);">
                                 <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--saas-success);margin-right:4px;"></span> Active
@@ -113,7 +119,7 @@
                             </span>
                         @endif
                     </td>
-                    <td style="text-align:right;">
+                    <td class="ac-last" style="text-align:right;">
                         <button type="button"
                             class="saas-btn saas-btn-secondary js-edit-role-btn"
                             title="Edit Roles"

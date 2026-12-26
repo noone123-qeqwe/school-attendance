@@ -94,7 +94,7 @@
     <!-- INDIVIDUAL RECORDS TABLE -->
     <x-data-table class="ac-log is-records" :headers="$canMutate ? ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status', 'Actions'] : ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status']">
         @forelse($records as $rec)
-        <tr>
+        <tr class="log-row">
             <td data-label="Date & Time">
                 <div style="font-weight:700; color:#f3e7cd;">{{ $rec->date ? (is_string($rec->date) ? \Carbon\Carbon::parse($rec->date)->format('M d, Y') : $rec->date->format('M d, Y')) : 'N/A' }}</div>
                 <div style="font-size:0.75rem; color:#cfa46f;"><i class="bi bi-clock me-1"></i>{{ $rec->time_in ? \Carbon\Carbon::parse($rec->time_in)->format('g:i A') : 'No check-in' }}</div>
@@ -102,6 +102,8 @@
             <td data-label="Student">
                 <div style="font-weight:700; color:#f3e7cd;">{{ $rec->user?->name ?? 'Unknown Student' }}</div>
                 <div style="font-size:0.75rem; color:#b39b82;">{{ $rec->user?->course ?? 'Course N/A' }} {{ $rec->user?->section ? '• Sec ' . $rec->user->section : '' }}</div>
+                <div class="log-brief">{{ $rec->subject_code }} · {{ $rec->date ? \Carbon\Carbon::parse($rec->date)->format('M j') : 'No date' }}@if($rec->time_in), {{ \Carbon\Carbon::parse($rec->time_in)->format('g:i A') }}@endif</div>
+                <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $rec->user?->name ?? 'Unknown Student' }}, {{ $rec->subject_code }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
             </td>
             <td data-label="Student Number">
                 <span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $rec->user?->student_number ?? 'N/A' }}</span>
@@ -195,10 +197,11 @@
                 </td>
             </tr>
         @endif
-        <tr>
+        <tr class="log-row">
             <td data-label="Subject">
                 <span style="font-family:monospace; font-size:0.9rem; color: #60a5fa; font-weight: 600;">{{ $log->subject_code }}</span>
                 <div style="font-size:0.75rem; margin-top:4px; color: #b39b82;">{{ $log->subject->name ?? 'Unknown Subject' }}</div>
+                <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $log->subject_code }}, {{ $logDateFormatted }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
             </td>
             <td data-label="Total Logs">
                 <div style="font-size:1.1rem; font-weight:600; color: #f3e7cd;">{{ $log->total }}</div>

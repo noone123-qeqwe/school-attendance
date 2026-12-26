@@ -1077,11 +1077,12 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 .tf-btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 9px; }
 
 .tf-btn-primary {
-    background: var(--tf-cta-bg);
-    color: var(--tf-cta-text);
+    background: var(--tf-brand);
+    border-color: rgba(216, 190, 196, 0.35);
+    color: #FFFFFF;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
 }
-.tf-btn-primary:hover { background: var(--tf-cta-hover); color: var(--tf-cta-text); }
+.tf-btn-primary:hover { background: var(--tf-brand-hover); color: #FFFFFF; }
 
 .tf-btn-maroon {
     background: var(--tf-brand);
@@ -2247,13 +2248,13 @@ body.tf-body .ent-btn-primary,
 body.tf-body .tch-btn-primary,
 body.tf-body .saas-btn-primary,
 body.tf-body .btn-action:not(.btn-secondary) {
-    background: var(--tf-cta-bg);
-    border-color: transparent;
-    color: var(--tf-cta-text);
+    background: var(--tf-brand);
+    border-color: rgba(216, 190, 196, 0.35);
+    color: #FFFFFF;
 }
 body.tf-body .ent-btn-primary:hover,
 body.tf-body .tch-btn-primary:hover,
-body.tf-body .saas-btn-primary:hover { background: var(--tf-cta-hover); color: var(--tf-cta-text); }
+body.tf-body .saas-btn-primary:hover { background: var(--tf-brand-hover); color: #FFFFFF; }
 body.tf-body .ent-btn-secondary:hover,
 body.tf-body .tch-btn-secondary:hover,
 body.tf-body .tch-btn-ghost:hover,
@@ -3125,13 +3126,13 @@ body.tf-body .ts-btn:disabled {
     cursor: not-allowed;
 }
 body.tf-body .ts-btn-gold {
-    background: var(--tf-cta-bg);
-    color: var(--tf-cta-text);
+    background: var(--tf-brand);
+    color: #FFFFFF;
     box-shadow: 0 2px 10px rgba(6, 1, 3, 0.28);
 }
 body.tf-body .ts-btn-gold:hover:not(:disabled) {
-    background: var(--tf-cta-hover);
-    color: var(--tf-cta-text);
+    background: var(--tf-brand-hover);
+    color: #FFFFFF;
 }
 body.tf-body .ts-btn-emerald {
     background: var(--tf-emerald-bg);
@@ -3627,9 +3628,9 @@ body.tf-body .qr-container.active {
     box-shadow: 0 0 36px rgba(78, 28, 40, 0.25) !important;
 }
 body.tf-body .modern-btn {
-    background: var(--tf-cta-bg) !important;
-    border-color: transparent !important;
-    color: var(--tf-cta-text) !important;
+    background: var(--tf-brand) !important;
+    border-color: rgba(216, 190, 196, 0.35) !important;
+    color: #FFFFFF !important;
     border-radius: 11px !important;
 }
 body.tf-body .modern-btn.secondary {
@@ -4044,16 +4045,16 @@ html.oc-kb-open .tf-content {
         position: absolute;
         inset: -4px;
     }
-    body.tf-body :is(.tf-content, .tf-modal) :is(.tf-btn, .tch-btn, .ent-btn, .btn-action, .tf-input, .tf-select, .tch-input, .ds-input, .ds-select, .tf-mc-pill, .tf-mc-select, .tf-mc-search-input, .tf-mc-view-btn, .tf-mc-more-btn, .tf-cal-nav-btn, .tf-cal-nav-today, .tf-cal-filter-pill, .texc-reason-chip, .lam-util-btn, .lam-search-input, .lam-kpi-extend-btn, .lam-code-pill, .lam-manual-btn, .portal-panel-link, .tf-mc-btn, .action-view, .action-approve, .action-reject, .btn-sm) { min-height: 40px; }
-    body.tf-body .tf-content :is(.tf-mc-more-btn, .tf-cal-nav-btn) { min-width: 40px; }
+    body.tf-body :is(.tf-content, .tf-modal) :is(.tf-btn, .tch-btn, .ent-btn, .btn-action, .tf-input, .tf-select, .tch-input, .ds-input, .ds-select, .tf-mc-pill, .tf-mc-select, .tf-mc-search-input, .tf-mc-view-btn, .tf-mc-more-btn, .tf-cal-nav-btn, .tf-cal-empty-jump, .tf-cal-nav-today, .tf-cal-filter-pill, .texc-reason-chip, .lam-util-btn, .lam-search-input, .lam-kpi-extend-btn, .lam-code-pill, .lam-manual-btn, .portal-panel-link, .tf-mc-btn, .action-view, .action-approve, .action-reject, .btn-sm) { min-height: 44px; }
+    body.tf-body .tf-content :is(.tf-mc-more-btn, .tf-cal-nav-btn) { min-width: 44px; }
     body.tf-body :is(.tf-content .excuse-row-checkbox, #selectAllCheckbox, .modal input[type="checkbox"]) { width: 22px; height: 22px; flex: none; }
-    body.tf-body .tf-content details > summary { min-height: 40px; align-content: center; }
-    body.tf-body :is(.tf-mc-menu, .tf-mc-dropdown) :is(a, button) { min-height: 40px; }
+    body.tf-body .tf-content details > summary { min-height: 44px; align-content: center; }
+    body.tf-body :is(.tf-mc-menu, .tf-mc-dropdown) :is(a, button) { min-height: 44px; }
     .tf-btn-sm,
     .tf-notif-dd-mark,
     body.tf-body .tc-tab-btn,
     body.tf-body .settings-mobile-pill {
-        min-height: 40px;
+        min-height: 44px;
     }
 }
 

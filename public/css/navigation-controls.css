@@ -42,7 +42,7 @@
 .legal-back:focus-visible { outline: 2px solid var(--oc-accent); outline-offset: 2px; }
 
 /* Long lists on phones: one line per person, and the rest after a tap anywhere on it. */
-.row-toggle, .row-brief { display: none; }
+.row-toggle, .row-brief, .log-brief { display: none; }
 @media (max-width: 767.98px) {
     .row-brief { display: block; margin-left: auto; }
     .ac-sub.row-brief { margin-left: 0; }
@@ -61,7 +61,7 @@
     .row-toggle:focus-visible { outline: none; }
     .row-toggle:focus-visible::after { outline: 2px solid var(--oc-accent); outline-offset: -2px; }
     .row-toggle .bi { transition: transform 150ms ease; }
-    .row-compact.is-open .row-toggle .bi { transform: rotate(180deg); }
+    :is(.row-compact, .log-row, [data-row]).is-open .row-toggle .bi { transform: rotate(180deg); }
     body :is(table.ac-table, .tf-table) tbody tr.row-compact { padding: 0 12px !important; }
     body :is(table.ac-table, .tf-table) tbody tr.row-compact > td:is(:first-child, .row-skip + *) { position: relative; padding: 6px 0 !important; }
     body :is(table.ac-table, .tf-table) tbody tr.row-compact > td:is(:first-child, .row-skip + *)::before { content: none !important; }
@@ -69,6 +69,23 @@
     body :is(table.ac-table, .tf-table) tbody tr.row-compact:not(.is-open) > td:not(:first-child, .row-skip + *),
     .row-compact:not(.is-open) .row-more { display: none !important; }
     body :is(table.ac-table, .tf-table) tbody:has(> .row-compact) { gap: 6px !important; }
+
+    /* Admin attendance records: student and status, the rest on request. */
+    table.ac-log.ac-log.ac-log .log-row { position: relative; }
+    table.ac-log.ac-log.ac-log .log-row > td:is([data-label="Status"], [data-label="Attendance Rate"]) { margin-right: 32px; }
+    .log-row .row-toggle { position: absolute; top: 0; right: 0; width: 100%; height: 64px; margin: 0; justify-content: end; padding-right: 14px; }
+    .log-row .row-toggle .bi { justify-self: end; }
+    .log-row:not(.is-open) .log-brief { display: block; margin-top: 2px; font-size: 12.5px; color: var(--oc-text-muted); }
+    table.ac-log.ac-log.ac-log .log-row:not(.is-open) > td:not([data-label="Student"], [data-label="Status"], [data-label="Subject"]:first-child, [data-label="Attendance Rate"]),
+    .log-row:not(.is-open) td[data-label="Student"] > div:nth-child(2) { display: none; }
+
+    /* Admin inbox: one line of each message, the rest on request. */
+    body.af-body .admin-inbox li[data-row] { position: relative; padding-right: 48px; }
+    body.af-body .admin-inbox li .row-toggle { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding-right: 14px; }
+    body.af-body .admin-inbox li .row-toggle .bi { justify-self: end; }
+    body.af-body .admin-inbox li.is-open .row-toggle { bottom: auto; height: 44px; }
+    body.af-body .admin-inbox li:not(.is-open) .admin-inbox-message p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body.af-body .admin-inbox li:not(.is-open) .admin-inbox-actions { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .row-toggle .bi { transition: none; } }
 

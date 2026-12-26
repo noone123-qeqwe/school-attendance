@@ -189,7 +189,7 @@
                     <a href="#teacherTodayHeading" class="tf-btn tf-btn-ghost tf-take-att-btn">
                         <i class="bi bi-calendar3" aria-hidden="true"></i> Schedule
                     </a>
-                @else
+                @elseif(!in_array($focusMode, ['now', 'missed', 'next_today'], true)) {{-- Otherwise the class card below has the button. --}}
                     <a href="{{ route('teacher.classroom.index', ['task' => 'attendance']) }}" class="tf-btn tf-btn-primary tf-take-att-btn">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
                         <span>Take Attendance</span>
@@ -261,7 +261,7 @@
                     'live' => 'LIVE QR',
                     'holiday' => 'Holiday Schedule',
                     'now' => 'In Progress',
-                    'missed' => 'Action Needed',
+                    'missed' => 'Not Recorded',
                     'done_today' => 'Today Complete',
                     'next_today' => 'Up Next Today',
                     'next_week' => 'Next Class',
@@ -271,7 +271,7 @@
                 $focusHint = match ($focusMode) {
                     'holiday' => $focusRow?->nextTimeLabel ? ('Next: ' . e($focusRow->nextTimeLabel)) : 'No regular classes today',
                     'now' => $targetCarbon->format('D, M j'),
-                    'missed' => 'Today &middot; Unrecorded',
+                    'missed' => 'Ended today',
                     'done_today' => $recordedTodayCountVal . '/' . $todayCountVal . ' recorded',
                     'next_today' => $targetCarbon->format('D, M j'),
                     'next_week' => $focusRow?->nextTimeLabel ? e($focusRow->nextTimeLabel) : 'Upcoming',
@@ -378,13 +378,13 @@
                         @endif
                     @elseif($focusMode === 'missed' && $focusCode)
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $focusCode, 'tab' => 'records', 'date' => $targetDateStr]) }}"
-                           class="tf-btn tf-btn-danger-outline tf-btn-sm">Record Roll</a>
-                        <a href="{{ route('teacher.qr', $focusCode) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Start Live QR</a>
+                           class="tf-btn tf-btn-primary tf-btn-sm">Enter Attendance</a>
                     @elseif($focusCode)
-                        <a href="{{ route('teacher.qr', $focusCode) }}"
-                           class="tf-btn {{ $focusMode === 'now' ? 'tf-btn-primary' : 'tf-btn-ghost' }} tf-btn-sm">
-                            {{ $focusMode === 'now' ? 'Start Live QR' : 'Start Live QR' }}
-                        </a>
+                        @if(in_array($focusMode, ['now', 'next_today'], true))
+                            <a href="{{ route('teacher.qr', $focusCode) }}" class="tf-btn tf-btn-primary tf-btn-sm">Take Attendance</a>
+                        @else
+                            <a href="{{ route('teacher.classroom.show', $focusCode) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Open Class</a>
+                        @endif
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $focusCode, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
                     @endif
                 </div>
@@ -716,7 +716,9 @@
                                         @elseif($row->stateKey === 'needs_attendance_now')
                                             <span class="tf-mini-badge is-amber">In Progress &middot; Record Now</span>
                                         @elseif($row->stateKey === 'missed_roll')
-                                            <span class="tf-mini-badge is-danger">Ended &middot; Missing Roll</span>
+                                            <span class="tf-mini-badge is-danger">Ended &middot; Not Recorded</span>
+                                        @elseif($row->stateKey === 'no_students')
+                                            <span class="tf-mini-badge">No students yet</span>
                                         @endif
                                     </div>
 
@@ -755,7 +757,7 @@
                                     <a href="{{ route('teacher.qr', $cls->code) }}"
                                        class="tf-btn {{ $row->stateKey === 'qr_live' ? 'tf-btn-emerald' : ($row->stateKey === 'needs_attendance_now' ? 'tf-btn-primary' : 'tf-btn-ghost') }} tf-btn-sm">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
-                                        <span>{{ $row->stateKey === 'qr_live' ? 'Open Live QR' : ($row->stateKey === 'needs_attendance_now' ? 'Start Live QR' : 'Start Live QR') }}</span>
+                                        <span>{{ $row->stateKey === 'qr_live' ? 'Open Live QR' : 'Take Attendance' }}</span>
                                     </a>
                                 </div>
                             </div>

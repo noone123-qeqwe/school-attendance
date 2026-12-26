@@ -462,17 +462,16 @@
 }
 
 .lam-btn-primary {
-    background: var(--oc-cta-bg, #F3F0EC);
-    border-color: var(--oc-cta-bg, #F3F0EC);
-    color: var(--oc-cta-text, #180C10);
+    background: var(--oc-brand, #4E1C28);
+    border-color: rgba(216, 190, 196, 0.35);
+    color: #FFFFFF;
     font-weight: 700;
     box-shadow: 0 3px 12px rgba(0, 0, 0, 0.24);
 }
 
 .lam-btn-primary:hover {
-    background: var(--oc-cta-hover, #FFFFFF);
-    border-color: var(--oc-cta-hover, #FFFFFF);
-    color: #12070A;
+    background: var(--oc-brand-hover, #5F2231);
+    color: #FFFFFF;
     transform: translateY(-1px);
 }
 

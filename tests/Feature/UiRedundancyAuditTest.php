@@ -76,7 +76,7 @@ class UiRedundancyAuditTest extends TestCase
     public function test_role_bottom_navigation_stays_synchronized_without_repeating_primary_links(): void
     {
         $cases = [
-            ['teacher', 'teacher.dashboard', 'teacher.profile', ['Home', 'Classes', 'Live QR', 'Calendar', 'Excuses'], []],
+            ['teacher', 'teacher.dashboard', 'teacher.profile', ['Home', 'Classes', 'Attendance', 'Calendar', 'Excuses'], []],
             ['parent', 'parent.dashboard', 'parent.profile', ['Home', 'Calendar', 'Excuse', 'Schedule', 'Requests'], []],
             ['admin', 'admin.dashboard', 'admin.profile', ['Home', 'Academic', 'Announce', 'Calendar', 'More'], ['admin_sub_role' => 'super_admin']],
         ];

@@ -86,11 +86,10 @@
         
         <!-- Hero Header -->
         <div class="update-hero-header">
-            <div class="hero-backdrop-pattern"></div>
             <div class="hero-left">
                 <div class="hero-badge-pill">
                     <span class="live-pulse-dot {{ $isDown ? 'pulse-amber' : 'pulse-emerald' }}"></span>
-                    <span class="badge-status-text">{{ $isDown ? 'Maintenance Mode Active' : 'System Live & Operational' }}</span>
+                    <span class="badge-status-text">{{ $isDown ? 'Closed for maintenance' : 'Working normally' }}</span>
                     <span class="hero-badge-divider">•</span>
                     <span class="badge-health-text">Readiness: <strong class="{{ $healthScore >= 90 ? 'text-emerald' : 'text-amber' }}">{{ $healthScore }}%</strong></span>
                 </div>
@@ -111,7 +110,7 @@
                     <span>View backups</span>
                     <span class="badge-count-pill">{{ $totalBackupCount }}</span>
                 </button>
-                <button type="button" class="saas-btn saas-btn-secondary hero-btn-secondary hero-btn-scan" onclick="triggerHealthScan()" id="quickScanBtn" title="Run diagnostic scan">
+                <button type="button" class="saas-btn saas-btn-secondary hero-btn-secondary hero-btn-scan" onclick="triggerHealthScan()" id="quickScanBtn" title="Check the database, files and server">
                     <i class="bi bi-radar me-1"></i>
                     <span>Check health</span>
                 </button>
@@ -119,19 +118,19 @@
                     <span class="btn-glow-layer"></span>
                     <span class="btn-shimmer-sweep"></span>
                     <i class="bi bi-lightning-charge-fill btn-icon-pulse"></i>
-                    <span>Run 1-Click System Update</span>
+                    <span>Update the system</span>
                 </button>
             </div>
         </div>
 
         <!-- Live Telemetry KPI Grid -->
         <details class="admin-maintenance-details">
-        <summary>System details <small>Version, database, client cache and readiness checks</small></summary>
+        <summary>System details <small>Version, database, saved app files and update checks</small></summary>
         <div class="telemetry-grid">
             <!-- 1. System State -->
             <div class="telemetry-card card-glow-emerald">
                 <div class="telemetry-header">
-                    <span class="telemetry-label">System State</span>
+                    <span class="telemetry-label">Status</span>
                     <div class="telemetry-icon-box icon-state {{ $isDown ? 'icon-state-amber' : 'icon-state-green' }}">
                         <i class="bi {{ $isDown ? 'bi-cone-striped' : 'bi-broadcast' }}"></i>
                     </div>
@@ -139,21 +138,21 @@
                 <div class="telemetry-value-row">
                     <span id="maintenanceBadge" class="status-pill {{ $isDown ? 'status-warning' : 'status-success' }}">
                         <span class="status-dot {{ $isDown ? 'dot-amber' : 'dot-green' }}"></span>
-                        <span id="maintenanceStateText">{{ $isDown ? 'Maintenance Mode' : 'Live & Active' }}</span>
+                        <span id="maintenanceStateText">{{ $isDown ? 'Closed for maintenance' : 'Open' }}</span>
                     </span>
-                    <button type="button" onclick="promptMaintenanceToggle()" class="mini-action-btn" title="Toggle Maintenance Mode">
-                        <i class="bi bi-power"></i> Toggle
+                    <button type="button" onclick="promptMaintenanceToggle()" class="mini-action-btn" title="Open or close the system">
+                        <i class="bi bi-power"></i> Change
                     </button>
                 </div>
                 <div class="telemetry-footer">
-                    <span class="telemetry-sub">{{ $isDown ? 'Traffic routed to offline screen' : 'All public traffic accepting requests' }}</span>
+                    <span class="telemetry-sub">{{ $isDown ? 'People see the maintenance page' : 'Everyone can use the system' }}</span>
                 </div>
             </div>
 
             <!-- 2. Release & Version -->
             <div class="telemetry-card card-glow-gold">
                 <div class="telemetry-header">
-                    <span class="telemetry-label">App Release</span>
+                    <span class="telemetry-label">App version</span>
                     <div class="telemetry-icon-box icon-version">
                         <i class="bi bi-tags-fill"></i>
                     </div>
@@ -175,7 +174,7 @@
             <!-- 3. Database Engine & Health -->
             <div class="telemetry-card card-glow-blue">
                 <div class="telemetry-header">
-                    <span class="telemetry-label">Database Health</span>
+                    <span class="telemetry-label">Database</span>
                     <div class="telemetry-icon-box icon-db">
                         <i class="bi bi-database-check"></i>
                     </div>
@@ -194,19 +193,19 @@
             <!-- 4. Client PWA Cache -->
             <div class="telemetry-card card-glow-cyan">
                 <div class="telemetry-header">
-                    <span class="telemetry-label">Client PWA Cache</span>
+                    <span class="telemetry-label">App files on devices</span>
                     <div class="telemetry-icon-box icon-pwa">
                         <i class="bi bi-phone-flip"></i>
                     </div>
                 </div>
                 <div class="telemetry-value-row">
                     <div class="telemetry-value-lg pwa-cyan" id="currentSwVersionBadge">{{ $swVersion }}</div>
-                    <button type="button" onclick="bumpPwa()" class="mini-action-btn" id="quickBumpBtn" title="Bump client asset cache">
-                        <i class="bi bi-arrow-repeat"></i> Bump
+                    <button type="button" onclick="bumpPwa()" class="mini-action-btn" id="quickBumpBtn" title="Refresh app files on every device">
+                        <i class="bi bi-arrow-repeat"></i> Refresh
                     </button>
                 </div>
                 <div class="telemetry-footer">
-                    <span class="telemetry-sub">Forces client offline cache reload on visit</span>
+                    <span class="telemetry-sub">Devices get new files on their next visit</span>
                 </div>
             </div>
 
@@ -215,7 +214,7 @@
             <!-- 6. Runtime Engine & OPcache -->
             <div class="telemetry-card card-glow-amber">
                 <div class="telemetry-header">
-                    <span class="telemetry-label">PHP Runtime Engine</span>
+                    <span class="telemetry-label">Server software</span>
                     <div class="telemetry-icon-box icon-runtime">
                         <i class="bi bi-gear-wide-connected"></i>
                     </div>
@@ -243,25 +242,25 @@
                 </div>
                 <div class="readiness-details">
                     <h4 class="readiness-title">
-                        <i class="bi bi-shield-check text-gold me-2"></i>Pre-Flight System Readiness Checklist
+                        <i class="bi bi-shield-check text-gold me-2"></i>Ready to update?
                     </h4>
-                    <p class="readiness-desc">All primary runtime subsystems and file permissions required for seamless 1-click updates.</p>
+                    <p class="readiness-desc">These must all be ready before you update the system.</p>
                     <div class="readiness-chips-row" id="readinessChipsContainer">
                         <span class="readiness-chip chip-pass" title="Database driver is responding">
-                            <i class="bi bi-check-circle-fill"></i> Database Connected
+                            <i class="bi bi-check-circle-fill"></i> Database connected
                         </span>
                         <span class="readiness-chip {{ $storageWritable ? 'chip-pass' : 'chip-fail' }}" title="Storage directory write permission">
-                            <i class="bi {{ $storageWritable ? 'bi-check-circle-fill' : 'bi-x-circle-fill' }}"></i> Storage Writable
+                            <i class="bi {{ $storageWritable ? 'bi-check-circle-fill' : 'bi-x-circle-fill' }}"></i> Files can be saved
                         </span>
                         <span class="readiness-chip {{ $bootstrapCacheWritable ? 'chip-pass' : 'chip-fail' }}" title="Bootstrap cache directory write permission">
-                            <i class="bi {{ $bootstrapCacheWritable ? 'bi-check-circle-fill' : 'bi-x-circle-fill' }}"></i> Bootstrap Cache
+                            <i class="bi {{ $bootstrapCacheWritable ? 'bi-check-circle-fill' : 'bi-x-circle-fill' }}"></i> Temporary files can be saved
                         </span>
                         <span class="readiness-chip {{ $allExtensionsLoaded ? 'chip-pass' : 'chip-warn' }}" title="Required PHP core extensions loaded">
-                            <i class="bi {{ $allExtensionsLoaded ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill' }}"></i> Core Extensions
+                            <i class="bi {{ $allExtensionsLoaded ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill' }}"></i> Server add-ons
                         </span>
                         <span class="readiness-chip {{ $pendingMigrationsCount === 0 ? 'chip-pass' : 'chip-pending' }}" id="pendingMigChip">
                             <i class="bi {{ $pendingMigrationsCount === 0 ? 'bi-check-circle-fill' : 'bi-arrow-clockwise' }}"></i>
-                            <span id="pendingMigChipText">{{ $pendingMigrationsCount === 0 ? 'Schema Up To Date' : $pendingMigrationsCount . ' Migrations Pending' }}</span>
+                            <span id="pendingMigChipText">{{ $pendingMigrationsCount === 0 ? 'Database up to date' : $pendingMigrationsCount . ' database changes waiting' }}</span>
                         </span>
                     </div>
                 </div>
@@ -269,7 +268,7 @@
             <div class="readiness-right">
                 <button type="button" class="saas-btn saas-btn-secondary readiness-scan-btn" onclick="triggerHealthScan()" id="deepScanBtn">
                     <i class="bi bi-search"></i>
-                    <span>Scan Subsystems</span>
+                    <span>Check again</span>
                 </button>
             </div>
         </div>
@@ -284,8 +283,8 @@
                         <div class="spinner-core-dot"></div>
                     </div>
                     <div>
-                        <h3 class="console-title" id="updateCardTitle">Executing 1-Click System Update...</h3>
-                        <p class="console-subtitle" id="updateCardSubtitle">Orchestrating automated safety backup snapshot, schema migration, cache refresh, and PWA client broadcast.</p>
+                        <h3 class="console-title" id="updateCardTitle">Updating the system…</h3>
+                        <p class="console-subtitle" id="updateCardSubtitle">Making a backup, updating the database, then refreshing saved pages and devices.</p>
                     </div>
                 </div>
                 <div class="console-header-right">
@@ -302,23 +301,23 @@
                 <div class="stepper-steps-grid">
                     <div class="stepper-step active" id="stepNode1">
                         <div class="step-icon-wrap"><i class="bi bi-shield-check"></i></div>
-                        <div class="step-label">1. Safety Snapshot</div>
-                        <div class="step-sub" id="step1Sub">Backing up DB</div>
+                        <div class="step-label">1. Backup</div>
+                        <div class="step-sub" id="step1Sub">Saving a copy</div>
                     </div>
                     <div class="stepper-step" id="stepNode2">
                         <div class="step-icon-wrap"><i class="bi bi-database-fill-gear"></i></div>
-                        <div class="step-label">2. Migrations</div>
-                        <div class="step-sub" id="step2Sub">Pending Schema</div>
+                        <div class="step-label">2. Database</div>
+                        <div class="step-sub" id="step2Sub">Waiting</div>
                     </div>
                     <div class="stepper-step" id="stepNode3">
                         <div class="step-icon-wrap"><i class="bi bi-speedometer2"></i></div>
-                        <div class="step-label">3. Cache Warmup</div>
-                        <div class="step-sub" id="step3Sub">Optimizing Cache</div>
+                        <div class="step-label">3. Saved pages</div>
+                        <div class="step-sub" id="step3Sub">Waiting</div>
                     </div>
                     <div class="stepper-step" id="stepNode4">
                         <div class="step-icon-wrap"><i class="bi bi-broadcast-pin"></i></div>
-                        <div class="step-label">4. Client Broadcast</div>
-                        <div class="step-sub" id="step4Sub">Bumping PWA</div>
+                        <div class="step-label">4. Devices</div>
+                        <div class="step-sub" id="step4Sub">Waiting</div>
                     </div>
                 </div>
             </div>
@@ -332,7 +331,7 @@
                         <span class="dot dot-green"></span>
                     </div>
                     <div class="terminal-title">
-                        <i class="bi bi-terminal-fill me-1 text-gold"></i> Update Execution Console • STDOUT
+                        <i class="bi bi-terminal-fill me-1 text-gold"></i> Update log
                     </div>
                     <div class="terminal-actions">
                         <button type="button" class="term-btn" onclick="copyTerminalLogs()" title="Copy logs to clipboard">
@@ -345,7 +344,7 @@
                 </div>
                 <div class="terminal-body" id="terminalLogsBody">
                     <div class="term-line term-muted">
-                        <span class="term-time">[{{ now()->format('H:i:s') }}]</span> Initializing update orchestrator routine...
+                        <span class="term-time">[{{ now()->format('H:i:s') }}]</span> Starting the update…
                     </div>
                 </div>
             </div>
@@ -359,17 +358,17 @@
                     <i class="bi bi-check-circle-fill"></i>
                 </div>
                 <div class="banner-content">
-                    <h4 class="banner-title">System Update Completed Successfully!</h4>
+                    <h4 class="banner-title">The system is up to date</h4>
                     <p class="banner-desc" id="bannerSuccessDesc">
-                        All subsystems have been updated cleanly. A pre-update safety snapshot is stored in your Backups Hub for instant rollback if ever needed.
+                        The update finished. A backup from before the update is saved under Backups.
                     </p>
                 </div>
                 <div class="banner-actions">
                     <button type="button" class="saas-btn saas-btn-secondary" onclick="switchMaintenanceTab('backups', document.getElementById('tabBtnBackups'))" style="font-size:0.82rem;">
-                        <i class="bi bi-archive-fill me-1"></i> View Snapshot
+                        <i class="bi bi-archive-fill me-1"></i> View backup
                     </button>
                     <button type="button" class="saas-btn saas-btn-gold" onclick="dismissUpdateConsole()" style="font-size:0.82rem;">
-                        <i class="bi bi-check2 me-1"></i> Dismiss Console
+                        <i class="bi bi-check2 me-1"></i> Close
                     </button>
                 </div>
             </div>
@@ -378,9 +377,9 @@
         <!-- Operations & Maintenance Modules Grid -->
         <div class="operations-grid-title">
             <h2 class="section-title">
-                <i class="bi bi-toggles2 text-gold me-2"></i> Modular Maintenance Operations
+                <i class="bi bi-toggles2 text-gold me-2"></i> Single tasks
             </h2>
-            <p class="section-desc">Execute granular administrative tasks independently whenever needed.</p>
+            <p class="section-desc">Run one part of an update on its own.</p>
         </div>
 
         <div class="operations-cards-grid">
@@ -393,12 +392,12 @@
                     </div>
                     <div class="op-header-info">
                         <div class="op-title-row">
-                            <h3 class="op-title">Database Migrations</h3>
+                            <h3 class="op-title">Database changes</h3>
                             <span class="op-status-badge {{ $pendingMigrationsCount > 0 ? 'badge-amber' : 'badge-emerald' }}" id="migStatusBadge">
                                 {{ $pendingMigrationsCount > 0 ? $pendingMigrationsCount . ' Pending' : 'Up to Date' }}
                             </span>
                         </div>
-                        <p class="op-desc">Safely apply new database tables, column modifications, indices, and foreign keys.</p>
+                        <p class="op-desc">Apply database changes that came with an update.</p>
                     </div>
                 </div>
 
@@ -407,10 +406,10 @@
                 <div class="op-card-footer">
                     <div class="op-actions-row">
                         <button type="button" onclick="checkMigrationsStatus()" id="checkMigBtn" class="saas-btn saas-btn-secondary op-btn-flex">
-                            <i class="bi bi-search me-1"></i> Check Status
+                            <i class="bi bi-search me-1"></i> Check for changes
                         </button>
                         <button type="button" onclick="runMigrationsOnly()" id="migrateBtn" class="saas-btn saas-btn-primary op-btn-flex">
-                            <i class="bi bi-play-circle-fill me-1"></i> Run Migrations
+                            <i class="bi bi-play-circle-fill me-1"></i> Apply changes
                         </button>
                     </div>
                 </div>
@@ -427,7 +426,7 @@
                             <h3 class="op-title">Refresh cached pages</h3>
                             <span class="op-status-badge badge-emerald">Ready</span>
                         </div>
-                        <p class="op-desc">Clear and compile Blade views, route maps, system configurations, and application cache stores.</p>
+                        <p class="op-desc">Rebuild saved pages and settings if something looks out of date.</p>
                     </div>
                 </div>
 
@@ -436,7 +435,7 @@
                 <div class="op-card-footer">
                     <div class="op-actions-row">
                         <button type="button" onclick="clearCachesOnly()" id="cacheBtn" class="saas-btn saas-btn-secondary op-btn-full">
-                            <i class="bi bi-arrow-repeat me-1"></i> Refresh caches
+                            <i class="bi bi-arrow-repeat me-1"></i> Refresh pages
                         </button>
                     </div>
                 </div>
@@ -473,10 +472,10 @@
                     </div>
                     <div class="op-header-info">
                         <div class="op-title-row">
-                            <h3 class="op-title">Client cache refresh</h3>
+                            <h3 class="op-title">Refresh devices</h3>
                             <span class="op-status-badge badge-cyan" id="pwaVersionTag">{{ $swVersion }}</span>
                         </div>
-                        <p class="op-desc">Refresh assets quietly on the next visit. Active pages and unfinished work stay open.</p>
+                        <p class="op-desc">Devices get new app files on their next visit. Open pages and unfinished work are not interrupted.</p>
                     </div>
                 </div>
 
@@ -485,7 +484,7 @@
                 <div class="op-card-footer">
                     <div class="op-actions-row">
                         <button type="button" onclick="bumpPwa()" id="pwaBtn" class="saas-btn saas-btn-secondary op-btn-full">
-                            <i class="bi bi-arrow-repeat me-1"></i> Refresh client assets quietly
+                            <i class="bi bi-arrow-repeat me-1"></i> Refresh devices
                         </button>
                     </div>
                 </div>
@@ -501,17 +500,17 @@
                         <div class="op-title-row">
                             <h3 class="op-title">Maintenance mode</h3>
                             <span class="op-status-badge {{ $isDown ? 'badge-amber' : 'badge-emerald' }}" id="trafficShieldBadge">
-                                {{ $isDown ? 'Maintenance Active' : 'Traffic Open' }}
+                                {{ $isDown ? 'Closed' : 'Open' }}
                             </span>
                         </div>
-                        <p class="op-desc">Toggle maintenance mode with offline screen. Administrators bypass using secret token.</p>
+                        <p class="op-desc">Close the system while you work on it. Administrators can still get in with a private link.</p>
                     </div>
                 </div>
 
                 <div class="secret-token-box">
-                    <span class="secret-label">Bypass Key:</span>
-                    <code class="secret-code" id="maintSecretDisplay">Generated per activation</code>
-                    <button type="button" class="copy-token-btn" onclick="copyBypassLink()" title="Copy full bypass URL">
+                    <span class="secret-label">Private link:</span>
+                    <code class="secret-code" id="maintSecretDisplay">Made when you turn this on</code>
+                    <button type="button" class="copy-token-btn" onclick="copyBypassLink()" title="Copy the private link">
                         <i class="bi bi-clipboard"></i>
                     </button>
                 </div>
@@ -520,7 +519,7 @@
                     <div class="op-actions-row">
                         <button type="button" onclick="promptMaintenanceToggle()" id="maintBtn" class="saas-btn {{ $isDown ? 'saas-btn-success' : 'saas-btn-secondary' }} op-btn-full">
                             <i class="bi {{ $isDown ? 'bi-check2-circle' : 'bi-cone-striped' }} me-1"></i>
-                            <span>{{ $isDown ? 'Deactivate Maintenance (Go Live)' : 'Activate Maintenance Mode' }}</span>
+                            <span>{{ $isDown ? 'Open the system again' : 'Close for maintenance' }}</span>
                         </button>
                     </div>
                 </div>
@@ -536,14 +535,13 @@
     <div id="paneBackups" class="maintenance-tab-pane {{ $activeTab === 'backups' ? 'active' : '' }}">
         
         <!-- Backups Hero Bar -->
-        <div class="update-hero-header hero-backups">
-            <div class="hero-backdrop-pattern"></div>
+        <div class="update-hero-header">
             <div class="hero-left">
                 <div class="hero-badge-pill">
                     <i class="bi bi-shield-lock-fill text-gold me-1"></i>
-                    <span>Database Protection Engine</span>
+                    <span>Database backups</span>
                     <span class="hero-badge-divider">•</span>
-                    <span>{{ $totalBackupCount }} Total Snapshots</span>
+                    <span>{{ $totalBackupCount }} saved</span>
                 </div>
                 <h2 class="update-hero-title">
                     <span class="hero-icon-box">
@@ -552,22 +550,22 @@
                     <span class="hero-title-text">Backups & restore</span>
                 </h2>
                 <p class="update-hero-desc">
-                    Capture instant point-in-time database snapshots, download offline SQL archives, and restore historical states safely in 1 click.
+                    Save a copy of the database, download it, or go back to an earlier copy.
                 </p>
             </div>
 
             <div class="hero-actions">
                 <button type="button" class="saas-btn saas-btn-secondary hero-btn-secondary" onclick="document.getElementById('uploadRestoreModal').style.display='flex'">
                     <i class="bi bi-upload text-gold me-1"></i>
-                    <span>Upload & Restore .SQL</span>
+                    <span>Restore from a file</span>
                 </button>
                 <form action="{{ route('admin.backups.create') }}" method="POST" style="margin:0;">
                     @csrf
-                    <button type="submit" class="hero-btn-primary" onclick="this.disabled=true; this.innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span> Generating Snapshot...'; this.form.submit();">
+                    <button type="submit" class="hero-btn-primary" onclick="this.disabled=true; this.innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span> Making backup…'; this.form.submit();">
                         <span class="btn-glow-layer"></span>
                         <span class="btn-shimmer-sweep"></span>
                         <i class="bi bi-cloud-arrow-up-fill me-1"></i>
-                        <span>1-Click New Backup</span>
+                        <span>Make a backup</span>
                     </button>
                 </form>
             </div>
@@ -577,40 +575,40 @@
         <div class="telemetry-grid">
             <div class="telemetry-card card-glow-gold">
                 <div class="telemetry-header">
-                    <span class="telemetry-label">Available Snapshots</span>
+                    <span class="telemetry-label">Backups</span>
                     <div class="telemetry-icon-box icon-version"><i class="bi bi-archive-fill"></i></div>
                 </div>
                 <div class="telemetry-value-lg gold-gradient-text">{{ $totalBackupCount }}</div>
-                <div class="telemetry-footer"><span class="telemetry-sub">Stored in local protected storage vault</span></div>
+                <div class="telemetry-footer"><span class="telemetry-sub">Saved on this server</span></div>
             </div>
 
             <div class="telemetry-card card-glow-purple">
                 <div class="telemetry-header">
-                    <span class="telemetry-label">Total Archive Size</span>
+                    <span class="telemetry-label">Total size</span>
                     <div class="telemetry-icon-box icon-storage"><i class="bi bi-hdd-fill"></i></div>
                 </div>
                 <div class="telemetry-value-lg">{{ number_format($totalBackupSize / 1024 / 1024, 2) }} <span class="unit-text">MB</span></div>
-                <div class="telemetry-footer"><span class="telemetry-sub">Cumulative snapshot storage footprint</span></div>
+                <div class="telemetry-footer"><span class="telemetry-sub">All backups together</span></div>
             </div>
 
             <div class="telemetry-card card-glow-emerald">
                 <div class="telemetry-header">
-                    <span class="telemetry-label">Latest Snapshot</span>
+                    <span class="telemetry-label">Latest backup</span>
                     <div class="telemetry-icon-box icon-state icon-state-green"><i class="bi bi-clock-history"></i></div>
                 </div>
                 <div class="telemetry-value-md text-emerald">
-                    {{ $allBackups->first() ? $allBackups->first()->created_at->diffForHumans() : 'None Recorded' }}
+                    {{ $allBackups->first() ? $allBackups->first()->created_at->diffForHumans() : 'None yet' }}
                 </div>
                 <div class="telemetry-footer"><span class="telemetry-sub font-mono">{{ $allBackups->first() ? $allBackups->first()->created_at->format('M d, Y h:i A') : '-' }}</span></div>
             </div>
 
             <div class="telemetry-card card-glow-blue">
                 <div class="telemetry-header">
-                    <span class="telemetry-label">Storage Vault Path</span>
+                    <span class="telemetry-label">Saved in</span>
                     <div class="telemetry-icon-box icon-db"><i class="bi bi-folder2-open"></i></div>
                 </div>
                 <div class="telemetry-value-md font-mono" style="font-size:0.86rem; color:#cbd5e1; word-break:break-all;">storage/app/backups/</div>
-                <div class="telemetry-footer"><span class="telemetry-sub">Permissions: <strong class="{{ $backupsWritable ? 'text-emerald' : 'text-amber' }}">{{ $backupsWritable ? 'Writable (0755)' : 'Read Only' }}</strong></span></div>
+                <div class="telemetry-footer"><span class="telemetry-sub">Folder: <strong class="{{ $backupsWritable ? 'text-emerald' : 'text-amber' }}">{{ $backupsWritable ? 'Can save' : 'Cannot save' }}</strong></span></div>
             </div>
         </div>
 
@@ -620,13 +618,13 @@
                 <div class="table-header-left">
                     <div class="table-icon-wrap"><i class="bi bi-database-check"></i></div>
                     <div>
-                        <h3 class="table-card-title">Stored Database Snapshots Repository</h3>
-                        <p class="table-card-subtitle">Manage historical backups, verify archive integrity, and execute point-in-time database restores.</p>
+                        <h3 class="table-card-title">Saved backups</h3>
+                        <p class="table-card-subtitle">Download, restore or delete a backup.</p>
                     </div>
                 </div>
                 <div class="table-header-right">
                     <span class="vault-counter-pill">
-                        <i class="bi bi-layers-fill text-gold me-1"></i> {{ $allBackups->total() }} Snapshots Recorded
+                        <i class="bi bi-layers-fill text-gold me-1"></i> {{ $allBackups->total() }} backups
                     </span>
                 </div>
             </div>
@@ -636,10 +634,10 @@
                     <thead>
                         <tr>
                             <th style="min-width: 170px;">Backup Date</th>
-                            <th>Archive Filename</th>
+                            <th>File</th>
                             <th style="width: 130px; text-align: center;">Size</th>
-                            <th style="width: 150px; text-align: center;">Category</th>
-                            <th style="width: 140px; text-align: center;">Integrity</th>
+                            <th style="width: 150px; text-align: center;">Type</th>
+                            <th style="width: 140px; text-align: center;">Check</th>
                             <th style="min-width: 240px; text-align: right;">Actions</th>
                         </tr>
                     </thead>
@@ -677,14 +675,14 @@
                                 <div class="vault-actions-cluster">
                                     <form action="{{ route('admin.backups.download', $backup) }}" method="POST" style="margin:0; display:inline;" data-biometric-reauth="download this backup" data-biometric-reauth-scope="admin.sensitive" >
                                         @csrf
-                                        <button type="submit" class="vault-btn vault-btn-download" title="Download .SQL archive">
+                                        <button type="submit" class="vault-btn vault-btn-download" title="Download this backup">
                                             <i class="bi bi-download"></i>
                                             <span>Download</span>
                                         </button>
                                     </form>
                                     <form action="{{ route('admin.backups.restore', $backup) }}" method="POST" data-biometric-reauth="restore this backup" data-biometric-reauth-scope="admin.sensitive" style="margin:0; display:inline;" data-af-confirm="RESTORE DATABASE WARNING: This will roll back the database to snapshot {{ $backup->filename }}. Current unsaved modifications will be replaced. Proceed with restore?" data-af-confirm-title="Restore database snapshot" data-af-confirm-label="Restore snapshot" data-af-confirm-tone="danger">
                                         @csrf
-                                        <button type="submit" class="vault-btn vault-btn-restore" title="Restore this snapshot">
+                                        <button type="submit" class="vault-btn vault-btn-restore" title="Restore this backup">
                                             <i class="bi bi-arrow-counterclockwise"></i>
                                             <span>Restore</span>
                                         </button>
@@ -692,7 +690,7 @@
                                     <form action="{{ route('admin.backups.destroy', $backup) }}" method="POST" data-biometric-reauth="delete this backup" data-biometric-reauth-scope="admin.sensitive" style="margin:0; display:inline;" data-af-confirm="Permanently delete {{ $backup->filename }} from disk?" data-af-confirm-title="Delete backup archive" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="vault-btn vault-btn-delete" title="Delete archive">
+                                        <button type="submit" class="vault-btn vault-btn-delete" title="Delete this backup">
                                             <i class="bi bi-trash3-fill"></i>
                                         </button>
                                     </form>
@@ -706,14 +704,14 @@
                                     <div class="empty-state-icon-box">
                                         <i class="bi bi-hdd-rack"></i>
                                     </div>
-                                    <div class="empty-state-title">No database snapshots created yet</div>
-                                    <p class="empty-state-desc">Create your first point-in-time snapshot before running updates or making large modifications to ensure seamless rollbacks.</p>
+                                    <div class="empty-state-title">No backups yet</div>
+                                    <p class="empty-state-desc">Make a backup before you update, so you can go back if something goes wrong.</p>
                                     <form action="{{ route('admin.backups.create') }}" method="POST" style="margin-top:14px;">
                                         @csrf
                                         <button type="submit" class="hero-btn-primary">
                                             <span class="btn-glow-layer"></span>
                                             <i class="bi bi-cloud-arrow-up-fill me-1"></i>
-                                            <span>Create First Snapshot</span>
+                                            <span>Make a backup</span>
                                         </button>
                                     </form>
                                 </div>
@@ -727,7 +725,7 @@
             @if(isset($allBackups) && $allBackups->hasPages())
             <div class="pagination-footer-row">
                 <div class="saas-text-muted" style="font-size:0.82rem;">
-                    Showing {{ $allBackups->firstItem() ?? 0 }} to {{ $allBackups->lastItem() ?? 0 }} of {{ $allBackups->total() }} snapshots
+                    Showing {{ $allBackups->firstItem() ?? 0 }} to {{ $allBackups->lastItem() ?? 0 }} of {{ $allBackups->total() }} backups
                 </div>
                 <div>
                     {{ $allBackups->links() }}
@@ -836,7 +834,7 @@
 
 </div>
 
-<!-- Upload & Restore .SQL Modal -->
+<!-- Restore from a file Modal -->
 <div id="uploadRestoreModal" class="custom-modal-overlay" style="display:none;">
     <div class="custom-modal-dialog">
         <button type="button" class="modal-close-btn" onclick="document.getElementById('uploadRestoreModal').style.display='none'" title="Close">
@@ -849,7 +847,7 @@
                     <i class="bi bi-cloud-arrow-up-fill"></i>
                 </div>
                 <h3 class="modal-heading">Upload & Restore Database Archive</h3>
-                <p class="modal-subheading">Upload a <code>.sql</code> backup archive to immediately restore the database.</p>
+                <p class="modal-subheading">Choose a <code>.sql</code> backup file to restore the database from.</p>
             </div>
 
             <div class="upload-dropzone-box" onclick="document.getElementById('backupFileInput').click()">
@@ -861,7 +859,7 @@
 
             <div class="restore-warning-note">
                 <i class="bi bi-exclamation-triangle-fill text-amber me-2" style="font-size:1.1rem; flex-shrink:0;"></i>
-                <span><strong>Warning:</strong> Restoring an archive will overwrite current database tables with data from the uploaded file.</span>
+                <span><strong>Warning:</strong> This replaces everything in the current database with the data in your file.</span>
             </div>
 
             <div class="modal-actions-bar">
@@ -886,37 +884,37 @@
             <div class="modal-icon-glow modal-glow-emerald">
                 <i class="bi bi-lightning-charge-fill"></i>
             </div>
-            <h3 class="modal-heading">Run 1-Click System Update?</h3>
-            <p class="modal-subheading">This automated pipeline executes full upgrade routines safely.</p>
+            <h3 class="modal-heading">Update the system?</h3>
+            <p class="modal-subheading">These four steps run one after another.</p>
         </div>
 
         <div class="modal-pipeline-checklist">
             <div class="pipeline-item">
                 <div class="pipeline-num">1</div>
                 <div class="pipeline-info">
-                    <div class="pipeline-name">Database Safety Snapshot</div>
-                    <div class="pipeline-desc">Creates a timestamped point-in-time SQL backup in <code>storage/app/backups</code>.</div>
+                    <div class="pipeline-name">Backup</div>
+                    <div class="pipeline-desc">Saves a copy of the database, so you can go back.</div>
                 </div>
             </div>
             <div class="pipeline-item">
                 <div class="pipeline-num">2</div>
                 <div class="pipeline-info">
-                    <div class="pipeline-name">Database Migrations</div>
-                    <div class="pipeline-desc">Applies any pending table schemas and index changes with <code>--force</code>.</div>
+                    <div class="pipeline-name">Database</div>
+                    <div class="pipeline-desc">Applies database changes that came with the update.</div>
                 </div>
             </div>
             <div class="pipeline-item">
                 <div class="pipeline-num">3</div>
                 <div class="pipeline-info">
                     <div class="pipeline-name">Cache Invalidation & Warmup</div>
-                    <div class="pipeline-desc">Purges compiled views, route maps, config, and system cache stores.</div>
+                    <div class="pipeline-desc">Rebuilds saved pages and settings.</div>
                 </div>
             </div>
             <div class="pipeline-item">
                 <div class="pipeline-num">4</div>
                 <div class="pipeline-info">
-                    <div class="pipeline-name">PWA Client Broadcast</div>
-                    <div class="pipeline-desc">Increments Service Worker cache version to refresh teacher & student devices.</div>
+                    <div class="pipeline-name">Devices</div>
+                    <div class="pipeline-desc">Teachers' and students' devices get new files on their next visit.</div>
                 </div>
             </div>
         </div>
@@ -1017,7 +1015,7 @@ function appendTerminalLog(msg, type = 'info') {
 function clearTerminalLogs() {
     document.getElementById('terminalLogsBody').innerHTML = `
         <div class="term-line term-muted">
-            <span class="term-time">[${new Date().toTimeString().split(' ')[0]}]</span> Logs cleared by administrator.
+            <span class="term-time">[${new Date().toTimeString().split(' ')[0]}]</span> Log cleared.
         </div>
     `;
 }
@@ -1026,9 +1024,9 @@ function copyTerminalLogs() {
     const term = document.getElementById('terminalLogsBody');
     const text = term.innerText;
     navigator.clipboard.writeText(text).then(() => {
-        showToast('Console logs copied to clipboard!', 'success');
+        showToast('Update log copied.', 'success');
     }).catch(() => {
-        showToast('Unable to copy to clipboard.', 'warning');
+        showToast('The log could not be copied.', 'warning');
     });
 }
 
@@ -1036,14 +1034,14 @@ window.__activeMaintenanceSecret = null;
 
 function copyBypassLink() {
     if (!window.__activeMaintenanceSecret) {
-        showToast('Activate Maintenance Mode first to generate a one-time bypass URL.', 'info');
+        showToast('Close the system for maintenance first to get the private link.', 'info');
         return;
     }
     const url = window.location.origin + '/' + encodeURIComponent(window.__activeMaintenanceSecret);
     navigator.clipboard.writeText(url).then(() => {
-        showToast('Secret bypass URL copied to clipboard.', 'success');
+        showToast('Private link copied.', 'success');
     }).catch(() => {
-        showToast('Unable to copy bypass URL automatically.', 'warning');
+        showToast('The private link could not be copied.', 'warning');
     });
 }
 
@@ -1083,14 +1081,14 @@ async function runFullSystemUpdate() {
     stepsList.style.display = 'none';
     card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    title.textContent = 'Executing 1-Click System Update...';
+    title.textContent = 'Updating the system…';
     badge.className = 'console-badge badge-processing';
     badge.textContent = 'Processing';
     spinner.style.display = 'flex';
     progressBar.style.width = '20%';
 
     appendTerminalLog('Starting Full System Update routine...', 'info');
-    appendTerminalLog('Stage 1/4: Generating database safety snapshot archive...', 'info');
+    appendTerminalLog('Step 1 of 4: Making a backup…', 'info');
 
     for (let i = 1; i <= 4; i++) {
         const node = document.getElementById(`stepNode${i}`);
@@ -1100,9 +1098,9 @@ async function runFullSystemUpdate() {
     try {
         setTimeout(() => {
             progressBar.style.width = '40%';
-            setStepState(1, 'completed', 'Snapshot Done');
+            setStepState(1, 'completed', 'Backup saved');
             setStepState(2, 'active', 'Running Migrate');
-            appendTerminalLog('Stage 2/4: Applying pending database migrations (--force)...', 'info');
+            appendTerminalLog('Step 2 of 4: Updating the database…', 'info');
         }, 800);
 
         const res = await fetch('{{ route("admin.system-update.run") }}', {
@@ -1121,7 +1119,7 @@ async function runFullSystemUpdate() {
             progressBar.style.width = '100%';
             badge.className = 'console-badge badge-success';
             badge.textContent = 'Completed';
-            title.textContent = '✓ 1-Click System Update Succeeded!';
+            title.textContent = 'The system is up to date';
 
             for (let i = 1; i <= 4; i++) {
                 setStepState(i, 'completed', 'Completed');
@@ -1164,25 +1162,25 @@ async function runFullSystemUpdate() {
 
             appendTerminalLog('>>> Full system update completed successfully! <<<', 'success');
             banner.style.display = 'flex';
-            showToast('System update executed successfully!', 'success');
+            showToast('The system was updated.', 'success');
 
         } else {
             badge.className = 'console-badge badge-failed';
             badge.textContent = 'Failed';
-            title.textContent = 'System Update Finished with Issues';
+            title.textContent = 'The update had problems';
             
             (Array.isArray(data.results) ? data.results : []).forEach(r => {
                 appendTerminalLog(`[${r.step}] ${r.message}`, r.status === 'success' ? 'success' : 'error');
             });
-            appendTerminalLog('System update encountered errors: ' + (data.message || 'Check logs above'), 'error');
-            showToast('System update failed: ' + (data.message || 'Check logs'), 'error');
+            appendTerminalLog('The update had problems: ' + (data.message || 'Check logs above'), 'error');
+            showToast('The update failed: ' + (data.message || 'Check logs'), 'error');
         }
     } catch (e) {
         spinner.style.display = 'none';
         badge.className = 'console-badge badge-failed';
         badge.textContent = 'Error';
-        title.textContent = 'System Update Network Error';
-        appendTerminalLog('CRITICAL: Network or server execution error: ' + e.message, 'error');
+        title.textContent = 'The update could not finish';
+        appendTerminalLog('Connection or server problem: ' + e.message, 'error');
         showToast('Update failed: ' + e.message, 'error');
     } finally {
         btn.disabled = false;
@@ -1209,7 +1207,7 @@ async function checkMigrationsStatus() {
     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Checking...';
     out.style.display = 'block';
     out.style.color = '#93c5fd';
-    out.textContent = 'Inspecting database migration repository...';
+    out.textContent = 'Checking for database changes…';
 
     try {
         const res = await fetch('{{ route("admin.system-update.migrate-status") }}', {
@@ -1218,29 +1216,29 @@ async function checkMigrationsStatus() {
         });
         const data = await res.json();
         if (!res.ok || data.success === false) {
-            throw new Error(data.message || 'Unable to inspect migrations.');
+            throw new Error(data.message || 'The check could not run.');
         }
         out.style.color = data.is_up_to_date ? '#4ade80' : '#fbbf24';
         
         if (data.is_up_to_date) {
-            out.textContent = `✓ ${data.message} (${data.applied_count} migrations applied in total)`;
+            out.textContent = `✓ ${data.message} (${data.applied_count} applied in total)`;
             badge.className = 'op-status-badge badge-emerald';
             badge.textContent = 'Up to Date';
-            showToast('Database schema is completely up to date.', 'success');
+            showToast('The database is up to date.', 'success');
         } else {
             const pendingList = Array.isArray(data.pending_migrations) ? data.pending_migrations : [];
-            out.textContent = `⚠️ Found ${data.pending_count ?? pendingList.length} pending migration(s):\n- ` + pendingList.join('\n- ');
+            out.textContent = `⚠️ Found ${data.pending_count ?? pendingList.length} database change(s) waiting:\n- ` + pendingList.join('\n- ');
             badge.className = 'op-status-badge badge-amber';
             badge.textContent = `${data.pending_count} Pending`;
-            showToast(`${data.pending_count} pending database migration(s) found.`, 'warning');
+            showToast(`${data.pending_count} database change(s) waiting.`, 'warning');
         }
     } catch (e) {
         out.style.color = '#f87171';
-        out.textContent = 'Error inspecting migrations: ' + e.message;
-        showToast('Error checking migrations.', 'error');
+        out.textContent = 'The check could not run: ' + e.message;
+        showToast('The check could not run.', 'error');
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-search me-1"></i> Check Status';
+        btn.innerHTML = '<i class="bi bi-search me-1"></i> Check for changes';
     }
 }
 
@@ -1249,10 +1247,10 @@ async function runMigrationsOnly() {
     const out = document.getElementById('migrationOutput');
     const badge = document.getElementById('migStatusBadge');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Migrating...';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Applying…';
     out.style.display = 'block';
     out.style.color = '#93c5fd';
-    out.textContent = 'Executing database migrations (--force)...';
+    out.textContent = 'Applying database changes…';
 
     try {
         const res = await fetch('{{ route("admin.system-update.migrate") }}', {
@@ -1265,17 +1263,17 @@ async function runMigrationsOnly() {
         if (data.success) {
             badge.className = 'op-status-badge badge-emerald';
             badge.textContent = 'Up to Date';
-            showToast('Migrations executed successfully!', 'success');
+            showToast('Database changes applied.', 'success');
         } else {
-            showToast('Migration error: ' + data.message, 'error');
+            showToast('The changes could not be applied: ' + data.message, 'error');
         }
     } catch (e) {
         out.style.color = '#f87171';
         out.textContent = 'Error: ' + e.message;
-        showToast('Migration failed.', 'error');
+        showToast('The changes could not be applied.', 'error');
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-play-circle-fill me-1"></i> Run Migrations';
+        btn.innerHTML = '<i class="bi bi-play-circle-fill me-1"></i> Apply changes';
     }
 }
 
@@ -1284,10 +1282,10 @@ async function clearCachesOnly() {
     const btn = document.getElementById('cacheBtn');
     const out = document.getElementById('cacheOutput');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Optimizing...';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Refreshing…';
     out.style.display = 'block';
     out.style.color = '#93c5fd';
-    out.textContent = 'Purging view, route, config, and framework caches...';
+    out.textContent = 'Refreshing saved pages and settings…';
 
     try {
         const res = await fetch('{{ route("admin.system-update.cache-clear") }}', {
@@ -1298,17 +1296,17 @@ async function clearCachesOnly() {
         out.style.color = data.success ? '#4ade80' : '#f87171';
         out.textContent = data.message;
         if (data.success) {
-            showToast('Application caches purged and refreshed!', 'success');
+            showToast('Saved pages refreshed.', 'success');
         } else {
-            showToast('Cache purge error: ' + data.message, 'error');
+            showToast('The pages could not be refreshed: ' + data.message, 'error');
         }
     } catch (e) {
         out.style.color = '#f87171';
         out.textContent = 'Error: ' + e.message;
-        showToast('Failed to optimize caches.', 'error');
+        showToast('The pages could not be refreshed.', 'error');
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Rebuild & Purge Caches';
+        btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Refresh pages';
     }
 }
 
@@ -1325,7 +1323,7 @@ async function bumpPwa() {
     if (out) {
         out.style.display = 'block';
         out.style.color = '#93c5fd';
-        out.textContent = 'Incrementing Service Worker cache version...';
+        out.textContent = 'Refreshing devices…';
     }
 
     try {
@@ -1350,7 +1348,7 @@ async function bumpPwa() {
             out.style.color = '#f87171';
             out.textContent = 'Error: ' + e.message;
         }
-        showToast('Error broadcasting PWA update.', 'error');
+        showToast('The devices could not be refreshed.', 'error');
     } finally {
         if (btn) btn.disabled = false;
         if (quickBtn) quickBtn.disabled = false;
@@ -1390,10 +1388,10 @@ async function bumpAppVersion() {
             if (buildText && data.build) buildText.textContent = data.build;
             showToast(data.message || ('Application version updated to ' + verStr), 'success');
         } else {
-            showToast(data.message || 'Failed to bump application release.', 'error');
+            showToast(data.message || 'The release could not be published.', 'error');
         }
     } catch (e) {
-        showToast('Error bumping application version: ' + e.message, 'error');
+        showToast('The release could not be published: ' + e.message, 'error');
     } finally {
         if (quickBtn) quickBtn.disabled = false;
         if (publishBtn) publishBtn.disabled = false;
@@ -1404,13 +1402,13 @@ async function bumpAppVersion() {
 async function promptMaintenanceToggle() {
     const isCurrentlyDown = {{ $isDown ? 'true' : 'false' }};
     const confirmMsg = isCurrentlyDown 
-        ? 'Deactivate Maintenance Mode and restore public access?' 
-        : 'Activate Maintenance Mode? Non-admin users will see an offline page and a fresh bypass token will be issued to your session.';
+        ? 'Open the system so everyone can use it again?' 
+        : 'Close the system for maintenance? Everyone except administrators will see a maintenance page. You will get a private link to stay in.';
     
     const ok = await (window.afConfirm
         ? window.afConfirm(confirmMsg, {
-            title: isCurrentlyDown ? 'Deactivate Maintenance Mode' : 'Activate Maintenance Mode',
-            confirmLabel: isCurrentlyDown ? 'Restore Access' : 'Enable Maintenance',
+            title: isCurrentlyDown ? 'Open the system' : 'Close for maintenance',
+            confirmLabel: isCurrentlyDown ? 'Open it' : 'Close it',
             tone: isCurrentlyDown ? 'emerald' : 'danger',
         })
         : Promise.resolve(true));
@@ -1432,7 +1430,7 @@ async function promptMaintenanceToggle() {
         showToast(data.message, 'info');
         setTimeout(() => window.location.reload(), 1500);
     } catch (e) {
-        showToast('Error toggling maintenance mode: ' + e.message, 'error');
+        showToast('The change could not be saved: ' + e.message, 'error');
     }
 }
 
@@ -1509,7 +1507,7 @@ async function triggerHealthScan() {
     } catch (e) {
         showToast('The health check could not run: ' + e.message, 'error');
     } finally {
-        if (btn) btn.innerHTML = '<i class="bi bi-search"></i> <span>Scan Subsystems</span>';
+        if (btn) btn.innerHTML = '<i class="bi bi-search"></i> <span>Check again</span>';
         if (quickBtn) quickBtn.disabled = false;
         if (healthScanBtn) healthScanBtn.innerHTML = '<i class="bi bi-arrow-repeat" aria-hidden="true"></i> Check health';
     }
@@ -1545,7 +1543,7 @@ async function submitDiagnosticTestEmail(event) {
         submitBtn.disabled = true;
         submitBtn.textContent = 'Sending…';
     }
-    showToast(`Initiating SMTP handshake to ${targetEmail}...`, 'info');
+    showToast(`Sending a test email to ${targetEmail}…`, 'info');
 
     try {
         const res = await fetch('{{ route("admin.system-update.test-email") }}', {

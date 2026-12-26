@@ -49,10 +49,12 @@
             </thead>
             <tbody>
                 @forelse($subjects as $subject)
-                <tr>
+                <tr class="row-compact">
                     <td class="ac-lead">
+                        <div class="ac-person"><div>
                         <div class="ac-title">{{ $subject->name }}</div>
                         <div class="ac-sub"><span class="ac-code">{{ $subject->code }}</span>@if($subject->section) · Section {{ $subject->section }}@endif</div>
+                        </div><button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $subject->code }}, {{ $subject->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
                     </td>
                     <td data-label="Course">
                         <div>
