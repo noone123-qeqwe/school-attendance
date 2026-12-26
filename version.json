@@ -1,33 +1,33 @@
 {
-    "version": "9.1.286",
-    "installed_version": "9.1.286",
-    "release_id": "20261226.004",
-    "build": "20261226.004",
-    "commit": "2014eae",
+    "version": "9.1.287",
+    "installed_version": "9.1.287",
+    "release_id": "20261226.005",
+    "build": "20261226.005",
+    "commit": "ea1fbe9",
     "release_date": "2026-12-26",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.286",
+        "version": "9.1.287",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Remove the local scanner test seeder and its test"
+            "Shorten admin lists on phones and simplify attendance actions"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.286",
-            "build": "20261226.004",
+            "version": "9.1.287",
+            "build": "20261226.005",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.286",
-            "build": "20261226.004",
-            "sw_version": "v20261226004",
+            "version": "9.1.287",
+            "build": "20261226.005",
+            "sw_version": "v20261226005",
             "min_supported_version": null
         },
         "android": {
