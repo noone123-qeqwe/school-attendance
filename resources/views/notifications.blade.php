@@ -131,7 +131,7 @@
                         @endif
                     </div>
 
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">
+                    <div class="sf-notif-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">
                         @if($notification->type === 'absence' || str_contains((string) $notification->type, 'warning'))
                             <a href="{{ route('excuses') }}" class="sf-btn sf-btn-secondary sf-btn-sm">Submit Excuse</a>
                         @endif

@@ -38,7 +38,7 @@
                         <span class="tc-meta-tag">{{ $subject->course }}</span>
                     @endif
                 </div>
-                <h1 class="tc-title">{{ $subject->name }}</h1>
+                <h1 data-same-title class="tc-title">{{ $subject->name }}</h1>
             </div>
             <div class="tc-actions-bar">
                 <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary">

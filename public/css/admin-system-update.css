@@ -74,6 +74,7 @@
     .maintenance-tab-btn { flex: 1 0 auto; min-width: 0; min-height: 44px; justify-content: center; gap: 6px; padding: 8px 6px; }
 }
 @media (max-width: 479.98px) {
+    .maintenance-tabs-nav { flex-wrap: wrap; overflow: visible; }
     .maintenance-tab-btn { font-size: 0.8125rem; }
     .maintenance-tab-btn .tab-icon { display: none; }
 }

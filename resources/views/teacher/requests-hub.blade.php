@@ -10,7 +10,7 @@
             <div class="tc-header-copy">
                 <h1 data-same-title class="tc-title" style="margin-top: 0;">Excuses &amp; Corrections</h1>
                 <p style="margin: 6px 0 0; font-size: 0.9rem; color: var(--tf-text-secondary);">
-                    Review student excuse letters, attendance correction requests, daily absent records, and your own faculty excuses.
+                    Review excuses, correction requests and absences.
                 </p>
             </div>
             <div class="tc-actions-bar">

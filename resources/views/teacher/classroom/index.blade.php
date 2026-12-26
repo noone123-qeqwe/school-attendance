@@ -97,7 +97,7 @@
             {{-- Semester Select --}}
             @if(count($semList) > 1)
                 <select id="teacherClassSemFilter" class="tf-mc-select" aria-label="Filter by semester">
-                    <option value="all">All Semesters</option>
+                    <option value="all">Semester</option>
                     @foreach($semList as $sem)
                         <option value="{{ $sem }}">Semester {{ $sem }}</option>
                     @endforeach

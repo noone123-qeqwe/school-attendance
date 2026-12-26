@@ -121,7 +121,7 @@
             </div>
             <div>
                 <div class="tf-label" style="margin-bottom:2px;color:var(--tf-rose);">Attendance Rate</div>
-                <div class="tf-mono" style="font-size:1.25rem;font-weight:700;color:var(--tf-rose);">{{ $stats['rate'] ?? 0 }}%</div>
+                <div class="tf-mono" style="font-size:1.25rem;font-weight:700;color:var(--tf-rose);">{{ ($stats['total'] ?? 0) > 0 ? ($stats['rate'] ?? 0) . '%' : '—' }}</div>
             </div>
         </div>
     @endif

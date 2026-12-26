@@ -3158,9 +3158,9 @@ body.af-body #admRecoverySection {
     body.af-body .adm-settings-nav {
         margin: 14px 0 16px;
         border-radius: 12px;
-        scrollbar-width: none;
+        flex-wrap: wrap;
+        overflow: visible;
     }
-    body.af-body .adm-settings-nav::-webkit-scrollbar { display: none; }
     body.af-body .adm-settings-nav a { min-height: 44px; }
     body.af-body .adm-security-card .adm-info-card-body {
         padding: 14px;

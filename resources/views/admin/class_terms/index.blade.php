@@ -77,7 +77,7 @@
     @endif
     @endif
     <div class="saas-table-container" style="border:none; border-radius:0;">
-        <table class="saas-table">
+        <table class="saas-table class-term-table">
             <thead><tr>
                 @if($canEdit)<th style="width:48px;" aria-label="Choose"></th>@endif
                 <th>Class</th><th>Year and section</th><th>Teacher</th><th>Schedule</th>

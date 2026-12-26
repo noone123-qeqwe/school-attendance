@@ -42,7 +42,7 @@
     </a>
     <a href="{{ route('admin.attendance', array_merge(request()->except('page'), ['tab' => 'records'])) }}"
        @if($tab === 'records') aria-current="page" @endif>
-        <i class="bi bi-person-lines-fill" aria-hidden="true"></i> Individual student records
+        <i class="bi bi-person-lines-fill" aria-hidden="true"></i> Student records
     </a>
 </nav>
 
@@ -225,7 +225,7 @@
                     <div style="flex:1; height:6px; background: rgba(255,255,255,0.05); border-radius:99px; overflow:hidden;">
                         <div style="height:100%; width:{{ $rate }}%; background:{{ $rate >= 80 ? '#4ade80' : ($rate >= 60 ? '#fbbf24' : '#f87171') }};"></div>
                     </div>
-                    <div style="font-weight:600; font-size:0.85rem; width:40px; text-align:right; color: #f3e7cd;">{{ $rate }}%</div>
+                    <div style="font-weight:600; font-size:0.85rem; min-width:44px; white-space:nowrap; text-align:right; color: #f3e7cd;">{{ $rate }}%</div>
                 </div>
             </td>
         </tr>

@@ -599,7 +599,7 @@
                 <div class="telemetry-value-md text-emerald">
                     {{ $allBackups->first() ? $allBackups->first()->created_at->diffForHumans() : 'None yet' }}
                 </div>
-                <div class="telemetry-footer"><span class="telemetry-sub font-mono">{{ $allBackups->first() ? $allBackups->first()->created_at->format('M d, Y h:i A') : '-' }}</span></div>
+                <div class="telemetry-footer"><span class="telemetry-sub font-mono">{{ $allBackups->first() ? $allBackups->first()->created_at->format('M d, Y h:i A') : 'Make one before you update' }}</span></div>
             </div>
 
             <div class="telemetry-card card-glow-blue">

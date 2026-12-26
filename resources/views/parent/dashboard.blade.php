@@ -117,7 +117,7 @@
                         <div>
                             <h3>Attendance streak</h3>
                             <strong>{{ $data->streak }} {{ Str::plural('day', $data->streak) }}</strong>
-                            <small>Excused days count</small>
+                            <small>Excused days included</small>
                         </div>
                         <div>
                             <h3>Absences</h3>

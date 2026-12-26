@@ -48,7 +48,7 @@
         @else
             <div class="tf-mc-kpi">
                 <span class="tf-mc-kpi-top">
-                    <span class="tf-mc-kpi-label">Overall Attendance</span>
+                    <span class="tf-mc-kpi-label">Overall Rate</span>
                     <span class="tf-mc-kpi-ico {{ $summary['overall_rate'] !== null ? ($summary['overall_rate'] >= 85 ? 'is-emerald' : ($summary['overall_rate'] >= 75 ? 'is-amber' : 'is-danger')) : '' }}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
                     </span>

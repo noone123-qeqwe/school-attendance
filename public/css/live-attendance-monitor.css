@@ -2109,10 +2109,9 @@
     }
 
     .lam-tabs {
+        flex-wrap: wrap;
+        overflow: visible;
         border-bottom: none;
-        padding-right: 30px;
-        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
-        mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
     }
 
     .lam-table-tools {

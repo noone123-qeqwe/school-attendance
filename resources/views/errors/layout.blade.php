@@ -21,7 +21,7 @@
             flex-direction: column;
             color: #faf6f3;
             background: radial-gradient(ellipse at 50% 25%, #34191f, transparent 70%);
-            font: 1rem/1.55 system-ui, sans-serif;
+            font: 1rem/1.55 Inter, system-ui, sans-serif;
             overflow-wrap: anywhere;
             --left: max(16px, var(--oc-sal-static, env(safe-area-inset-left)));
             --right: max(16px, var(--oc-sar-static, env(safe-area-inset-right)));

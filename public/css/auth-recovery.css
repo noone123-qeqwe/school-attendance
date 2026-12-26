@@ -120,7 +120,7 @@ body:has(.otp-wrapper) .main-content {
     color: var(--oc-text, #F3F0EC);
     letter-spacing: -0.015em;
     line-height: 1.2;
-    white-space: nowrap;
+    white-space: normal;
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -135,6 +135,9 @@ body:has(.otp-wrapper) .main-content {
     overflow: hidden;
     text-overflow: ellipsis;
 }
+
+/* The full app name takes two lines on a phone and fills the bar. */
+@media (max-width: 480px) { .guest-header-sub { display: none; } }
 
 .guest-signin-pill {
     display: inline-flex;

@@ -656,7 +656,9 @@ body.cmd-palette-open .af-bottom-nav {
         padding: 10px 16px;
         min-height: 58px;
         gap: 8px;
-        scroll-padding-inline: 16px;
+        flex-wrap: wrap;
+        overflow: visible;
+        touch-action: auto;
     }
 
     #cmdPaletteOverlay .cmd-cat-pill {

@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Live QR Attendance - ' . $subject->name)
+@section('page-title', 'Live QR Attendance')
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/live-attendance-monitor.css') }}?v={{ filemtime(public_path('css/live-attendance-monitor.css')) }}">

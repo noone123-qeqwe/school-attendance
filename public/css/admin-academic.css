@@ -154,9 +154,8 @@ body.af-body .af-stack > .ac-kpis { margin-bottom: 0; }
     body.af-body .admin-page-heading > *, body.af-body .directory-page-header > * { width: 100%; }
     body.af-body :is(.admin-page-actions, .directory-page-actions) > * { flex: 1 1 auto; justify-content: center; min-height: 44px; }
     body.af-body :is(.admin-page-actions, .directory-page-actions) .admin-action-menu summary { width: 100%; justify-content: center; min-height: 44px; }
-    body.af-body .directory-status-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
-    body.af-body .directory-status-tabs::-webkit-scrollbar { display: none; }
-    body.af-body .directory-status-tabs a { flex: none; }
+    body.af-body .directory-status-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    body.af-body .directory-status-tabs a { flex: none; width: auto; }
 
     /* Filters: search on its own line, the rest two in a row. */
     body.af-body :has(> .academic-workspace) .adm-card > .adm-card-head { flex-wrap: wrap; }

@@ -125,4 +125,25 @@ class FormAndHistoryUiTest extends TestCase
         }
         $this->assertSame(75, $service->summarizeQuery(Attendance::where('subject_code', 'REP101'))['rate']);
     }
+
+    public function test_a_report_without_records_shows_no_rate(): void
+    {
+        $teacher = User::forceCreate(['name' => 'Empty Teacher', 'email' => 'empty@example.test', 'password' => 'secret', 'role' => 'teacher', 'employee_id' => 'T-EMP', 'email_verified_at' => now()]);
+
+        $this->actingAs($teacher)->get('/teacher/reports')->assertOk()->assertSee('—</div>', false)->assertDontSee('>0%</div>', false);
+    }
+
+    public function test_filter_chips_wrap_on_phones_instead_of_hiding_past_the_edge(): void
+    {
+        $compact = File::get(public_path('css/compact-ui.css'));
+        $this->assertStringContainsString('.pf-content .pf-filter-pills { flex-wrap: wrap;', $compact);
+        $this->assertStringContainsString('.sf-content .sf-filter-pills.sf-filter-pills { flex-wrap: wrap;', $compact);
+        $this->assertStringContainsString('.directory-status-tabs { display: flex; flex-wrap: wrap;', File::get(public_path('css/admin-academic.css')));
+        $this->assertStringContainsString('.ac-row-actions:has(> :nth-child(2)) { display: contents; }', File::get(public_path('css/attendance-calendar.css')));
+    }
+
+    public function test_the_role_picker_has_a_name_for_screen_readers(): void
+    {
+        $this->assertStringContainsString('<select name="role" aria-label="Role"', File::get(resource_path('views/admin/roles/index.blade.php')));
+    }
 }

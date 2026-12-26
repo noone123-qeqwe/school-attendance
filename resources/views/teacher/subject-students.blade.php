@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Students - ' . $subject->name)
+@section('page-title', $subject->name . ' students')
 
 @section('content')
 <x-back-link :href="route('teacher.subjects')" label="Back to Subjects" variant="teacher-ghost" class="mb-3" />

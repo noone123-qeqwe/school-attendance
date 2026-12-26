@@ -32,7 +32,7 @@
         </div>
 
         <div style="display:flex; gap:12px; align-items:center;">
-            <select name="role" class="saas-input saas-select" style="width:160px; padding:6px 30px 6px 12px;">
+            <select name="role" aria-label="Role" class="saas-input saas-select" style="width:160px; padding:6px 30px 6px 12px;">
                 <option value="">All Roles</option>
                 <option value="admin" {{ request('role')=='admin'?'selected':'' }}>Administrator</option>
                 <option value="teacher" {{ request('role')=='teacher'?'selected':'' }}>Instructor</option>
