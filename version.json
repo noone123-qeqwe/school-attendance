@@ -1,33 +1,33 @@
 {
-    "version": "9.1.285",
-    "installed_version": "9.1.285",
-    "release_id": "20261226.003",
-    "build": "20261226.003",
-    "commit": "1069732",
+    "version": "9.1.286",
+    "installed_version": "9.1.286",
+    "release_id": "20261226.004",
+    "build": "20261226.004",
+    "commit": "2014eae",
     "release_date": "2026-12-26",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.285",
+        "version": "9.1.286",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Give every role a compact, minimalist layout with the same colours"
+            "Remove the local scanner test seeder and its test"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.285",
-            "build": "20261226.003",
+            "version": "9.1.286",
+            "build": "20261226.004",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.285",
-            "build": "20261226.003",
-            "sw_version": "v20261226003",
+            "version": "9.1.286",
+            "build": "20261226.004",
+            "sw_version": "v20261226004",
             "min_supported_version": null
         },
         "android": {
