@@ -87,6 +87,7 @@
             <link rel="stylesheet" href="{{ asset('css/portal-unified-foundation.css') }}?v={{ filemtime(public_path('css/portal-unified-foundation.css')) }}">
         @endif
     @endunless
+    @include('partials.motion-assets')
 </head>
 
 <body @class(['student-portal' => $isStudentUser, 'student-has-page-title' => $studentHasInlinePageHeading, 'teacher-portal' => Auth::user()?->isTeacher(), 'admin-portal' => Auth::user()?->isAdmin(), 'attendance-verification-page' => View::hasSection('focused-attendance-verification'), 'scanner-page-layout' => $isStandaloneScannerRoute]) @if($isStudentUser && !request()->routeIs('settings')) data-student-layout="simple" @endif>

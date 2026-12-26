@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/auth-register.css') }}?v={{ filemtime(public_path('css/auth-register.css')) }}">
     @include('partials.pwa-tags')
+    @include('partials.motion-assets')
 </head>
 <body>
 

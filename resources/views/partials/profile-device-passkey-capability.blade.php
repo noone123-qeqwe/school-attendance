@@ -260,17 +260,6 @@
     gap: 10px;
     flex: 1 1 220px;
 }
-.pk-loading {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 16px;
-    border-radius: 12px;
-    background: var(--oc-surface-2, #211116);
-    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
-    color: var(--oc-text-secondary, #B8AEAE);
-    font-size: 12.5px;
-}
 .pk-reauth-dialog {
     width: min(92vw, 420px);
     padding: 0;
@@ -659,13 +648,7 @@ async function loadDevices() {
     const list = document.getElementById('deviceList');
     if (!list) return;
     list.setAttribute('aria-busy', 'true');
-    list.innerHTML = '';
-
-    const loading = document.createElement('div');
-    loading.className = 'pk-loading';
-    loading.setAttribute('role', 'status');
-    loading.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span>Checking registered devices\u2026</span>';
-    list.appendChild(loading);
+    window.LoadingRows.show(list, 'Checking registered devices\u2026', 'device', 1);
 
     try {
         const res = await fetch('{{ route("webauthn.devices") }}', {

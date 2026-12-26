@@ -62,7 +62,8 @@
         cursor: pointer;
         padding: 4px;
         border-radius: 6px;
-        transition: all 0.2s ease;
+        transition: 0.2s ease;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
     }
     .sch-modal-close:hover {
         color: var(--af-text);
@@ -97,7 +98,8 @@
         border-radius: 10px;
         font-size: 0.9rem;
         outline: none;
-        transition: all 0.2s ease;
+        transition: 0.2s ease;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
     }
     .sch-form-control:focus {
         border-color: var(--af-rose);

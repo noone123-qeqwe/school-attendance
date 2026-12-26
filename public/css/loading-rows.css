@@ -1,0 +1,60 @@
+/* Placeholder rows for content that arrives after the page opens.
+   They stay hidden for a moment, so a fast answer never flickers. */
+.loading-rows {
+    display: grid;
+    gap: 8px;
+    color: inherit;
+    animation: loading-rows-in 160ms ease-out 180ms both;
+}
+.loading-rows-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.loading-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+}
+.loading-row i {
+    display: block;
+    flex: none;
+    border-radius: 6px;
+    background: currentColor;
+    opacity: .13;
+}
+.loading-row-text { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.loading-row-text i { width: 72%; height: 11px; }
+.loading-row-text i + i { width: 40%; height: 9px; }
+.loading-row:nth-child(odd) .loading-row-text i:first-child { width: 86%; }
+.loading-row-mark { display: none !important; }
+
+.loading-rows.is-notice { gap: 0; }
+.loading-rows.is-notice .loading-row { align-items: flex-start; gap: 10px; border-bottom: 1px solid var(--oc-border, rgba(128, 128, 128, .2)); }
+.loading-rows.is-notice .loading-row:last-child { border-bottom: 0; }
+.loading-rows.is-notice .loading-row-mark { display: block !important; width: 7px; height: 7px; margin-top: 3px; border-radius: 50%; }
+
+.loading-rows.is-event .loading-row,
+.loading-rows.is-device .loading-row { border: 1px solid var(--oc-border, rgba(128, 128, 128, .2)); border-radius: 12px; }
+.loading-rows.is-device .loading-row-mark { display: block !important; width: 38px; height: 38px; border-radius: 10px; }
+
+/* The handoff: real content fades in where the placeholder was. */
+.loading-settled > * { animation: loading-settle 180ms ease-out; }
+
+@keyframes loading-rows-in { from { opacity: 0; } }
+@keyframes loading-settle { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+    .loading-row i { animation: loading-row-pulse 1.4s ease-in-out infinite alternate; }
+    @keyframes loading-row-pulse { to { opacity: .06; } }
+}
+@media (prefers-reduced-motion: reduce) {
+    .loading-rows { animation-duration: 1ms; }
+    .loading-settled > * { animation: none; }
+}
+@media (forced-colors: active) {
+    .loading-row i { background: GrayText; }
+}

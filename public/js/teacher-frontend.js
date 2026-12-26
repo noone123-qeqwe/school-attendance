@@ -72,9 +72,8 @@
         const remove = () => {
             if (removed) return;
             removed = true;
-            toast.style.opacity = '0';
-            toast.style.transition = 'opacity 180ms ease';
-            setTimeout(() => toast.remove(), 200);
+            toast.classList.add('is-leaving');
+            setTimeout(() => toast.remove(), 140);
         };
         toast.addEventListener('click', remove);
         setTimeout(remove, duration);

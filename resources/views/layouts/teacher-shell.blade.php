@@ -197,6 +197,7 @@
         <link rel="stylesheet" href="{{ asset('css/profile-photo-manager.css') }}?v={{ filemtime(public_path('css/profile-photo-manager.css')) }}">
     @endif
     <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
+    @include('partials.loading-rows-assets')
     <link rel="stylesheet" href="{{ asset('css/teacher-frontend.css') }}?v={{ filemtime(public_path('css/teacher-frontend.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
 
@@ -207,6 +208,7 @@
         @vite(['resources/js/app.js'])
     @endif
     @stack('styles')
+    @include('partials.motion-assets')
 </head>
 <body @class([
     'tf-body',
@@ -346,7 +348,7 @@
             </button>
         </div>
         <div class="tf-notif-dd-list" id="topNavNotifList">
-            <div class="tf-notif-dd-empty">Loading notifications...</div>
+            <x-loading-rows kind="notice" label="Loading notifications…" />
         </div>
         <a href="{{ route('teacher.notifications') }}" class="tf-notif-dd-foot">
             View all notifications

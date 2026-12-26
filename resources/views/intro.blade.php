@@ -177,7 +177,8 @@
             font-weight: 600;
             cursor: pointer;
             text-decoration: none;
-            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transition: 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+            transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
             display: inline-flex;
             align-items: center;
             gap: 10px;

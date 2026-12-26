@@ -174,6 +174,7 @@
         <link rel="stylesheet" href="{{ asset('css/profile-photo-manager.css') }}?v={{ filemtime(public_path('css/profile-photo-manager.css')) }}">
     @endif
     <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
+    @include('partials.loading-rows-assets')
     <link rel="stylesheet" href="{{ asset('css/student-frontend.css') }}?v={{ filemtime(public_path('css/student-frontend.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
     @if(request()->routeIs('settings', 'profile'))
@@ -202,6 +203,7 @@
         ], JSON_UNESCAPED_SLASHES) !!}
     </script>
     @endunless
+    @include('partials.motion-assets')
 </head>
 <body @class([
     'sf-body',
@@ -318,7 +320,7 @@
                                 </button>
                             </div>
                             <div class="sf-notif-dd-list" id="topNavNotifList">
-                                <div class="sf-notif-dd-empty">Loading notifications...</div>
+                                <x-loading-rows kind="notice" label="Loading notifications…" />
                             </div>
                             <a href="{{ route('notifications') }}" class="sf-notif-dd-foot">
                                 View all notifications

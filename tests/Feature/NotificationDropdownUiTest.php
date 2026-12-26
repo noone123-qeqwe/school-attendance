@@ -31,7 +31,8 @@ class NotificationDropdownUiTest extends TestCase
         $this->assertStringContainsString('class="sf-notif-dropdown"', $html);
         $this->assertStringContainsString('id="sfNotifDropdown"', $html);
         $this->assertStringContainsString('id="topNavNotifList"', $html);
-        $this->assertStringContainsString('class="sf-notif-dd-empty"', $html);
+        $this->assertStringContainsString('class="loading-rows is-notice" role="status"', $html);
+        $this->assertStringContainsString('js/loading-rows.js', $html);
         $this->assertStringContainsString('class="sf-notif-dd-foot"', $html);
         $this->assertStringNotContainsString('style="width:340px;', $html);
 

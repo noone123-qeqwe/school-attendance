@@ -458,7 +458,8 @@
         text-decoration: none !important;
         color: rgba(225, 215, 198, 0.55) !important;
         font-weight: 600 !important;
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke !important;
         position: relative !important;
         border-radius: 16px !important;
         -webkit-tap-highlight-color: transparent !important;
@@ -493,7 +494,8 @@
         text-overflow: ellipsis !important;
         overflow: hidden;
         max-width: 95% !important;
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke !important;
     }
 
     #mobileBottomNav > .mbn-item:focus-visible {
@@ -724,7 +726,8 @@
         justify-content: center !important;
         font-size: 0.95rem !important;
         cursor: pointer !important;
-        transition: all 0.2s !important;
+        transition: 0.2s !important;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke !important;
         position: relative !important;
         z-index: 10 !important;
         touch-action: manipulation !important;
@@ -753,7 +756,8 @@
         border-radius: 16px !important;
         text-decoration: none !important;
         color: #c9b49e !important;
-        transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+        transition: 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke !important;
         cursor: pointer !important;
         background: rgba(255, 255, 255, 0.025) !important;
         border: 1px solid rgba(255, 255, 255, 0.05) !important;
@@ -776,7 +780,8 @@
         background: rgba(207, 164, 111, 0.1) !important;
         border: 1px solid rgba(207, 164, 111, 0.18) !important;
         color: #cfa46f !important;
-        transition: all 0.2s !important;
+        transition: 0.2s !important;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke !important;
     }
 
     .more-sheet-item-label {
@@ -1581,7 +1586,8 @@
         border-radius: 14px !important;
         padding: var(--m-space-sm) var(--m-space-md) !important;
         line-height: 1.5 !important;
-        transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+        transition: 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke !important;
     }
 
     .form-group, .ds-form-group, .mb-3:has(input, select, textarea, label) {
@@ -1659,7 +1665,8 @@
         background: rgba(255, 255, 255, 0.03) !important;
         margin-bottom: 0 !important;
         flex-shrink: 0 !important;
-        transition: all 0.2s !important;
+        transition: 0.2s !important;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke !important;
         min-height: 40px !important;
         display: flex !important;
         align-items: center !important;
@@ -1881,7 +1888,8 @@
     .fc-list-event {
         background: transparent !important;
         cursor: pointer !important;
-        transition: all 0.2s;
+        transition: 0.2s;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
     }
 
     .fc-list-event:active td {

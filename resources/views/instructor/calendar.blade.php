@@ -142,10 +142,10 @@
                             <div class="tf-cal-agenda-sub" id="tfAgendaDateSub">Selected day schedule</div>
                         </div>
                     </div>
-                    <span class="tf-pill tf-pill-brand" id="tfAgendaCountPill">0 items</span>
+                    <span class="tf-pill tf-pill-brand" id="tfAgendaCountPill" hidden>0 items</span>
                 </div>
                 <div class="tf-cal-agenda-body" id="tfAgendaBody">
-                    <div class="tf-cal-empty">Loading schedule…</div>
+                    <x-loading-rows kind="event" label="Loading schedule…" :rows="2" />
                 </div>
             </section>
 
@@ -155,10 +155,10 @@
                         <h3 class="tf-card-title" style="margin:0;font-size:13.5px;">This Month’s Schedule</h3>
                         <span class="tf-card-sub" id="tfUpcomingSub">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}</span>
                     </div>
-                    <span class="tf-pill tf-pill-muted" id="tfUpcomingCount">0</span>
+                    <span class="tf-pill tf-pill-muted" id="tfUpcomingCount" hidden>0</span>
                 </div>
                 <div class="tf-cal-upcoming-list" id="tfUpcomingList">
-                    <div class="tf-cal-empty">No matching events this month.</div>
+                    <x-loading-rows kind="event" label="Loading this month’s events…" />
                 </div>
             </section>
         </aside>
@@ -694,24 +694,20 @@
         const relTag = relativeDayTag(dateStr);
         const leafEl = document.querySelector('#tfCalendarApp .tf-cal-leaf');
         if (leafEl) leafEl.classList.toggle('is-today-leaf', isTodayAgenda);
-        const countLabel = dayEvents.length
+        const countLabel = dataState !== 'ready' ? ''
+            : dayEvents.length
             ? (dayEvents.length + ' scheduled ' + (dayEvents.length === 1 ? 'item' : 'items'))
             : 'Clear day';
-        document.getElementById('tfAgendaDateSub').textContent = relTag
-            ? (relTag + ' · ' + countLabel)
-            : countLabel;
+        document.getElementById('tfAgendaDateSub').textContent = [relTag, countLabel].filter(Boolean).join(' · ');
+        document.getElementById('tfAgendaCountPill').hidden = dataState !== 'ready';
         document.getElementById('tfAgendaCountPill').textContent = dayEvents.length + ' ' + (dayEvents.length === 1 ? 'item' : 'items');
 
         const bodyEl = document.getElementById('tfAgendaBody');
-        bodyEl.replaceChildren();
-
         if (dataState === 'loading') {
-            const box = document.createElement('div');
-            box.className = 'tf-cal-empty';
-            box.textContent = 'Loading calendar events…';
-            bodyEl.appendChild(box);
+            window.LoadingRows.show(bodyEl, 'Loading calendar events…', 'event', 2);
             return;
         }
+        bodyEl.replaceChildren();
         if (dataState === 'error') {
             const box = document.createElement('div');
             box.className = 'tf-cal-empty';
@@ -824,6 +820,12 @@
         const cntEl = document.getElementById('tfUpcomingCount');
         if (subEl) subEl.textContent = MONTH_NAMES[currentMonth - 1] + ' ' + currentYear;
 
+        if (cntEl) cntEl.hidden = dataState !== 'ready';
+        if (dataState === 'loading') {
+            window.LoadingRows.show(listEl, 'Loading this month’s events…', 'event');
+            return;
+        }
+
         const sorted = [...filteredEvents()].sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
         const later = sorted.filter(ev => eventDatePart(ev) >= SERVER_TODAY);
         const earlier = sorted.filter(ev => eventDatePart(ev) < SERVER_TODAY);
@@ -834,7 +836,9 @@
         if (!items.length) {
             const empty = document.createElement('div');
             empty.className = 'tf-cal-empty';
-            empty.textContent = searchQuery.trim()
+            empty.textContent = dataState === 'error'
+                ? 'Unable to load events for this month.'
+                : searchQuery.trim()
                 ? 'No events match "' + searchQuery.trim() + '".'
                 : (activeFilter === 'all'
                     ? 'No events scheduled in ' + MONTH_NAMES[currentMonth - 1] + '.'
@@ -907,6 +911,7 @@
         if (statusText) statusText.textContent = 'Loading month…';
         if (retryBtn) retryBtn.hidden = true;
         renderGrid();
+        renderUpcoming();
         renderAgenda(selectedDate);
 
         const url = new URL(DATA_ENDPOINT, window.location.origin);

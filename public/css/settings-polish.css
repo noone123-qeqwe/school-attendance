@@ -265,7 +265,8 @@
         flex-shrink: 0 !important;
         gap: 5px !important;
         color: #8a7c6d !important;
-        transition: all 0.18s cubic-bezier(0.16,1,0.3,1) !important;
+        transition: 0.18s cubic-bezier(0.16,1,0.3,1) !important;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke !important;
     }
     .stab i { font-size: 0.9rem !important; }
     .stab:hover { color: #f3e7cd !important; background: rgba(207,164,111,0.10) !important; }

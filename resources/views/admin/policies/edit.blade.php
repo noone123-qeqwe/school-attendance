@@ -43,7 +43,8 @@
         align-items: center;
         gap: 8px;
         position: relative;
-        transition: all 0.2s;
+        transition: 0.2s;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
     }
     .policy-tab-btn:hover {
         color: #fff;
@@ -101,7 +102,8 @@
         border: none;
         border-radius: 12px;
         padding: 10px 22px;
-        transition: all 0.2s;
+        transition: 0.2s;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
@@ -125,7 +127,8 @@
         align-items: center;
         gap: 8px;
         text-decoration: none;
-        transition: all 0.2s;
+        transition: 0.2s;
+        transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
     }
     .btn-outline-custom:hover {
         background: rgba(255, 255, 255, 0.12);

@@ -1,0 +1,156 @@
+/* One set of movements for sign-in and every role. Loaded last in <head>.
+   Things arrive in 180ms, leave in 120ms and answer a press in 100ms.
+   Only opacity, translate and scale move, so nothing around them shifts.
+   Browsers without @starting-style keep the older entrance animations in each role's own file. */
+:root {
+    --mo-in: 180ms;
+    --mo-out: 120ms;
+    --mo-press: 100ms;
+    --mo-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --mo-press-size: .97;
+    --mo-icon-size: .9;
+    --mo-menu-size: .96;
+    --mo-card-size: .98;
+    --mo-rise: 8px;
+}
+/* Less movement: nothing travels or changes size. */
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --mo-press-size: 1;
+        --mo-icon-size: 1;
+        --mo-menu-size: 1;
+        --mo-card-size: 1;
+        --mo-rise: 0px;
+    }
+}
+
+/* ── Going from page to page: a short cross-fade, so the menu and header stay still ── */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+}
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 140ms; }
+/* The cross-fade replaces the older fade of the page's content. */
+@supports (view-transition-class: page) {
+    :root :is(.af-content, .pf-content) { animation: none; }
+}
+
+/* ── Press feedback ── */
+:root :is(.sf-btn, .tf-btn, .pf-btn, .af-btn, .saas-btn, .ent-btn, .tch-btn, .ts-btn, .lam-btn, .mc-btn, .da-btn, .adm-btn, .hero-btn, .glass-btn, .fp-row, .flow-button, .btn-premium, .submit-btn, .sbtn, .cancel-btn, .hero-btn-primary, .hero-btn-secondary, .mini-action-btn, .vault-btn) {
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, box-shadow 140ms ease, filter 140ms ease, scale var(--mo-press) var(--mo-ease);
+}
+:root :is(.sf-btn, .tf-btn, .pf-btn, .af-btn, .saas-btn, .ent-btn, .tch-btn, .ts-btn, .lam-btn, .mc-btn, .da-btn, .adm-btn, .hero-btn, .glass-btn, .fp-row, .flow-button, .btn-premium, .submit-btn, .sbtn, .cancel-btn, .hero-btn-primary, .hero-btn-secondary, .mini-action-btn, .vault-btn):active:not(:disabled, [aria-disabled="true"]) {
+    transform: none;
+    scale: var(--mo-press-size);
+}
+:root :is(.sf-icon-btn, .tf-icon-btn, .pf-icon-btn, .af-icon-btn, .sf-sidebar-toggle, .tf-sidebar-toggle, .pf-sidebar-toggle, .af-sidebar-collapse-btn, .sf-modal-close, .tf-modal-close, .pf-modal-close, .af-modal-close, .sf-modal-circle-close, .tf-modal-circle-close, .pf-modal-circle-close, .af-modal-circle-close, .sf-mobile-avatar-btn, .tf-mobile-avatar-btn, .pf-mobile-avatar-btn, .af-mobile-avatar-btn) {
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, scale var(--mo-press) var(--mo-ease);
+}
+:root :is(.sf-icon-btn, .tf-icon-btn, .pf-icon-btn, .af-icon-btn, .sf-sidebar-toggle, .tf-sidebar-toggle, .pf-sidebar-toggle, .af-sidebar-collapse-btn, .sf-modal-close, .tf-modal-close, .pf-modal-close, .af-modal-close, .sf-modal-circle-close, .tf-modal-circle-close, .pf-modal-circle-close, .af-modal-circle-close, .sf-mobile-avatar-btn, .tf-mobile-avatar-btn, .pf-mobile-avatar-btn, .af-mobile-avatar-btn):active:not(:disabled) {
+    transform: none;
+    scale: var(--mo-icon-size);
+}
+/* The icon answers in the phone's bottom bar; the label stays readable. */
+:root :is(.sf-bn-item, .tf-bn-item, .pf-bn-item, .af-bn-item):not(.is-fab) > :is(svg, i) { transition: scale var(--mo-press) var(--mo-ease); }
+:root :is(.sf-bn-item, .tf-bn-item, .pf-bn-item, .af-bn-item):not(.is-fab):active > :is(svg, i) { scale: var(--mo-icon-size); }
+
+/* ── Messages: up into place, then out ── */
+@keyframes mo-toast-in { from { opacity: 0; translate: 0 var(--mo-rise); } }
+:root :is(.sf-toast, .tf-toast, .pf-toast, .af-toast) {
+    animation: mo-toast-in var(--mo-in) var(--mo-ease);
+    transition: opacity var(--mo-out) ease, translate var(--mo-out) ease;
+}
+:root :is(.sf-toast, .tf-toast, .pf-toast, .af-toast).is-leaving {
+    opacity: 0;
+    translate: 0 var(--mo-rise);
+    pointer-events: none;
+}
+
+/* ── Sign-in ── */
+@keyframes mo-nudge {
+    25% { translate: -4px; }
+    60% { translate: 3px; }
+}
+@keyframes mo-fade { from { opacity: 0; } }
+:root .login-alerts > .glass-alert { animation: mo-fade 120ms ease, mo-nudge 240ms ease-out; }
+:root .login-alerts > .glass-success-alert { animation: mo-fade var(--mo-in) ease; }
+:root .glass-btn.btn-shine::after { content: none; }
+:root .bio-modal-overlay { transition: opacity var(--mo-out) ease, visibility var(--mo-out); }
+:root .bio-modal-overlay.active { transition-duration: var(--mo-in); }
+@starting-style { :root .bio-modal-overlay.active { opacity: 0; } }
+:root .bio-modal-overlay .bio-modal-dialog { transform: translateY(var(--mo-rise)) scale(var(--mo-card-size)); transition: transform var(--mo-in) var(--mo-ease); }
+:root .bio-modal-overlay.active .bio-modal-dialog { transform: none; }
+:root .bio-modal-overlay .bio-modal-icon-circle { animation: none; }
+:root .bio-modal-overlay .bio-modal-close:hover { transform: none; }
+
+/* ── Sections that open ── */
+details[open]::details-content { animation: mo-fade var(--mo-in) ease; }
+
+/* ── Menus, dialogs and tab contents: arrive and leave ── */
+@supports (transition-behavior: allow-discrete) {
+    :root :is(.sf-account-popover, .tf-account-popover, .pf-account-popover, .af-account-popover,
+        .sf-notif-dropdown, .tf-notif-dropdown, .pf-notif-dropdown, .af-notif-dropdown) {
+        animation: none;
+        transform-origin: bottom left;
+        transition: opacity var(--mo-out) ease, scale var(--mo-out) ease, display var(--mo-out) allow-discrete;
+    }
+    :root :is(.sf-notif-dropdown, .tf-notif-dropdown, .pf-notif-dropdown, .af-notif-dropdown) { transform-origin: top right; }
+    :root :is(.sf-account-popover, .tf-account-popover, .pf-account-popover, .af-account-popover,
+        .sf-notif-dropdown, .tf-notif-dropdown, .pf-notif-dropdown, .af-notif-dropdown):not(.open) {
+        opacity: 0;
+        scale: var(--mo-menu-size);
+        pointer-events: none;
+    }
+    :root :is(.sf-account-popover, .tf-account-popover, .pf-account-popover, .af-account-popover,
+        .sf-notif-dropdown, .tf-notif-dropdown, .pf-notif-dropdown, .af-notif-dropdown).open {
+        transition-duration: var(--mo-in);
+        transition-timing-function: var(--mo-ease);
+        @starting-style { opacity: 0; scale: var(--mo-menu-size); }
+    }
+
+    /* A few dialogs are shown with style="display:flex" instead of .open, so those are left alone. */
+    :root :is(.sf-modal-backdrop, .tf-modal-backdrop, .pf-modal-backdrop, .af-modal-backdrop, .sf-drawer-backdrop):not([style*="display"]) {
+        animation: none;
+        transition: opacity var(--mo-out) ease, display var(--mo-out) allow-discrete;
+    }
+    :root :is(.sf-modal-backdrop, .tf-modal-backdrop, .pf-modal-backdrop, .af-modal-backdrop, .sf-drawer-backdrop):not([style*="display"], .open) {
+        opacity: 0;
+        pointer-events: none;
+    }
+    :root :is(.sf-modal-backdrop, .tf-modal-backdrop, .pf-modal-backdrop, .af-modal-backdrop, .sf-drawer-backdrop):not([style*="display"]).open {
+        transition-duration: var(--mo-in);
+        @starting-style { opacity: 0; }
+    }
+    :root :is(.sf-modal-backdrop, .tf-modal-backdrop, .pf-modal-backdrop, .af-modal-backdrop):not([style*="display"]) :is(.sf-modal-card, .tf-modal-card, .pf-modal-card, .af-modal-card) {
+        animation: none;
+        transition: translate var(--mo-in) var(--mo-ease), scale var(--mo-in) var(--mo-ease);
+    }
+    :root :is(.sf-modal-backdrop, .tf-modal-backdrop, .pf-modal-backdrop, .af-modal-backdrop):not([style*="display"], .open) :is(.sf-modal-card, .tf-modal-card, .pf-modal-card, .af-modal-card) {
+        translate: 0 var(--mo-rise);
+        scale: var(--mo-card-size);
+        transition-duration: var(--mo-out);
+    }
+    :root :is(.sf-modal-backdrop, .tf-modal-backdrop, .pf-modal-backdrop, .af-modal-backdrop):not([style*="display"]).open :is(.sf-modal-card, .tf-modal-card, .pf-modal-card, .af-modal-card) {
+        @starting-style { translate: 0 var(--mo-rise); scale: var(--mo-card-size); }
+    }
+
+    :root dialog:not([open]) { opacity: 0; translate: 0 var(--mo-rise); }
+    :root dialog, :root dialog::backdrop {
+        transition: opacity var(--mo-out) ease, translate var(--mo-out) ease, display var(--mo-out) allow-discrete, overlay var(--mo-out) allow-discrete;
+    }
+    :root dialog::backdrop { opacity: 0; }
+    :root dialog[open], :root dialog[open]::backdrop { opacity: 1; transition-duration: var(--mo-in); }
+    @starting-style {
+        :root dialog[open] { opacity: 0; translate: 0 var(--mo-rise); }
+        :root dialog[open]::backdrop { opacity: 0; }
+    }
+
+    :root [role="tabpanel"]:not([hidden]) {
+        transition: opacity 140ms ease;
+        @starting-style { opacity: 0; }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root .login-alerts > .glass-alert { animation: mo-fade 120ms ease; }
+}

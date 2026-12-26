@@ -556,3 +556,6 @@
     .ac-counts > div { padding-left: 8px; }
     .ac-counts dt { gap: 4px; font-size: 12px; }
 }
+
+/* Counts stay hidden until the month has loaded. */
+#tfCalendarApp .tf-pill[hidden] { display: none; }

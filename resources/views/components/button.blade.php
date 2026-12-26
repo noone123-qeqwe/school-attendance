@@ -12,7 +12,7 @@
 ])
 
 @php
-    $baseStyles = "display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-family: inherit; text-decoration: none; border-radius: var(--ds-radius-md, 12px); cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); user-select: none; border: 1px solid transparent; box-sizing: border-box; line-height: 1.4;";
+    $baseStyles = "display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-family: inherit; text-decoration: none; border-radius: var(--ds-radius-md, 12px); cursor: pointer; transition: 0.2s cubic-bezier(0.22, 1, 0.36, 1); transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale; user-select: none; border: 1px solid transparent; box-sizing: border-box; line-height: 1.4;";
 
     $variants = [
         'primary'   => 'background: linear-gradient(135deg, var(--ds-maroon, #7A1A1A) 0%, var(--ds-maroon-light, #9c2727) 100%); color: #ffffff; border-color: rgba(255, 255, 255, 0.15); box-shadow: 0 4px 14px rgba(122, 26, 26, 0.35);',

@@ -79,9 +79,8 @@
         container.appendChild(toast);
 
         const remove = () => {
-            toast.style.opacity = '0';
-            toast.style.transition = 'opacity 180ms ease';
-            setTimeout(() => toast.remove(), 200);
+            toast.classList.add('is-leaving');
+            setTimeout(() => toast.remove(), 140);
         };
         toast.addEventListener('click', remove);
         setTimeout(remove, duration);
@@ -279,7 +278,7 @@
                 list.appendChild(row);
             });
         } catch (e) {
-            if (list && list.querySelector('.pf-notif-dd-empty')) {
+            if (list && list.querySelector('.pf-notif-dd-empty, .loading-rows')) {
                 list.replaceChildren();
                 const errWrap = document.createElement('div');
                 errWrap.className = 'pf-notif-dd-empty';

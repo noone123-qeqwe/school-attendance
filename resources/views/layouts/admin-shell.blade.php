@@ -112,6 +112,7 @@
     @endif
     <link rel="stylesheet" href="{{ asset('css/osmena-tokens.css') }}?v={{ filemtime(public_path('css/osmena-tokens.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/command-palette.css') }}?v={{ filemtime(public_path('css/command-palette.css')) }}">
+    @include('partials.loading-rows-assets')
     <link rel="stylesheet" href="{{ asset('css/admin-frontend.css') }}?v={{ filemtime(public_path('css/admin-frontend.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
     @if(request()->routeIs('admin.settings*'))
@@ -125,6 +126,7 @@
         @vite(['resources/js/app.js'])
     @endif
     @stack('styles')
+    @include('partials.motion-assets')
 </head>
 <body class="af-body admin-portal {{ $isGateRoute ? 'af-gate-mode' : '' }}">
     <a href="#mainContent" class="af-skip-link">Skip to main content</a>
@@ -283,7 +285,7 @@
                 @endunless
             </div>
             <div class="af-notif-dd-list" id="topNavNotifList">
-                <div class="af-notif-dd-empty">Loading notifications…</div>
+                <x-loading-rows kind="notice" label="Loading notifications…" />
             </div>
             <a href="{{ route('admin.notifications') }}" class="af-notif-dd-foot">
                 <span>View all notifications</span>

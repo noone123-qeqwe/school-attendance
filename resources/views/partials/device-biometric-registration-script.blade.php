@@ -237,19 +237,7 @@ async function loadDevices() {
     const badge = document.getElementById('deviceCountBadge');
     if (!list) return;
     list.setAttribute('aria-busy', 'true');
-    list.innerHTML = '';
-
-    const loadingState = document.createElement('div');
-    loadingState.className = 'device-list-loading bio-device-loading';
-    loadingState.setAttribute('role', 'status');
-    const loadingIcon = document.createElement('span');
-    loadingIcon.className = 'biometric-spinner';
-    loadingIcon.setAttribute('aria-hidden', 'true');
-    const loadingText = document.createElement('span');
-    loadingText.textContent = 'Checking your registered devices…';
-    loadingState.appendChild(loadingIcon);
-    loadingState.appendChild(loadingText);
-    list.appendChild(loadingState);
+    window.LoadingRows.show(list, 'Checking your registered devices…', 'device', 1);
 
     try {
         const res = await fetch('{{ route("webauthn.devices") }}', {

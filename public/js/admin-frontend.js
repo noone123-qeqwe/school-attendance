@@ -85,9 +85,8 @@
 
         const dismiss = () => {
             if (!toast.isConnected) return;
-            toast.style.opacity = '0';
-            toast.style.transition = 'opacity 160ms ease';
-            window.setTimeout(() => toast.remove(), 170);
+            toast.classList.add('is-leaving');
+            window.setTimeout(() => toast.remove(), 140);
         };
 
         closeBtn.addEventListener('click', (e) => {
@@ -491,7 +490,7 @@
                 notifBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
                 if (open) {
                     if (!notifLoadedOnce && notifList) {
-                        notifList.innerHTML = '<div class="af-notif-dd-empty">Loading notifications…</div>';
+                        window.LoadingRows?.show(notifList, 'Loading notifications…', 'notice');
                     }
                     fetchNotifications({ renderList: true });
                 }

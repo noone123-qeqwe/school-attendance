@@ -125,7 +125,7 @@
                     </div>
 
                     <div id="daySummaryContent">
-                        <div class="pf-inspector-empty">Loading attendance and school events…</div>
+                        <x-loading-rows kind="event" label="Loading attendance and school events…" :rows="2" />
                     </div>
                     </div>
 
@@ -430,16 +430,18 @@ function scalRenderDay(dateStr) {
 
     const content = document.getElementById('daySummaryContent');
     if (!content) return;
+    if (scalDataState === 'loading') {
+        window.LoadingRows.show(content, 'Loading attendance and events for this date…', 'event', 2);
+        return;
+    }
     content.replaceChildren();
 
     if (scalDataState !== 'ready' || !evts.length) {
         const box = document.createElement('div');
         box.className = 'pf-inspector-empty';
-        box.textContent = scalDataState === 'loading'
-            ? 'Loading attendance and events for this date…'
-            : scalDataState === 'error'
-                ? 'Attendance and events could not load. Click Retry below the calendar.'
-                : 'Clear day — no absences, check-ins, or campus notices.';
+        box.textContent = scalDataState === 'error'
+            ? 'Attendance and events could not load. Click Retry below the calendar.'
+            : 'Clear day — no absences, check-ins, or campus notices.';
         content.append(box);
         return;
     }

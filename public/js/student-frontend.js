@@ -61,11 +61,12 @@
 
         toast.append(iconSpan, msgSpan);
         container.appendChild(toast);
-        const timer = setTimeout(() => toast.remove(), duration);
-        toast.addEventListener('click', () => {
-            clearTimeout(timer);
-            toast.remove();
-        }, { once: true });
+        const remove = () => {
+            toast.classList.add('is-leaving');
+            setTimeout(() => toast.remove(), 140);
+        };
+        toast.addEventListener('click', remove);
+        setTimeout(remove, duration);
     };
     window.showPremiumToast = window.showToast;
 

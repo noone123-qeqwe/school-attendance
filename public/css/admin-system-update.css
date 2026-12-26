@@ -45,7 +45,8 @@
     white-space: nowrap;
     position: relative;
     overflow: hidden;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
     pointer-events: auto !important;
     user-select: none;
 }
@@ -106,7 +107,6 @@
     background: rgba(245, 158, 11, 0.2);
     border-color: rgba(245, 158, 11, 0.4);
     color: #fbbf24;
-    animation: pulseGlowAmber 2s infinite;
 }
 
 .tab-badge-score {
@@ -252,25 +252,11 @@
 .pulse-emerald {
     background: #22c55e;
     box-shadow: 0 0 10px #22c55e;
-    animation: pulseGlowGreen 2s infinite;
 }
 
 .pulse-amber {
     background: #f59e0b;
     box-shadow: 0 0 10px #f59e0b;
-    animation: pulseGlowAmber 2s infinite;
-}
-
-@keyframes pulseGlowGreen {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
-    70% { transform: scale(1.15); box-shadow: 0 0 0 9px rgba(34, 197, 94, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-}
-
-@keyframes pulseGlowAmber {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
-    70% { transform: scale(1.15); box-shadow: 0 0 0 9px rgba(245, 158, 11, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
 }
 
 .update-hero-title {
@@ -322,7 +308,8 @@
     border-radius: 14px;
     background: rgba(30, 21, 21, 0.8);
     border: 1px solid rgba(212, 175, 55, 0.25);
-    transition: all 0.25s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
 }
 
 .hero-btn-secondary:hover {
@@ -365,7 +352,8 @@
     cursor: pointer;
     position: relative;
     overflow: hidden;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
 }
 
 .hero-btn-primary:hover {
@@ -386,13 +374,6 @@
     height: 100%;
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
     transform: skewX(-20deg);
-    animation: shimmerSweep 4s infinite;
-}
-
-@keyframes shimmerSweep {
-    0% { left: -100%; }
-    30% { left: 140%; }
-    100% { left: 140%; }
 }
 
 .btn-icon-pulse {
@@ -415,7 +396,8 @@
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    transition: all 0.25s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -557,7 +539,8 @@
     padding: 4px 10px;
     border-radius: 8px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -892,7 +875,6 @@
     background: rgba(234, 179, 8, 0.15);
     border: 1px solid rgba(234, 179, 8, 0.4);
     color: #facc15;
-    animation: pulseGlowAmber 2s infinite;
 }
 
 .badge-success {
@@ -959,7 +941,8 @@
     align-items: center;
     justify-content: center;
     font-size: 1.25rem;
-    transition: all 0.3s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
 }
 
@@ -1050,7 +1033,8 @@
     padding: 3px 10px;
     border-radius: 6px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -1220,7 +1204,8 @@
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    transition: all 0.25s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
 }
 
 .operation-card:hover {
@@ -1349,7 +1334,8 @@
     font-size: 0.9rem;
     padding: 3px 8px;
     border-radius: 6px;
-    transition: all 0.2s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
 }
 
 .copy-token-btn:hover {
@@ -1605,7 +1591,8 @@
     font-weight: 600;
     cursor: pointer;
     text-decoration: none !important;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
     white-space: nowrap;
     border: 1px solid transparent;
     line-height: 1.2;
@@ -1765,7 +1752,8 @@
     justify-content: center;
     cursor: pointer;
     font-size: 1.2rem;
-    transition: all 0.2s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
 }
 
 .modal-close-btn:hover {
@@ -1885,7 +1873,8 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    transition: all 0.25s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
     cursor: pointer;
 }
 
@@ -1909,7 +1898,8 @@
     font-size: 0.86rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
 }
 
 .upload-file-label:hover {
@@ -1971,7 +1961,8 @@
     backdrop-filter: blur(14px);
     pointer-events: auto;
     animation: slideInToast 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    transition: all 0.3s ease;
+    transition: 0.2s ease;
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale, filter, fill, stroke;
 }
 
 /* ── Diagnostics Audit Card ── */

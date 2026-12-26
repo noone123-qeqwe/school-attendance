@@ -130,7 +130,7 @@
                     </div>
 
                     <div class="sf-cal-inspector-list" id="sdInspectorContent">
-                        <div class="sf-cal-empty-day">Loading calendar activity…</div>
+                        <x-loading-rows kind="event" label="Loading calendar activity…" :rows="2" />
                     </div>
                     </div>
 
@@ -351,10 +351,11 @@ function scalRenderDay(dateStr) {
         titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     }
     if (subEl) {
-        const baseSub = evts.length > 0
+        const baseSub = scalDataState !== 'ready' ? ''
+            : evts.length > 0
             ? (evts.length + ' ' + (evts.length === 1 ? 'activity' : 'activities'))
             : 'Clear day — no logs or notices';
-        subEl.textContent = rel ? (rel + ' · ' + baseSub) : baseSub;
+        subEl.textContent = [rel, baseSub].filter(Boolean).join(' · ');
     }
 
     const badge = calendarDayBadge(evts);
@@ -389,15 +390,12 @@ function scalRenderDay(dateStr) {
     }
 
     if (!listEl) return;
-    listEl.replaceChildren();
-
     if (scalDataState === 'loading') {
-        const msg = document.createElement('div');
-        msg.className = 'sf-cal-empty-day';
-        msg.textContent = 'Loading day activity…';
-        listEl.appendChild(msg);
+        window.LoadingRows.show(listEl, 'Loading day activity…', 'event', 2);
         return;
     }
+    listEl.replaceChildren();
+
     if (scalDataState === 'error') {
         const msg = document.createElement('div');
         msg.className = 'sf-cal-empty-day';
