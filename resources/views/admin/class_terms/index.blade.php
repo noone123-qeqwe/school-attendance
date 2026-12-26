@@ -11,7 +11,7 @@
 @endphp
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Class terms</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Class terms</h1>
         <p class="saas-text-muted" style="margin:0;">A class without a term never stops: it keeps marking absences after the semester changes. Give each class its term so it stops with that term.</p>
     </div>
     <div class="admin-page-actions">

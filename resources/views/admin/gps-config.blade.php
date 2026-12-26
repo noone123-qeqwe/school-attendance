@@ -15,7 +15,7 @@
         <div>
             <header class="admin-section-masthead">
                 <div>
-                    <h1>Classroom location</h1>
+                    <h1 data-same-title>Classroom location</h1>
                     <p>Set where the school is and how near students must be to check in.</p>
                 </div>
             </header>

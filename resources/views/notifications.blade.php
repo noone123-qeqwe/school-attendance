@@ -33,7 +33,7 @@
 <div>
     <header class="sf-page-head">
         <div>
-            <h1>Notifications</h1>
+            <h1 data-same-title>Notifications</h1>
             <p>Class attendance records, warnings, and school announcements</p>
         </div>
         <div class="sf-page-actions">
@@ -49,7 +49,17 @@
     </header>
 
     {{-- Filter Bar --}}
-    <div class="sf-toolbar">
+    @php
+        $typeOptions = [
+            '' => 'All types',
+            'absence' => 'Absences (' . ($counts['absences'] ?? 0) . ')',
+            'warning' => 'Warnings (' . ($counts['warnings'] ?? 0) . ')',
+            'system' => 'System updates',
+            'announcement' => 'Announcements',
+        ];
+        $activeType = is_string(request('type')) ? request('type') : '';
+    @endphp
+    <div class="sf-toolbar is-inline">
         <div class="sf-filter-pills" role="navigation" aria-label="Notification status">
             <a href="{{ route('notifications') }}"
                class="sf-filter-pill {{ !request('status') || request('status') === 'active' ? 'active' : '' }}">
@@ -65,6 +75,12 @@
             </a>
         </div>
 
+        <x-action-menu label="Filter by type" :text="$typeOptions[$activeType] ?? 'All types'" class="sf-type-menu">
+            @foreach($typeOptions as $value => $optionLabel)
+                <a href="{{ route('notifications', array_filter(['status' => request('status'), 'type' => $value, 'search' => request('search')])) }}" @if($activeType === $value) aria-current="true" @endif>{{ $optionLabel }}</a>
+            @endforeach
+        </x-action-menu>
+
         <form method="GET" action="{{ route('notifications') }}" class="sf-search-wrap" id="notifSearchForm">
             @if(request('status'))
                 <input type="hidden" name="status" value="{{ request('status') }}">
@@ -77,20 +93,6 @@
         </form>
     </div>
 
-    {{-- Category Chips --}}
-    <div class="sf-filter-pills" style="margin-bottom:14px;">
-        <a href="{{ route('notifications', array_filter(['status' => request('status')])) }}"
-           class="sf-filter-pill {{ !request('type') ? 'active' : '' }}">All Types</a>
-        <a href="{{ route('notifications', array_filter(['status' => request('status'), 'type' => 'absence'])) }}"
-           class="sf-filter-pill {{ request('type') === 'absence' ? 'active' : '' }}">Absences ({{ $counts['absences'] ?? 0 }})</a>
-        <a href="{{ route('notifications', array_filter(['status' => request('status'), 'type' => 'warning'])) }}"
-           class="sf-filter-pill {{ request('type') === 'warning' ? 'active' : '' }}">Warnings ({{ $counts['warnings'] ?? 0 }})</a>
-        <a href="{{ route('notifications', array_filter(['status' => request('status'), 'type' => 'system'])) }}"
-           class="sf-filter-pill {{ request('type') === 'system' ? 'active' : '' }}">System Updates</a>
-        <a href="{{ route('notifications', array_filter(['status' => request('status'), 'type' => 'announcement'])) }}"
-           class="sf-filter-pill {{ request('type') === 'announcement' ? 'active' : '' }}">Announcements</a>
-    </div>
-
     {{-- Notification Cards --}}
     <section class="sf-card" id="notifListContainer" aria-label="Notifications list">
         @forelse($notifications as $notification)
@@ -101,6 +103,7 @@
             @endphp
             <article class="sf-record-item notif-item-card {{ $isUnread ? 'unread' : '' }}"
                      id="notifCard_{{ $notification->id }}"
+                     data-menu-row
                      data-notif-id="{{ $notification->id }}"
                      data-is-unread="{{ $isUnread ? 'true' : 'false' }}"
                      style="{{ $isUnread ? 'background:var(--sf-brand-soft);' : '' }}">
@@ -135,19 +138,21 @@
                         @if($notification->type === 'class_added' && auth()->user()->isStudent())
                             <a href="{{ route('student.classes') }}" class="sf-btn sf-btn-secondary sf-btn-sm">See schedule</a>
                         @endif
+                        <x-action-menu label="Notification actions">
                         @if($isUnread)
-                            <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" id="btnMarkRead_{{ $notification->id }}" onclick="markSingleNotificationRead({{ $notification->id }})">
-                                Mark read
+                            <button type="button" id="btnMarkRead_{{ $notification->id }}" onclick="markSingleNotificationRead({{ $notification->id }})">
+                                <i class="bi bi-check2" aria-hidden="true"></i><span>Mark read</span>
                             </button>
                         @endif
                         @if($isArchived)
-                            <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" onclick="unarchiveNotification({{ $notification->id }})">Restore</button>
+                            <button type="button" onclick="unarchiveNotification({{ $notification->id }})"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Restore</span></button>
                         @else
-                            <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" onclick="archiveNotification({{ $notification->id }})">Archive</button>
+                            <button type="button" onclick="archiveNotification({{ $notification->id }})"><i class="bi bi-archive" aria-hidden="true"></i><span>Archive</span></button>
                         @endif
-                        <button type="button" class="sf-btn sf-btn-danger sf-btn-sm btn-notif-delete" onclick="deleteNotification({{ $notification->id }})" aria-label="Delete notification">
-                            Delete
+                        <button type="button" class="is-danger btn-notif-delete" onclick="deleteNotification({{ $notification->id }})">
+                            <i class="bi bi-trash3" aria-hidden="true"></i><span>Delete</span>
                         </button>
+                        </x-action-menu>
                     </div>
                 </div>
             </article>
@@ -318,8 +323,8 @@
         const btn = card?.querySelector('.btn-notif-delete');
         if (btn && btn.dataset.confirmPending !== '1') {
             btn.dataset.confirmPending = '1';
-            btn.textContent = 'Confirm?';
-            setTimeout(() => { if (btn) { delete btn.dataset.confirmPending; btn.textContent = 'Delete'; } }, 3500);
+            btn.querySelector('span').textContent = 'Confirm?';
+            setTimeout(() => { if (btn) { delete btn.dataset.confirmPending; btn.querySelector('span').textContent = 'Delete'; } }, 3500);
             return;
         }
         setCardBusy(card, true);

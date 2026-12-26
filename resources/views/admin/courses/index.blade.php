@@ -6,7 +6,7 @@
 @php($isReadOnlyAuditor = auth()->user()->admin_sub_role === 'auditor')
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Courses & programs</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Courses & programs</h1>
         <p class="saas-text-muted" style="margin:0;">Manage degree programs and course offerings.</p>
     </div>
 
@@ -20,7 +20,7 @@
 
 <div class="saas-card" style="margin-bottom:24px;">
     <div class="saas-card-header">
-        <form class="ac-filters" method="GET" action="{{ route('admin.courses.index') }}">
+        <form class="ac-filters" data-compact-filters method="GET" action="{{ route('admin.courses.index') }}">
             <div class="is-search"><label class="saas-label" for="academicSearch">Search courses</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Code or name"></div>
             <div class="is-pick"><label class="saas-label" for="academicGroup">Department</label><select id="academicGroup" name="department_id" class="saas-input saas-select"><option value="">All departments</option>@foreach($departments as $group)<option value="{{ $group->id }}" @selected((string) request('department_id') === (string) $group->id)>{{ $group->code }}</option>@endforeach</select></div>
             <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>
@@ -45,11 +45,13 @@
                     <td>{{ $course->sections_count }}</td>
                     <td class="ac-last"><div class="ac-actions">
                         @unless($isReadOnlyAuditor)
+                        <x-action-menu label="Actions for {{ $course->code }}">
                         <button type="button" class="ac-act" title="Edit course" data-admin-edit-record="{{ json_encode($course->only(['code', 'name', 'description', 'department_id'])) }}" data-edit-target="courseEditor" data-edit-url="{{ route('admin.courses.update', $course) }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit {{ $course->code }}</span></button>
                         <form action="{{ route('admin.courses.destroy', $course) }}" method="POST" class="d-inline" data-af-confirm="Delete {{ $course->code }}, {{ $course->name }}?" data-af-confirm-title="Delete course" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                             @csrf @method('DELETE')
                             <button type="submit" class="ac-act is-danger" title="Delete course"><i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $course->code }}</span></button>
                         </form>
+                        </x-action-menu>
                         @else <span class="saas-text-muted">Read only</span> @endunless
                     </div></td>
                 </tr>

@@ -8,7 +8,7 @@
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
-        <h1 class="saas-heading saas-heading-lg mb-1">Teachers</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg mb-1">Teachers</h1>
         <p class="saas-text-muted m-0">{{ $canMutate ? 'Manage teaching faculty and employee records.' : 'Read-only directory of teaching faculty and employee records.' }}</p>
     </div>
 
@@ -78,7 +78,7 @@
 
 <div class="saas-card">
     <div class="saas-card-header">
-        <div class="ac-filters" role="search">
+        <div class="ac-filters" data-compact-filters role="search">
             <div class="is-search">
                 <label class="saas-label" for="teacherSearchInput">Search <span id="teacherSearchSpinner" style="display:none;"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Searching…</span></label>
                 <input type="search" id="teacherSearchInput" class="saas-input" placeholder="Name, ID or email" value="{{ request('search') }}" autocomplete="off">

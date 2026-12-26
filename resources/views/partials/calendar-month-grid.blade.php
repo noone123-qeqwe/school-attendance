@@ -7,7 +7,7 @@
     $trailingDays = (7 - ($totalCells % 7)) % 7;
     $nextMonthFirst = $firstDate->copy()->addMonth();
 @endphp
-<div class="scal-grid" id="scalGrid" aria-label="Calendar days" data-month="{{ $firstDate->format('Y-m') }}">
+<div class="scal-grid" id="scalGrid" data-circle-rows aria-label="Calendar days" data-month="{{ $firstDate->format('Y-m') }}">
     @for($offset = $leadingDays - 1; $offset >= 0; $offset--)
         @php($outDate = $prevMonthLast->copy()->subDays($offset))
         <button type="button" @class(['scal-tile', 'is-outside', 'sunday' => $outDate->isSunday(), 'saturday' => $outDate->isSaturday()])
@@ -103,6 +103,8 @@ function calendarTileHead(day, isToday = false) {
 /* On a phone the chosen day is listed below the month: bring it into view. */
 function calendarRevealDay() {
     const panel = document.querySelector('[data-calendar-day]');
+    // The list behind "+N" is open: moving the page would carry it away.
+    if (document.querySelector('.circle-list')) return;
     if (!panel || panel.getBoundingClientRect().top < calendarGrid.getBoundingClientRect().bottom) return;
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     panel.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
@@ -171,13 +173,14 @@ function renderCalendarTile(tile, events) {
         const chip = calendarEl('span', 'scal-chip is-' + calendarKind(campus[0]));
         chip.append(calendarEl('span', 'scal-chip-name', campus[0].title || 'Event'));
         if (campus.length > 1) chip.append(calendarEl('span', 'scal-chip-more', '+' + (campus.length - 1)));
+        chip.dataset.label = campus.map(event => event.title || 'Event').join(', ');
         marks.append(chip);
         spoken.push(...campus.map(event => event.title || 'Event'));
     }
     for (const kind of ['absent', 'late', 'excused', 'present']) {
         if (!counts[kind]) continue;
         spoken.push(counts[kind] + ' ' + kind);
-        if (marks.childElementCount < 3) marks.append(calendarEl('span', 'scal-chip is-' + kind, counts[kind] + ' ' + kind));
+        marks.append(calendarEl('span', 'scal-chip is-' + kind, counts[kind] + ' ' + kind));
     }
 
     tile.dataset.label ??= tile.getAttribute('aria-label');

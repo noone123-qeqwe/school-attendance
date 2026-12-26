@@ -14,7 +14,7 @@
 @endphp
 <header class="admin-section-masthead">
     <div>
-        <h1>Attendance records</h1>
+        <h1 data-same-title>Attendance records</h1>
         <p>Find a class or student, review their attendance, and download records.</p>
     </div>
 

@@ -12,7 +12,7 @@
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
-        <h1 class="saas-heading saas-heading-lg mb-1">Parents &amp; guardians</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg mb-1">Parents &amp; guardians</h1>
         <p class="saas-text-muted m-0">{{ $canMutate ? 'Parent accounts and the students they can follow.' : 'Parent accounts and the students they can follow. You can read them only.' }}</p>
     </div>
     @if($canMutate)
@@ -38,7 +38,7 @@
 
 <div class="saas-card">
     <div class="saas-card-header">
-        <form method="GET" action="{{ route('admin.parents.index') }}" class="ac-filters" role="search">
+        <form method="GET" action="{{ route('admin.parents.index') }}" class="ac-filters" data-compact-filters role="search">
             @if($status !== '')<input type="hidden" name="status" value="{{ $status }}">@endif
             <div class="is-search">
                 <label class="saas-label" for="parentSearch">Search</label>
@@ -102,6 +102,7 @@
                         <button type="button" class="ac-act" title="Link a student" data-link-parent data-url="{{ route('admin.parents.link_student', $parent) }}" data-name="{{ $parent->name }}">
                             <i class="bi bi-person-plus" aria-hidden="true"></i><span>Link</span><span class="visually-hidden"> a student to {{ $parent->name }}</span>
                         </button>
+                        <x-action-menu label="Actions for {{ $parent->name }}">
                         <button type="button" class="ac-act" title="Edit" data-edit-parent data-url="{{ route('admin.parents.update', $parent) }}" data-name="{{ $parent->name }}" data-email="{{ $parent->email }}" data-phone="{{ $parent->phone }}">
                             <i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit {{ $parent->name }}</span>
                         </button>
@@ -120,6 +121,7 @@
                             @csrf @method('DELETE')
                             <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $parent->name }}</span></button>
                         </form>
+                        </x-action-menu>
                     </div></td>
                     @endif
                 </tr>

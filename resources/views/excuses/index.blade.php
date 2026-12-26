@@ -13,7 +13,7 @@
 <div>
     <header class="sf-page-head">
         <div>
-            <h1>Excuse Submissions</h1>
+            <h1 data-same-title>Excuse Submissions</h1>
             <p>Submit supporting documentation for missed classes and track faculty review status</p>
         </div>
         <div class="sf-page-actions">
@@ -115,7 +115,7 @@
                             · Submitted {{ $excuse->created_at->diffForHumans() }}
                         </div>
 
-                        <div style="padding:10px 12px;border-radius:10px;background:var(--sf-surface-2);border:1px solid var(--sf-border);font-size:12.5px;">
+                        <div style="font-size:13px;">
                             <div style="font-weight:600;color:var(--sf-text);margin-bottom:3px;">{{ $excuse->reason }}</div>
                             @if(filled($excuse->description))
                                 <div style="color:var(--sf-text-secondary);line-height:1.45;">{{ $excuse->description }}</div>

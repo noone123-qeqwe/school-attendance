@@ -1,0 +1,322 @@
+/* Compact layer for every signed-in page. It changes size, spacing, shape and layout only.
+   It never names a colour: anything new borrows the shared --oc-* values each role already uses.
+   Loaded last, from partials/motion-assets. */
+:root { --cu-radius: 12px; --cu-control: 36px; --cu-gap: 14px; }
+
+/* ── Three-dot menu ── */
+.action-menu { position: relative; display: inline-flex; flex: none; }
+:root .action-menu .action-menu-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    width: 34px; height: 34px; min-height: 34px; padding: 0;
+    border: 1px solid transparent; border-radius: 9px;
+    background: transparent; color: var(--oc-text-secondary);
+    font: 600 13px/1 'Inter', system-ui, sans-serif; cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+:root .action-menu.has-text .action-menu-btn {
+    width: auto; height: var(--cu-control); padding: 0 12px;
+    border-color: var(--oc-border); background: var(--oc-surface-2); color: var(--oc-text-soft);
+}
+:root .action-menu .action-menu-btn:is(:hover, [aria-expanded="true"]) { background: var(--oc-surface-3); border-color: var(--oc-border-strong); color: var(--oc-text); }
+:root .action-menu .action-menu-btn:focus-visible { outline: 2px solid var(--oc-accent); outline-offset: 2px; }
+.action-menu-list {
+    position: fixed; inset: auto; margin: 0; padding: 5px; z-index: 1300;
+    min-width: 184px; max-width: min(280px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto;
+    border: 1px solid var(--oc-border-strong); border-radius: 11px;
+    background: var(--oc-surface); color: var(--oc-text-soft); box-shadow: var(--oc-shadow-card);
+    text-align: left; transform-origin: top right;
+}
+.action-menu-list:not(:popover-open, .is-open) { display: none; }
+.action-menu-list.is-up { transform-origin: bottom right; }
+:root .action-menu .action-menu-list form { display: block; width: 100%; margin: 0; }
+:root .action-menu .action-menu-list :is(a, button):is(a, button) {
+    display: flex; align-items: center; justify-content: flex-start; gap: 10px;
+    width: 100%; min-width: 0; height: auto; min-height: 36px; margin: 0; padding: 7px 10px;
+    border: 0; border-radius: 7px; background: transparent; box-shadow: none; scale: none;
+    font-size: 13px; font-weight: 500; line-height: 1.3; text-align: left; text-decoration: none; white-space: nowrap;
+}
+:root .action-menu .action-menu-list :is(a, button):is(:hover, :focus-visible) { background: var(--oc-hover); }
+:root .action-menu .action-menu-list :is(a, button):focus-visible { outline: 2px solid var(--oc-accent); outline-offset: -2px; }
+:root .action-menu .action-menu-list :is(svg, i.bi) { flex: none; width: 16px; font-size: 15px; line-height: 1; text-align: center; }
+:root .action-menu .action-menu-list .ac-word { display: inline; position: static; width: auto; height: auto; clip-path: none; }
+.action-menu-sep { height: 1px; margin: 5px 6px; background: var(--oc-border); }
+@supports (transition-behavior: allow-discrete) {
+    .action-menu-list { opacity: 0; scale: var(--mo-menu-size); transition: opacity var(--mo-out) ease, scale var(--mo-out) ease, display var(--mo-out) allow-discrete, overlay var(--mo-out) allow-discrete; }
+    .action-menu-list:popover-open { opacity: 1; scale: 1; transition-duration: var(--mo-in); transition-timing-function: var(--mo-ease); }
+    @starting-style { .action-menu-list:popover-open { opacity: 0; scale: var(--mo-menu-size); } }
+}
+.action-menu-list.is-open { opacity: 1; scale: 1; }
+
+/* ── Tooltip ── */
+.icon-tip {
+    position: fixed; z-index: 100020; max-width: 240px; padding: 5px 9px; pointer-events: none;
+    border: 1px solid var(--oc-border-strong); border-radius: 7px; background: var(--oc-surface-3); color: var(--oc-text);
+    font: 500 12px/1.35 'Inter', system-ui, sans-serif; opacity: 0; transition: opacity 110ms ease;
+}
+.icon-tip.is-on { opacity: 1; }
+
+/* ── Page heading: the top bar already names the page, so the body shows only the note and the actions ── */
+:root h1[data-same-title] {
+    position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+#topHeader :is(.sf-topbar-title, .tf-topbar-title, .pf-topbar-title, .af-topbar-title) { font-size: 16px; font-weight: 650; letter-spacing: -.015em; }
+
+/* ── Flat cards ── */
+:is(.sf-content, .tf-content, .pf-content, .af-content) :is(.sf-card, .tf-card, .tch-card, .ts-card, .tc-header, .tf-mc-card, .tf-mc-kpi, .tch-stat, .tc-stat, .ts-profile-hero, .pf-card, .pf-day-card, .pf-excuse-card, .pf-alert-card, .pf-cal-pulse-card, .af-card, .af-kpi-card, .saas-card, .adm-card, .adm-info-card, .adm-profile-header, .ann-card, .par-card, .audit-panel, .policy-admin-card, .admin-settings-section, .maintenance-tabs-nav, .telemetry-card, .operation-card, .update-hero-header, .device-usage-settings) { box-shadow: none; }
+
+/* ── Table headings read as words, not shouting ── */
+:root body :is(.sf-content, .tf-content, .pf-content, .af-content) :is(table thead th, .tc-stat-label, .tch-stat-lbl, .tf-label, .saas-label, .adm-form-label) { text-transform: none; letter-spacing: 0; }
+
+/* ── Tables that turn into cards: name on the left, value on the right ── */
+@media screen and (max-width: 1099.98px) {
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label] {
+        display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: start; gap: 0 12px; padding: 7px 14px;
+    }
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label] > * { grid-column: 2; justify-self: start; max-width: 100%; }
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label]::before { grid-row: 1 / span 6; padding-top: 2px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+    body.tf-body .tf-content .tf-table tbody tr.row-compact > td:first-child { display: block; }
+}
+
+/* ── Phone filters ── */
+.filter-toggle { display: none; }
+
+@media screen and (min-width: 768px) {
+    :is(.sf-content, .tf-content, .pf-content, .af-content) { --dc-radius: var(--cu-radius); --dc-control: var(--cu-control); }
+    #sidebar.oc-sidebar :is(.sf-nav-item, .af-nav-link, .tf-nav-item, .pf-nav-item) { height: 38px; min-height: 38px; font-size: 13.5px; border-radius: 9px; }
+    #sidebar.oc-sidebar > nav { gap: 2px; }
+    #sidebar.oc-sidebar :is(.sf-sidebar-back, .af-nav-back, .tf-sidebar-back, .pf-sidebar-back) { min-height: 38px; }
+    #sidebar.oc-sidebar :is(.sf-nav-section, .af-nav-section-lbl, .tf-nav-section, .pf-nav-section) { text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+    :is(.sf-page-head, .tf-page-head, .admin-page-heading, .directory-page-header) p { margin: 0; font-size: 13.5px; }
+    .tf-content .tf-table tbody td,
+    .af-content :is(.saas-table, .adm-table, .ann-table, .par-table, .audit-table) tbody td:not([colspan]) { padding-block: 9px; }
+    .tf-content .tf-table thead th,
+    .af-content :is(.saas-table, .adm-table, .ann-table, .par-table, .audit-table) thead th { padding-block: 9px; }
+}
+@media screen and (min-width: 1024px) {
+    :is(.sf-content, .tf-content, .pf-content, .af-content) { --dc-gap: 16px; --dc-inset: 16px; padding-top: 20px; }
+}
+
+@media screen and (max-width: 767.98px) {
+    .has-filter-toggle .filter-toggle {
+        display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px;
+        border: 1px solid var(--oc-border); border-radius: 10px; background: var(--oc-surface-2); color: var(--oc-text-soft);
+        font: 600 13px/1 'Inter', system-ui, sans-serif;
+    }
+    .has-filter-toggle .filter-toggle[aria-expanded="true"] { border-color: var(--oc-border-strong); color: var(--oc-text); }
+    .has-filter-toggle:not(.is-open) > .is-extra { display: none !important; }
+    /* The note and its one button share a line. */
+    :is(.tf-page-head, .tf-mc-head, .tc-header-top, .sf-page-head):not(:has(:is(.sf-page-actions, .tc-actions-bar) > :nth-child(2))) { flex-direction: row; flex-wrap: nowrap !important; align-items: center; justify-content: space-between; gap: 12px; }
+    :is(.tf-page-head, .tf-mc-head, .tc-header-top, .sf-page-head):not(:has(:is(.sf-page-actions, .tc-actions-bar) > :nth-child(2))) > :first-child { flex: 1 1 0; min-width: 0; }
+    :is(.tf-page-head, .tf-mc-head) > :last-child:not(:first-child) { flex: none; width: auto; }
+    .tf-content .tf-mc-add-btn { width: auto; }
+}
+@media (pointer: coarse) {
+    :root .action-menu .action-menu-btn { width: 44px; height: 44px; }
+    :root .action-menu.has-text .action-menu-btn { width: auto; }
+    :root .action-menu .action-menu-list :is(a, button):is(a, button) { min-height: 44px; font-size: 14px; }
+}
+
+/* ── Menu extras ── */
+:root .action-menu .action-menu-list .is-danger { color: var(--oc-danger); }
+:root .action-menu .action-menu-list [aria-current] { color: var(--oc-text); font-weight: 650; }
+:root .action-menu .action-menu-list [aria-current]::after { content: '✓'; margin-left: auto; }
+
+/* ── Notice bar: one slim line until it is opened ── */
+body .temp-session-banner { align-items: flex-start; padding-block: 4px; border-radius: var(--cu-radius); }
+body .temp-session-banner summary { min-height: 34px; white-space: nowrap; }
+body .temp-session-banner button { min-height: 34px; }
+@media screen and (max-width: 1023.98px) { body .temp-session-banner p { margin-right: -112px; } }
+
+/* ── Student ── */
+.sf-content :is(.sf-academic-cell, .sf-info-tile) { padding: 2px 0; border: 0; border-radius: 0; background: transparent; text-align: left; }
+.sf-content .sf-stat-grid-4 { margin-block: 12px 14px; }
+.sf-content .sf-toolbar { gap: 10px; margin-bottom: 14px; }
+@media screen and (min-width: 768px) {
+    .sf-content .sf-toolbar.is-inline { flex-wrap: nowrap; justify-content: flex-start; }
+    .sf-content .sf-toolbar.is-inline .sf-search-wrap { margin-left: auto; }
+}
+@media screen and (max-width: 1023.98px) {
+    .sf-content .sf-filter-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .sf-content .sf-filter-pills::-webkit-scrollbar { display: none; }
+    .sf-content .sf-filter-pill { flex: none; }
+}
+@media screen and (max-width: 767.98px) {
+    .sf-content .sf-toolbar.is-inline { flex-wrap: wrap; }
+    .sf-content .sf-toolbar.is-inline .sf-filter-pills { flex: 1 1 100%; }
+    .sf-content .sf-toolbar.is-inline .sf-search-wrap { flex: 1 1 0; width: auto; }
+}
+
+/* ── Shared pieces ── */
+/* Counters: one joined strip with hairlines, not a row of separate boxes. */
+body:is(.tf-body, .af-body, .pf-body) :is(.tf-content, .af-content, .pf-content) :is(.tc-stats-strip, .tch-stats, .tf-mc-kpi-strip) {
+    gap: 1px; overflow: hidden; border: 1px solid var(--oc-border); border-radius: var(--cu-radius); background: var(--oc-border);
+}
+:is(.tf-content, .af-content, .pf-content) :is(.tc-stat-chip, .tch-stat, .tf-mc-kpi:not(.is-selected, .is-live-kpi)):is(*, body *) {
+    border-color: transparent; border-width: 0; border-radius: 0; box-shadow: none; transform: none;
+}
+body.tf-body .tf-content :is(.tc-stat-chip, .tch-stat, .tf-mc-kpi) { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding: 11px 16px; border-radius: 0; box-shadow: none; }
+body.tf-body .tf-content .tch-stat > :first-child { display: none !important; }
+body.tf-body .tf-content :is(.tc-stat-label, .tch-stat-lbl) { order: -1; font-weight: 500; text-transform: none; letter-spacing: 0; }
+body.tf-body .tf-content :is(.tc-stat-value, .tch-stat-val, .tf-mc-kpi-val) { font-size: 20px; line-height: 1.25; }
+.tf-mc-kpi-ico { display: none; }
+
+/* Surfaces that only wrapped other surfaces lose their box. */
+body.tf-body .tf-content .is-flat, body.tf-body .tf-content .tc-header, body.tf-body .tf-content .tc-tab-nav, .tf-content .tf-mc-toolbar-card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+body.tf-body .tf-content .is-flat > .tf-card-body { padding: 0; }
+body.tf-body .tf-content .tc-header p { margin: 0 !important; font-size: 13.5px !important; }
+body.tf-body .tf-content .ts-spec-tile { min-height: 0; padding: 4px 0; border: 0; border-radius: 0; background: transparent; }
+body.tf-body .tf-content .ts-spec-label { text-transform: none; letter-spacing: 0; font-weight: 500; }
+body.tf-body .tf-content .ts-spec-label i { display: none; }
+body.tf-body .tf-content .ts-spec-value { justify-content: flex-start; margin-top: 2px; }
+.tf-content .tf-mc-metrics { padding: 0; border: 0; border-radius: 0; background: transparent; }
+body.tf-body .tf-content :is(.tch-card-icon, .ts-card-icon) { display: none; }
+body.tf-body .tf-content :is(.tc-meta-kicker, .ds-label, .tch-filter-label) { text-transform: none; letter-spacing: 0; }
+body.tf-body .tf-content .ts-spec-value-text { flex: 0 1 auto; }
+body.tf-body .tf-content .tf-mc-head { align-items: center; }
+.ds-empty-state.ds-empty-state { min-height: 0 !important; padding: 28px 20px !important; border: 0 !important; background: transparent !important; }
+.ds-empty-state.ds-empty-state > div:first-child { width: 48px !important; height: 48px !important; margin-bottom: 12px !important; box-shadow: none !important; }
+.ds-empty-state.ds-empty-state > div:first-child i { font-size: 1.3rem !important; }
+#requestsHubWorkspace[data-active-tab="my-excuses"] .tc-header .tc-actions-bar { display: none; }
+
+/* A filter whose first choice already names it ("All courses") needs no label above it. */
+:is([data-compact-filters], [data-short-labels]) label:has(+ :is(select, input[type="text"], input[type="search"])) {
+    position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+.row-tools { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
+
+/* Decisions stay one press away, as small icon buttons with tooltips. */
+@media screen and (min-width: 768px) {
+    .tf-content .action-group { flex-wrap: nowrap; gap: 6px; }
+    .tf-content .action-group :is(button, a) { width: 34px; min-width: 34px; height: 34px; padding: 0; border-radius: 9px; }
+    .tf-content .action-group .act-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media screen and (max-width: 767.98px) {
+    body.tf-body .tf-content .tc-stats-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    body.tf-body .tf-content .tc-stats-strip > :nth-child(5):last-child { grid-column: span 2; }
+    .tc-filter-bar.has-filter-toggle:not(.is-open) { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; }
+    .tc-filter-bar > .filter-toggle { order: 1; }
+    .tc-filter-bar > .is-extra { order: 2; }
+    body.tf-body .tf-content .tc-stats-strip:has(> :nth-child(4):last-child), .tf-content .tf-mc-kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    body.tf-body .tf-content :is(.tc-stat-chip, .tch-stat, .tf-mc-kpi) { padding: 8px 9px; }
+    body.tf-body .tf-content :is(.tc-stat-value, .tch-stat-val, .tf-mc-kpi-val) { font-size: 17px; }
+    body.tf-body .tf-content :is(.tc-stat-label, .tch-stat-lbl), .tf-content .tf-mc-kpi-label { font-size: 12px; line-height: 1.25; }
+    .tf-content .tf-mc-kpi-sub { display: none; }
+    body.tf-body .tf-content .tc-tab-nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    body.tf-body .tf-content .tc-tab-nav::-webkit-scrollbar { display: none; }
+    body.tf-body .tf-content .tc-tab-btn { flex: none; white-space: nowrap; }
+    .row.has-filter-toggle:not(.is-open) > :not(.filter-toggle, .is-extra) { flex: 1 1 0; width: auto; }
+    .row.has-filter-toggle > .filter-toggle { flex: none; width: auto; margin-inline: 4px; }
+    .has-filter-toggle > .filter-toggle { align-self: flex-end; }
+}
+
+/* ── Parent ── */
+/* Items inside a card are rows with hairlines, not cards of their own. */
+body.pf-body .pf-content :is(.pf-subject-item, .pf-sched-mini-item, .pf-day-slot:not(.is-live, .is-next), .pf-child-row-card) { border-width: 1px 0 0; border-radius: 0; background: transparent; padding: 10px 0; }
+body.pf-body .pf-content :is(.pf-subject-item, .pf-sched-mini-item, .pf-day-slot, .pf-child-row-card):first-of-type { border-top-width: 0; }
+body.pf-body .pf-content .pf-day-slot:is(.is-live, .is-next) { border-width: 1px; }
+body.pf-body .pf-content a.pf-subject-item:hover { background: var(--oc-hover); }
+body.pf-body .pf-content .pf-subject-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+body.pf-body .pf-content :is(.pf-sched-mini-list, .pf-day-slot-list) { gap: 0; }
+body.pf-body .pf-content .pf-child-row-card { flex-wrap: nowrap; }
+@media screen and (max-width: 767.98px) {
+    .pf-content .pf-filter-pills { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+    .pf-content .pf-filter-pills::-webkit-scrollbar { display: none; }
+    .pf-content .pf-filter-pill { flex: none; }
+    body.tf-body .tf-content .teacher-report-navigation { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .tf-content .teacher-report-navigation::-webkit-scrollbar { display: none; }
+    .tf-content .teacher-report-navigation > a { flex: none; }
+}
+
+/* ── Admin ── */
+/* Tabs sit on the page itself; the lit tab keeps its own look. */
+body.af-body .academic-workspace { padding: 0; margin-bottom: 14px; gap: 8px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+/* The Overview tab opens the same page. */
+.academic-workspace-title { display: none; }
+body.af-body .academic-workspace-top { flex-wrap: nowrap; padding-bottom: 8px; border-bottom: 1px solid var(--oc-border); }
+body.af-body .academic-tabs { padding: 0; border: 0; background: transparent; }
+body.af-body .academic-tabs a[aria-current] { box-shadow: none; }
+body.af-body .academic-tools { padding-top: 0; border-top: 0; scrollbar-width: none; }
+body.af-body .academic-tools a:not([aria-current]) { border-color: transparent; background: transparent; }
+
+/* Counters: one card with hairlines between the numbers. */
+body.af-body .af-content .af-kpi-grid { gap: 1px; overflow: hidden; border: 1px solid var(--oc-border); border-radius: var(--cu-radius); background: var(--oc-border); }
+body.af-body .af-content .af-kpi-grid > .af-kpi-card { padding: 11px 14px; gap: 4px; border: 0; border-radius: 0; box-shadow: none; translate: none; transform: none; }
+body.af-body .af-content .af-kpi-grid .af-kpi-val { font-size: 20px; }
+
+/* Rows: the main action stays in sight, the rest is in the menu. */
+body.af-body .ac-table .ac-actions { align-items: center; gap: 4px; }
+body.af-body .ac-table .ac-actions .action-menu-list { min-width: 200px; }
+body.af-body .ac-table .ac-actions > .action-menu { flex: none; min-width: 0; }
+
+/* The placeholder and the first choice already name each field; the label stays for screen readers. */
+@media screen and (min-width: 768px) {
+    body.af-body :is(.ac-filters, .admin-filter-toolbar) :is(.is-search, .is-pick, div):has(> select > option[value=""]:first-child, > input[type="search"][placeholder]) > label:not(:has([id$="Spinner"])) {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+    }
+    body.af-body .directory-status-tabs { margin-bottom: 12px; }
+    body.af-body .af-content .saas-card-header:has(> .ac-filters) { padding: 10px 12px; }
+}
+@media screen and (max-width: 767.98px) {
+    body.af-body .ac-filters.has-filter-toggle:not(.is-open) { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+    body.af-body .ac-filters.has-filter-toggle:not(.is-open) > .is-search { grid-column: 1; }
+    body.af-body .ac-filters.has-filter-toggle > .filter-toggle { grid-column: auto; width: auto; }
+    body.af-body .ac-filters.has-filter-toggle.is-open > .is-search { grid-column: 1; }
+    body.af-body .ac-filters > .filter-toggle { order: 1; }
+    body.af-body .ac-filters > .is-extra { order: 2; }
+}
+
+/* Inbox: tight rows, with the time beside the title. */
+body.af-body .admin-inbox { gap: 0; }
+body.af-body .admin-inbox li { align-items: center; padding: 8px 12px; border-radius: 0; }
+body.af-body .admin-inbox-message { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; }
+body.af-body .admin-inbox-message p { grid-column: 1 / -1; margin: 2px 0 0; }
+body.af-body .admin-inbox-message time { grid-area: 1 / 2; margin: 0; }
+body.af-body .admin-inbox-actions :is(.saas-btn, a) { min-height: 32px; padding-block: 5px; }
+@media screen and (max-width: 767.98px) {
+    body.af-body .admin-inbox-message { grid-template-columns: minmax(0, 1fr); }
+    body.af-body .admin-inbox-message time { grid-area: auto; }
+    body.af-body .admin-inbox-actions :is(.saas-btn, a) { min-height: 44px; }
+}
+
+/* Maintenance: a slim header and cards only as tall as their content. */
+.af-content .update-hero-header { padding: 16px 18px; border-radius: var(--cu-radius); box-shadow: none; gap: 16px; }
+.af-content .update-hero-title { font-size: 18px; }
+.af-content .update-hero-desc { margin-bottom: 0; }
+.af-content .operations-cards-grid { gap: 12px; align-items: start; }
+.af-content .operation-card { padding: 14px 16px; border-radius: var(--cu-radius); box-shadow: none; }
+.af-content .operation-card:hover { transform: none; translate: none; box-shadow: none; }
+.af-content .op-icon-wrap { width: 34px; height: 34px; border-radius: 9px; font-size: 1rem; box-shadow: none; }
+.af-content .op-card-header { gap: 12px; margin-bottom: 12px; }
+.af-content .op-title-row { flex-wrap: wrap; }
+.af-content .op-title { white-space: normal; font-size: 14.5px; }
+.af-content .section-title { font-size: 16px; }
+
+/* ── The full list behind a "+N" circle indicator ── */
+.circle-list { display: grid; gap: 5px; padding: 8px 10px; }
+.circle-list > span { display: flex; align-items: center; gap: 8px; }
+.circle-list i { flex: none; width: 8px; height: 8px; }
+
+/* ── Admin on phones and small tablets ── */
+@media screen and (max-width: 1099.98px) {
+    body.af-body .af-content table:is(.ac-table, .saas-table, .admin-record-table, .af-table) tbody td[data-label]::before { text-transform: none; letter-spacing: 0; font-weight: 500; }
+    /* A row whose only control is the menu keeps it in the corner of its card. */
+    body.af-body table.ac-table tbody tr:has(.ac-actions > .action-menu:only-child) { position: relative; }
+    body.af-body table.ac-table tbody tr:has(.ac-actions > .action-menu:only-child) td.ac-lead { padding-right: 48px !important; }
+    body.af-body table.ac-table tbody td.ac-last:has(.ac-actions > .action-menu:only-child) { position: absolute; top: 6px; right: 6px; width: auto; padding: 0 !important; border: 0; }
+}
+@media screen and (max-width: 767.98px) {
+    /* The note and its one button share a line. */
+    body.af-body :is(.admin-page-heading, .directory-page-header, .admin-section-masthead):not(:has(> :last-child > :nth-child(2):is(a, button, details, form))) {
+        display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    body.af-body :is(.admin-page-heading, .directory-page-header, .admin-section-masthead):not(:has(> :last-child > :nth-child(2):is(a, button, details, form))) > :first-child { flex: 1 1 0; width: auto; min-width: 0; }
+    body.af-body :is(.admin-page-heading, .directory-page-header, .admin-section-masthead):not(:has(> :last-child > :nth-child(2):is(a, button, details, form))) > :last-child:not(:first-child) { flex: none; width: auto; }
+    body.af-body .admin-inbox li { flex-wrap: wrap; align-items: flex-start; }
+    body.af-body .admin-inbox-message { flex: 1 1 calc(100% - 60px); }
+    body.af-body .admin-inbox-actions { margin-left: 46px; }
+    body.af-body .admin-filter-toolbar.has-filter-toggle:not(.is-open) { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
+}
+/* Long page lists wrap inside their card. */
+.af-content :is(.pagination, .ac-foot nav > div) { flex-wrap: wrap; gap: 4px; }

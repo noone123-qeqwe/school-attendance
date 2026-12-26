@@ -28,7 +28,7 @@
                         : null;
                     $courseInfo = trim(($child->course ?: 'Student') . ($child->section ? ' ' . $child->section : '')) . ' · Year ' . ($child->year_level ?: '1') . ' · Sem ' . ($child->semester ?: '1');
                 @endphp
-                <div class="pf-child-row-card" id="child-tile-{{ $child->id }}">
+                <div class="pf-child-row-card" data-menu-row id="child-tile-{{ $child->id }}">
                     <div class="pf-child-row-info">
                         <div class="pf-child-avatar-sq">
                             @if($hasAvatar)
@@ -50,11 +50,13 @@
 
                     <div class="pf-child-row-actions">
                         <a href="{{ route('parent.dashboard', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-ghost is-sm" style="color:var(--pf-rose);">View</a>
-                        <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-ghost is-sm">Attendance</a>
+                        <x-action-menu label="Actions for {{ $child->name }}">
+                        <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}"><i class="bi bi-calendar3" aria-hidden="true"></i> Attendance</a>
                         <button type="button"
-                                class="pf-btn pf-btn-danger is-sm"
+                                class="is-danger"
                                 data-unlink-child-id="{{ $child->id }}"
-                                data-unlink-child-name="{{ $child->name }}">Unlink</button>
+                                data-unlink-child-name="{{ $child->name }}"><i class="bi bi-person-dash" aria-hidden="true"></i> Unlink</button>
+                        </x-action-menu>
                     </div>
                 </div>
             @empty

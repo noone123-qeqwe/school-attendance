@@ -25,7 +25,7 @@
 <div class="sf-cal-page-root">
     <header class="sf-page-head sf-cal-page-head">
         <div class="sf-cal-page-head-copy">
-            <h1>Attendance &amp; Calendar</h1>
+            <h1 data-same-title>Attendance &amp; Calendar</h1>
             <p>Your classes, school holidays and check-ins, month by month</p>
         </div>
         <div class="sf-page-actions sf-cal-page-actions">

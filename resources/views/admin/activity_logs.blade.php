@@ -14,7 +14,7 @@
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
-        <h1 class="saas-heading saas-heading-lg mb-1">Audit logs</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg mb-1">Audit logs</h1>
         <p class="saas-text-muted m-0">Who did what, and when. {{ number_format($totalLogsCount) }} entries, {{ number_format($todayLogsCount) }} today.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap directory-page-actions">
@@ -30,7 +30,7 @@
 
 <div class="saas-card">
     <div class="saas-card-header">
-        <form method="GET" action="{{ route('admin.activity.log') }}" class="ac-filters" role="search">
+        <form method="GET" action="{{ route('admin.activity.log') }}" class="ac-filters" data-compact-filters role="search">
             @if($action !== '')<input type="hidden" name="action" value="{{ $action }}">@endif
             @if($filters['log_name'] !== '')<input type="hidden" name="log_name" value="{{ $filters['log_name'] }}">@endif
             <div class="is-search">

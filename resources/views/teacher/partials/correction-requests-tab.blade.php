@@ -77,16 +77,16 @@
                                         @csrf
                                         <input type="hidden" name="action" value="approve">
                                         <input type="hidden" name="notes" value="">
-                                        <button type="submit" class="action-approve">
-                                            <i class="bi bi-check-lg" aria-hidden="true"></i> Approve
+                                        <button type="submit" class="action-approve" title="Approve">
+                                            <i class="bi bi-check-lg" aria-hidden="true"></i><span class="act-word">Approve</span>
                                         </button>
                                     </form>
                                     <form action="{{ route('teacher.corrections.update', $c) }}" method="POST" class="d-inline" data-correction-form="reject" data-student-name="{{ $c->student->name ?? 'Student' }}">
                                         @csrf
                                         <input type="hidden" name="action" value="reject">
                                         <input type="hidden" name="notes" value="">
-                                        <button type="submit" class="action-reject">
-                                            <i class="bi bi-x-lg" aria-hidden="true"></i> Decline
+                                        <button type="submit" class="action-reject" title="Decline">
+                                            <i class="bi bi-x-lg" aria-hidden="true"></i><span class="act-word">Decline</span>
                                         </button>
                                     </form>
                                 </div>

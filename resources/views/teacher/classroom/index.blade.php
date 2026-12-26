@@ -39,7 +39,7 @@
     {{-- 1. Executive Page Header --}}
     <header class="tf-mc-head">
         <div class="tf-mc-head-copy">
-            <h1>{{ $attendanceMode ? 'Take Attendance' : ($recordsMode ? 'Class Attendance Records' : 'My Classes') }}</h1>
+            <h1 data-same-title>{{ $attendanceMode ? 'Take Attendance' : ($recordsMode ? 'Class Attendance Records' : 'My Classes') }}</h1>
             <p>
                 {{ $attendanceMode
                     ? 'Select a class below to launch or resume its live QR attendance monitor.'

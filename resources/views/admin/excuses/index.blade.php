@@ -8,7 +8,7 @@
 <div>
     <div class="admin-page-heading">
         <div>
-            <h1 class="saas-heading saas-heading-lg">Excuse reviews</h1>
+            <h1 data-same-title class="saas-heading saas-heading-lg">Excuse reviews</h1>
             <p class="saas-text-muted" style="margin:0;">
                 {{ $canMutate ? 'Approve or decline the excuses students sent.' : 'Read-only overview of student excuse submissions' }}
             </p>

@@ -104,7 +104,7 @@
                         @endforeach
                     </div>
 
-                    <div class="tf-cal-grid" id="tfCalGrid" role="group" aria-label="Calendar days"></div>
+                    <div class="tf-cal-grid" id="tfCalGrid" data-circle-rows role="group" aria-label="Calendar days"></div>
                 </div>
             </div>
 
@@ -483,7 +483,7 @@
             if (isSelected) btn.classList.add('is-selected');
             if (dominant) btn.classList.add('has-' + dominant);
             btn.dataset.date = dateStr;
-            btn.setAttribute('aria-label', monthName + ' ' + day + ', ' + currentYear + (isToday ? ', Today' : '') + (evts.length ? (' — ' + evts.length + ' events') : ''));
+            btn.setAttribute('aria-label', monthName + ' ' + day + ', ' + currentYear + (isToday ? ', Today' : '') + (evts.length ? (' — ' + evts.length + ' events: ' + evts.map(ev => ev.title || 'Event').join(', ')) : ''));
             if (isToday) btn.setAttribute('aria-current', 'date');
             btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 
@@ -543,9 +543,10 @@
             const dotsRow = document.createElement('div');
             dotsRow.className = 'tf-cal-mobile-dots';
             dotsRow.setAttribute('aria-hidden', 'true');
-            typesPresent.slice(0, 3).forEach(t => {
+            typesPresent.forEach(t => {
                 const dot = document.createElement('span');
                 dot.className = 'tf-cal-mobile-dot is-' + t;
+                dot.dataset.label = evts.filter(ev => normalizeType(ev.type) === t).map(ev => ev.title || 'Event').join(', ');
                 dotsRow.appendChild(dot);
             });
             btn.appendChild(dotsRow);
@@ -663,6 +664,8 @@
     /* On a phone the chosen day is listed below the month: bring it into view. */
     function revealAgenda() {
         const panel = document.querySelector('#tfCalendarApp .tf-cal-agenda-card');
+        // The list behind "+N" is open: moving the page would carry it away.
+        if (document.querySelector('.circle-list')) return;
         if (!panel || !gridEl || panel.getBoundingClientRect().top < gridEl.getBoundingClientRect().bottom) return;
         const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         panel.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });

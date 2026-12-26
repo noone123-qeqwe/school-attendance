@@ -9,19 +9,21 @@
 @section('content')
 <div class="tf-page-head">
     <div>
-        <h1>Class Attendance Reports</h1>
+        <h1 data-same-title>Class Attendance Reports</h1>
         <p>Weekly and daily attendance logs, absence lists, and student attendance rankings.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a href="{{ route('teacher.reports.xlsx', request()->query()) }}" class="tf-btn tf-btn-ghost" download>
+        <x-action-menu label="Export this report" text="Export">
+        <a href="{{ route('teacher.reports.xlsx', request()->query()) }}" download>
             <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Export Excel
         </a>
-        <a href="{{ route('teacher.reports.csv', request()->all()) }}" class="tf-btn tf-btn-ghost" download>
+        <a href="{{ route('teacher.reports.csv', request()->all()) }}" download>
             <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Export CSV
         </a>
-        <a href="{{ route('teacher.reports.pdf', request()->all()) }}" class="tf-btn tf-btn-primary" download>
+        <a href="{{ route('teacher.reports.pdf', request()->all()) }}" download>
             <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Export PDF
         </a>
+        </x-action-menu>
     </div>
 </div>
 
@@ -50,7 +52,7 @@
 
 <div class="tf-card">
     <div class="tf-card-body" style="border-bottom:1px solid var(--tf-border);background:var(--tf-surface-2);">
-        <form method="GET" action="{{ route('teacher.reports') }}" class="ac-report-filter teacher-filter-bar d-flex flex-wrap gap-3 align-items-end">
+        <form method="GET" action="{{ route('teacher.reports') }}" data-compact-filters class="ac-report-filter teacher-filter-bar d-flex flex-wrap gap-3 align-items-end">
             <input type="hidden" name="type" value="{{ $type }}">
 
             @if($type === 'daily' || $type === 'weekly')

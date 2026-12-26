@@ -18,7 +18,7 @@
 
     <header class="admin-section-masthead">
         <div>
-            <h1>Notifications</h1>
+            <h1 data-same-title>Notifications</h1>
             <p>Review school activity, excuse submissions, and system updates.</p>
         </div>
         @unless($isAuditor)
@@ -38,14 +38,14 @@
                     <a href="{{ route('admin.notifications', $filters + ['status' => $state]) }}" @if($status === $state) aria-current="page" @endif>{{ $label }}</a>
                 @endforeach
             </nav>
-            <form method="GET" action="{{ route('admin.notifications') }}" class="admin-filter-toolbar">
+            <form method="GET" action="{{ route('admin.notifications') }}" class="admin-filter-toolbar" data-compact-filters>
                 <input type="hidden" name="status" value="{{ $status }}">
                 @if(is_scalar(request('user_id')))
                     <input type="hidden" name="user_id" value="{{ request('user_id') }}">
                 @endif
                 <div>
                     <label for="adminNotificationSearch">Find a message</label>
-                    <input class="saas-input" id="adminNotificationSearch" name="q" type="search" maxlength="100" value="{{ $search }}">
+                    <input class="saas-input" id="adminNotificationSearch" name="q" type="search" maxlength="100" placeholder="Find a message" value="{{ $search }}">
                 </div>
                 <div>
                     <label for="adminNotificationType">Type</label>

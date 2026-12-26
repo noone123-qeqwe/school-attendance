@@ -691,7 +691,7 @@
 <div class="af-cal-shell">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 directory-page-header">
         <div>
-            <h1 class="saas-heading saas-heading-lg mb-1">School calendar</h1>
+            <h1 data-same-title class="saas-heading saas-heading-lg mb-1">School calendar</h1>
             <p class="saas-text-muted m-0">Holidays, school events and announcements. Select a day to see its details.</p>
         </div>
 
@@ -750,7 +750,7 @@
                 @endforeach
             </div>
 
-            <div class="af-cal-grid">
+            <div class="af-cal-grid" data-circle-rows>
                 @for($i = $hcalStartDow - 1; $i >= 0; $i--)
                     @php $outDt = $hcalPrevLast->copy()->subDays($i); @endphp
                     <a href="?hcal_year={{ $outDt->year }}&hcal_month={{ $outDt->month }}"
@@ -799,8 +799,8 @@
                                 <span class="af-cal-tile-more" data-hcal-more @if(count($dayEvents) <= 2) hidden @endif>{{ count($dayEvents) > 2 ? '+' . (count($dayEvents) - 2) . ' more' : '' }}</span>
                             </span>
                             <span class="af-cal-dots">
-                                @foreach(collect($dayEvents)->unique('type')->take(3) as $evt)
-                                    <span class="af-cal-dot t-{{ $evt['type'] ?? 'national' }}" data-hcal-item-category="{{ $hcalCategoryFor($evt) }}"></span>
+                                @foreach(collect($dayEvents)->unique('type') as $evt)
+                                    <span class="af-cal-dot t-{{ $evt['type'] ?? 'national' }}" data-hcal-item-category="{{ $hcalCategoryFor($evt) }}" data-label="{{ collect($dayEvents)->where('type', $evt['type'] ?? null)->map(fn ($item) => $item['name'] ?? 'Event')->implode(', ') }}"></span>
                                 @endforeach
                                 @foreach($dayCategoryCounts->keys() as $dayCategory)
                                     <span class="af-cal-dot t-filter-{{ $dayCategory }}" data-hcal-filter-dot="{{ $dayCategory }}" hidden></span>

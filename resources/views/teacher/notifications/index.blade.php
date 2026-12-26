@@ -4,7 +4,7 @@
 @section('content')
 <div class="tf-page-head">
     <div>
-        <h1>Notifications</h1>
+        <h1 data-same-title>Notifications</h1>
         <p>Attendance warnings, system updates, and custom messages across your classes.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -48,7 +48,7 @@
 
 <div class="tf-card">
     <div class="tf-card-body" style="border-bottom:1px solid var(--tf-border);background:var(--tf-surface-2);">
-        <form method="GET" class="row g-2 align-items-end">
+        <form method="GET" class="row g-2 align-items-end" data-compact-filters>
             <div class="col-md-3">
                 <label class="tf-label" for="notifStatusFilter">Status</label>
                 <select name="status" id="notifStatusFilter" class="tf-select">
@@ -138,14 +138,14 @@
                         </td>
                         <td data-label="Actions" class="text-end">
                             @if((int) $notification->user_id === (int) auth()->id())
-                                <div class="d-inline-flex gap-1">
+                                <x-action-menu label="Notification actions">
                                     @if($notification->archived_at)
-                                        <button type="button" data-notif-action="unarchive" data-notif-id="{{ $notification->id }}" class="tf-btn tf-btn-approve tf-btn-sm">Unarchive</button>
+                                        <button type="button" data-notif-action="unarchive" data-notif-id="{{ $notification->id }}" ><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Unarchive</button>
                                     @else
-                                        <button type="button" data-notif-action="archive" data-notif-id="{{ $notification->id }}" class="tf-btn tf-btn-ghost tf-btn-sm">Archive</button>
+                                        <button type="button" data-notif-action="archive" data-notif-id="{{ $notification->id }}" ><i class="bi bi-archive" aria-hidden="true"></i> Archive</button>
                                     @endif
-                                    <button type="button" data-notif-action="delete" data-notif-id="{{ $notification->id }}" class="tf-btn tf-btn-danger tf-btn-sm">Delete</button>
-                                </div>
+                                    <button type="button" data-notif-action="delete" data-notif-id="{{ $notification->id }}" class="is-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+                                </x-action-menu>
                             @else
                                 <span style="font-size:12px;color:var(--tf-text-muted);">Recipient only</span>
                             @endif

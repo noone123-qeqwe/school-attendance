@@ -10,7 +10,7 @@
             <span class="tf-pill tf-pill-muted tf-mono">Year {{ $subject->year_level }} &middot; Sem {{ $subject->semester }}</span>
             @if($subject->room)<span class="tf-pill tf-pill-muted">{{ $subject->room }}</span>@endif
         </div>
-        <h1>{{ $subject->name }}</h1>
+        <h1 data-same-title>{{ $subject->name }}</h1>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ route('teacher.qr', $subject->code) }}" class="tf-btn tf-btn-primary">

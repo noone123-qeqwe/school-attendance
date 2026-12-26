@@ -51,7 +51,7 @@
     @endphp
     <div style="padding: 16px 22px; border-bottom: 1px solid rgba(255,255,255,0.08);">
         <form method="GET" action="{{ route('teacher.absent') }}" class="filter-form">
-            <div class="tch-filter-grid">
+            <div class="tch-filter-grid" data-compact-filters>
                 <div class="tch-filter-field">
                     <label for="absentFilterDate" class="tch-filter-label">Date</label>
                     <input
@@ -168,13 +168,13 @@
                         <td data-label="Actions" style="text-align: right;">
                             <div class="action-group">
                                 @if($record->user)
-                                    <a href="{{ route('teacher.student', $record->user) }}" class="action-view" style="text-decoration: none;">
-                                        <i class="bi bi-eye" aria-hidden="true"></i> View
+                                    <a href="{{ route('teacher.student', $record->user) }}" class="action-view" title="View student" style="text-decoration: none;">
+                                        <i class="bi bi-eye" aria-hidden="true"></i><span class="act-word">View</span>
                                     </a>
                                 @endif
                                 @if(!$record->excused)
-                                    <button type="button" data-absent-excuse-id="{{ $record->id }}" class="action-approve">
-                                        <i class="bi bi-check" aria-hidden="true"></i> Excuse
+                                    <button type="button" data-absent-excuse-id="{{ $record->id }}" class="action-approve" title="Excuse absence">
+                                        <i class="bi bi-check-lg" aria-hidden="true"></i><span class="act-word">Excuse</span>
                                     </button>
                                 @endif
                                 @if($record->user)
@@ -183,8 +183,8 @@
                                         data-absent-warn-student-id="{{ $record->user->id }}"
                                         data-absent-warn-student-name="{{ $record->user->name }}"
                                         data-absent-warn-subject-code="{{ $record->subject_code }}"
-                                        class="action-reject">
-                                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Warn
+                                        class="action-reject" title="Send warning">
+                                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span class="act-word">Warn</span>
                                     </button>
                                 @endif
                             </div>

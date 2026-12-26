@@ -5,7 +5,7 @@
 <div class="animate-fade-up" style="max-width:1100px; margin:0 auto;">
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
         <div>
-            <h1 class="saas-heading saas-heading-lg mb-1" style="font-weight: 800; color: #f3e7cd; font-size: clamp(1.4rem, 2.5vw, 1.85rem);">
+            <h1 data-same-title class="saas-heading saas-heading-lg mb-1" style="font-weight: 800; color: #f3e7cd; font-size: clamp(1.4rem, 2.5vw, 1.85rem);">
                 Student Correction Requests
             </h1>
             <p class="saas-text-muted m-0" style="color: #b39b82; font-size: 0.95rem;">

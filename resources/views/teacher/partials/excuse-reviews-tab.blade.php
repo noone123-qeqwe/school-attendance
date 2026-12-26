@@ -219,7 +219,7 @@
     <!-- Filters -->
     <div id="excuseFilters" class="excuse-filters {{ $excuseFiltersOn ? 'is-open' : '' }}">
         <form method="GET" action="{{ route('teacher.excuse.reviews') }}" class="filter-form">
-            <div class="tch-filter-grid">
+            <div class="tch-filter-grid" data-short-labels>
                 <div class="tch-filter-field">
                     <label for="excuseFilterStatus" class="tch-filter-label">Status</label>
                     <select id="excuseFilterStatus" name="status" class="tch-input" style="width: 100%;">
@@ -347,18 +347,18 @@
                         </td>
                         <td data-label="Actions">
                             <div class="action-group excuse-actions">
-                                <button type="button" onclick="viewExcuse({{ $excuse->id }})" class="action-view">
-                                    <i class="bi bi-eye"></i> View
+                                <button type="button" onclick="viewExcuse({{ $excuse->id }})" class="action-view" title="View excuse">
+                                    <i class="bi bi-eye" aria-hidden="true"></i><span class="act-word">View</span>
                                 </button>
                                 @if($excuse->attachments && count($excuse->attachments) > 0)
                                     <span class="attachment-badge">Attachment</span>
                                 @endif
                                 @if($excuse->status === 'pending')
-                                    <button type="button" onclick="approveExcuse({{ $excuse->id }})" class="action-approve">
-                                        <i class="bi bi-check"></i> Approve
+                                    <button type="button" onclick="approveExcuse({{ $excuse->id }})" class="action-approve" title="Approve">
+                                        <i class="bi bi-check-lg" aria-hidden="true"></i><span class="act-word">Approve</span>
                                     </button>
-                                    <button type="button" onclick="rejectExcuse({{ $excuse->id }})" class="action-reject">
-                                        <i class="bi bi-x"></i> Decline
+                                    <button type="button" onclick="rejectExcuse({{ $excuse->id }})" class="action-reject" title="Decline">
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i><span class="act-word">Decline</span>
                                     </button>
                                 @endif
                             </div>

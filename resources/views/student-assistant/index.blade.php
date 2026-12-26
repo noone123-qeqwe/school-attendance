@@ -9,7 +9,7 @@
 
 <header class="assistant-page-head">
     <div>
-        <h1>Assigned classes</h1>
+        <h1 data-same-title>Assigned classes</h1>
         <p class="assistant-muted">Open an active session to display the attendance QR.</p>
     </div>
     @if($showHistory || ($assignments->isNotEmpty() && $sessions->isEmpty()))

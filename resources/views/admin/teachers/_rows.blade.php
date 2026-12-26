@@ -54,6 +54,7 @@
             <a href="{{ route('admin.teacher.edit', $teacher) }}" class="ac-act" title="Edit Instructor">
                 <i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit Instructor: {{ $teacher->name }}</span>
             </a>
+            <x-action-menu label="Actions for {{ $teacher->name }}">
             @if($teacher->teacher_registration_pending)
                 {{-- Pending registrations can only be approved or deleted, not reactivated. --}}
             @elseif($teacher->isActive())
@@ -77,6 +78,7 @@
                     <i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete Instructor: {{ $teacher->name }}</span>
                 </button>
             </form>
+            </x-action-menu>
         </div>
     </td>
     @endif

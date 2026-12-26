@@ -176,6 +176,8 @@
 #scalGrid .scal-chip:has(> .scal-chip-more) { display: flex !important; gap: 5px; }
 #scalGrid .scal-chip:has(> .scal-chip-more) > .scal-chip-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #scalGrid .scal-chip-more { flex: none; }
+/* Words take a line each, so a day tile holds three. */
+#scalGrid .scal-marks > .scal-chip:nth-child(n + 4) { display: none; }
 :is(#scalGrid .scal-chip, #tfCalendarApp .tf-cal-chip, #holidayCalendarPage .af-cal-tile-pill):is(.is-absent, .is-late, .is-exam) { background: var(--ac); color: var(--oc-cta-text); }
 /* A shared day gives each entry one line. */
 :is(#scalGrid .scal-marks, #tfCalendarApp .tf-cal-chips):has(> :nth-child(2)) > :is(.scal-chip, .tf-cal-chip),
@@ -383,6 +385,13 @@
     #scalGrid .scal-marks > .scal-chip.scal-chip.is-exam { border-radius: 1.5px; transform: rotate(45deg) scale(.86); }
     :is(#tfCalendarApp .tf-cal-mobile-dots, #holidayCalendarPage .af-cal-dots) { display: flex; justify-content: center; gap: 3px; width: 100%; min-height: 0; margin: 0; }
     :is(#tfCalendarApp .tf-cal-mobile-dot, #holidayCalendarPage .af-cal-dot:not([hidden])) { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: none; }
+    /* Only the first circle, then how many more there are (compact-ui.js counts them and lists them all on hover or tap). */
+    :is(#scalGrid .scal-marks, #tfCalendarApp .tf-cal-mobile-dots, #holidayCalendarPage .af-cal-dots) { flex: 1; flex-wrap: nowrap; align-items: center; min-height: 20px; }
+    :is(#scalGrid .scal-marks, #tfCalendarApp .tf-cal-mobile-dots, #holidayCalendarPage .af-cal-dots).circle-stack.circle-stack > :not(.is-first-circle) { display: none !important; }
+    .circle-stack[data-more]::after {
+        content: attr(data-more); flex: none; padding: 2px 4px; border-radius: 6px;
+        background: var(--oc-surface-3); color: var(--oc-text-soft); font-size: 11px; font-weight: 600; line-height: 1.1; white-space: nowrap;
+    }
     #scalGrid .scal-tile:is(.is-selected, .is-selected-day)::after, #tfCalendarApp .tf-cal-cell.is-selected::after, #holidayCalendarPage .af-cal-tile.is-selected::after { inset: 1px; border-radius: 8px; }
 }
 

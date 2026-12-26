@@ -93,7 +93,7 @@
 
     <header class="sf-page-head">
         <div>
-            <h1>Classes &amp; Schedule</h1>
+            <h1 data-same-title>Classes &amp; Schedule</h1>
             <p>{{ $subtitleMeta !== '' ? $subtitleMeta . ' · ' : '' }}Enrolled subjects and weekly timetable</p>
         </div>
         <div class="sf-page-actions">

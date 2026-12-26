@@ -14,15 +14,17 @@
             <p class="tc-panel-sub">Complete class-scoped attendance log for {{ $subject->code }} &mdash; {{ $subject->name }}.</p>
         </div>
         <div class="tc-actions-bar">
-            <a href="{{ route('teacher.attendance.preview', $exportQuery) }}" class="ent-btn ent-btn-secondary">
+            <x-action-menu label="Export these records" text="Export">
+            <a href="{{ route('teacher.attendance.preview', $exportQuery) }}">
                 <i class="bi bi-eye-fill" aria-hidden="true"></i> Preview PDF
             </a>
-            <a href="{{ route('teacher.attendance.csv', $exportQuery) }}" class="ent-btn ent-btn-secondary" download>
+            <a href="{{ route('teacher.attendance.csv', $exportQuery) }}" download>
                 <i class="bi bi-filetype-csv" aria-hidden="true"></i> Export CSV
             </a>
-            <a href="{{ route('teacher.attendance.xlsx', $exportQuery) }}" class="ent-btn ent-btn-secondary" download>
+            <a href="{{ route('teacher.attendance.xlsx', $exportQuery) }}" download>
                 <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Export Excel
             </a>
+            </x-action-menu>
         </div>
     </div>
 
@@ -54,7 +56,7 @@
             </div>
         </div>
 
-        <form method="GET" action="{{ route('teacher.classroom.show', $subject->code) }}" class="tc-filter-bar mb-4" aria-label="Filter class attendance records">
+        <form method="GET" action="{{ route('teacher.classroom.show', $subject->code) }}" data-compact-filters class="tc-filter-bar mb-4" aria-label="Filter class attendance records">
             <input type="hidden" name="tab" value="records">
 
             <div class="tc-filter-field">

@@ -17,7 +17,7 @@
 <div class="af-stack">
     <header class="admin-section-masthead">
         <div>
-            <h1>Academic overview</h1>
+            <h1 data-same-title>Academic overview</h1>
             <p>Enrollment, scheduled classes, and 30-day campus attendance at a glance.</p>
         </div>
         @if($term)

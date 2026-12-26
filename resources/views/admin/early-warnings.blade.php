@@ -6,7 +6,7 @@
 <div>
     <div class="admin-page-heading">
         <div>
-            <h1 class="saas-heading saas-heading-lg">Early warnings</h1>
+            <h1 data-same-title class="saas-heading saas-heading-lg">Early warnings</h1>
             <p class="saas-text-muted" style="margin:0;">
                 Students flagged with 3 or more unexcused absences/lates in the last 30 days.
             </p>

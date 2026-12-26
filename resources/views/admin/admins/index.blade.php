@@ -6,7 +6,7 @@
 @include('partials.biometric-reauth')
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Administrators</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Administrators</h1>
         <p class="saas-text-muted" style="margin:0;">Manage administrator accounts, permissions, and security roles.</p>
     </div>
 
@@ -81,22 +81,22 @@
                         <span class="saas-badge saas-badge-info">{{ $admin->department ?? 'General' }}</span>
                     </td>
                     <td style="text-align:right;">
-                        <div style="display:flex; gap:6px; justify-content:flex-end;">
-                            <a href="{{ route('admin.activity.log', ['search' => $admin->name]) }}" class="saas-btn saas-btn-secondary" title="Activity History" aria-label="Activity history of {{ $admin->name }}">
-                                <i class="bi bi-clock-history"></i>
+                        <x-action-menu label="Actions for {{ $admin->name }}">
+                            <a href="{{ route('admin.activity.log', ['search' => $admin->name]) }}" aria-label="Activity history of {{ $admin->name }}">
+                                <i class="bi bi-clock-history" aria-hidden="true"></i> Activity history
                             </a>
-                            <a href="{{ route('admin.admin.edit', $admin) }}" class="saas-btn saas-btn-secondary" title="Edit" aria-label="Edit {{ $admin->name }}">
-                                <i class="bi bi-pencil"></i>
+                            <a href="{{ route('admin.admin.edit', $admin) }}" aria-label="Edit {{ $admin->name }}">
+                                <i class="bi bi-pencil" aria-hidden="true"></i> Edit
                             </a>
                             @if(auth()->id() !== $admin->id)
                             <form action="{{ route('admin.admin.destroy', $admin) }}" method="POST" data-biometric-reauth="delete this administrator" data-biometric-reauth-scope="admin.sensitive" data-af-confirm="Delete administrator {{ $admin->name }}?" data-af-confirm-title="Delete administrator" data-af-confirm-label="Delete" data-af-confirm-tone="danger" style="margin:0;">
                                 @csrf @method('DELETE')
-                                <button type="submit" class="saas-btn saas-btn-secondary" style="color:var(--saas-danger);" title="Delete" aria-label="Delete {{ $admin->name }}">
-                                    <i class="bi bi-trash"></i>
+                                <button type="submit" class="is-danger" aria-label="Delete {{ $admin->name }}">
+                                    <i class="bi bi-trash" aria-hidden="true"></i> Delete
                                 </button>
                             </form>
                             @endif
-                        </div>
+                        </x-action-menu>
                     </td>
                 </tr>
                 @empty

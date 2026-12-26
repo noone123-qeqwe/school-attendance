@@ -4,16 +4,18 @@
 @section('content')
 <div class="tf-page-head">
     <div>
-        <h1>Student Record</h1>
+        <h1 data-same-title>Student Record</h1>
         <p>Filter enrolled students by course, year level, semester, or attendance standing.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a href="{{ route('teacher.students.preview', request()->query()) }}" class="tf-btn tf-btn-ghost">
+        <x-action-menu label="Export the student list" text="Export">
+        <a href="{{ route('teacher.students.preview', request()->query()) }}">
             <i class="bi bi-eye-fill" aria-hidden="true"></i> Preview PDF
         </a>
-        <a href="{{ route('teacher.students.csv', request()->query()) }}" class="tf-btn tf-btn-primary" download>
+        <a href="{{ route('teacher.students.csv', request()->query()) }}" download>
             <i class="bi bi-download" aria-hidden="true"></i> Export CSV
         </a>
+        </x-action-menu>
     </div>
 </div>
 
@@ -36,7 +38,7 @@
     </div>
 </div>
 
-<div class="tf-card mb-3">
+<div class="tf-card is-flat mb-3">
     <div class="tf-card-body">
         @php
             $filterSearch = is_scalar(request('search')) ? trim((string) request('search')) : '';
@@ -44,7 +46,7 @@
             $filterYearLevel = is_scalar(request('year_level')) ? trim((string) request('year_level')) : '';
             $filterSemester = is_scalar(request('semester')) ? trim((string) request('semester')) : '';
         @endphp
-        <form method="GET" class="row g-2 align-items-end" data-live-search>
+        <form method="GET" class="row g-2 align-items-end" data-compact-filters data-live-search>
             <div class="col-md-3">
                 <label class="tf-label" for="studentSearchInput">Search</label>
                 <input type="text" id="studentSearchInput" name="search" value="{{ $filterSearch }}" placeholder="Search name or ID..." class="tf-input" autocomplete="off">
@@ -146,11 +148,13 @@
                         </td>
                         <td data-label="Total Records" class="tf-mono">{{ $total }} <span style="font-family:var(--tf-font-sans);font-size:12px;color:var(--tf-text-muted);">records</span></td>
                         <td data-label="Actions" class="text-end">
-                            <div class="d-inline-flex gap-2">
+                            <div class="row-tools">
                                 <a href="{{ route('teacher.student', $student) }}" class="tf-btn tf-btn-ghost tf-btn-sm">View</a>
-                                <button type="button" data-open-warning-id="{{ $student->id }}" data-open-warning-name="{{ $student->name }}" class="tf-btn tf-btn-danger tf-btn-sm">
-                                    Warn
-                                </button>
+                                <x-action-menu label="Actions for {{ $student->name }}">
+                                    <button type="button" class="is-danger" data-open-warning-id="{{ $student->id }}" data-open-warning-name="{{ $student->name }}">
+                                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Send warning
+                                    </button>
+                                </x-action-menu>
                             </div>
                         </td>
                     </tr>

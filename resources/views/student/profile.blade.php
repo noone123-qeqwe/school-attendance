@@ -28,7 +28,7 @@
 <div class="sf-profile-page">
     <header class="sf-page-head sf-profile-page-head">
         <div class="sf-profile-head-copy">
-            <h1>My Profile</h1>
+            <h1 data-same-title>My Profile</h1>
             <p>Your student identity, enrollment record, and attendance standing</p>
         </div>
         <div class="sf-page-actions sf-profile-head-actions">

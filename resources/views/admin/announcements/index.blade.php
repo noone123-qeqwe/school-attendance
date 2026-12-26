@@ -14,7 +14,7 @@
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
-        <h1 class="saas-heading saas-heading-lg mb-1">Announcements</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg mb-1">Announcements</h1>
         <p class="saas-text-muted m-0">{{ $canMutate ? 'Send notices to students, instructors and parents.' : 'Notices sent to students, instructors and parents. You can read them only.' }}</p>
     </div>
     @if($canMutate)
@@ -41,7 +41,7 @@
 
 <div class="saas-card">
     <div class="saas-card-header">
-        <form method="GET" action="{{ route('admin.announcements.index') }}" class="ac-filters" role="search">
+        <form method="GET" action="{{ route('admin.announcements.index') }}" class="ac-filters" data-compact-filters role="search">
             @if($audience !== '')<input type="hidden" name="audience" value="{{ $audience }}">@endif
             <div class="is-search">
                 <label class="saas-label" for="announcementSearch">Search</label>
@@ -98,6 +98,7 @@
                     </div></td>
                     @if($canMutate)
                     <td class="ac-last"><div class="ac-actions">
+                        <x-action-menu label="Actions for {{ $announcement->title }}">
                         <button type="button" class="ac-act" title="Edit" data-edit-announcement
                                 data-url="{{ route('admin.announcements.update', $announcement) }}" data-title="{{ $announcement->title }}"
                                 data-audience="{{ $aud }}" data-audience-label="{{ $announcement->target_audience }}" data-content="{{ $announcement->content }}">
@@ -107,6 +108,7 @@
                             @csrf @method('DELETE')
                             <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash3" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $announcement->title }}</span></button>
                         </form>
+                        </x-action-menu>
                     </div></td>
                     @endif
                 </tr>

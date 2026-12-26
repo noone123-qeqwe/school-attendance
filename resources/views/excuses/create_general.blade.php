@@ -6,7 +6,7 @@
     <x-back-link :href="route('excuses')" label="Back to Excuses" variant="plain" />
     <header class="sf-page-head">
         <div>
-            <h1>Submit Excuse Letter</h1>
+            <h1 data-same-title>Submit Excuse Letter</h1>
             <p>Choose the absence date and subject(s), then attach supporting documentation for review</p>
         </div>
     </header>

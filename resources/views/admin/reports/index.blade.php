@@ -33,7 +33,7 @@
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
-        <h1 class="saas-heading saas-heading-lg mb-1">Reports &amp; analytics</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg mb-1">Reports &amp; analytics</h1>
         <p class="saas-text-muted m-0">Pick a report, then narrow it down. Downloads contain what you see here.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap directory-page-actions">
@@ -56,7 +56,7 @@
 
 <div class="saas-card">
     <div class="saas-card-header">
-        <form class="ac-filters" method="GET" action="{{ route('admin.reports') }}">
+        <form class="ac-filters" data-compact-filters method="GET" action="{{ route('admin.reports') }}">
             <input type="hidden" name="type" value="{{ $type }}">
             @if($type === 'daily' || $type === 'weekly')
             <div class="is-pick"><label class="saas-label" for="reportDate">{{ $type === 'daily' ? 'Date' : 'Any day of the week' }}</label><input type="date" id="reportDate" name="date" class="saas-input" value="{{ $date }}"></div>

@@ -127,7 +127,7 @@
 
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg">Class schedules</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg">Class schedules</h1>
         <p class="saas-text-muted" style="margin:0;">{{ $isReadOnlyAuditor ? 'See each class time, teacher, section and room.' : 'Set each class time, teacher, section and room. Publish when the timetable is ready.' }}</p>
     </div>
     @unless($isReadOnlyAuditor)
@@ -182,7 +182,7 @@
 <!-- Main Table Card -->
 <div class="saas-card" style="margin-bottom:24px;">
     <div class="saas-card-header">
-        <form method="GET" action="{{ route('admin.class-schedules.index') }}" class="ac-filters">
+        <form method="GET" action="{{ route('admin.class-schedules.index') }}" class="ac-filters" data-compact-filters>
             <div class="is-search"><label class="saas-label" for="scheduleSearch">Search</label><input type="search" id="scheduleSearch" name="search" class="saas-input" placeholder="Subject, room or teacher" value="{{ request('search') }}"></div>
             <div class="is-pick"><label class="saas-label" for="scheduleDay">Day</label><select id="scheduleDay" name="day" class="saas-input saas-select">
                 <option value="">All days</option>
@@ -238,6 +238,7 @@
                     <td class="ac-last">
                         @unless($isReadOnlyAuditor)
                         <div class="ac-actions">
+                            <x-action-menu label="Actions for {{ $schedule->subject->code ?? 'schedule' }}, {{ $schedule->day_of_week }}">
                             <button type="button"
                                     class="ac-act"
                                     title="Edit Schedule"
@@ -258,6 +259,7 @@
                                 <button type="submit" class="ac-act is-danger" title="Delete Schedule"><i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $schedule->subject->code ?? 'schedule' }}, {{ $schedule->day_of_week }}</span>
                                 </button>
                             </form>
+                            </x-action-menu>
                         </div>
                         @else
                             <span class="admin-secondary-text">View only</span>

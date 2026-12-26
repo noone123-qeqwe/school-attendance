@@ -8,7 +8,7 @@
 <div>
     <div class="admin-page-heading">
         <div>
-            <h1 class="saas-heading saas-heading-lg">Correction requests</h1>
+            <h1 data-same-title class="saas-heading saas-heading-lg">Correction requests</h1>
             <p class="saas-text-muted" style="margin:0;">
                 {{ $canMutate ? 'Approve or decline requests to change an attendance record.' : 'Read-only overview of student attendance correction requests' }}
             </p>

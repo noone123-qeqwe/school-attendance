@@ -6,7 +6,7 @@
 @php($canEdit = auth()->user()->canMutateAsAdmin())
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg">MIS imports</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg">MIS imports</h1>
         <p class="saas-text-muted" style="margin:0;">{{ $canEdit ? 'Bring class lists from MIS into the system.' : 'See the class lists brought in from MIS.' }}</p>
     </div>
 </div>
@@ -51,7 +51,7 @@
         </nav>
     </div>
     <div class="mis-find">
-        <form class="ac-filters" method="GET" action="{{ route('admin.mis-imports.index') }}" role="search">
+        <form class="ac-filters" data-compact-filters method="GET" action="{{ route('admin.mis-imports.index') }}" role="search">
             @if($show !== 'all')<input type="hidden" name="show" value="{{ $show }}">@endif
             <div class="is-search"><label class="visually-hidden" for="misSearch">Search files</label><input type="search" id="misSearch" name="q" class="saas-input" placeholder="Subject, section, teacher or file name" maxlength="100" value="{{ $search }}"></div>
             <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>

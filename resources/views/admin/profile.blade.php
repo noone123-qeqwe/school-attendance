@@ -210,7 +210,7 @@
 
 <header class="admin-section-masthead">
     <div>
-        <h1>Account settings</h1>
+        <h1 data-same-title>Account settings</h1>
         <p>Manage your profile details, sign-in methods, and account security.</p>
     </div>
 </header>

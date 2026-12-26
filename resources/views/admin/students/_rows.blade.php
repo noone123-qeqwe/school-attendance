@@ -73,6 +73,7 @@
                 <i class="bi bi-eye" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">View</span><span class="visually-hidden">View Details: {{ $student->name }}</span>
             </a>
             @unless($isReadOnlyAuditor)
+            <x-action-menu label="Actions for {{ $student->name }}">
             <a href="{{ route('admin.student.edit', $student->id) }}" class="ac-act" title="Edit Student">
                 <i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit Student: {{ $student->name }}</span>
             </a>
@@ -103,6 +104,7 @@
                     <i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete Student: {{ $student->name }}</span>
                 </button>
             </form>
+            </x-action-menu>
             @endunless
         </div>
     </td>

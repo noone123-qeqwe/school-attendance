@@ -6,7 +6,7 @@
 @php($isReadOnlyAuditor = auth()->user()->admin_sub_role === 'auditor')
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Class sections</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Class sections</h1>
         <p class="saas-text-muted" style="margin:0;">Manage student groups and class sections.</p>
     </div>
 
@@ -20,7 +20,7 @@
 
 <div class="saas-card" style="margin-bottom:24px;">
     <div class="saas-card-header">
-        <form class="ac-filters" method="GET" action="{{ route('admin.sections.index') }}">
+        <form class="ac-filters" data-compact-filters method="GET" action="{{ route('admin.sections.index') }}">
             <div class="is-search"><label class="saas-label" for="academicSearch">Search sections</label><input type="search" id="academicSearch" name="search" value="{{ request('search') }}" maxlength="100" class="saas-input" placeholder="Section name"></div>
             <div class="is-pick"><label class="saas-label" for="academicGroup">Course</label><select id="academicGroup" name="course_id" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $group)<option value="{{ $group->id }}" @selected((string) request('course_id') === (string) $group->id)>{{ $group->code }}</option>@endforeach</select></div>
             <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>

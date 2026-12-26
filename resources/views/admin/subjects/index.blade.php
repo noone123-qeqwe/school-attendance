@@ -11,7 +11,7 @@
 @endphp
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg">Subjects &amp; enrollment</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg">Subjects &amp; enrollment</h1>
         <p class="saas-text-muted" style="margin:0;">Choose a subject to manage its student list, assigned teacher or schedule.</p>
     </div>
 
@@ -25,12 +25,12 @@
 
 <div class="saas-card">
     <div class="saas-card-header">
-        <form class="ac-filters" method="GET" action="{{ route('admin.subjects') }}">
+        <form class="ac-filters" data-compact-filters method="GET" action="{{ route('admin.subjects') }}">
             <div class="is-search"><label class="saas-label" for="subjectSearch">Search</label><input type="search" id="subjectSearch" name="search" class="saas-input" placeholder="Code, subject or teacher" maxlength="100" value="{{ request('search') }}"></div>
             <div class="is-pick"><label class="saas-label" for="subjectCourse">Course</label><select id="subjectCourse" name="course" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $code)<option value="{{ $code }}" @selected(request('course') === $code)>{{ $code }}</option>@endforeach</select></div>
             <div class="is-pick"><label class="saas-label" for="subjectYear">Year level</label><select id="subjectYear" name="year_level" class="saas-input saas-select"><option value="">All years</option>@foreach($years as $value => $label)<option value="{{ $value }}" @selected((string) request('year_level') === (string) $value)>{{ $label }}</option>@endforeach</select></div>
             <div class="is-pick"><label class="saas-label" for="subjectSemester">Semester</label><select id="subjectSemester" name="semester" class="saas-input saas-select"><option value="">All semesters</option>@foreach($semesters as $value => $label)<option value="{{ $value }}" @selected((string) request('semester') === (string) $value)>{{ $label }}</option>@endforeach</select></div>
-            <div class="is-pick"><label class="saas-label" for="subjectTeacher">Teacher</label><select id="subjectTeacher" name="teacher" class="saas-input saas-select"><option value="">Any</option><option value="none" @selected(request('teacher') === 'none')>No teacher this term</option></select></div>
+            <div class="is-pick"><label class="saas-label" for="subjectTeacher">Teacher</label><select id="subjectTeacher" name="teacher" class="saas-input saas-select"><option value="">Any teacher</option><option value="none" @selected(request('teacher') === 'none')>No teacher this term</option></select></div>
             <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>
             @if($filtered)<a href="{{ route('admin.subjects') }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>
@@ -76,6 +76,7 @@
                     <td class="ac-last">
                         <div class="ac-actions">
                             <a href="{{ route('admin.enrollments.index', $subject) }}" class="ac-act" title="Student List"><i class="bi bi-people" aria-hidden="true"></i> Student List</a>
+                            <x-action-menu label="Actions for {{ $subject->code }}">
                             <a href="{{ route('admin.class-schedules.index', ['subject_id' => $subject->id]) }}" class="ac-act" title="Schedule"><i class="bi bi-clock" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Schedule</span><span class="visually-hidden">Schedule of {{ $subject->code }}</span></a>
                             @can('administer', \App\Models\ClassStudentAssistant::class)
                             <a href="{{ route('admin.subjects.assistants.index', $subject) }}" class="ac-act" title="Student assistants"><i class="bi bi-person-badge" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Assistants</span><span class="visually-hidden">Student assistants of {{ $subject->code }}</span></a>
@@ -87,6 +88,7 @@
                                 <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $subject->code }}</span></button>
                             </form>
                             @endunless
+                            </x-action-menu>
                         </div>
                     </td>
                 </tr>

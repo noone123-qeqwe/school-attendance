@@ -10,7 +10,7 @@
 @endphp
 <div class="admin-page-heading">
     <div>
-        <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Academic terms</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Academic terms</h1>
         <p class="saas-text-muted" style="margin:0;">{{ $canManageTerms ? 'Set the dates of each semester and choose which one is active.' : 'View each semester and which one is active.' }}</p>
     </div>
 
