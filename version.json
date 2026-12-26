@@ -1,33 +1,33 @@
 {
-    "version": "9.1.284",
-    "installed_version": "9.1.284",
-    "release_id": "20261226.002",
-    "build": "20261226.002",
-    "commit": "81d9b0d",
+    "version": "9.1.285",
+    "installed_version": "9.1.285",
+    "release_id": "20261226.003",
+    "build": "20261226.003",
+    "commit": "1069732",
     "release_date": "2026-12-26",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.284",
+        "version": "9.1.285",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Give every role one set of quick, calm movements and loading rows"
+            "Give every role a compact, minimalist layout with the same colours"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.284",
-            "build": "20261226.002",
+            "version": "9.1.285",
+            "build": "20261226.003",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.284",
-            "build": "20261226.002",
-            "sw_version": "v20261226002",
+            "version": "9.1.285",
+            "build": "20261226.003",
+            "sw_version": "v20261226003",
             "min_supported_version": null
         },
         "android": {
