@@ -1,34 +1,33 @@
 {
-    "version": "9.1.289",
-    "installed_version": "9.1.289",
-    "release_id": "20261226.007",
-    "build": "20261226.007",
-    "commit": "b803fb3",
+    "version": "9.1.290",
+    "installed_version": "9.1.290",
+    "release_id": "20261226.008",
+    "build": "20261226.008",
+    "commit": "1f931df",
     "release_date": "2026-12-26",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.289",
+        "version": "9.1.290",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Update Carbon to 3.17.0 to fix two security advisories",
-            "Polish every role's pages and make forms clearer"
+            "Fix tablet lists, attendance rates, cut-off titles and long phone lists"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.289",
-            "build": "20261226.007",
+            "version": "9.1.290",
+            "build": "20261226.008",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.289",
-            "build": "20261226.007",
-            "sw_version": "v20261226007",
+            "version": "9.1.290",
+            "build": "20261226.008",
+            "sw_version": "v20261226008",
             "min_supported_version": null
         },
         "android": {
