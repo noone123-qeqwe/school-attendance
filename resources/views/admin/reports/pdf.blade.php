@@ -119,11 +119,12 @@
             <thead>
                 <tr>
                     <th style="width: 6%;">#</th>
-                    <th style="width: 34%;">{{ $type === 'class_summary' ? 'Class / Cohort' : 'Subject' }}</th>
-                    <th style="width: 15%;" class="text-center">Total Records</th>
-                    <th style="width: 15%;" class="text-center">Present</th>
-                    <th style="width: 15%;" class="text-center">Late</th>
-                    <th style="width: 15%;" class="text-center">Rate</th>
+                    <th style="width: 28%;">{{ $type === 'class_summary' ? 'Class / Cohort' : 'Subject' }}</th>
+                    <th style="width: 14%;" class="text-center">Total Records</th>
+                    <th style="width: 13%;" class="text-center">Present</th>
+                    <th style="width: 13%;" class="text-center">Late</th>
+                    <th style="width: 13%;" class="text-center">Excused</th>
+                    <th style="width: 13%;" class="text-center">Rate</th>
                 </tr>
             </thead>
             <tbody>
@@ -132,7 +133,8 @@
                     $rowTotal = (int) ($row->total ?? $row->total_records ?? 0);
                     $rowPresent = (int) ($row->present_count ?? $row->present ?? 0);
                     $rowLate = (int) ($row->late_count ?? $row->late ?? 0);
-                    $rowRate = isset($row->rate) ? round((float) $row->rate, 1) : ($rowTotal > 0 ? round((($rowPresent + $rowLate) / $rowTotal) * 100, 1) : 0);
+                    $rowExcused = (int) ($row->excused_count ?? $row->excused ?? 0);
+                    $rowRate = isset($row->rate) ? round((float) $row->rate, 1) : ($rowTotal > 0 ? round((($rowPresent + $rowLate + $rowExcused) / $rowTotal) * 100, 1) : 0);
                     $rowLabel = $type === 'class_summary'
                         ? trim(($row->course ?? '') . ' Year ' . ($row->year_level ?? '—') . (isset($row->section) && $row->section !== '' ? ' · ' . $row->section : ''))
                         : trim(($row->subject_code ?? '—') . (isset($row->subject_name) && $row->subject_name !== '' ? ' — ' . $row->subject_name : ''));
@@ -143,11 +145,12 @@
                     <td class="text-center">{{ $rowTotal }}</td>
                     <td class="text-center">{{ $rowPresent }}</td>
                     <td class="text-center">{{ $rowLate }}</td>
+                    <td class="text-center">{{ $rowExcused }}</td>
                     <td class="text-center font-bold">{{ $rowRate }}%</td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="text-center text-muted" style="padding: 40px;">
+                    <td colspan="7" class="text-center text-muted" style="padding: 40px;">
                         No summary data found for this report.
                     </td>
                 </tr>

@@ -98,7 +98,7 @@
                         <div class="af-kpi-val" style="margin-top:6px;color:var(--af-danger);">{{ number_format($attendanceSummary['absent']) }}</div>
                     </div>
                 </div>
-                <p class="af-card-sub">Attendance rate includes present and late records among present, late, and absent results.</p>
+                <p class="af-card-sub">Attendance rate counts present, late and excused records as attended.</p>
             @else
                 <div class="af-empty-box">There are no present, late, or absent records in this period.</div>
             @endif

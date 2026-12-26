@@ -176,7 +176,7 @@ class AttendanceReportService
         $late = (int) ($summary->late_count ?? 0);
         $absent = (int) ($summary->absent_count ?? 0);
         $excused = (int) ($summary->excused_count ?? 0);
-        $rate = $total > 0 ? (int) round((($present + $late) / $total) * 100) : 0;
+        $rate = $total > 0 ? (int) round((($present + $late + $excused) / $total) * 100) : 0;
 
         return [
             'total' => $total,
@@ -360,7 +360,7 @@ class AttendanceReportService
                         $p = (int) $row->present_count;
                         $l = (int) $row->late_count;
                         $t = (int) $row->total_records;
-                        $row->rate = $t > 0 ? round((($p + $l) / $t) * 100, 1) : 0;
+                        $row->rate = $t > 0 ? round((($p + $l + (int) $row->excused_count) / $t) * 100, 1) : 0;
                         return $row;
                     });
                 break;
@@ -391,7 +391,7 @@ class AttendanceReportService
                     $p = (int) $row->present_count;
                     $l = (int) $row->late_count;
                     $t = (int) $row->total_records;
-                    $row->rate = $t > 0 ? round((($p + $l) / $t) * 100, 1) : 0;
+                    $row->rate = $t > 0 ? round((($p + $l + (int) $row->excused_count) / $t) * 100, 1) : 0;
                     $row->subject_name = $subjectNamesByCode->get($row->subject_code) ?? $row->subject_code;
                     return $row;
                 });
@@ -461,7 +461,7 @@ class AttendanceReportService
                     $late = (int) ($row->late_cnt ?? 0);
                     $absent = (int) ($row->absent_cnt ?? 0);
                     $excused = (int) ($row->excused_cnt ?? 0);
-                    $attended = $present + $late;
+                    $attended = $present + $late + $excused;
                     $rate = $total > 0 ? round(($attended / $total) * 100, 1) : 0;
 
                     return [
@@ -497,7 +497,7 @@ class AttendanceReportService
             $lateCount = $records->filter(fn ($r) => !(bool) $r->excused && $r->status === 'Late')->count();
             $absentCount = $records->filter(fn ($r) => !(bool) $r->excused && in_array($r->status, ['Absent', 'Escaped'], true))->count();
         }
-        $overallRate = $totalRecords > 0 ? round((($presentCount + $lateCount) / $totalRecords) * 100, 1) : 0;
+        $overallRate = $totalRecords > 0 ? round((($presentCount + $lateCount + $excusedCount) / $totalRecords) * 100, 1) : 0;
 
         $data = match ($type) {
             'percentage' => $percentageData,

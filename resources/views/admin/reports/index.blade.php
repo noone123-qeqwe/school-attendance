@@ -104,7 +104,7 @@
 
     @if($isRecords && ($stats['total'] ?? 0) > 0)
     <dl class="pg-stats">
-        <div class="is-rate"><dt>Attendance rate</dt><dd>{{ $stats['rate'] }}%</dd><small>present and late</small></div>
+        <div class="is-rate"><dt>Attendance rate</dt><dd>{{ $stats['rate'] }}%</dd><small>present, late and excused</small></div>
         <div><dt>Records</dt><dd>{{ number_format($stats['total']) }}</dd></div>
         @foreach(['present' => 'Present', 'late' => 'Late', 'absent' => 'Absent', 'excused' => 'Excused'] as $key => $label)
         <div class="is-{{ $key }}"><dt>{{ $label }}</dt><dd>{{ number_format($stats[$key] ?? 0) }}</dd></div>

@@ -51,7 +51,7 @@
                 <span class="tc-stat-value portal-mono">{{ $filteredStats['excused'] ?? 0 }}</span>
             </div>
             <div class="tc-stat-chip">
-                <span class="tc-stat-label">Turnout Rate</span>
+                <span class="tc-stat-label">Attendance Rate</span>
                 <span class="tc-stat-value portal-mono">{{ $filteredStats['rate'] ?? 0 }}%</span>
             </div>
         </div>

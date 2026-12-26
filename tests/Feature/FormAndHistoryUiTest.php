@@ -106,4 +106,23 @@ class FormAndHistoryUiTest extends TestCase
             $this->assertStringContainsString($formula, File::get(resource_path("views/{$view}.blade.php")), $view);
         }
     }
+
+    public function test_every_report_counts_excused_classes_as_attended(): void
+    {
+        $student = User::forceCreate(['name' => 'Report Student', 'email' => 'report@example.test', 'password' => 'secret', 'role' => 'student', 'student_number' => '7654322', 'course' => 'BSCS', 'year_level' => '1', 'email_verified_at' => now()]);
+        Subject::create(['code' => 'REP101', 'name' => 'Reports', 'year_level' => '1', 'semester' => '1']);
+        foreach ([['Present', false], ['Late', false], ['Absent', true], ['Absent', false]] as $i => [$status, $excused]) {
+            Attendance::forceCreate(['user_id' => $student->id, 'subject_code' => 'REP101', 'date' => '2026-01-0' . ($i + 5), 'status' => $status, 'excused' => $excused]);
+        }
+
+        $service = app(\App\Services\AttendanceReportService::class);
+        foreach (['percentage', 'class_summary', 'subject_summary', 'date_range'] as $type) {
+            $report = $service->generate(['type' => $type, 'start_date' => '2026-01-01', 'end_date' => '2026-01-31']);
+            $this->assertEquals(75, $report['stats']['rate'], $type);
+            if ($type !== 'date_range') {
+                $this->assertEquals(75, data_get($report['data']->first(), 'rate'), $type);
+            }
+        }
+        $this->assertSame(75, $service->summarizeQuery(Attendance::where('subject_code', 'REP101'))['rate']);
+    }
 }
