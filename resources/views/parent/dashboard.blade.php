@@ -215,7 +215,7 @@
                             </div>
                         @else
                             <div class="pf-empty" style="padding:24px 12px;">
-                                <p class="pf-empty-title" style="font-size:13px;">No attendance records yet</p>
+                                <p class="pf-empty-title" style="font-size:0.8125rem;">No attendance records yet</p>
                                 <p class="pf-empty-text">Attendance logs for {{ $child->name }} will appear here once recorded.</p>
                             </div>
                         @endif
@@ -262,7 +262,7 @@
                             </div>
                         @else
                             <div class="pf-empty" style="padding:24px 12px;">
-                                <p class="pf-empty-title" style="font-size:13px;">No subject records yet</p>
+                                <p class="pf-empty-title" style="font-size:0.8125rem;">No subject records yet</p>
                                 <p class="pf-empty-text">Subject attendance rates will appear here once classes and sessions are recorded.</p>
                             </div>
                         @endif
@@ -334,7 +334,7 @@
                             </div>
                         @else
                             <div class="pf-empty" style="padding:22px 12px;">
-                                <p class="pf-empty-title" style="font-size:13px;">No scheduled classes</p>
+                                <p class="pf-empty-title" style="font-size:0.8125rem;">No scheduled classes</p>
                                 <p class="pf-empty-text">Weekly class slots will appear here once assigned to {{ $child->name }}.</p>
                             </div>
                         @endif

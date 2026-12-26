@@ -80,7 +80,7 @@
                     <input type="text" id="editSubjSection" name="section" class="tf-input" value="{{ old('section', $subject->section) }}">
                 </div>
                 @if($hasClassSchedules)
-                    <div class="col-12" style="color:var(--tf-text-secondary);font-size:12.5px;">
+                    <div class="col-12" style="color:var(--tf-text-secondary);font-size:0.78125rem;">
                         The subject code, cohort, and meeting times are fixed while class schedules exist. Ask an administrator to update those schedules before changing these details.
                     </div>
                 @endif

@@ -21,10 +21,10 @@
             @elseif($hasOtherAbsence)
                 <span class="sf-pill is-amber">Also absent</span>
             @elseif($subject->section)
-                <span style="font-size:12px;color:var(--sf-text-muted);">Sec {{ $subject->section }}</span>
+                <span style="font-size:0.75rem;color:var(--sf-text-muted);">Sec {{ $subject->section }}</span>
             @endif
         </span>
-        <span style="font-size:13px;font-weight:600;color:var(--sf-text);line-height:1.3;">{{ $subject->name }}</span>
-        <span style="font-size:12px;color:var(--sf-text-muted);">{{ $subject->instructorUser?->name ?: ($subject->getRawOriginal('instructor') ?: 'Instructor not assigned') }}</span>
+        <span style="font-size:0.8125rem;font-weight:600;color:var(--sf-text);line-height:1.3;">{{ $subject->name }}</span>
+        <span style="font-size:0.75rem;color:var(--sf-text-muted);">{{ $subject->instructorUser?->name ?: ($subject->getRawOriginal('instructor') ?: 'Instructor not assigned') }}</span>
     </span>
 </label>

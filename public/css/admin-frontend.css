@@ -146,7 +146,7 @@ html[data-admin-theme="dark"] {
     border-radius: 10px;
     background: var(--af-cta-bg);
     color: var(--af-cta-text);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 700;
     text-decoration: none;
     box-shadow: var(--af-shadow-modal);
@@ -167,7 +167,7 @@ html[data-admin-theme="dark"] {
     padding: 11px 14px;
     margin-bottom: 14px;
     border-radius: 11px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     line-height: 1.45;
     border: 1px solid var(--af-border);
     background: var(--af-surface-2);
@@ -201,7 +201,7 @@ html[data-admin-theme="dark"] {
 .af-import-report ul { margin: 6px 0 0; padding-left: 20px; }
 .af-import-report li { overflow-wrap: anywhere; }
 .af-flash-banner i {
-    font-size: 15px;
+    font-size: 0.9375rem;
     flex-shrink: 0;
 }
 
@@ -253,25 +253,25 @@ body.af-gate-mode::before {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
+    font-size: 1.375rem;
 }
 .af-gate-title {
     margin: 0 0 6px;
-    font-size: 20px;
+    font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--af-text);
 }
 .af-gate-sub {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--af-text-secondary);
     line-height: 1.5;
 }
 .af-gate-hint {
     display: block;
     margin-top: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
 }
 .af-gate-dev-banner {
@@ -283,7 +283,7 @@ body.af-gate-mode::before {
     text-align: center;
 }
 .af-gate-dev-label {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -292,7 +292,7 @@ body.af-gate-mode::before {
 }
 .af-gate-dev-code {
     font-family: var(--af-font-mono);
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: 800;
     letter-spacing: 0.24em;
     color: var(--af-text);
@@ -312,7 +312,7 @@ body.af-gate-mode::before {
     background: var(--af-input-bg);
     color: var(--af-text);
     font-family: var(--af-font-mono);
-    font-size: 20px;
+    font-size: 1.25rem;
     font-weight: 700;
     text-align: center;
     padding: 0;
@@ -325,13 +325,13 @@ body.af-gate-mode::before {
 }
 .af-gate-submit {
     min-height: 44px;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     margin-top: 4px;
 }
 .af-gate-foot {
     margin-top: 16px;
     text-align: center;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--af-text-secondary);
     display: flex;
     align-items: center;
@@ -383,7 +383,7 @@ body.af-body {
     background: var(--af-bg);
     color: var(--af-text);
     font-family: var(--af-font-sans);
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -494,7 +494,7 @@ body.af-sidebar-collapsed .af-sidebar {
 }
 
 .af-brand-title {
-    font-size: 14.5px;
+    font-size: 0.90625rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--af-text);
@@ -535,7 +535,7 @@ body.af-sidebar-collapsed .af-sidebar {
 }
 
 .af-nav-section-lbl {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -551,7 +551,7 @@ body.af-sidebar-collapsed .af-sidebar {
     padding: 8px 10px;
     margin-bottom: 6px;
     border-radius: 9px;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 600;
     color: var(--af-rose);
     background: var(--af-brand-pill-bg);
@@ -572,7 +572,7 @@ body.af-sidebar-collapsed .af-sidebar {
     min-height: 42px;
     padding: 9px 10px;
     border-radius: 9px;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 500;
     color: var(--af-text-secondary);
     border: 1px solid transparent;
@@ -630,7 +630,7 @@ body.af-sidebar-collapsed .af-sidebar {
     border: 1px solid rgba(216, 190, 196, 0.35);
     color: #F3F0EC;
     font-family: var(--af-font-mono);
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -677,7 +677,7 @@ body.af-sidebar-collapsed .af-sidebar {
     background: var(--af-avatar-bg);
     border: 1px solid rgba(216, 190, 196, 0.40);
     color: var(--af-avatar-text);
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -696,7 +696,7 @@ body.af-sidebar-collapsed .af-sidebar {
     flex: 1;
 }
 .af-account-name {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-text);
     white-space: nowrap;
@@ -705,7 +705,7 @@ body.af-sidebar-collapsed .af-sidebar {
     line-height: 1.25;
 }
 .af-account-role {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -718,11 +718,11 @@ body.af-sidebar-collapsed .af-sidebar {
 }
 
 .af-sidebar-foot .af-account-name {
-    font-size: 13.5px;
+    font-size: 0.84375rem;
 }
 
 .af-sidebar-foot .af-account-role {
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 
 .af-account-popover {
@@ -755,7 +755,7 @@ body.af-sidebar-collapsed .af-sidebar {
     border: 0;
     background: transparent;
     color: var(--af-text);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 500;
     cursor: pointer;
     text-align: left;
@@ -870,7 +870,7 @@ body.af-sidebar-collapsed .af-main-wrap {
 .af-topbar-title {
     display: block;
     margin: 0;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--af-text);
@@ -881,7 +881,7 @@ body.af-sidebar-collapsed .af-main-wrap {
 
 .af-topbar-mobile-sub {
     display: none;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -902,7 +902,7 @@ body.af-sidebar-collapsed .af-main-wrap {
     background: var(--af-surface);
     border: 1px solid var(--af-border);
     color: var(--af-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -920,7 +920,7 @@ body.af-sidebar-collapsed .af-main-wrap {
     background: var(--af-surface-2);
     border: 1px solid var(--af-border);
     font-family: var(--af-font-mono);
-    font-size: 11px;
+    font-size: 0.75rem;
     color: var(--af-text-secondary);
 }
 
@@ -974,7 +974,7 @@ body.af-sidebar-collapsed .af-main-wrap {
     right: -4px;
     min-width: 17px;
     height: 17px;
-    font-size: 11px;
+    font-size: 0.75rem;
     padding: 0 4px;
 }
 
@@ -1008,7 +1008,7 @@ body.af-sidebar-collapsed .af-main-wrap {
     gap: 8px;
 }
 .af-notif-dd-title {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--af-text);
 }
@@ -1016,7 +1016,7 @@ body.af-sidebar-collapsed .af-main-wrap {
     border: 0;
     background: transparent;
     color: var(--af-rose);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     padding: 2px 6px;
@@ -1032,7 +1032,7 @@ body.af-sidebar-collapsed .af-main-wrap {
 .af-notif-dd-empty {
     padding: 26px 16px;
     text-align: center;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--af-text-muted);
 }
 .af-notif-dd-item {
@@ -1055,8 +1055,8 @@ body.af-sidebar-collapsed .af-main-wrap {
     flex-shrink: 0;
 }
 .af-notif-dd-body { flex: 1; min-width: 0; }
-.af-notif-dd-msg { font-size: 12.5px; color: var(--af-text-soft); line-height: 1.4; }
-.af-notif-dd-time { font-size: 12px; color: var(--af-text-muted); margin-top: 3px; }
+.af-notif-dd-msg { font-size: 0.78125rem; color: var(--af-text-soft); line-height: 1.4; }
+.af-notif-dd-time { font-size: 0.75rem; color: var(--af-text-muted); margin-top: 3px; }
 .af-notif-dd-foot {
     padding: 10px 14px;
     border-top: 1px solid var(--af-border);
@@ -1065,7 +1065,7 @@ body.af-sidebar-collapsed .af-main-wrap {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-rose);
     transition: background-color 140ms ease;
@@ -1122,7 +1122,7 @@ body.af-sidebar-collapsed .af-main-wrap {
 }
 .af-card-title {
     margin: 0;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--af-text);
@@ -1131,13 +1131,13 @@ body.af-sidebar-collapsed .af-main-wrap {
     gap: 8px;
 }
 .af-card-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
     margin: 2px 0 0;
 }
 
 .af-link {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-rose);
     white-space: nowrap;
@@ -1160,7 +1160,7 @@ body.af-sidebar-collapsed .af-main-wrap {
     height: 34px;
     padding: 0 13px;
     border-radius: 9px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     border: 1px solid transparent;
@@ -1170,7 +1170,7 @@ body.af-sidebar-collapsed .af-main-wrap {
 .af-btn:active { transform: scale(0.98); }
 .af-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .af-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
-.af-btn.is-sm { height: 29px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.af-btn.is-sm { height: 29px; padding: 0 10px; font-size: 0.75rem; border-radius: 8px; }
 
 .af-btn-primary,
 a.af-btn-primary,
@@ -1223,7 +1223,7 @@ a.af-topbar-announce-btn:hover {
     gap: 5px;
     padding: 3px 9px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.25;
     border: 1px solid transparent;
@@ -1248,7 +1248,7 @@ a.af-topbar-announce-btn:hover {
     height: 27px;
     padding: 0 10px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     border: 1px solid var(--af-border);
     background: var(--af-surface-2);
@@ -1291,7 +1291,7 @@ a.af-topbar-announce-btn:hover {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: -0.01em;
     color: var(--af-rose);
@@ -1314,7 +1314,7 @@ a.af-topbar-announce-btn:hover {
     height: 29px;
     padding: 0 12px;
     border-radius: 7px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-text-secondary);
     display: inline-flex;
@@ -1345,7 +1345,7 @@ a.af-topbar-announce-btn:hover {
     height: 28px;
     padding: 0 11px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--af-text-secondary);
     background: var(--af-surface-2);
@@ -1371,7 +1371,7 @@ a.af-topbar-announce-btn:hover {
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
     margin-bottom: 12px;
 }
@@ -1415,7 +1415,7 @@ a.af-kpi-card:hover {
     gap: 8px;
 }
 .af-kpi-label {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--af-text-muted);
     white-space: nowrap;
@@ -1445,7 +1445,7 @@ a.af-kpi-card:hover {
     gap: 8px;
 }
 .af-kpi-val {
-    font-size: 21px;
+    font-size: 1.3125rem;
     font-weight: 700;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
@@ -1453,14 +1453,14 @@ a.af-kpi-card:hover {
     line-height: 1.1;
 }
 .af-kpi-val small {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--af-text-muted);
 }
 .af-kpi-val.is-amber { color: var(--af-amber-text); }
 .af-kpi-val.is-emerald { color: var(--af-emerald); }
 .af-kpi-meta {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-secondary);
     white-space: nowrap;
 }
@@ -1481,12 +1481,12 @@ a.af-kpi-card:hover {
     min-width: 0;
 }
 .af-kpi-attendance-summary b {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text);
     font-variant-numeric: tabular-nums;
 }
 .af-kpi-attendance-summary small {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
 }
 .af-kpi-review-links {
@@ -1497,7 +1497,7 @@ a.af-kpi-card:hover {
 }
 .af-kpi-review-links a {
     color: var(--af-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.35;
     text-decoration: none;
 }
@@ -1516,7 +1516,7 @@ a.af-kpi-card:hover {
 .af-dashboard-actions-label {
     margin-right: 3px;
     color: var(--af-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
 }
 .af-dashboard-actions a {
@@ -1528,7 +1528,7 @@ a.af-kpi-card:hover {
     border-radius: 9px;
     background: var(--af-surface-card);
     color: var(--af-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     text-decoration: none;
 }
 .af-dashboard-actions a:hover,
@@ -1545,7 +1545,7 @@ a.af-kpi-card:hover {
     border-radius: 12px;
     background: var(--af-amber-bg);
     color: var(--af-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 .af-dashboard-alert-icon {
     color: var(--af-amber-text);
@@ -1584,12 +1584,12 @@ a.af-kpi-card:hover {
     gap: 8px;
 }
 .af-year-name {
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     color: var(--af-text);
 }
 .af-year-rate {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--af-text);
@@ -1619,14 +1619,14 @@ a.af-kpi-card:hover {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
     font-variant-numeric: tabular-nums;
 }
 .af-year-records {
     margin-top: 6px;
     color: var(--af-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
 }
 
@@ -1668,7 +1668,7 @@ a.af-kpi-card:hover {
 }
 .af-trend-controls > label {
     color: var(--af-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
 }
 .af-trend-controls select,
@@ -1680,7 +1680,7 @@ a.af-kpi-card:hover {
     background: var(--af-surface-2);
     color: var(--af-text);
     font: inherit;
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 .af-trend-controls select:focus-visible,
 .af-trend-custom-dates input:focus-visible {
@@ -1701,7 +1701,7 @@ a.af-kpi-card:hover {
 }
 .af-trend-custom-dates label {
     color: var(--af-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 .af-trend-summary {
     display: flex;
@@ -1710,7 +1710,7 @@ a.af-kpi-card:hover {
     flex-wrap: wrap;
     margin-bottom: 9px;
     color: var(--af-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 .af-trend-count b,
 .af-trend-total b {
@@ -1727,7 +1727,7 @@ a.af-kpi-card:hover {
     border-radius: 8px;
     background: var(--af-surface-2);
     color: var(--af-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 .af-trend-feedback.is-error {
     border: 1px solid var(--af-danger-border);
@@ -1745,7 +1745,7 @@ a.af-kpi-card:hover {
 }
 .af-trend-val {
     font-family: var(--af-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-text-secondary);
 }
@@ -1781,7 +1781,7 @@ a.af-kpi-card:hover {
     background: linear-gradient(180deg, var(--af-emerald) 0%, #059669 100%);
 }
 .af-trend-day {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-text-muted);
 }
@@ -1810,20 +1810,20 @@ a.af-kpi-card:hover {
     flex: 1;
 }
 .af-feed-title {
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     color: var(--af-text);
     line-height: 1.35;
 }
 .af-feed-code {
     font-family: var(--af-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-rose);
     margin-left: 5px;
 }
 .af-feed-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-secondary);
     margin-top: 1px;
     white-space: nowrap;
@@ -1831,7 +1831,7 @@ a.af-kpi-card:hover {
     text-overflow: ellipsis;
 }
 .af-feed-meta {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
     margin-top: 1px;
 }
@@ -1848,7 +1848,7 @@ a.af-kpi-card:hover {
     border: 1px dashed var(--af-border-strong);
     background: var(--af-surface-2);
     text-align: center;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
 }
 
@@ -1869,7 +1869,7 @@ a.af-kpi-card:hover {
     background: var(--af-surface-2);
     border-bottom: 1px solid var(--af-border);
     padding: 10px 14px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -1878,7 +1878,7 @@ a.af-kpi-card:hover {
 }
 .af-table tbody td {
     padding: 11px 14px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--af-text-soft);
     border-bottom: 1px solid var(--af-border);
     vertical-align: middle;
@@ -1914,7 +1914,7 @@ a.af-kpi-card:hover {
     border: 0;
     background: transparent;
     color: var(--af-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     padding: 2px 0;
     cursor: pointer;
@@ -1924,7 +1924,7 @@ a.af-kpi-card:hover {
     width: 19px;
     height: 19px;
 }
-.af-bn-item > i.bi { display: block; height: 19px; line-height: 19px; }
+.af-bn-item > i.bi { display: block; height: 19px; line-height: 1.1875rem; }
 /* The bar's links need this much weight to beat "body.af-body a". */
 body.af-body .af-bn-item:not(.active, .is-fab) { color: var(--af-text-muted); }
 body.af-body .af-bn-item.active {
@@ -1976,7 +1976,7 @@ body.af-body .af-bn-item.active {
     background: var(--af-brand-badge);
     border: 1px solid rgba(216, 190, 196, 0.35);
     color: #FFFFFF;
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -2025,13 +2025,13 @@ body.af-body .af-bn-item.active {
 }
 .af-modal-head h3 {
     margin: 0;
-    font-size: 14.5px;
+    font-size: 0.90625rem;
     font-weight: 700;
     color: var(--af-text);
 }
 .af-modal-head p {
     margin: 2px 0 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
 }
 
@@ -2084,7 +2084,7 @@ body.af-body .af-bn-item.active {
 
 /* More Sheet Grid Links */
 .af-more-group-title {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -2108,7 +2108,7 @@ body.af-body .af-bn-item.active {
     background: var(--af-surface-2);
     border: 1px solid var(--af-border);
     color: var(--af-text);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     transition: border-color 140ms ease, background-color 140ms ease;
 }
@@ -2118,7 +2118,7 @@ body.af-body .af-bn-item.active {
 }
 .af-more-link i {
     color: var(--af-rose);
-    font-size: 14px;
+    font-size: 0.875rem;
     flex-shrink: 0;
 }
 .af-more-link-label {
@@ -2153,7 +2153,7 @@ body.af-body .af-bn-item.active {
     background: var(--af-surface);
     border: 1px solid var(--af-border-strong);
     color: var(--af-text);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 500;
     cursor: pointer;
     box-shadow: var(--af-shadow-modal);
@@ -2227,14 +2227,14 @@ body.af-body .admin-section-masthead {
 }
 body.af-body .admin-section-masthead h1 {
     margin: 0;
-    font-size: 20px;
+    font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--af-text);
 }
 body.af-body .admin-section-masthead p {
     margin: 3px 0 0;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--af-text-secondary);
 }
 
@@ -2250,17 +2250,17 @@ body.af-body .admin-panel-heading {
 }
 body.af-body .admin-panel-heading h2 {
     margin: 0;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 600;
     color: var(--af-text);
 }
 body.af-body .admin-panel-heading p {
     margin: 2px 0 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
 }
 body.af-body .admin-panel-link {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-rose);
     display: inline-flex;
@@ -2277,7 +2277,7 @@ body.af-body .ent-btn {
     height: 34px;
     padding: 0 13px;
     border-radius: 9px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     border: 1px solid var(--af-border);
     cursor: pointer;
@@ -2364,7 +2364,7 @@ body.af-body .adm-card-title {
     align-items: center;
     gap: 10px;
     margin: 0;
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 650;
     color: var(--af-text);
 }
@@ -2379,7 +2379,7 @@ body.af-body .adm-card-icon {
     border-radius: 10px;
     background: var(--af-brand-pill-bg);
     color: var(--af-rose);
-    font-size: 15px;
+    font-size: 0.9375rem;
 }
 body.af-body .is-danger .adm-card-icon {
     background: var(--af-danger-bg);
@@ -2389,14 +2389,14 @@ body.af-body .is-danger .adm-card-icon {
 .adm-form-label {
     display: block;
     margin-bottom: 6px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
 }
 body.af-body :is(.adm-input, .ent-input) {
     min-width: 0;
     min-height: 42px;
     padding: 9px 12px;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
 }
 body.af-body :is(.adm-input, .ent-input, .form-control):is(:disabled, [readonly]) {
     background-color: var(--af-surface-3);
@@ -2496,10 +2496,10 @@ body.af-body #mainContent .form-check-input:checked:not([role="switch"]) {
     background: var(--af-surface-2);
     text-align: center;
 }
-.student-stats dt { font-size: 12px; font-weight: 500; color: var(--af-text-secondary); }
+.student-stats dt { font-size: 0.75rem; font-weight: 500; color: var(--af-text-secondary); }
 .student-stats dd {
     margin: 0;
-    font-size: 21px;
+    font-size: 1.3125rem;
     font-weight: 700;
     color: var(--af-text);
     font-variant-numeric: tabular-nums;
@@ -2522,7 +2522,7 @@ body.af-body .table {
 body.af-body .table thead th {
     background: var(--af-surface-2) !important;
     color: var(--af-text-muted) !important;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -2574,7 +2574,7 @@ body.af-body .pagination .page-link {
     color: var(--af-text-soft);
     border-radius: 8px;
     margin: 0 2px;
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 body.af-body .pagination .page-item.active .page-link {
     background: var(--af-brand);
@@ -2593,7 +2593,7 @@ body.af-body .mobile-back-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-rose);
     padding: 5px 10px;
@@ -2699,12 +2699,12 @@ body.af-body .saas-heading {
     letter-spacing: -0.02em;
     margin: 0;
 }
-body.af-body .saas-heading-lg { font-size: 20px; }
-body.af-body .saas-heading-sm { font-size: 14px; }
+body.af-body .saas-heading-lg { font-size: 1.25rem; }
+body.af-body .saas-heading-sm { font-size: 0.875rem; }
 body.af-body .saas-text-muted { color: var(--af-text-secondary) !important; }
 body.af-body .saas-label {
     display: block;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-text-secondary);
     margin-bottom: 6px;
@@ -2714,7 +2714,7 @@ body.af-body .saas-input,
 body.af-body .saas-select {
     width: 100%;
     padding: 8px 12px;
-    font-size: 13px;
+    font-size: 0.8125rem;
 }
 body.af-body .saas-search {
     position: relative;
@@ -2725,13 +2725,13 @@ body.af-body .saas-search i {
     position: absolute;
     left: 11px;
     color: var(--af-text-muted);
-    font-size: 13px;
+    font-size: 0.8125rem;
     pointer-events: none;
 }
 body.af-body .saas-search-input {
     width: 100%;
     padding: 7px 12px 7px 33px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
 }
 
 /* Badges */
@@ -2741,7 +2741,7 @@ body.af-body .saas-badge {
     gap: 4px;
     padding: 3px 9px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     border: 1px solid var(--af-border);
     white-space: nowrap;
@@ -2784,14 +2784,14 @@ body.af-body .adm-table {
     width: 100%;
     border-collapse: collapse;
     text-align: left;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--af-text-soft);
 }
 body.af-body .saas-table thead th,
 body.af-body .adm-table thead th {
     background: var(--af-surface-2);
     color: var(--af-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -2827,7 +2827,7 @@ body.af-body .admin-action-menu summary {
     background: var(--af-surface-2);
     border: 1px solid var(--af-border);
     color: var(--af-text-soft);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     user-select: none;
@@ -2865,7 +2865,7 @@ body.af-body .admin-action-menu-items button {
     border: 0 !important;
     background: transparent !important;
     color: var(--af-text-soft) !important;
-    font-size: 12.5px !important;
+    font-size: 0.78125rem !important;
     font-weight: 500 !important;
     display: flex;
     align-items: center;
@@ -2897,7 +2897,7 @@ body.af-body .admin-view-tabs a {
     background: var(--af-surface-2);
     border: 1px solid var(--af-border);
     color: var(--af-text-secondary);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
@@ -2926,7 +2926,7 @@ body.af-body .admin-report-picker {
 body.af-body .admin-report-picker label,
 body.af-body .admin-filter-toolbar label {
     display: block;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-text-muted);
     margin-bottom: 4px;
@@ -2962,7 +2962,7 @@ body.af-body .admin-inbox-state a {
     height: 29px;
     padding: 0 12px;
     border-radius: 7px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-text-secondary);
     display: inline-flex;
@@ -3009,24 +3009,24 @@ body.af-body .admin-inbox-title {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--af-text);
 }
 body.af-body .admin-inbox-title small {
     padding: 2px 7px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     background: var(--af-brand);
     color: #FFFFFF;
 }
 body.af-body .admin-inbox-message p {
     margin: 3px 0 4px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--af-text-soft);
 }
 body.af-body .admin-inbox-message time {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
 }
 body.af-body .admin-inbox-actions {
@@ -3043,7 +3043,7 @@ body.af-body .admin-inbox-pagination {
 body.af-body .admin-empty-state {
     padding: 28px 16px;
     text-align: center;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--af-text-muted);
     margin: 0;
 }
@@ -3224,12 +3224,12 @@ body.af-body .admin-settings-section summary > span {
     flex-direction: column;
 }
 body.af-body .admin-settings-section summary strong {
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 700;
     color: var(--af-text);
 }
 body.af-body .admin-settings-section summary small {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--af-text-muted);
 }
 body.af-body .admin-settings-section summary > i:last-child {
@@ -3255,7 +3255,7 @@ body.af-body .admin-technical-details {
 }
 body.af-body .admin-technical-details summary {
     cursor: pointer;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--af-rose);
     margin-bottom: 10px;
@@ -3500,7 +3500,7 @@ body.af-body .sch-form-label {
         flex-shrink: 0;
     }
     .af-topbar-title {
-        font-size: 14px;
+        font-size: 0.875rem;
     }
     .af-topbar-mobile-sub {
         display: block;
@@ -3734,7 +3734,7 @@ body.af-body .sch-form-label {
     body.af-body table.admin-record-table tbody td[data-label]::before,
     body.af-body table.af-table tbody td[data-label]::before {
         content: attr(data-label);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 700;
         letter-spacing: 0.05em;
         text-transform: uppercase;
@@ -3776,7 +3776,7 @@ body.af-body .sch-form-label {
     .adm-card > div[style*="padding:24px"] { padding: 18px 16px !important; }
     /* Below 16px, phones zoom the whole page in when a field gets focus. */
     body.af-body #mainContent :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"]), select, textarea) {
-        font-size: 16px !important;
+        font-size: 1rem !important;
     }
 }
 @media (pointer: coarse) {

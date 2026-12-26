@@ -19,7 +19,7 @@
     }
     .af-cal-heading {
         margin: 0;
-        font-size: 20px;
+        font-size: 1.25rem;
         font-weight: 700;
         letter-spacing: -0.025em;
         color: var(--af-text);
@@ -30,7 +30,7 @@
     .af-cal-heading i { color: var(--af-rose); }
     .af-cal-sub {
         margin: 3px 0 0;
-        font-size: 12.5px;
+        font-size: 0.78125rem;
         color: var(--af-text-secondary);
         line-height: 1.55;
     }
@@ -69,14 +69,14 @@
     .af-cal-agenda-title {
         margin: 0;
         color: var(--af-text);
-        font-size: 14px;
+        font-size: 0.875rem;
         font-weight: 750;
         letter-spacing: -0.01em;
     }
     .af-cal-agenda-sub {
         margin: 3px 0 0;
         color: var(--af-text-muted);
-        font-size: 12px;
+        font-size: 0.75rem;
         line-height: 1.4;
     }
     .af-cal-agenda-count {
@@ -90,7 +90,7 @@
         background: var(--af-surface-2);
         border: 1px solid var(--af-border);
         color: var(--af-text-secondary);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
     }
@@ -139,7 +139,7 @@
     }
     .af-cal-agenda-month {
         color: var(--af-text-muted);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 800;
         letter-spacing: .07em;
         text-transform: uppercase;
@@ -147,7 +147,7 @@
     .af-cal-agenda-day {
         margin-top: 3px;
         color: var(--af-text);
-        font-size: 15px;
+        font-size: 0.9375rem;
         font-weight: 750;
         font-variant-numeric: tabular-nums;
     }
@@ -156,7 +156,7 @@
         display: block;
         overflow: hidden;
         color: var(--af-text);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 650;
         line-height: 1.35;
         text-overflow: ellipsis;
@@ -166,11 +166,11 @@
         display: block;
         margin-top: 2px;
         color: var(--af-text-muted);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 500;
     }
     .af-cal-agenda-rel {
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
         padding: 2px 6px;
@@ -190,7 +190,7 @@
         border-radius: 11px;
         color: var(--af-text-muted);
         text-align: center;
-        font-size: 12px;
+        font-size: 0.75rem;
         line-height: 1.5;
     }
     .af-cal-nav-row {
@@ -211,7 +211,7 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 14px;
+        font-size: 0.875rem;
         text-decoration: none;
         transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
     }
@@ -221,7 +221,7 @@
         color: var(--af-rose);
     }
     .af-cal-month-title {
-        font-size: 19px;
+        font-size: 1.1875rem;
         font-weight: 750;
         letter-spacing: -0.025em;
         color: var(--af-text);
@@ -243,14 +243,14 @@
     .af-cal-filter-label {
         display: block;
         color: var(--af-text);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 700;
     }
     .af-cal-filter-status {
         display: block;
         margin-top: 2px;
         color: var(--af-text-muted);
-        font-size: 12px;
+        font-size: 0.75rem;
         line-height: 1.35;
     }
     .af-cal-filter-pills {
@@ -275,7 +275,7 @@
         background: transparent;
         color: var(--af-text-secondary);
         font: inherit;
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 650;
         white-space: nowrap;
         cursor: pointer;
@@ -290,7 +290,7 @@
         border-radius: 999px;
         background: rgba(255, 255, 255, 0.07);
         color: inherit;
-        font-size: 12px;
+        font-size: 0.75rem;
         font-variant-numeric: tabular-nums;
         text-align: center;
     }
@@ -315,7 +315,7 @@
     }
     .af-cal-weekday {
         text-align: center;
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.09em;
@@ -382,7 +382,7 @@
         gap: 4px;
     }
     .af-cal-day-num {
-        font-size: 12.5px;
+        font-size: 0.78125rem;
         font-weight: 650;
         font-variant-numeric: tabular-nums;
         color: var(--af-text);
@@ -396,7 +396,7 @@
         background: rgba(243, 240, 236, 0.14);
         border: 1px solid rgba(243, 240, 236, 0.38);
         color: #F3F0EC;
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 800;
         letter-spacing: 0.07em;
         text-transform: uppercase;
@@ -437,7 +437,7 @@
         background: #F3F0EC;
         color: #180C10;
         font-weight: 800;
-        font-size: 12px;
+        font-size: 0.75rem;
         box-shadow: 0 2px 10px rgba(243, 240, 236, 0.32);
     }
     .af-cal-legend-dot.is-today {
@@ -459,7 +459,7 @@
         width: 100%;
         padding: 3px 6px;
         border-radius: 5px;
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 600;
         line-height: 1.25;
         white-space: nowrap;
@@ -471,7 +471,7 @@
         color: #FCD2DF;
     }
     .af-cal-tile-more {
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 700;
         color: var(--af-rose);
         padding-left: 3px;
@@ -504,7 +504,7 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 600;
         color: var(--af-text-secondary);
     }
@@ -546,7 +546,7 @@
         gap: 12px;
     }
     .hcal-modal-title {
-        font-size: 15px;
+        font-size: 0.9375rem;
         font-weight: 700;
         color: var(--af-text);
     }
@@ -557,7 +557,7 @@
         border: 1px solid var(--af-border);
         background: var(--af-surface-2);
         color: var(--af-text-secondary);
-        font-size: 18px;
+        font-size: 1.125rem;
         line-height: 1;
         cursor: pointer;
         display: inline-flex;
@@ -585,7 +585,7 @@
     .hcal-form-group { margin-bottom: 14px; }
     .hcal-form-label {
         display: block;
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
@@ -601,7 +601,7 @@
         border: 1px solid var(--af-border);
         background: var(--af-input-bg);
         color: var(--af-text);
-        font-size: 13px;
+        font-size: 0.8125rem;
     }
     .hcal-form-textarea { min-height: 82px; resize: vertical; }
     .hcal-details-item {
@@ -634,7 +634,7 @@
         .af-cal-filter-pills { width: 100%; padding: 1px 1px 3px; }
         .af-cal-filter-pill { min-height: 44px; }
         .af-cal-board, .af-cal-agenda { padding: 13px 11px; border-radius: 14px; }
-        .af-cal-weekday { font-size: 11px; padding: 7px 0; }
+        .af-cal-weekday { font-size: 0.75rem; padding: 7px 0; }
         .af-cal-tile {
             min-height: 50px;
             height: 50px;
@@ -645,14 +645,14 @@
         }
         .af-cal-tile-head { justify-content: center; }
         .af-cal-today-pill { display: none; }
-        .af-cal-day-num { font-size: 12px; }
-        .af-cal-tile.today .af-cal-day-num { min-width: 22px; height: 22px; font-size: 12px; }
+        .af-cal-day-num { font-size: 0.75rem; }
+        .af-cal-tile.today .af-cal-day-num { min-width: 22px; height: 22px; font-size: 0.75rem; }
         .af-cal-pills-stack { display: none; }
         .af-cal-dots { display: flex; margin-top: 2px; }
         .af-cal-legend { justify-content: flex-start; gap: 8px 12px; }
     }
     @media (max-width: 420px) {
-        .af-cal-month-title { font-size: 17px; }
+        .af-cal-month-title { font-size: 1.0625rem; }
         .af-cal-nav-row { gap: 7px; }
     }
 </style>
@@ -875,7 +875,7 @@
                 </div>
                 <div>
                     <div class="hcal-modal-title">Calendar Event Details</div>
-                    <div id="hcalDetailsDateLabel" style="font-size: 12px; color: var(--af-text-muted); margin-top: 2px;"></div>
+                    <div id="hcalDetailsDateLabel" style="font-size: 0.75rem; color: var(--af-text-muted); margin-top: 2px;"></div>
                 </div>
             </div>
             <button type="button" class="hcal-modal-close" onclick="closeHcalDetailsModal()" aria-label="Close">&times;</button>
@@ -959,8 +959,8 @@ function openHcalDateDetails(dateKey, formattedDate) {
                 <div class="af-kpi-icon" style="width: 48px; height: 48px; margin: 0 auto 12px; font-size: 1.35rem;">
                     <i class="bi bi-calendar2-plus"></i>
                 </div>
-                <h4 style="font-size: 14.5px; font-weight: 700; color: var(--af-text); margin: 0 0 6px;">No Scheduled Events</h4>
-                <p style="font-size: 12.5px; color: var(--af-text-muted); margin: 0 0 16px;">There are no holidays or announcements scheduled for this date.</p>
+                <h4 style="font-size: 0.90625rem; font-weight: 700; color: var(--af-text); margin: 0 0 6px;">No Scheduled Events</h4>
+                <p style="font-size: 0.78125rem; color: var(--af-text-muted); margin: 0 0 16px;">There are no holidays or announcements scheduled for this date.</p>
                 ${hcalIsAuditor ? '' : `<button type="button" class="af-btn af-btn-primary" onclick="addEventForCurrentDate()"><i class="bi bi-plus-lg"></i> Add Event for this Date</button>`}
             </div>
         `;
@@ -980,7 +980,7 @@ function openHcalDateDetails(dateKey, formattedDate) {
             html += `
                 <div class="hcal-details-item" data-type="${escapeHtml(evt.type)}" style="border-left: 3px solid ${borderColor};">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px;">
-                        <span class="af-pill af-pill-muted" style="text-transform: uppercase; font-size: 12px;">
+                        <span class="af-pill af-pill-muted" style="text-transform: uppercase; font-size: 0.75rem;">
                             <i class="bi ${isHoliday ? 'bi-calendar-heart' : 'bi-megaphone'}"></i>
                             ${escapeHtml(evt.type_label || evt.type)}
                         </span>
@@ -998,10 +998,10 @@ function openHcalDateDetails(dateKey, formattedDate) {
                             </div>
                         ` : ''}
                     </div>
-                    <div style="font-size: 14px; font-weight: 700; color: var(--af-text); margin-bottom: 4px;">${escapeHtml(evt.name)}</div>
-                    ${evt.author ? `<div style="font-size: 12px; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-person me-1"></i>Posted by <strong>${escapeHtml(evt.author)}</strong></div>` : ''}
-                    ${evt.location ? `<div style="font-size: 12px; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-geo-alt me-1"></i>${escapeHtml(evt.location)}</div>` : ''}
-                    ${evt.description ? `<div style="font-size: 12.5px; color: var(--af-text-soft); line-height: 1.5; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--af-border);">${escapeHtml(evt.description)}</div>` : ''}
+                    <div style="font-size: 0.875rem; font-weight: 700; color: var(--af-text); margin-bottom: 4px;">${escapeHtml(evt.name)}</div>
+                    ${evt.author ? `<div style="font-size: 0.75rem; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-person me-1"></i>Posted by <strong>${escapeHtml(evt.author)}</strong></div>` : ''}
+                    ${evt.location ? `<div style="font-size: 0.75rem; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-geo-alt me-1"></i>${escapeHtml(evt.location)}</div>` : ''}
+                    ${evt.description ? `<div style="font-size: 0.78125rem; color: var(--af-text-soft); line-height: 1.5; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--af-border);">${escapeHtml(evt.description)}</div>` : ''}
                 </div>
             `;
         });

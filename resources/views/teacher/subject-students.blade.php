@@ -92,7 +92,7 @@
                                 <span class="tf-avatar">{{ mb_strtoupper(mb_substr($student->name, 0, 2)) }}</span>
                                 <div>
                                     <div style="font-weight:650;">{{ $student->name }}</div>
-                                    <div class="tf-mono" style="font-size:12px;color:var(--tf-text-muted);">{{ $student->student_number }}</div>
+                                    <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $student->student_number }}</div>
                                 </div>
                             </div>
                         </td>
@@ -106,7 +106,7 @@
                                 <div style="flex:1;height:6px;background:var(--tf-surface-2);border-radius:999px;overflow:hidden;max-width:78px;">
                                     <div style="height:100%;width:{{ $attendanceRate }}%;background:{{ $rateColor }};border-radius:999px;"></div>
                                 </div>
-                                <span class="tf-mono" style="font-size:12px;font-weight:700;color:{{ $rateColor }};">{{ $attendanceRate }}%</span>
+                                <span class="tf-mono" style="font-size:0.75rem;font-weight:700;color:{{ $rateColor }};">{{ $attendanceRate }}%</span>
                             </div>
                         </td>
                     </tr>
@@ -115,7 +115,7 @@
                         <td colspan="8" class="empty-state">
                             <i class="bi bi-people" aria-hidden="true"></i>
                             <h3>No Students Found</h3>
-                            <p style="font-size:12.5px;margin:0;">No students are currently enrolled in this subject.</p>
+                            <p style="font-size:0.78125rem;margin:0;">No students are currently enrolled in this subject.</p>
                         </td>
                     </tr>
                 @endforelse

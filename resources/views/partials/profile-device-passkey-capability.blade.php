@@ -8,7 +8,7 @@
     border-radius: 12px;
     border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.14));
     background: var(--oc-surface-2, #211116);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     line-height: 1.5;
     color: var(--oc-text-soft, #DBD5D3);
     cursor: pointer;
@@ -63,7 +63,7 @@
     background: var(--oc-emerald-bg, rgba(69, 201, 151, 0.14));
     border: 1px solid var(--oc-emerald-border, rgba(69, 201, 151, 0.30));
     color: var(--oc-emerald, #45C997);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     display: flex;
     align-items: center;
@@ -106,7 +106,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: 1rem;
     flex-shrink: 0;
 }
 .pk-device-info {
@@ -120,7 +120,7 @@
     flex-wrap: wrap;
 }
 .pk-device-name {
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 650;
     color: var(--oc-text, #F3F0EC);
     overflow: hidden;
@@ -132,7 +132,7 @@
     align-items: center;
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.42));
     border: 1px solid var(--oc-brand-pill-border, rgba(216, 190, 196, 0.28));
@@ -140,7 +140,7 @@
 }
 .pk-device-meta {
     margin-top: 2px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--oc-text-secondary, #B8AEAE);
     line-height: 1.4;
 }
@@ -160,7 +160,7 @@
     min-height: 34px;
     padding: 6px 11px;
     border-radius: 9px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -202,7 +202,7 @@
     border: 1px solid var(--oc-border-accent, rgba(216, 190, 196, 0.36));
     background: var(--oc-input-bg, #13090C);
     color: var(--oc-text, #F3F0EC);
-    font-size: 13px;
+    font-size: 0.8125rem;
 }
 .pk-empty {
     display: flex;
@@ -215,7 +215,7 @@
     border: 1px dashed var(--oc-border-strong, rgba(219, 207, 207, 0.22));
     background: var(--oc-surface-2, #211116);
     color: var(--oc-text-secondary, #B8AEAE);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
 }
 .pk-empty-icon {
     width: 42px;
@@ -227,11 +227,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 18px;
+    font-size: 1.125rem;
     margin-bottom: 2px;
 }
 .pk-empty-title {
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 650;
     color: var(--oc-text, #F3F0EC);
 }
@@ -251,7 +251,7 @@
     background: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
     border: 1px solid var(--oc-danger-border, rgba(240, 113, 132, 0.30));
     color: var(--oc-danger, #F07184);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     line-height: 1.45;
 }
 .pk-error-copy {
@@ -281,19 +281,19 @@
 }
 .pk-reauth-title {
     margin: 0 0 4px;
-    font-size: 15.5px;
+    font-size: 0.96875rem;
     font-weight: 700;
     color: var(--oc-text, #F3F0EC);
 }
 .pk-reauth-desc {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--oc-text-secondary, #B8AEAE);
     line-height: 1.5;
 }
 .pk-reauth-field label {
     display: block;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -307,7 +307,7 @@
     border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.22));
     background: var(--oc-input-bg, #13090C);
     color: var(--oc-text, #F3F0EC);
-    font-size: 14px;
+    font-size: 0.875rem;
 }
 .pk-reauth-actions {
     display: flex;
@@ -320,7 +320,7 @@
     min-height: 38px;
     padding: 8px 14px;
     border-radius: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 650;
     cursor: pointer;
 }

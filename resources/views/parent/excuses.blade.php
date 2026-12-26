@@ -22,7 +22,7 @@
                    class="pf-filter-pill {{ $activeStatus === $val ? 'active' : '' }}">
                     <span>{{ $lbl }}</span>
                     @if($cnt !== null)
-                        <span class="pf-mono" style="font-size:12px;opacity:0.8;">({{ $cnt }})</span>
+                        <span class="pf-mono" style="font-size:0.75rem;opacity:0.8;">({{ $cnt }})</span>
                     @endif
                 </a>
             @endforeach

@@ -53,19 +53,19 @@
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:20px;margin-bottom:30px;">
                 <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #800000;">
                     <div style="font-size:1.8rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $totalSubjects }}</div>
-                    <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Subjects</div>
+                    <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Subjects</div>
                 </div>
                 <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #800000;">
                     <div style="font-size:1.8rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $courseStats->count() }}</div>
-                    <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Courses</div>
+                    <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Courses</div>
                 </div>
                 <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #800000;">
                     <div style="font-size:1.8rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $yearStats->count() }}</div>
-                    <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Year Levels</div>
+                    <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Year Levels</div>
                 </div>
                 <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #800000;">
                     <div style="font-size:1.8rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $totalUnits }}</div>
-                    <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Units</div>
+                    <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Units</div>
                 </div>
             </div>
 
@@ -73,14 +73,14 @@
                 <table style="width:100%;border-collapse:collapse;">
                     <thead>
                         <tr style="background:linear-gradient(135deg, #800000 0%, #600000 100%);color:white;">
-                            <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:5%;">#</th>
-                            <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:12%;">Code</th>
-                            <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:30%;">Subject Name</th>
-                            <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Course</th>
-                            <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:8%;">Year</th>
-                            <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Semester</th>
-                            <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:8%;">Units</th>
-                            <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:17%;">Instructor</th>
+                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:5%;">#</th>
+                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:12%;">Code</th>
+                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:30%;">Subject Name</th>
+                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Course</th>
+                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:8%;">Year</th>
+                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Semester</th>
+                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:8%;">Units</th>
+                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:17%;">Instructor</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -118,7 +118,7 @@
                     @foreach($courseStats as $course => $courseSubjects)
                         <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:8px;padding:15px;border-top:3px solid #800000;">
                             <div style="font-size:1.4rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $courseSubjects->count() }}</div>
-                            <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">{{ $course }} Subjects</div>
+                            <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">{{ $course }} Subjects</div>
                         </div>
                     @endforeach
                 </div>

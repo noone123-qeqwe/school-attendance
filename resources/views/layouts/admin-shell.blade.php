@@ -314,7 +314,7 @@
                         @elseif($tab['key'] === 'admin.calendar')
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
                         @else
-                            <i class="bi {{ $tab['icon'] }}" style="font-size:18px;" aria-hidden="true"></i>
+                            <i class="bi {{ $tab['icon'] }}" style="font-size:1.125rem;" aria-hidden="true"></i>
                         @endif
                         <span>{{ $tab['shortLabel'] }}</span>
                     </a>

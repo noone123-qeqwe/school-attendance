@@ -124,8 +124,8 @@
                 @endif
             </span>
             <div style="min-width:0;">
-                <div style="font-size:14.5px;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $user->name }}</div>
-                <div style="font-size:12px;color:var(--pf-rose);font-weight:500;">Parent / Guardian</div>
+                <div style="font-size:0.90625rem;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $user->name }}</div>
+                <div style="font-size:0.75rem;color:var(--pf-rose);font-weight:500;">Parent / Guardian</div>
                 <div class="pf-card-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $user->email }}</div>
             </div>
         </div>
@@ -178,7 +178,7 @@
         {{-- ── TAB 1: PROFILE & GUARDIAN ── --}}
         <section id="tab-profile" role="tabpanel" aria-labelledby="parentAccountTab-profile" aria-hidden="{{ $initialTab === 'profile' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'profile' ? 'active' : '' }}">
             <div style="margin-bottom:14px;">
-                <h2 class="pf-card-title" style="font-size:16px;">Profile &amp; Guardian Details</h2>
+                <h2 class="pf-card-title" style="font-size:1rem;">Profile &amp; Guardian Details</h2>
                 <p class="pf-card-sub" style="margin:3px 0 0;">Keep your contact details current so the school can reach you for urgent attendance notices.</p>
             </div>
 
@@ -235,13 +235,13 @@
                                     @endphp
                                     <div style="padding:9px 11px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);display:flex;align-items:center;justify-content:space-between;gap:10px;">
                                         <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-                                            <span class="pf-child-mini-avatar" style="width:32px;height:32px;font-size:11px;">{{ trim($lcInit) ?: 'ST' }}</span>
+                                            <span class="pf-child-mini-avatar" style="width:32px;height:32px;font-size:0.75rem;">{{ trim($lcInit) ?: 'ST' }}</span>
                                             <div style="min-width:0;">
-                                                <div style="font-size:12.5px;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $lc->name }}</div>
-                                                <div class="pf-mono pf-card-sub" style="font-size:12px;">{{ $lc->student_number ?: 'Student' }}@if($lc->course) · {{ $lc->course }}@endif</div>
+                                                <div style="font-size:0.78125rem;font-weight:600;color:var(--pf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $lc->name }}</div>
+                                                <div class="pf-mono pf-card-sub" style="font-size:0.75rem;">{{ $lc->student_number ?: 'Student' }}@if($lc->course) · {{ $lc->course }}@endif</div>
                                             </div>
                                         </div>
-                                        <span class="pf-mono" style="font-size:12px;font-weight:600;color:{{ $lcRate === null ? 'var(--pf-text-muted)' : ($lcRate >= 90 ? 'var(--pf-emerald)' : ($lcRate >= 75 ? 'var(--pf-amber-text)' : 'var(--pf-danger)')) }};">
+                                        <span class="pf-mono" style="font-size:0.75rem;font-weight:600;color:{{ $lcRate === null ? 'var(--pf-text-muted)' : ($lcRate >= 90 ? 'var(--pf-emerald)' : ($lcRate >= 75 ? 'var(--pf-amber-text)' : 'var(--pf-danger)')) }};">
                                             {{ $lcRate === null ? '—' : $lcRate . '%' }}
                                         </span>
                                     </div>
@@ -260,11 +260,11 @@
                             </div>
                             <div class="pf-list-row">
                                 <span class="pf-card-sub">Campus</span>
-                                <span style="font-size:12px;font-weight:500;">Osmeña Colleges Mobo</span>
+                                <span style="font-size:0.75rem;font-weight:500;">Osmeña Colleges Mobo</span>
                             </div>
                             <div class="pf-list-row">
                                 <span class="pf-card-sub">Email</span>
-                                <span style="font-size:12px;font-weight:500;">{{ $user->email }}</span>
+                                <span style="font-size:0.75rem;font-weight:500;">{{ $user->email }}</span>
                             </div>
                         </div>
                     </div>
@@ -276,7 +276,7 @@
         <section id="tab-security" role="tabpanel" aria-labelledby="parentAccountTab-security" aria-hidden="{{ $initialTab === 'security' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'security' ? 'active' : '' }}">
             @include('partials.device-usage-settings')
             <div style="margin-bottom:14px;">
-                <h2 class="pf-card-title" style="font-size:16px;">Password &amp; Email</h2>
+                <h2 class="pf-card-title" style="font-size:1rem;">Password &amp; Email</h2>
                 <p class="pf-card-sub" style="margin:3px 0 0;">Verify with a one-time email code before updating your sign-in email or password.</p>
             </div>
 
@@ -290,7 +290,7 @@
                         </div>
 
                         <div id="emailStep1" style="{{ $hasEmailErrors ? 'display:none;' : '' }}">
-                            <div style="padding:10px 12px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);font-size:13px;font-weight:500;margin-bottom:10px;">
+                            <div style="padding:10px 12px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);font-size:0.8125rem;font-weight:500;margin-bottom:10px;">
                                 {{ $user->email }}
                             </div>
                             <p class="pf-card-sub" style="margin:0 0 12px;">An OTP will be sent to your current email to verify it's you before changing.</p>
@@ -396,7 +396,7 @@
 
                 <div class="pf-card is-tight">
                     <h3 class="pf-card-title" style="margin-bottom:8px;">Security Checklist</h3>
-                    <div class="pf-stack" style="gap:8px;font-size:12px;color:var(--pf-text-secondary);">
+                    <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
                         <p style="margin:0;">Use a strong passphrase with at least 12 characters, mixed uppercase/lowercase letters, digits, and a symbol.</p>
                         <p style="margin:0;">Every email or password update requires fresh OTP confirmation to protect your linked children's attendance records.</p>
                     </div>
@@ -407,7 +407,7 @@
         {{-- ── TAB 3: DEVICE BIOMETRICS ── --}}
         <section id="tab-fingerprint" role="tabpanel" aria-labelledby="parentAccountTab-fingerprint" aria-hidden="{{ $initialTab === 'fingerprint' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'fingerprint' ? 'active' : '' }}">
             <div style="margin-bottom:14px;">
-                <h2 class="pf-card-title" style="font-size:16px;">Fingerprint &amp; face registration</h2>
+                <h2 class="pf-card-title" style="font-size:1rem;">Fingerprint &amp; face registration</h2>
                 <p class="pf-card-sub" style="margin:3px 0 0;">Register this device to sign in with its fingerprint or face recognition. Your device keeps biometric data private.</p>
             </div>
 
@@ -422,7 +422,7 @@
                         <div class="pf-label">Registered Devices</div>
                         <div id="deviceList">
                             <div class="pf-empty" id="noDevices" style="padding:24px 12px;border:1px dashed var(--pf-border-strong);border-radius:12px;">
-                                <p class="pf-empty-title" style="font-size:13px;">No biometric sign-in registered yet</p>
+                                <p class="pf-empty-title" style="font-size:0.8125rem;">No biometric sign-in registered yet</p>
                                 <p class="pf-empty-text">Register this device to sign in with its fingerprint or face recognition.</p>
                             </div>
                         </div>
@@ -434,12 +434,12 @@
                         </button>
                         <span class="pf-card-sub">Device-managed biometric security</span>
                     </div>
-                    <div id="fpMessage" style="display:none;font-size:12.5px;"></div>
+                    <div id="fpMessage" style="display:none;font-size:0.78125rem;"></div>
                 </section>
 
                 <div class="pf-card is-tight">
                     <h3 class="pf-card-title" style="margin-bottom:8px;">How device biometrics work</h3>
-                    <div class="pf-stack" style="gap:8px;font-size:12px;color:var(--pf-text-secondary);">
+                    <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
                         <p style="margin:0;">Your device verifies you with its enrolled fingerprint or face recognition when you sign in.</p>
                         <p style="margin:0;">Your biometric data never leaves your device. Osmeña Colleges stores only a protected verification key and device details.</p>
                     </div>
@@ -450,7 +450,7 @@
         {{-- ── TAB 4: ALERT PREFERENCES ── --}}
         <section id="tab-preferences" role="tabpanel" aria-labelledby="parentAccountTab-preferences" aria-hidden="{{ $initialTab === 'preferences' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'preferences' ? 'active' : '' }}">
             <div style="margin-bottom:14px;">
-                <h2 class="pf-card-title" style="font-size:16px;">Alert Preferences</h2>
+                <h2 class="pf-card-title" style="font-size:1rem;">Alert Preferences</h2>
                 <p class="pf-card-sub" style="margin:3px 0 0;">Choose how Osmeña Colleges notifies you about attendance, absences, and school notices.</p>
             </div>
 
@@ -464,7 +464,7 @@
                         <div class="pf-setting-row">
                             <div style="min-width:0;">
                                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                    <span style="font-size:13px;font-weight:600;color:var(--pf-text);">Email Notifications</span>
+                                    <span style="font-size:0.8125rem;font-weight:600;color:var(--pf-text);">Email Notifications</span>
                                     <span id="pfEmailChannelPill" class="pf-pill {{ $emailNotifs ? 'pf-pill-emerald' : 'pf-pill-amber' }}">{{ $emailNotifs ? 'Active' : 'Paused' }}</span>
                                 </div>
                                 <div class="pf-card-sub" style="margin-top:2px;">Receive absence alerts, daily digests, and excuse links at {{ $user->email }}</div>
@@ -478,7 +478,7 @@
                         <div class="pf-setting-row">
                             <div style="min-width:0;">
                                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                    <span style="font-size:13px;font-weight:600;color:var(--pf-text);">In-App &amp; Push Alerts</span>
+                                    <span style="font-size:0.8125rem;font-weight:600;color:var(--pf-text);">In-App &amp; Push Alerts</span>
                                     <span id="pfPushChannelPill" class="pf-pill {{ $pushNotifs ? 'pf-pill-emerald' : 'pf-pill-amber' }}">{{ $pushNotifs ? 'Active' : 'Paused' }}</span>
                                 </div>
                                 <div class="pf-card-sub" style="margin-top:2px;">Receive real-time attendance notifications inside the Parent Portal</div>
@@ -497,7 +497,7 @@
 
                 <div class="pf-card is-tight">
                     <h3 class="pf-card-title" style="margin-bottom:8px;">How Guardian Alerts Work</h3>
-                    <div class="pf-stack" style="gap:8px;font-size:12px;color:var(--pf-text-secondary);">
+                    <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
                         <p style="margin:0;">Absence notifications and consecutive-absence warnings are delivered automatically when instructors finalize attendance.</p>
                         <p style="margin:0;">Keep email notifications enabled to receive daily digests and instant excuse submission links.</p>
                     </div>
@@ -512,7 +512,7 @@
         {{-- ── TAB 5: RECOVERY CODES ── --}}
         <section id="tab-recovery" role="tabpanel" aria-labelledby="parentAccountTab-recovery" aria-hidden="{{ $initialTab === 'recovery' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'recovery' ? 'active' : '' }}">
             <div style="margin-bottom:14px;">
-                <h2 class="pf-card-title" style="font-size:16px;">Recovery Codes</h2>
+                <h2 class="pf-card-title" style="font-size:1rem;">Recovery Codes</h2>
                 <p class="pf-card-sub" style="margin:3px 0 0;">Single-use backup codes let you sign in if you lose access to your email or device biometrics.</p>
             </div>
 
@@ -562,7 +562,7 @@
 
                 <div class="pf-card is-tight">
                     <h3 class="pf-card-title" style="margin-bottom:8px;">How Backup Codes Work</h3>
-                    <div class="pf-stack" style="gap:8px;font-size:12px;color:var(--pf-text-secondary);">
+                    <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
                         <p style="margin:0;">Each recovery code works once. Keep a printed or offline copy stored safely outside your phone.</p>
                         <p style="margin:0;">Generating new codes immediately invalidates all unused codes from any previous batch.</p>
                     </div>
@@ -991,10 +991,10 @@
                 window.showToast?.('Allow pop-ups to print your recovery codes.', 'warning');
                 return;
             }
-            const items = generatedRecoveryCodes.map((c, i) => '<li style="padding:6px 0;font-family:monospace;font-size:15px;">' + String(i + 1).padStart(2, '0') + '. ' + c + '</li>').join('');
+            const items = generatedRecoveryCodes.map((c, i) => '<li style="padding:6px 0;font-family:monospace;font-size:0.9375rem;">' + String(i + 1).padStart(2, '0') + '. ' + c + '</li>').join('');
             w.document.write('<!doctype html><html><head><title>Recovery Codes</title></head><body style="font-family:sans-serif;padding:28px;color:#180C10;">'
                 + '<h2 style="margin:0 0 6px;color:#4E1C28;">Osmeña Colleges Mobo — Guardian Recovery Codes</h2>'
-                + '<p style="margin:0 0 18px;font-size:13px;color:#555;">Account: {{ e($user->email) }} · Each code works once.</p>'
+                + '<p style="margin:0 0 18px;font-size:0.8125rem;color:#555;">Account: {{ e($user->email) }} · Each code works once.</p>'
                 + '<ul style="list-style:none;padding:0;columns:2;">' + items + '</ul>'
                 + '</body></html>');
             w.document.close();

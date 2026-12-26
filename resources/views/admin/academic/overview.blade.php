@@ -21,7 +21,7 @@
             <p>Enrollment, scheduled classes, and 30-day campus attendance at a glance.</p>
         </div>
         @if($term)
-            <a class="af-pill af-pill-brand" href="{{ route('admin.academic-years.index') }}" style="padding:7px 13px;font-size:12px;">
+            <a class="af-pill af-pill-brand" href="{{ route('admin.academic-years.index') }}" style="padding:7px 13px;font-size:0.75rem;">
                 <i class="bi bi-calendar3" aria-hidden="true"></i>
                 <span>{{ $term->name }} · {{ $term->semester_label }}</span>
             </a>

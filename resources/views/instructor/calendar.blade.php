@@ -152,7 +152,7 @@
             <section class="tf-card tf-cal-upcoming-card" aria-label="This month schedule">
                 <div class="tf-cal-upcoming-head">
                     <div class="tf-cal-upcoming-head-copy">
-                        <h3 class="tf-card-title" style="margin:0;font-size:13.5px;">This Month’s Schedule</h3>
+                        <h3 class="tf-card-title" style="margin:0;font-size:0.84375rem;">This Month’s Schedule</h3>
                         <span class="tf-card-sub" id="tfUpcomingSub">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}</span>
                     </div>
                     <span class="tf-pill tf-pill-muted" id="tfUpcomingCount" hidden>0</span>
@@ -621,7 +621,7 @@
         if (Array.isArray(ev.attendees) && ev.attendees.length > 0) {
             ev.attendees.forEach(a => {
                 const r = document.createElement('div');
-                r.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:8px;background:var(--tf-surface-2);border:1px solid var(--tf-border);font-size:12px;';
+                r.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:8px;background:var(--tf-surface-2);border:1px solid var(--tf-border);font-size:0.75rem;';
                 const nm = document.createElement('span');
                 nm.textContent = a.name || 'Attendee';
                 const st = document.createElement('span');

@@ -70,7 +70,7 @@
 
                     <td class="ac-lead">
                         <div class="ac-person">
-                            <span class="af-avatar" style="width:36px;height:36px;font-size:11px;">
+                            <span class="af-avatar" style="width:36px;height:36px;font-size:0.75rem;">
                                 @if($user->profile_image)
                                     <img src="{{ str_starts_with($user->profile_image, 'http') ? $user->profile_image : public_storage_url($user->profile_image) }}" alt="{{ $user->name }}">
                                 @else

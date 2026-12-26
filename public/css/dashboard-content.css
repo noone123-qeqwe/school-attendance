@@ -21,9 +21,9 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     color: var(--oc-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
 }
-.overview-counts b { display: block; font-size: 16px; color: var(--status); }
+.overview-counts b { display: block; font-size: 1rem; color: var(--status); }
 .overview-distribution span { background: var(--status); }
 :is(.overview-distribution, .overview-counts) .is-present { --status: var(--oc-emerald); }
 :is(.overview-distribution, .overview-counts) .is-late { --status: var(--oc-amber-text); }

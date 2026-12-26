@@ -10,7 +10,7 @@
             <div class="adm-card-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-file-earmark-pdf-fill"></i></div>
             PDF Preview: Students List
             @if(array_filter($filters))
-            <span style="background:#fff0f3;color:#6b0020;padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700;border:1px solid #f5c6cf;">
+            <span style="background:#fff0f3;color:#6b0020;padding:3px 10px;border-radius:99px;font-size:0.75rem;font-weight:700;border:1px solid #f5c6cf;">
                 Filtered Results
             </span>
             @endif
@@ -78,19 +78,19 @@
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:20px;margin-bottom:30px;">
                     <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #800000;">
                         <div style="font-size:1.8rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $totalStudents }}</div>
-                        <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Students</div>
+                        <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Students</div>
                     </div>
                     <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #800000;">
                         <div style="font-size:1.8rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $courseStats->count() }}</div>
-                        <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Courses</div>
+                        <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Courses</div>
                     </div>
                     <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #800000;">
                         <div style="font-size:1.8rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $yearStats->count() }}</div>
-                        <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Year Levels</div>
+                        <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Year Levels</div>
                     </div>
                     <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #800000;">
                         <div style="font-size:1.8rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $totalAbsences }}</div>
-                        <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Absences</div>
+                        <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Absences</div>
                     </div>
                 </div>
 
@@ -99,13 +99,13 @@
                     <table style="width:100%;border-collapse:collapse;">
                         <thead>
                             <tr style="background:linear-gradient(135deg, #800000 0%, #600000 100%);color:white;">
-                                <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:5%;">#</th>
-                                <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:30%;">Student Information</th>
-                                <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:12%;">Student ID</th>
-                                <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:12%;">Course</th>
-                                <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Year</th>
-                                <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Semester</th>
-                                <th style="padding:15px 12px;text-align:left;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Absences</th>
+                                <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:5%;">#</th>
+                                <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:30%;">Student Information</th>
+                                <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:12%;">Student ID</th>
+                                <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:12%;">Course</th>
+                                <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Year</th>
+                                <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Semester</th>
+                                <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Absences</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -148,7 +148,7 @@
                         @foreach($courseStats as $course => $courseStudents)
                             <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:8px;padding:15px;border-top:3px solid #800000;">
                                 <div style="font-size:1.4rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $courseStudents->count() }}</div>
-                                <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">{{ $course }} Students</div>
+                                <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">{{ $course }} Students</div>
                             </div>
                         @endforeach
                     </div>

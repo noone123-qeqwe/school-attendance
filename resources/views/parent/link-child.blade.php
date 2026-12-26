@@ -12,7 +12,7 @@
         <section class="pf-card pf-stack" style="gap:12px;">
             <div class="pf-card-head" style="margin-bottom:2px;">
                 <div>
-                    <h2 class="pf-card-title" style="font-size:15px;">Linked Students ({{ $linkedChildren->count() }})</h2>
+                    <h2 class="pf-card-title" style="font-size:0.9375rem;">Linked Students ({{ $linkedChildren->count() }})</h2>
                     <p class="pf-card-sub" style="margin:3px 0 0;">Connected student accounts monitored by your guardian profile.</p>
                 </div>
             </div>
@@ -38,7 +38,7 @@
                             @endif
                         </div>
                         <div style="min-width:0;flex:1;">
-                            <div style="font-size:13.5px;font-weight:600;color:var(--pf-text);overflow-wrap:anywhere;">{{ $child->name }}</div>
+                            <div style="font-size:0.84375rem;font-weight:600;color:var(--pf-text);overflow-wrap:anywhere;">{{ $child->name }}</div>
                             <div class="pf-card-sub" style="margin-top:2px;line-height:1.4;">
                                 @if($child->student_number)
                                     <span class="pf-mono" style="color:var(--pf-rose);">{{ $child->student_number }}</span> ·
@@ -61,7 +61,7 @@
                 </div>
             @empty
                 <div class="pf-empty" style="padding:26px 14px;border:1px dashed var(--pf-border-strong);border-radius:12px;">
-                    <p class="pf-empty-title" style="font-size:13.5px;">No students linked yet</p>
+                    <p class="pf-empty-title" style="font-size:0.84375rem;">No students linked yet</p>
                     <p class="pf-empty-text">Use the wizard beside this panel to connect your child's student account.</p>
                 </div>
             @endforelse
@@ -70,7 +70,7 @@
         {{-- Right Column: Link Another Student Wizard --}}
         <section class="pf-card">
             <div style="margin-bottom:14px;">
-                <h2 class="pf-card-title" style="font-size:15px;">Link Another Student</h2>
+                <h2 class="pf-card-title" style="font-size:0.9375rem;">Link Another Student</h2>
                 <p class="pf-card-sub" style="margin:3px 0 0;">Connect a student using their 6-digit link code (fastest) or Student ID + school email code.</p>
             </div>
 
@@ -110,7 +110,7 @@
 
             {{-- METHOD 2: STUDENT NUMBER + EMAIL OTP --}}
             <div id="methodOtpSection" style="display:none;">
-                <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;font-size:12px;font-weight:600;">
+                <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;font-size:0.75rem;font-weight:600;">
                     <span id="dot1" style="color:var(--pf-rose);">1. Student ID</span>
                     <span style="color:var(--pf-text-muted);">&rarr;</span>
                     <span id="dot2" style="color:var(--pf-text-muted);">2. Email Code</span>
@@ -153,7 +153,7 @@
                 </div>
             </div>
 
-            <div id="status-message" role="status" aria-live="polite" style="display:none;margin-top:14px;padding:11px 14px;border-radius:10px;font-size:12.5px;text-align:center;"></div>
+            <div id="status-message" role="status" aria-live="polite" style="display:none;margin-top:14px;padding:11px 14px;border-radius:10px;font-size:0.78125rem;text-align:center;"></div>
         </section>
     </div>
 </div>

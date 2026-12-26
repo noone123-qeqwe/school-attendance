@@ -16,7 +16,7 @@
             <div id="activeQrCanvas" style="display: flex; align-items: center; justify-content: center; min-width: 196px; min-height: 196px;"></div>
         </div>
 
-        <p class="mb-0" style="color: var(--tf-text-secondary, #C6BABC); font-size: 12px; line-height: 1.4;">
+        <p class="mb-0" style="color: var(--tf-text-secondary, #C6BABC); font-size: 0.75rem; line-height: 1.4;">
             Students scan this rotating QR to check in live
         </p>
 
@@ -27,7 +27,7 @@
             </div>
             <div class="lam-qr-modal-pin-row">
                 <div id="displaySessionCode" class="lam-qr-modal-pin-code lam-mono">------</div>
-                <button type="button" id="copyCodeBtn" class="lam-btn" style="min-height: 30px; padding: 4px 10px; font-size: 12px;" title="Copy 6-digit attendance code">
+                <button type="button" id="copyCodeBtn" class="lam-btn" style="min-height: 30px; padding: 4px 10px; font-size: 0.75rem;" title="Copy 6-digit attendance code">
                     <i class="bi bi-copy" aria-hidden="true"></i>
                     <span>Copy</span>
                 </button>
@@ -36,7 +36,7 @@
 
         {{-- 15s Rotating Refresh Countdown --}}
         <div id="qrRefreshCountdown" class="lam-qr-modal-countdown" style="display: none;">
-            <div class="d-flex align-items-center justify-content-between w-100" style="font-size: 12px; color: var(--tf-text-muted, #A89A9C);">
+            <div class="d-flex align-items-center justify-content-between w-100" style="font-size: 0.75rem; color: var(--tf-text-muted, #A89A9C);">
                 <span>Next QR rotation</span>
                 <strong class="lam-qr-modal-countdown-val lam-mono" id="refreshCountdownText">15s</strong>
             </div>

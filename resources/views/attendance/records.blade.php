@@ -204,7 +204,7 @@
                 <div>
                     <label class="sf-label" for="attachments">Supporting Document (Optional)</label>
                     <input type="file" name="attachments[]" id="attachments" class="sf-input" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
-                    <div id="recordsAttachmentStatus" style="font-size:12px;color:var(--sf-text-muted);margin-top:4px;">Max 5 files · 5MB each (JPG, PNG, PDF, DOC)</div>
+                    <div id="recordsAttachmentStatus" style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:4px;">Max 5 files · 5MB each (JPG, PNG, PDF, DOC)</div>
                 </div>
             </div>
             <div class="sf-modal-foot">

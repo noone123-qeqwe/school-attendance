@@ -485,7 +485,7 @@
                 </button>
             </div>
             <div class="pf-modal-body">
-                <p style="margin:0;color:var(--pf-text-secondary);font-size:13px;">Are you sure you want to sign out of the Parent &amp; Guardian Portal?</p>
+                <p style="margin:0;color:var(--pf-text-secondary);font-size:0.8125rem;">Are you sure you want to sign out of the Parent &amp; Guardian Portal?</p>
             </div>
             <div class="pf-modal-foot">
                 <button type="button" class="pf-btn pf-btn-ghost" data-close-modal="logoutConfirmModal">Cancel</button>
@@ -522,7 +522,7 @@
                 </button>
             </div>
             <div class="pf-modal-body">
-                <p id="pfConfirmModalMessage" style="margin:0;color:var(--pf-text-secondary);font-size:13px;line-height:1.55;"></p>
+                <p id="pfConfirmModalMessage" style="margin:0;color:var(--pf-text-secondary);font-size:0.8125rem;line-height:1.55;"></p>
             </div>
             <div class="pf-modal-foot">
                 <button type="button" class="pf-btn pf-btn-ghost" id="pfConfirmModalCancelBtn">Cancel</button>

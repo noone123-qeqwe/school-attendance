@@ -151,15 +151,15 @@
 
                         <div style="min-width:0;flex:1;">
                             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                <strong style="font-size:13px;color:var(--pf-text);">{{ $titleLabel }}</strong>
+                                <strong style="font-size:0.8125rem;color:var(--pf-text);">{{ $titleLabel }}</strong>
                                 @if(!$notif->is_read)
                                     <span data-parent-alert-new style="width:7px;height:7px;border-radius:50%;background:var(--pf-rose);display:inline-block;" title="Unread"></span>
                                 @endif
                             </div>
                             @if($studentName)
-                                <div style="font-size:12px;color:var(--pf-rose);font-weight:500;margin-top:2px;">{{ $studentName }}</div>
+                                <div style="font-size:0.75rem;color:var(--pf-rose);font-weight:500;margin-top:2px;">{{ $studentName }}</div>
                             @endif
-                            <p style="margin:4px 0 0;font-size:12.5px;color:var(--pf-text-secondary);line-height:1.5;">{{ $displayMessage }}</p>
+                            <p style="margin:4px 0 0;font-size:0.78125rem;color:var(--pf-text-secondary);line-height:1.5;">{{ $displayMessage }}</p>
                             @if($actionHref || !$notif->is_read)
                                 <div class="pf-alert-actions">
                                     @if($actionHref)

@@ -23,7 +23,7 @@
                     $parts = preg_split('/\s+/', trim((string) $student->name)) ?: [];
                     $stuInit = mb_strtoupper(mb_substr($parts[0] ?? 'S', 0, 1) . mb_substr($parts[1] ?? ($parts[0] ?? 'T'), 0, 1));
                 @endphp
-                <span class="tf-avatar is-lg" style="width:64px;height:64px;font-size:18px;">
+                <span class="tf-avatar is-lg" style="width:64px;height:64px;font-size:1.125rem;">
                     @if($student->profile_image)
                         <img src="{{ str_starts_with($student->profile_image, 'http') ? $student->profile_image : public_storage_url($student->profile_image) }}" alt="{{ $student->name }}">
                     @else
@@ -31,9 +31,9 @@
                     @endif
                 </span>
                 <div style="min-width:0;">
-                    <h1 style="margin:0;font-size:19px;font-weight:700;color:var(--tf-text);">{{ $student->name }}</h1>
-                    <div class="tf-mono" style="font-size:12px;color:var(--tf-rose);margin-top:2px;">{{ $student->student_number }}</div>
-                    <div style="font-size:12.5px;color:var(--tf-text-secondary);margin-top:2px;">{{ $student->email }}</div>
+                    <h1 style="margin:0;font-size:1.1875rem;font-weight:700;color:var(--tf-text);">{{ $student->name }}</h1>
+                    <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-rose);margin-top:2px;">{{ $student->student_number }}</div>
+                    <div style="font-size:0.78125rem;color:var(--tf-text-secondary);margin-top:2px;">{{ $student->email }}</div>
                     <div class="d-flex flex-wrap gap-1 mt-2">
                         @if($student->course)<span class="tf-code-pill">{{ $student->course }}</span>@endif
                         @if($student->year_level)<span class="tf-pill tf-pill-muted">{{ $student->year_level }}</span>@endif
@@ -89,9 +89,9 @@
             <div class="d-flex flex-column gap-2">
                 @foreach($notes as $note)
                     <div style="background:var(--tf-surface-2);border:1px solid var(--tf-border);border-radius:12px;padding:12px 14px;">
-                        <p style="margin:0 0 8px;font-size:13px;color:var(--tf-text);white-space:pre-wrap;">{{ $note->note }}</p>
+                        <p style="margin:0 0 8px;font-size:0.8125rem;color:var(--tf-text);white-space:pre-wrap;">{{ $note->note }}</p>
                         <div class="d-flex justify-content-between align-items-center">
-                            <small class="tf-mono" style="color:var(--tf-text-muted);font-size:12px;">{{ $note->created_at->format('M j, Y h:i A') }}</small>
+                            <small class="tf-mono" style="color:var(--tf-text-muted);font-size:0.75rem;">{{ $note->created_at->format('M j, Y h:i A') }}</small>
                             <form action="{{ route('teacher.notes.destroy', $note->id) }}" method="POST" data-delete-note-form>
                                 @csrf
                                 @method('DELETE')
@@ -102,7 +102,7 @@
                 @endforeach
             </div>
         @else
-            <div style="text-align:center;color:var(--tf-text-muted);font-size:12.5px;padding:12px 0;">
+            <div style="text-align:center;color:var(--tf-text-muted);font-size:0.78125rem;padding:12px 0;">
                 No notes yet. Add one above.
             </div>
         @endif
@@ -134,7 +134,7 @@
                         <td data-label="Date" style="font-weight:650;">{{ $record->date->format('M j, Y') }}</td>
                         <td data-label="Subject">
                             <span class="tf-code-pill">{{ $record->subject_code }}</span>
-                            <div style="font-size:12px;color:var(--tf-text-secondary);margin-top:2px;">{{ $record->subject->name ?? 'N/A' }}</div>
+                            <div style="font-size:0.75rem;color:var(--tf-text-secondary);margin-top:2px;">{{ $record->subject->name ?? 'N/A' }}</div>
                         </td>
                         <td data-label="Status">
                             @if($record->excused)
@@ -152,7 +152,7 @@
                             @if($record->excused)
                                 <span class="tf-pill tf-pill-sky">Yes</span>
                                 @if($record->excuse_note)
-                                    <div style="font-size:12px;color:var(--tf-text-secondary);margin-top:3px;">{{ $record->excuse_note }}</div>
+                                    <div style="font-size:0.75rem;color:var(--tf-text-secondary);margin-top:3px;">{{ $record->excuse_note }}</div>
                                 @endif
                             @else
                                 <span style="color:var(--tf-text-muted);">No</span>

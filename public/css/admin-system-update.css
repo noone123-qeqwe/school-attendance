@@ -71,10 +71,10 @@
 /* Share the row evenly instead of cutting the labels. */
 @media (max-width: 991.98px) {
     .maintenance-tabs-nav { gap: 4px; padding: 6px; }
-    .maintenance-tab-btn { flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; gap: 6px; padding: 8px 6px; }
+    .maintenance-tab-btn { flex: 1 0 auto; min-width: 0; min-height: 44px; justify-content: center; gap: 6px; padding: 8px 6px; }
 }
 @media (max-width: 479.98px) {
-    .maintenance-tab-btn { font-size: 13px; }
+    .maintenance-tab-btn { font-size: 0.8125rem; }
     .maintenance-tab-btn .tab-icon { display: none; }
 }
 
@@ -2021,18 +2021,18 @@
 .health-card, .health-results { padding: 16px 18px; min-width: 0; }
 .health-card { display: flex; flex-direction: column; gap: 10px; }
 .health-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
-.health-card-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--af-text); }
+.health-card-head h3 { margin: 0; font-size: 0.9375rem; font-weight: 700; color: var(--af-text); }
 .health-card-head h3 .bi { margin-right: 4px; color: var(--af-rose); }
 .health-card dl { margin: 0; }
-.health-card dl > div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--af-border); font-size: 13px; }
+.health-card dl > div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--af-border); font-size: 0.8125rem; }
 .health-card dl > div:last-child { border-bottom: 0; }
 .health-card dt { flex: none; margin: 0; font-weight: 400; color: var(--af-text-muted); }
 .health-card dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; color: var(--af-text); }
 .health-card dd.is-warn { color: var(--af-amber-text); }
 .health-card .saas-btn { margin-top: auto; justify-content: center; }
-.health-results p { margin: 2px 0 6px; font-size: 13px; color: var(--af-text-muted); }
+.health-results p { margin: 2px 0 6px; font-size: 0.8125rem; color: var(--af-text-muted); }
 .health-results ul { margin: 0; padding: 0; list-style: none; }
-.health-results li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--af-border); font-size: 13px; }
+.health-results li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--af-border); font-size: 0.8125rem; }
 .health-results li strong, .health-results li div > span { display: block; }
 .health-results li strong { color: var(--af-text); }
 .health-results li div > span { color: var(--af-text-secondary); overflow-wrap: anywhere; }

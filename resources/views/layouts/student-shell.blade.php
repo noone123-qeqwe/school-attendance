@@ -407,30 +407,30 @@
                     @endif
                 </span>
                 <div style="min-width:0;">
-                    <div style="font-size:14px;font-weight:700;color:var(--sf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $studentUser->name }}</div>
-                    <div class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);">ID {{ $studentUser->student_number ?: $studentUser->email }}</div>
+                    <div style="font-size:0.875rem;font-weight:700;color:var(--sf-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $studentUser->name }}</div>
+                    <div class="sf-mono" style="font-size:0.75rem;color:var(--sf-text-muted);">ID {{ $studentUser->student_number ?: $studentUser->email }}</div>
                 </div>
             </div>
             <button type="button" class="sf-modal-circle-close sf-account-menu-close" data-close-modal="sfMobileAccountModal" aria-label="Close account menu">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
             <div style="padding:8px;display:flex;flex-direction:column;gap:4px;">
-                <a href="{{ route('profile') }}" class="sf-popover-item" style="padding:11px 12px;font-size:13.5px;">
+                <a href="{{ route('profile') }}" class="sf-popover-item" style="padding:11px 12px;font-size:0.84375rem;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
                     <span>My Profile</span>
                 </a>
                 @if(!empty($shell['hasActiveAssistantAssignment']) && \Illuminate\Support\Facades\Route::has('student-assistant.classes'))
-                    <a href="{{ route('student-assistant.classes') }}" class="sf-popover-item" style="padding:11px 12px;font-size:13.5px;">
+                    <a href="{{ route('student-assistant.classes') }}" class="sf-popover-item" style="padding:11px 12px;font-size:0.84375rem;">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         <span>Student Assistant</span>
                     </a>
                 @endif
-                <a href="{{ route('settings') }}" class="sf-popover-item" style="padding:11px 12px;font-size:13.5px;">
+                <a href="{{ route('settings') }}" class="sf-popover-item" style="padding:11px 12px;font-size:0.84375rem;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
                     <span>Settings</span>
                 </a>
                 <div style="height:1px;background:var(--sf-border);margin:4px 8px;"></div>
-                <button type="button" class="sf-popover-item is-danger" style="padding:11px 12px;font-size:13.5px;" data-trigger-logout>
+                <button type="button" class="sf-popover-item is-danger" style="padding:11px 12px;font-size:0.84375rem;" data-trigger-logout>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
                     <span>Log out</span>
                 </button>
@@ -454,7 +454,7 @@
                 </button>
             </div>
             <div class="sf-modal-body">
-                <p style="margin:0;color:var(--sf-text-secondary);font-size:13px;">Are you sure you want to log out of your student portal session?</p>
+                <p style="margin:0;color:var(--sf-text-secondary);font-size:0.8125rem;">Are you sure you want to log out of your student portal session?</p>
             </div>
             <div class="sf-modal-foot">
                 <button type="button" class="sf-btn sf-btn-ghost" data-close-modal="logoutConfirmModal">Cancel</button>
@@ -500,7 +500,7 @@
                 </button>
             </div>
             <div class="sf-modal-body">
-                <p id="sfActionModalDesc" style="margin:0;color:var(--sf-text-secondary);font-size:13px;line-height:1.5;">Are you sure you want to continue?</p>
+                <p id="sfActionModalDesc" style="margin:0;color:var(--sf-text-secondary);font-size:0.8125rem;line-height:1.5;">Are you sure you want to continue?</p>
             </div>
             <div class="sf-modal-foot">
                 <button type="button" class="sf-btn sf-btn-ghost" id="sfActionModalCancelBtn">Cancel</button>

@@ -15,7 +15,7 @@
 }
 .af-snapshot-head { justify-content: space-between; flex-wrap: wrap; gap: 5px; }
 .af-snapshot-head h2, .af-operations .af-card-title {
-    font-size: 16px;
+    font-size: 1rem;
     letter-spacing: -.02em;
     margin: 0;
     font-weight: 650;
@@ -25,24 +25,24 @@
 .af-snapshot-head time, .af-rate span, .af-operations .af-card-sub, .af-operations .af-feed-meta,
 .af-operations .af-feed-sub, .af-operations .af-trend-summary, .af-operations .af-trend-controls :is(label, select, input) {
     color: var(--af-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     white-space: normal;
 }
 .af-today, .af-review, .af-directory { display: grid; align-content: space-between; gap: 10px; }
 .af-today { border-radius: inherit; }
 .af-rate { flex-wrap: wrap; gap: 4px 12px; }
-.af-rate strong { font-size: 34px; letter-spacing: -.04em; line-height: 1.15; color: var(--af-text); }
-.af-snapshot a, .af-shortcuts a { color: var(--af-text-soft); text-decoration: none; font-size: 13px; }
+.af-rate strong { font-size: 2.125rem; letter-spacing: -.04em; line-height: 1.15; color: var(--af-text); }
+.af-snapshot a, .af-shortcuts a { color: var(--af-text-soft); text-decoration: none; font-size: 0.8125rem; }
 .af-snapshot a:hover, .af-shortcuts a:hover { color: var(--af-text); background: var(--af-hover); }
 .af-review a, .af-directory a { min-height: 44px; border-radius: 8px; }
-.af-review b { margin-left: auto; font-size: 16px; }
-.af-review i, .af-directory i, .af-shortcuts i { color: var(--af-rose); font-size: 16px; }
-.af-snapshot .bi-chevron-right { font-size: 12px; }
+.af-review b { margin-left: auto; font-size: 1rem; }
+.af-review i, .af-directory i, .af-shortcuts i { color: var(--af-rose); font-size: 1rem; }
+.af-snapshot .bi-chevron-right { font-size: 0.75rem; }
 .af-directory { align-content: stretch; gap: 4px; }
 .af-directory a + a { border-top: 1px solid var(--af-border); border-radius: 0; }
 .af-directory span { flex: 1; }
-.af-directory strong { display: block; font-size: 20px; }
-.af-directory small { font-size: 13px; font-weight: 500; color: var(--af-text-secondary); }
+.af-directory strong { display: block; font-size: 1.25rem; }
+.af-directory small { font-size: 0.8125rem; font-weight: 500; color: var(--af-text-secondary); }
 .af-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
 .af-shortcuts a {
     flex: 1 1 auto;
@@ -54,10 +54,10 @@
     background: var(--af-surface);
     font-weight: 550;
 }
-.af-operations .af-dashboard-alert { font-size: 13px; padding-block: 5px; }
+.af-operations .af-dashboard-alert { font-size: 0.8125rem; padding-block: 5px; }
 .af-workspace .af-card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .af-workspace .af-filter-pills { grid-column: 1 / -1; }
-.af-operations .af-link { min-height: 40px; font-size: 12px; }
+.af-operations .af-link { min-height: 40px; font-size: 0.75rem; }
 .af-workspace { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr); gap: 14px; }
 .af-workspace .af-stack { min-width: 0; }
 .af-operations .af-trend-controls { align-items: center; }
@@ -81,11 +81,11 @@
 .af-day:hover, .af-day[aria-pressed="true"] { background: var(--af-hover); }
 .af-day[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--af-border-accent); }
 .af-day .af-trend-track { height: 100px; width: 65%; max-width: 40px; padding: 0; border: 0; }
-.af-day .af-trend-day, .af-day .af-trend-val { font-size: 12px; color: var(--af-text-soft); }
+.af-day .af-trend-day, .af-day .af-trend-val { font-size: 0.75rem; color: var(--af-text-soft); }
 .af-day .af-trend-val { font-family: inherit; }
 .af-operations .af-filter-pills { flex-basis: 100%; }
-.af-operations .af-filter-pill { height: auto; min-height: 40px; font-size: 12px; border-radius: 9px; }
-.af-operations .af-feed-title { font-size: 14px; }
+.af-operations .af-filter-pill { height: auto; min-height: 40px; font-size: 0.75rem; border-radius: 9px; }
+.af-operations .af-feed-title { font-size: 0.875rem; }
 .af-operations .af-feed-right { flex-wrap: wrap; width: auto; }
 .af-operations .af-feed-right .af-btn { min-height: 40px; }
 .af-operations .af-year-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -105,18 +105,18 @@
     .af-operations .af-snapshot { grid-template-columns: minmax(0, 1fr); }
     .af-snapshot .af-review { border: 0; border-top: 1px solid var(--af-border); gap: 0; padding-block: 12px 4px; }
     .af-directory i:first-child { display: none; }
-    .af-directory a { gap: 4px; font-size: 12px; }
+    .af-directory a { gap: 4px; font-size: 0.75rem; }
     .af-directory span { display: block; }
     .af-operations .af-dashboard-alert { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; }
     .af-operations .af-dashboard-alert .af-link { grid-column: 2; margin: 0; }
     .af-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); order: 1; }
-    .af-shortcuts a { padding: 4px; gap: 6px; font-size: 12px; }
+    .af-shortcuts a { padding: 4px; gap: 6px; font-size: 0.75rem; }
     .af-shortcuts a:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .af-operations .af-card-head { gap: 4px 10px; }
     .af-operations .af-trend-controls > label { flex-basis: auto; }
     .af-operations .af-trend-controls select { width: auto; flex: 1; }
     .af-operations .af-trend-summary { gap: 5px 10px; }
-    .af-day .af-trend-val, .af-day .af-trend-day { font-size: 12px; }
+    .af-day .af-trend-val, .af-day .af-trend-day { font-size: 0.75rem; }
     .af-operations .af-filter-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .af-operations .af-feed-row { flex-wrap: wrap; gap: 8px; }
     .af-operations .af-feed-main { flex-basis: min(100%, 164px); }
@@ -126,21 +126,21 @@
     .af-operations .af-year-tile { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
     .af-operations .af-year-head, .af-operations .af-year-track { grid-column: 1 / -1; }
     .af-operations .af-year-foot { margin: 0; }
-    .af-rate strong { font-size: 29px; }
+    .af-rate strong { font-size: 1.8125rem; }
     .af-operations .af-shortcuts i { display: none; }
     .af-operations .af-day .af-trend-val { letter-spacing: -.04em; }
 }
 
 /* ── Added with the main page redesign ────────────────────────────────────── */
-.af-rate.is-none strong { font-size: 22px; letter-spacing: -.02em; }
+.af-rate.is-none strong { font-size: 1.375rem; letter-spacing: -.02em; }
 .af-operations .af-backup {
     display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 6px; padding: 6px 12px;
     border: 1px solid var(--af-amber-border); border-radius: 10px; background: var(--af-amber-bg);
-    color: var(--af-text-soft); font-size: 13px; text-decoration: none;
+    color: var(--af-text-soft); font-size: 0.8125rem; text-decoration: none;
 }
 .af-operations .af-backup:hover { border-color: var(--af-amber-text); color: var(--af-text); }
 .af-operations .af-backup span { flex: 1; }
 .af-operations .af-backup b { font-weight: 600; color: var(--af-amber-text); }
 .af-operations .af-backup.is-good { border-color: var(--af-emerald-border); background: var(--af-emerald-bg); }
 .af-operations .af-backup.is-good b { color: var(--af-emerald); }
-.af-operations .af-backup .bi-chevron-right { font-size: 12px; }
+.af-operations .af-backup .bi-chevron-right { font-size: 0.75rem; }

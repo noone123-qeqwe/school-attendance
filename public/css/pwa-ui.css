@@ -875,7 +875,7 @@
         flex-shrink: 0;
         cursor: pointer;
         padding: 0;
-        font-size: 16px;
+        font-size: 1rem;
         line-height: 1;
         transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }

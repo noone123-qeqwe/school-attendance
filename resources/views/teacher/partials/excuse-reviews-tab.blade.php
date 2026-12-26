@@ -147,8 +147,8 @@
     body.tf-body .excuse-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     body.tf-body .excuse-stats .tch-stat { padding: 8px 4px; gap: 0; align-items: center; text-align: center; }
     body.tf-body .excuse-stats .tch-stat > :first-child { display: none !important; }
-    body.tf-body .excuse-stats .tch-stat-val { font-size: 18px; }
-    body.tf-body .excuse-stats .tch-stat-lbl { font-size: 12px; letter-spacing: 0; text-transform: none; }
+    body.tf-body .excuse-stats .tch-stat-val { font-size: 1.125rem; }
+    body.tf-body .excuse-stats .tch-stat-lbl { font-size: 0.75rem; letter-spacing: 0; text-transform: none; }
     .excuse-filter-toggle { display: inline-flex; min-height: 40px; }
     .excuse-filters { padding: 14px 16px; }
     .excuse-filters:not(.is-open) { display: none; }

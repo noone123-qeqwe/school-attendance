@@ -10,7 +10,7 @@
     @if($errors->any())
         <div class="pf-warning-box is-severe" role="alert">
             <span class="pf-warning-sev">Please fix the following</span>
-            <ul style="margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--pf-text);">
+            <ul style="margin:4px 0 0;padding-left:18px;font-size:0.75rem;color:var(--pf-text);">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -27,15 +27,15 @@
             <div class="pf-list-divide">
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Student</span>
-                    <strong style="font-size:12.5px;">{{ $child->name }}</strong>
+                    <strong style="font-size:0.78125rem;">{{ $child->name }}</strong>
                 </div>
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Subject</span>
-                    <strong style="font-size:12.5px;text-align:right;">{{ $attendance->subject->name ?? $attendance->subject_code }}</strong>
+                    <strong style="font-size:0.78125rem;text-align:right;">{{ $attendance->subject->name ?? $attendance->subject_code }}</strong>
                 </div>
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Date</span>
-                    <span class="pf-mono" style="font-size:12px;">{{ \Carbon\Carbon::parse($attendance->date)->format('l, M d, Y') }}</span>
+                    <span class="pf-mono" style="font-size:0.75rem;">{{ \Carbon\Carbon::parse($attendance->date)->format('l, M d, Y') }}</span>
                 </div>
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Status</span>
@@ -83,7 +83,7 @@
                     <label class="pf-label" for="fileInput">Supporting Document <span class="pf-card-sub">(optional)</span></label>
                     <label for="fileInput" id="dropZone" class="pf-dropzone">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--pf-rose)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-                        <span id="uploadText" style="font-size:12.5px;color:var(--pf-text-secondary);">Click or drag to upload — PDF, JPG, or PNG (max 5MB)</span>
+                        <span id="uploadText" style="font-size:0.78125rem;color:var(--pf-text-secondary);">Click or drag to upload — PDF, JPG, or PNG (max 5MB)</span>
                         <input type="file" name="document" id="fileInput" style="display:none;" accept=".pdf,.jpg,.jpeg,.png">
                     </label>
                     <div id="filePreviewChip" class="pf-file-chip" hidden>

@@ -43,37 +43,37 @@
 <style>
 .peer-page{max-width:720px;margin:0 auto;padding:8px 0 48px;color:var(--sf-text)}
 .peer-heading{margin-bottom:18px}
-.peer-heading h1{font-size:20px;font-weight:700;letter-spacing:-.025em;line-height:1.2;margin:0 0 6px;color:var(--sf-text)}
-.peer-heading p{color:var(--sf-text-secondary);font-size:13px;line-height:1.5;max-width:60ch;margin:0}
+.peer-heading h1{font-size:1.25rem;font-weight:700;letter-spacing:-.025em;line-height:1.2;margin:0 0 6px;color:var(--sf-text)}
+.peer-heading p{color:var(--sf-text-secondary);font-size:0.8125rem;line-height:1.5;max-width:60ch;margin:0}
 .peer-card{background:var(--sf-surface);border:1px solid var(--sf-border);border-radius:14px;padding:18px;margin-bottom:14px;min-width:0;overflow-wrap:anywhere}
 .peer-step{display:flex;gap:12px;align-items:center;margin-bottom:14px}
-.peer-step>span{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:var(--sf-brand-soft);border:1px solid var(--sf-border-accent);color:var(--sf-rose);font-weight:700;font-size:12.5px;flex:none}
-.peer-step strong{display:block;font-size:13.5px;color:var(--sf-text)}
-.peer-step small{display:block;color:var(--sf-text-muted);margin-top:2px;font-size:12px}
+.peer-step>span{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:var(--sf-brand-soft);border:1px solid var(--sf-border-accent);color:var(--sf-rose);font-weight:700;font-size:0.78125rem;flex:none}
+.peer-step strong{display:block;font-size:0.84375rem;color:var(--sf-text)}
+.peer-step small{display:block;color:var(--sf-text-muted);margin-top:2px;font-size:0.75rem}
 .peer-step-second{margin-top:18px;padding-top:16px;border-top:1px solid var(--sf-border)}
-.peer-card label{display:block;font-size:12px;font-weight:600;color:var(--sf-text-secondary);margin-bottom:6px}
-.peer-card select,.peer-card input{width:100%;min-height:44px;background:var(--sf-input-bg);color:var(--sf-text);border:1px solid var(--sf-border-strong);border-radius:9px;padding:9px 12px;font-size:16px}
+.peer-card label{display:block;font-size:0.75rem;font-weight:600;color:var(--sf-text-secondary);margin-bottom:6px}
+.peer-card select,.peer-card input{width:100%;min-height:44px;background:var(--sf-input-bg);color:var(--sf-text);border:1px solid var(--sf-border-strong);border-radius:9px;padding:9px 12px;font-size:1rem}
 .peer-card select:focus,.peer-card input:focus{outline:none;border-color:var(--sf-rose);box-shadow:0 0 0 3px var(--sf-brand-soft)}
-.peer-primary,.peer-secondary{min-height:42px;width:100%;border:1px solid transparent;border-radius:9px;font-weight:600;padding:10px 16px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s ease,border-color .15s ease}
+.peer-primary,.peer-secondary{min-height:42px;width:100%;border:1px solid transparent;border-radius:9px;font-weight:600;padding:10px 16px;font-size:0.8125rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background-color .15s ease,border-color .15s ease}
 .peer-primary{margin-top:16px;background:var(--sf-cta-bg);border-color:var(--sf-cta-bg);color:var(--sf-cta-text)}
 .peer-primary:hover:not(:disabled){background:var(--sf-cta-hover)}
 .peer-primary:disabled{opacity:.45;cursor:not-allowed}
 .peer-secondary{margin-top:8px;background:var(--sf-surface-2);color:var(--sf-text);border-color:var(--sf-border-strong)}
 .peer-secondary:hover:not(:disabled){background:var(--sf-surface-3)}
-.peer-form-message{min-height:1.5em;margin:12px 0 0;color:var(--sf-text-secondary);font-size:12px;line-height:1.45}
-.peer-camera-top{display:flex;align-items:center;gap:8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:12px;color:var(--sf-text-secondary)}
+.peer-form-message{min-height:1.5em;margin:12px 0 0;color:var(--sf-text-secondary);font-size:0.75rem;line-height:1.45}
+.peer-camera-top{display:flex;align-items:center;gap:8px;font-size:0.75rem;text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:12px;color:var(--sf-text-secondary)}
 .peer-live-dot{width:8px;height:8px;border-radius:50%;background:var(--sf-emerald)}
 .peer-countdown{margin-left:auto;color:var(--sf-rose);font-family:var(--sf-font-mono);font-variant-numeric:tabular-nums}
 .peer-viewport{position:relative;overflow:hidden;border-radius:14px;background:#080406;border:1px solid var(--sf-border-strong);aspect-ratio:4/5;max-height:calc(var(--oc-usable-h, 100svh) * 0.54)}
 .peer-viewport video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
 .peer-oval{position:absolute;inset:0;margin:auto;border:3px solid var(--sf-rose-bright);border-radius:50%;box-shadow:0 0 0 999px rgba(11,4,6,.52);pointer-events:none}
-.peer-camera-note{text-align:center;color:var(--sf-text-secondary);font-size:12.5px;line-height:1.45;margin:14px 0 0}
-.peer-challenge{margin-top:14px;border:1px solid var(--sf-border-accent);background:var(--sf-brand-soft);border-radius:10px;padding:12px 14px;text-align:center;font-size:13.5px;font-weight:700;color:var(--sf-text)}
-.peer-result h2{font-size:16px;font-weight:700;margin:0 0 6px;color:var(--sf-text)}
-.peer-result p{margin:0;color:var(--sf-text-secondary);font-size:12.5px;line-height:1.5}
+.peer-camera-note{text-align:center;color:var(--sf-text-secondary);font-size:0.78125rem;line-height:1.45;margin:14px 0 0}
+.peer-challenge{margin-top:14px;border:1px solid var(--sf-border-accent);background:var(--sf-brand-soft);border-radius:10px;padding:12px 14px;text-align:center;font-size:0.84375rem;font-weight:700;color:var(--sf-text)}
+.peer-result h2{font-size:1rem;font-weight:700;margin:0 0 6px;color:var(--sf-text)}
+.peer-result p{margin:0;color:var(--sf-text-secondary);font-size:0.78125rem;line-height:1.5}
 .peer-result.success{border-color:var(--sf-emerald-border)}
 .peer-result.error{border-color:var(--sf-danger-border)}
-.peer-privacy{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.5;color:var(--sf-text-muted);padding:0 4px}
+.peer-privacy{display:flex;gap:8px;align-items:flex-start;font-size:0.75rem;line-height:1.5;color:var(--sf-text-muted);padding:0 4px}
 @media(min-width:700px){.peer-card{padding:22px}.peer-viewport{aspect-ratio:4/3;max-height:500px}}
 </style>
 @endsection

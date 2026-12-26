@@ -134,7 +134,7 @@ table th {
 /* Phone and compact tablet: information gets a predictable single-column cadence. */
 @media (max-width: 768px) {
     body {
-        font-size: 16px;
+        font-size: 1rem;
     }
 
     .content-pad,
@@ -483,7 +483,7 @@ table th {
 
     .mobile-bottom-nav .mbn-item span,
     .mobile-bottom-nav .nav-item span {
-        font-size: 0.7rem;
+        font-size: 0.75rem;
         line-height: 1.2;
     }
 

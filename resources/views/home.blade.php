@@ -396,7 +396,7 @@
                                     {{ $activeWarnings->count() }} Attendance {{ \Illuminate\Support\Str::plural('Warning', $activeWarnings->count()) }}
                                 </div>
                                 @foreach($activeWarnings->take(2) as $warn)
-                                    <div style="color:var(--sf-text-soft);font-size:12px;margin-bottom:3px;">
+                                    <div style="color:var(--sf-text-soft);font-size:0.75rem;margin-bottom:3px;">
                                         @if($warn->subject_code && $warn->subject_code !== 'General')
                                             <strong>{{ $warn->subject?->name ?? $warn->subject_code }}</strong><br>
                                         @endif
@@ -558,8 +558,9 @@
         const parts = [];
         if (days > 0) parts.push(days + 'd');
         if (hours > 0 || days > 0) parts.push(hours + 'h');
-        parts.push(mins + 'm');
-        parts.push(String(secs).padStart(2, '0') + 's');
+        // Seconds only matter in the last hour, and minutes on the same day.
+        if (days === 0) parts.push(mins + 'm');
+        if (days === 0 && hours === 0) parts.push(String(secs).padStart(2, '0') + 's');
         el.textContent = prefix + ' ' + parts.join(' ');
     }
 

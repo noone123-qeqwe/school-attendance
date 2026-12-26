@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous"/>
 <style>
     #map { height: 400px; width: 100%; border-radius: 12px; z-index: 1; }
-    .gps-pin { display: grid; place-items: end center; color: #b3202c; font-size: 34px; line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+    .gps-pin { display: grid; place-items: end center; color: #b3202c; font-size: 2.125rem; line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
 </style>
 @endpush
 

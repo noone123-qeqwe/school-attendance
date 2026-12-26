@@ -22,7 +22,7 @@
     .af-content :is(.admin-section-masthead h1, .admin-page-heading h1, .ann-page-title, .par-page-title, .af-cal-heading, .saas-heading-lg, .policy-admin-header h1),
     body.admin-portal #mainContent :is(.admin-settings-header, .admin-section-masthead) h1 {
         margin-bottom: 4px;
-        font-size: 24px;
+        font-size: 1.5rem;
         font-weight: 700;
         line-height: 1.25;
         letter-spacing: -.022em;
@@ -34,7 +34,7 @@
     .pf-content .pf-settings-panel > div:not([class]) > .pf-card-sub,
     .af-content :is(.admin-section-masthead p, .admin-page-heading p, .ann-header-bar p, .par-header-bar p, .audit-title-wrap p, .af-cal-topbar p) {
         max-width: 78ch;
-        font-size: 14px;
+        font-size: 0.875rem;
         line-height: 1.5;
     }
 
@@ -61,7 +61,7 @@
     .tf-content :is(.tf-rail-title, .tf-card-title, .tch-card-title, .ts-card-title),
     .pf-content .pf-card-title,
     .af-content :is(.af-card-title, .af-card-head h2, .adm-card-title, .adm-info-card-title, .saas-heading-sm) {
-        font-size: 16px;
+        font-size: 1rem;
         line-height: 1.35;
         letter-spacing: -.012em;
     }
@@ -92,7 +92,7 @@
     .tf-content .tf-btn-sm {
         min-height: 34px;
         border-radius: 9px;
-        font-size: 12.5px;
+        font-size: 0.78125rem;
     }
 
     .sf-content .sf-filter-pill,
@@ -100,7 +100,7 @@
     .af-content .audit-pill-btn {
         min-height: 34px;
         padding-inline: 14px;
-        font-size: 13px;
+        font-size: 0.8125rem;
     }
 
     .sf-content .sf-filter-pills,
@@ -109,14 +109,14 @@
     .sf-content .sf-label,
     .tf-content .tf-label,
     .pf-content .pf-label,
-    .af-content :is(.saas-label, .adm-form-label) { font-size: 13px; }
+    .af-content :is(.saas-label, .adm-form-label) { font-size: 0.8125rem; }
 
     /* ── Tables ──────────────────────────────────────────────────────────── */
     .tf-content .tf-table thead th,
     .tf-content .tch-table thead th,
     .af-content :is(.saas-table, .adm-table, .ann-table, .par-table, .audit-table) thead th {
         padding: 12px 16px;
-        font-size: 12px;
+        font-size: 0.75rem;
         line-height: 1.4;
         white-space: nowrap;
     }
@@ -124,7 +124,7 @@
     .tf-content .tf-table tbody td,
     .af-content :is(.saas-table, .adm-table, .ann-table, .par-table, .audit-table) tbody td:not([colspan]) {
         padding: 13px 16px;
-        font-size: 13.5px;
+        font-size: 0.84375rem;
         line-height: 1.45;
         vertical-align: middle;
         font-variant-numeric: tabular-nums;
@@ -187,14 +187,14 @@
     .sf-content .sf-course-row { padding: 18px var(--dc-inset); }
     .sf-content .sf-record-item { padding: 16px var(--dc-inset); }
     .sf-content .sf-classes-section-head { margin-top: 20px; }
-    .sf-content .sf-classes-section-head h2 { font-size: 16px; }
+    .sf-content .sf-classes-section-head h2 { font-size: 1rem; }
     .sf-content .sf-profile-page { max-width: none; gap: var(--dc-gap); }
     .sf-content .sf-profile-two-col { gap: var(--dc-gap); }
 
     /* ── Teacher ─────────────────────────────────────────────────────────── */
     .tf-content .tf-dash-stack .tf-schedule-row { grid-template-columns: 112px minmax(0, 1fr) auto; }
     .tf-content .tf-mc-card { padding: 20px; }
-    .tf-content .tf-mc-title { font-size: 17px; }
+    .tf-content .tf-mc-title { font-size: 1.0625rem; }
     .tf-content .teacher-report-navigation { gap: 8px; margin-bottom: 20px; }
     .tf-content .teacher-report-navigation .tf-btn-sm { min-height: 36px; padding-inline: 14px; }
     .tf-content .tc-header { padding: 22px 24px; }
@@ -229,7 +229,7 @@
     .af-content > .container-fluid:has(> .policy-admin-card) { padding: 0 !important; }
     .af-content .policy-admin-card { max-width: none; margin: 0; }
     .af-content .admin-record-wrap + .saas-card-body { padding: 10px 20px !important; }
-    .af-content .update-hero-title { font-size: 26px; }
+    .af-content .update-hero-title { font-size: 1.625rem; }
 }
 
 @media screen and (min-width: 1200px) {

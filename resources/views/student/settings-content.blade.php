@@ -39,6 +39,7 @@
 
     {{-- Mobile iOS-Style Grouped Settings Hub --}}
     <nav class="sf-mobile-settings-hub" aria-label="Settings sections">
+        <h1 data-same-title>Settings</h1>
         <div>
             <div class="sf-mobile-settings-group-label">Account</div>
             <div class="sf-mobile-settings-group">
@@ -55,7 +56,7 @@
                         <span>Guardians</span>
                     </span>
                     <span style="display:inline-flex;align-items:center;gap:6px;">
-                        <span class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);">{{ $linkedParentsCount }}</span>
+                        <span class="sf-mono" style="font-size:0.75rem;color:var(--sf-text-muted);">{{ $linkedParentsCount }}</span>
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--sf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                     </span>
                 </button>
@@ -78,7 +79,7 @@
                         <span>Biometrics</span>
                     </span>
                     <span style="display:inline-flex;align-items:center;gap:6px;">
-                        <span class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);">{{ $activeBioCount }}/2</span>
+                        <span class="sf-mono" style="font-size:0.75rem;color:var(--sf-text-muted);">{{ $activeBioCount }}/2</span>
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--sf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                     </span>
                 </button>
@@ -175,7 +176,7 @@
                         <div id="phoneHint">Leave blank to clear your saved number.</div>
                         <button type="submit" id="savePhoneBtn" class="sf-btn sf-btn-primary">Save changes</button>
                     </div>
-                    <div id="phoneFormStatus" role="status" aria-live="polite" style="margin-top:8px;font-size:12px;color:var(--sf-rose);" hidden></div>
+                    <div id="phoneFormStatus" role="status" aria-live="polite" style="margin-top:8px;font-size:0.75rem;color:var(--sf-rose);" hidden></div>
                 </div>
             </form>
         </div>
@@ -226,19 +227,19 @@
                 <span class="sf-pill is-rose">15-min code</span>
             </div>
             <div class="sf-card-body">
-                <p style="margin:0 0 12px;font-size:12.5px;color:var(--sf-text-secondary);">
+                <p style="margin:0 0 12px;font-size:0.78125rem;color:var(--sf-text-secondary);">
                     Generate a temporary 6-digit linking code and QR. Your guardian enters it inside the Parent Portal under <strong>Link Student</strong>.
                 </p>
 
                 <div id="parentCodeDisplayCard" style="display:none;padding:16px;border-radius:12px;background:var(--sf-surface-2);border:1px solid var(--sf-border-accent);text-align:center;margin-bottom:14px;">
-                    <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--sf-rose);margin-bottom:8px;">6-Digit Linking Code</div>
+                    <div style="font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--sf-rose);margin-bottom:8px;">6-Digit Linking Code</div>
                     <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;">
-                        <div id="parentCodeValue" class="sf-mono" style="font-size:26px;font-weight:700;letter-spacing:6px;padding:6px 14px;border-radius:10px;background:var(--sf-surface);border:1px solid var(--sf-border-strong);color:var(--sf-text);">
+                        <div id="parentCodeValue" class="sf-mono" style="font-size:1.625rem;font-weight:700;letter-spacing:6px;padding:6px 14px;border-radius:10px;background:var(--sf-surface);border:1px solid var(--sf-border-strong);color:var(--sf-text);">
                             ------
                         </div>
                         <button type="button" class="sf-btn sf-btn-secondary sf-btn-sm" onclick="copyParentLinkCode(this)">Copy</button>
                     </div>
-                    <div id="parentCodeTimer" class="sf-mono" style="font-size:12px;color:var(--sf-emerald);margin-bottom:12px;">Valid for: 15:00</div>
+                    <div id="parentCodeTimer" class="sf-mono" style="font-size:0.75rem;color:var(--sf-emerald);margin-bottom:12px;">Valid for: 15:00</div>
                     <div style="display:inline-block;padding:10px;background:#ffffff;border-radius:10px;">
                         <div id="parentCodeQrBox" style="width:160px;height:160px;display:flex;align-items:center;justify-content:center;"></div>
                     </div>
@@ -264,8 +265,8 @@
                                 <div style="display:flex;align-items:center;gap:10px;min-width:0;">
                                     <img src="{{ $guardian->profile_photo_url }}" alt="{{ $guardian->name }}" style="width:36px;height:36px;border-radius:9px;object-fit:cover;">
                                     <div style="min-width:0;">
-                                        <div style="font-size:13px;font-weight:600;color:var(--sf-text);">{{ $guardian->name }}</div>
-                                        <div style="font-size:12px;color:var(--sf-text-muted);">{{ $guardian->email }}{{ $guardian->phone ? ' · ' . $guardian->phone : '' }}</div>
+                                        <div style="font-size:0.8125rem;font-weight:600;color:var(--sf-text);">{{ $guardian->name }}</div>
+                                        <div style="font-size:0.75rem;color:var(--sf-text-muted);">{{ $guardian->email }}{{ $guardian->phone ? ' · ' . $guardian->phone : '' }}</div>
                                     </div>
                                 </div>
                                 <span class="sf-pill is-emerald">Linked</span>
@@ -274,12 +275,12 @@
                     </div>
                 @else
                     <div style="text-align:center;padding:22px 12px;border-radius:10px;border:1px dashed var(--sf-border-strong);margin-bottom:12px;">
-                        <div style="font-size:13px;font-weight:600;color:var(--sf-text);margin-bottom:3px;">No guardians connected</div>
-                        <div style="font-size:12px;color:var(--sf-text-muted);">Generate a link code above to connect your parent or guardian.</div>
+                        <div style="font-size:0.8125rem;font-weight:600;color:var(--sf-text);margin-bottom:3px;">No guardians connected</div>
+                        <div style="font-size:0.75rem;color:var(--sf-text-muted);">Generate a link code above to connect your parent or guardian.</div>
                     </div>
                 @endif
 
-                <div style="padding:10px 12px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);font-size:12px;color:var(--sf-text-secondary);line-height:1.5;">
+                <div style="padding:10px 12px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);font-size:0.75rem;color:var(--sf-text-secondary);line-height:1.5;">
                     <strong style="color:var(--sf-text);">Privacy safeguard:</strong> Guardians can view attendance and subject summaries. Students cannot remove a guardian link; a guardian or school administrator can manage it.
                 </div>
             </div>
@@ -302,11 +303,11 @@
                 <span class="sf-pill is-emerald">Verified</span>
             </div>
             <div class="sf-card-body">
-                <div id="emailFormStatus" role="status" aria-live="polite" style="margin-bottom:10px;font-size:12px;color:var(--sf-rose);" hidden></div>
+                <div id="emailFormStatus" role="status" aria-live="polite" style="margin-bottom:10px;font-size:0.75rem;color:var(--sf-rose);" hidden></div>
 
                 <div id="emailStep1">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);margin-bottom:12px;">
-                        <span class="sf-mono" id="displayUserEmail" style="font-size:12.5px;color:var(--sf-text);">{{ $user->email }}</span>
+                        <span class="sf-mono" id="displayUserEmail" style="font-size:0.78125rem;color:var(--sf-text);">{{ $user->email }}</span>
                         <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" onclick="navigator.clipboard?.writeText('{{ $user->email }}'); window.showToast?.('Email copied!', 'info');">Copy</button>
                     </div>
                     <label class="sf-label" for="inputNewEmail">New Gmail address</label>
@@ -314,7 +315,7 @@
                         <input type="email" id="inputNewEmail" class="sf-input" style="flex:1;min-width:200px;" placeholder="name@gmail.com" value="{{ old('new_email') }}" autocomplete="email" maxlength="254" required>
                         <button type="button" onclick="requestEmailOtp()" id="sendEmailOtpBtn" class="sf-btn sf-btn-primary">Send code</button>
                     </div>
-                    <div style="font-size:12px;color:var(--sf-text-muted);margin-top:6px;">
+                    <div style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:6px;">
                         We'll send a 6-digit verification code to the new Gmail address before applying the change.
                     </div>
                 </div>
@@ -352,10 +353,10 @@
                 <span class="sf-pill">OTP Protected</span>
             </div>
             <div class="sf-card-body">
-                <div id="passwordFormStatus" role="status" aria-live="polite" style="margin-bottom:10px;font-size:12px;color:var(--sf-rose);" hidden></div>
+                <div id="passwordFormStatus" role="status" aria-live="polite" style="margin-bottom:10px;font-size:0.75rem;color:var(--sf-rose);" hidden></div>
 
                 <div id="otpStep1">
-                    <p style="margin:0 0 12px;font-size:12.5px;color:var(--sf-text-secondary);">
+                    <p style="margin:0 0 12px;font-size:0.78125rem;color:var(--sf-text-secondary);">
                         We'll send a one-time security code to <strong style="color:var(--sf-text);">{{ $user->email }}</strong> so you can set a strong new password.
                     </p>
                     <button type="button" onclick="requestOtp()" id="sendOtpBtn" class="sf-btn sf-btn-primary">
@@ -387,7 +388,7 @@
                                 <input type="password" name="password_confirmation" id="spw2" class="sf-input" minlength="12" placeholder="Repeat password" autocomplete="new-password" required>
                             </div>
                         </div>
-                        <div style="font-size:12px;color:var(--sf-text-muted);margin-bottom:12px;">
+                        <div style="font-size:0.75rem;color:var(--sf-text-muted);margin-bottom:12px;">
                             Use at least 12 characters with uppercase, lowercase, a number, and a symbol.
                         </div>
                         <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -494,13 +495,13 @@
                             @php $isCurrentBrowser = session('device_usage.device_id') === $authDev->id; @endphp
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:var(--sf-surface-2);border:1px solid var(--sf-border);">
                                 <div style="min-width:0;">
-                                    <div style="font-size:13px;font-weight:700;color:var(--sf-text);">
+                                    <div style="font-size:0.8125rem;font-weight:700;color:var(--sf-text);">
                                         {{ $authDev->label }}
                                         @if($isCurrentBrowser)
-                                            <span class="sf-pill is-emerald" style="margin-left:6px;font-size:12px;">This device</span>
+                                            <span class="sf-pill is-emerald" style="margin-left:6px;font-size:0.75rem;">This device</span>
                                         @endif
                                     </div>
-                                    <div style="font-size:12px;color:var(--sf-text-muted);margin-top:2px;">
+                                    <div style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:2px;">
                                         Authorized · Registered {{ $authDev->created_at?->format('M j, Y') ?? '—' }} · Last used {{ $authDev->last_used_at?->diffForHumans() ?? '—' }}
                                     </div>
                                 </div>
@@ -509,7 +510,7 @@
                         @endforeach
                     </div>
                 @else
-                    <p style="margin:0 0 12px;font-size:12.5px;color:var(--sf-text-secondary);">
+                    <p style="margin:0 0 12px;font-size:0.78125rem;color:var(--sf-text-secondary);">
                         No personal devices are authorized under your account yet. Authorize your own device to enable Remember me on future sign-ins.
                     </p>
                 @endif
@@ -526,7 +527,7 @@
                 <span class="sf-pill">OTP verification</span>
             </div>
             <div class="sf-card-body">
-                <p style="margin:0 0 12px;font-size:12px;color:var(--sf-text-secondary);">
+                <p style="margin:0 0 12px;font-size:0.75rem;color:var(--sf-text-secondary);">
                     Borrowed-device verification codes are sent strictly to the contact details registered on your account. Contact details cannot be changed during borrowed-device authorization.
                 </p>
                 <div class="sf-drawer-info-grid">
@@ -563,17 +564,17 @@
                             @endphp
                             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;background:var(--sf-surface-2);border:1px solid var(--sf-border);">
                                 <div style="min-width:0;">
-                                    <div style="font-size:12.5px;font-weight:600;color:var(--sf-text);">{{ $evt->summary }}</div>
-                                    <div style="font-size:12px;color:var(--sf-text-muted);margin-top:2px;">
+                                    <div style="font-size:0.78125rem;font-weight:600;color:var(--sf-text);">{{ $evt->summary }}</div>
+                                    <div style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:2px;">
                                         {{ $evt->created_at?->format('M j, Y g:i A') ?? '' }}@if($evt->ip_address) · IP {{ $evt->ip_address }}@endif
                                     </div>
                                 </div>
-                                <span class="sf-pill {{ $evtTone }}" style="font-size:12px;flex:none;">{{ ucfirst($evt->status) }}</span>
+                                <span class="sf-pill {{ $evtTone }}" style="font-size:0.75rem;flex:none;">{{ ucfirst($evt->status) }}</span>
                             </div>
                         @endforeach
                     </div>
                 @else
-                    <p style="margin:0;font-size:12.5px;color:var(--sf-text-muted);">
+                    <p style="margin:0;font-size:0.78125rem;color:var(--sf-text-muted);">
                         No device authorization, revocation, or sign-in security events recorded yet.
                     </p>
                 @endif
@@ -583,7 +584,7 @@
         <div id="deviceLockedAlert" class="sf-flash is-error" style="display:{{ ($deviceBinding && $deviceBinding->isLocked()) ? 'flex' : 'none' }};justify-content:space-between;flex-wrap:wrap;">
             <div>
                 <strong>Attendance Device Locked</strong>
-                <div id="deviceLockedReasonText" style="font-size:12px;opacity:0.9;">
+                <div id="deviceLockedReasonText" style="font-size:0.75rem;opacity:0.9;">
                     {{ $deviceBinding?->locked_reason ? 'Reason: ' . $deviceBinding->locked_reason : 'Check-ins are paused until you unlock this device.' }}
                 </div>
             </div>
@@ -624,8 +625,8 @@
                 </div>
 
                 <div id="deviceTabUnboundTile" style="display:{{ $deviceBinding ? 'none' : 'block' }};text-align:center;padding:24px 16px;border-radius:11px;border:1px dashed var(--sf-border-strong);">
-                    <div style="font-size:14px;font-weight:700;color:var(--sf-text);margin-bottom:4px;">No Device Bound Yet</div>
-                    <p style="margin:0 0 14px;font-size:12px;color:var(--sf-text-muted);">
+                    <div style="font-size:0.875rem;font-weight:700;color:var(--sf-text);margin-bottom:4px;">No Device Bound Yet</div>
+                    <p style="margin:0 0 14px;font-size:0.75rem;color:var(--sf-text-muted);">
                         Bind this phone or computer to authorize verified QR &amp; PIN attendance check-ins.
                     </p>
                     <button type="button" onclick="handleBindCurrentDevice()" class="sf-btn sf-btn-primary">
@@ -652,12 +653,12 @@
 
         <div class="sf-card">
             <div class="sf-card-body" style="display:flex;flex-direction:column;gap:12px;">
-                <div style="padding:10px 12px;border-radius:9px;background:var(--sf-amber-bg);border:1px solid var(--sf-amber-border);color:var(--sf-amber-text);font-size:12px;">
+                <div style="padding:10px 12px;border-radius:9px;background:var(--sf-amber-bg);border:1px solid var(--sf-amber-border);color:var(--sf-amber-text);font-size:0.75rem;">
                     Each recovery code can only be used once. Generating new recovery codes immediately invalidates all previous unused codes. Remaining unused codes: <strong class="sf-mono" id="unusedRecoveryCodesCount">{{ $unusedRecoveryCodesCount ?? 0 }}</strong>.
                 </div>
 
                 <div id="recoveryCodesList" style="display:none;">
-                    <div style="font-size:12px;font-weight:600;color:var(--sf-danger);margin-bottom:8px;">
+                    <div style="font-size:0.75rem;font-weight:600;color:var(--sf-danger);margin-bottom:8px;">
                         Save these codes now — they are only displayed once.
                     </div>
                     <div id="codesContainer" class="sf-recovery-grid"></div>

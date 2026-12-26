@@ -46,7 +46,6 @@
         </div>
     @endif
 
-    <h1 class="visually-hidden">School Operations</h1>
     <section class="af-card af-snapshot" aria-label="School-wide overview">
         <a href="{{ route('admin.reports') }}" class="af-today">
             <div class="af-snapshot-head">

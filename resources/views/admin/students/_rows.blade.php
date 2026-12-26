@@ -8,7 +8,7 @@
 <tr class="row-compact">
     <td class="ac-lead">
         <div class="ac-person">
-            <span class="af-avatar" style="width:38px;height:38px;font-size:12px;">
+            <span class="af-avatar" style="width:38px;height:38px;font-size:0.75rem;">
                 @if($student->profile_image)
                     <img src="{{ str_starts_with($student->profile_image, 'http') ? $student->profile_image : public_storage_url($student->profile_image) }}" alt="{{ $student->name }}">
                 @else

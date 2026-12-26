@@ -631,7 +631,7 @@
         background: #dc2626 !important;
         color: white !important;
         border-radius: 99px !important;
-        font-size: 0.55rem !important;
+        font-size: 0.75rem !important;
         font-weight: 800 !important;
         display: flex !important;
         align-items: center !important;
@@ -1285,7 +1285,7 @@
     }
 
     .scal-wd {
-        font-size: 0.74rem !important;
+        font-size: 0.75rem !important;
         font-weight: 700 !important;
     }
 
@@ -1582,7 +1582,7 @@
        ═════════════════════════════════════════════ */
     input:not([type="checkbox"]):not([type="radio"]), select, textarea, .form-control, .form-select, .ent-input, .saas-input, .adm-input, .tch-input, .ds-input, .ds-select, .ds-textarea {
         min-height: var(--m-touch-min) !important;
-        font-size: 16px !important;  /* Prevents iOS zoom */
+        font-size: 1rem !important;  /* Prevents iOS zoom */
         border-radius: 14px !important;
         padding: var(--m-space-sm) var(--m-space-md) !important;
         line-height: 1.5 !important;

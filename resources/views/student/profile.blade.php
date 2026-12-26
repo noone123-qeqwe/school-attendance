@@ -197,7 +197,7 @@
                 <span id="webauthnUnsupportedMsg">Fingerprint or face sign-in is unavailable on this device.</span>
             </div>
             <div id="deviceList" style="margin-bottom:12px;">
-                <div id="noDevices" style="font-size:12.5px;color:var(--sf-text-muted);">No biometric sign-in registered yet.</div>
+                <div id="noDevices" style="font-size:0.78125rem;color:var(--sf-text-muted);">No biometric sign-in registered yet.</div>
             </div>
             <div class="sf-profile-bio-actions">
                 <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="sf-btn sf-btn-primary">
@@ -207,7 +207,7 @@
                     {{ $hasFaceEnrollment ? 'Update Face Recognition' : 'Face Recognition Setup' }}
                 </a>
             </div>
-            <div id="fpMessage" style="display:none;margin-top:10px;font-size:12.5px;"></div>
+            <div id="fpMessage" style="display:none;margin-top:10px;font-size:0.78125rem;"></div>
         </div>
     </section>
 </div>

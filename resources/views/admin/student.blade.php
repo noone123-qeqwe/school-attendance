@@ -13,7 +13,7 @@
 <!-- Profile header -->
 <div class="adm-card" style="margin-bottom:20px;">
     <div style="padding:24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
-        <span class="af-avatar" style="width:72px;height:72px;font-size:22px;border:2px solid var(--af-border-accent);">
+        <span class="af-avatar" style="width:72px;height:72px;font-size:1.375rem;border:2px solid var(--af-border-accent);">
             @if($student->profile_image)
                 <img src="{{ str_starts_with($student->profile_image, 'http') ? $student->profile_image : public_storage_url($student->profile_image) }}" alt="{{ $student->name }}">
             @else
@@ -158,12 +158,12 @@
         <div data-face-photo-frame style="position:relative;width:92px;height:108px;overflow:hidden;border:1px solid var(--af-border);border-radius:12px;background:var(--af-surface-2);display:grid;place-items:center;flex:none;">
             @if($faceEnrollmentRecord)
                 <img src="{{ route('admin.student.face-photo', $student) }}" alt="Enrolled face photo for {{ $student->name }}" width="92" height="108" data-face-photo style="width:100%;height:100%;object-fit:cover;">
-                <div data-face-photo-fallback hidden style="position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;color:var(--af-text-secondary);font-size:12px;text-align:center;">
-                    <i class="bi bi-image" aria-hidden="true" style="font-size:20px;"></i><span>Photo unavailable</span>
+                <div data-face-photo-fallback hidden style="position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px;color:var(--af-text-secondary);font-size:0.75rem;text-align:center;">
+                    <i class="bi bi-image" aria-hidden="true" style="font-size:1.25rem;"></i><span>Photo unavailable</span>
                 </div>
             @else
-                <div style="display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--af-text-secondary);font-size:12px;text-align:center;">
-                    <i class="bi bi-person-bounding-box" aria-hidden="true" style="font-size:22px;"></i><span>No face photo</span>
+                <div style="display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--af-text-secondary);font-size:0.75rem;text-align:center;">
+                    <i class="bi bi-person-bounding-box" aria-hidden="true" style="font-size:1.375rem;"></i><span>No face photo</span>
                 </div>
             @endif
         </div>

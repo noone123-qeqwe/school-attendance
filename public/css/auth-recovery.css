@@ -926,5 +926,5 @@ body:has(.otp-wrapper) .main-content.guest-mode > .page-enter {
     .recovery-legal-footer a { display: inline-flex; align-items: center; min-height: 40px; }
 }
 @media (max-width: 767.98px) {
-    .otp-wrapper .otp-card input.field-input:not([type="checkbox"]):not([type="radio"]) { font-size: 16px !important; }
+    .otp-wrapper .otp-card input.field-input:not([type="checkbox"]):not([type="radio"]) { font-size: 1rem !important; }
 }

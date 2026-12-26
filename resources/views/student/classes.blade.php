@@ -224,7 +224,7 @@
                             </div>
                         </button>
                     @empty
-                        <div style="font-size:12px;color:var(--sf-text-muted);text-align:center;padding:24px 6px;">
+                        <div style="font-size:0.75rem;color:var(--sf-text-muted);text-align:center;padding:24px 6px;">
                             No classes
                         </div>
                     @endforelse
@@ -297,8 +297,8 @@
     </div>
     <div class="sf-drawer-body">
         <div>
-            <h2 id="sfDrawerTitle" style="margin:0 0 4px;font-size:18px;font-weight:700;color:var(--sf-text);">Course Title</h2>
-            <div id="sfDrawerInstructor" style="font-size:12.5px;color:var(--sf-text-secondary);">Instructor</div>
+            <h2 id="sfDrawerTitle" style="margin:0 0 4px;font-size:1.125rem;font-weight:700;color:var(--sf-text);">Course Title</h2>
+            <div id="sfDrawerInstructor" style="font-size:0.78125rem;color:var(--sf-text-secondary);">Instructor</div>
         </div>
 
         <div class="sf-drawer-info-grid">
@@ -326,7 +326,7 @@
 
         <div>
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-                <span style="font-size:12px;font-weight:600;color:var(--sf-text-secondary);" id="sfDrawerLogsHeading">Recent attendance</span>
+                <span style="font-size:0.75rem;font-weight:600;color:var(--sf-text-secondary);" id="sfDrawerLogsHeading">Recent attendance</span>
                 <a href="{{ route('student.calendar') }}" id="sfDrawerAllLogsLink" class="sf-link">View in calendar →</a>
             </div>
             <div id="sfDrawerLogsList" style="display:flex;flex-direction:column;gap:7px;"></div>
@@ -364,7 +364,7 @@
                 <a href="{{ route('mobile.scan', ['open_code' => 1]) }}" class="sf-btn sf-btn-secondary">Enter PIN</a>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;">
-                <span style="font-size:12px;font-weight:600;color:var(--sf-text-secondary);">Recent attendance</span>
+                <span style="font-size:0.75rem;font-weight:600;color:var(--sf-text-secondary);">Recent attendance</span>
                 <a href="{{ route('student.calendar') }}" id="sfMobCourseAllLogsLink" class="sf-link">View in calendar →</a>
             </div>
             <div id="sfMobCourseLogs" style="display:flex;flex-direction:column;gap:6px;"></div>
@@ -500,14 +500,14 @@
         container.replaceChildren();
         if (!records || !records.length) {
             const empty = document.createElement('div');
-            empty.style.cssText = 'padding:14px;border-radius:10px;border:1px dashed var(--sf-border-strong);color:var(--sf-text-muted);font-size:12px;text-align:center;';
+            empty.style.cssText = 'padding:14px;border-radius:10px;border:1px dashed var(--sf-border-strong);color:var(--sf-text-muted);font-size:0.75rem;text-align:center;';
             empty.textContent = 'No check-ins recorded for this course yet.';
             container.appendChild(empty);
             return;
         }
         records.forEach((rec) => {
             const row = document.createElement('div');
-            row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);font-size:12px;';
+            row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);font-size:0.75rem;';
             const left = document.createElement('div');
             left.className = 'sf-mono';
             left.style.color = 'var(--sf-text-soft)';

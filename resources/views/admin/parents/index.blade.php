@@ -72,7 +72,7 @@
                 <tr>
                     <td class="ac-lead">
                         <div class="ac-person">
-                            <span class="af-avatar" style="width:38px;height:38px;font-size:12px;">{{ mb_strtoupper(mb_substr($parent->name, 0, 2)) }}</span>
+                            <span class="af-avatar" style="width:38px;height:38px;font-size:0.75rem;">{{ mb_strtoupper(mb_substr($parent->name, 0, 2)) }}</span>
                             <div>
                                 <div class="ac-title">{{ $parent->name }} @unless($isActive)<span class="saas-badge saas-badge-danger">Deactivated</span>@endunless</div>
                                 <div class="ac-sub pg-email">{{ $parent->email }}</div>

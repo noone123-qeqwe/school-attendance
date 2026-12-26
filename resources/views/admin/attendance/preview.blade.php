@@ -10,7 +10,7 @@
             <div class="adm-card-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-file-earmark-pdf-fill"></i></div>
             PDF Preview: Attendance Logs
             @if(array_filter($filters))
-            <span style="background:#fff0f3;color:#6b0020;padding:3px 10px;border-radius:99px;font-size:.72rem;font-weight:700;border:1px solid #f5c6cf;">
+            <span style="background:#fff0f3;color:#6b0020;padding:3px 10px;border-radius:99px;font-size:0.75rem;font-weight:700;border:1px solid #f5c6cf;">
                 Filtered Results
             </span>
             @endif
@@ -25,7 +25,7 @@
     <!-- Applied Filters -->
     @if(array_filter($filters))
     <div style="padding:14px 22px;border-bottom:1px solid #f8fafc;background:#f8fafc;">
-        <div style="font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Applied Filters:</div>
+        <div style="font-size:0.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Applied Filters:</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
             @if($filters['date'] ?? false)
             @php
@@ -35,32 +35,32 @@
                     $formattedAdminPreviewDate = (string) $filters['date'];
                 }
             @endphp
-            <span style="background:#eff6ff;color:#2563eb;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #bfdbfe;">
+            <span style="background:#eff6ff;color:#2563eb;padding:4px 10px;border-radius:99px;font-size:0.75rem;font-weight:600;border:1px solid #bfdbfe;">
                 Date: {{ $formattedAdminPreviewDate }}
             </span>
             @endif
             @if($filters['status'] ?? false)
-            <span style="background:#f0fdf4;color:#16a34a;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #bbf7d0;">
+            <span style="background:#f0fdf4;color:#16a34a;padding:4px 10px;border-radius:99px;font-size:0.75rem;font-weight:600;border:1px solid #bbf7d0;">
                 Status: {{ $filters['status'] }}
             </span>
             @endif
             @if($filters['year_level'] ?? false)
-            <span style="background:#fef7ff;color:#a855f7;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #e9d5ff;">
+            <span style="background:#fef7ff;color:#a855f7;padding:4px 10px;border-radius:99px;font-size:0.75rem;font-weight:600;border:1px solid #e9d5ff;">
                 Year: {{ $filters['year_level'] }}
             </span>
             @endif
             @if($filters['semester'] ?? false)
-            <span style="background:#fffbeb;color:#d97706;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #fed7aa;">
+            <span style="background:#fffbeb;color:#d97706;padding:4px 10px;border-radius:99px;font-size:0.75rem;font-weight:600;border:1px solid #fed7aa;">
                 Semester: {{ match((string) $filters['semester']) { '1' => '1st', '2' => '2nd', '3', 'Summer', 'summer' => 'Summer', default => (string) $filters['semester'] } }}
             </span>
             @endif
             @if($filters['subject'] ?? false)
-            <span style="background:#fef2f2;color:#dc2626;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #fecaca;">
+            <span style="background:#fef2f2;color:#dc2626;padding:4px 10px;border-radius:99px;font-size:0.75rem;font-weight:600;border:1px solid #fecaca;">
                 Subject: {{ $filters['subject'] }}
             </span>
             @endif
             @if($filters['student_name'] ?? false)
-            <span style="background:#f3f4f6;color:#374151;padding:4px 10px;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid #d1d5db;">
+            <span style="background:#f3f4f6;color:#374151;padding:4px 10px;border-radius:99px;font-size:0.75rem;font-weight:600;border:1px solid #d1d5db;">
                 Student: {{ $filters['student_name'] }}
             </span>
             @endif
@@ -133,23 +133,23 @@
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:20px;margin-bottom:30px;">
                     <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #800000;">
                         <div style="font-size:1.8rem;font-weight:800;color:#800000;margin-bottom:6px;">{{ $totalRecords }}</div>
-                        <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Records</div>
+                        <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Total Records</div>
                     </div>
                     <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #16a34a;">
                         <div style="font-size:1.8rem;font-weight:800;color:#16a34a;margin-bottom:6px;">{{ $presentCount }}</div>
-                        <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Present</div>
+                        <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Present</div>
                     </div>
                     <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #d97706;">
                         <div style="font-size:1.8rem;font-weight:800;color:#d97706;margin-bottom:6px;">{{ $lateCount }}</div>
-                        <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Late</div>
+                        <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Late</div>
                     </div>
                     <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #dc2626;">
                         <div style="font-size:1.8rem;font-weight:800;color:#dc2626;margin-bottom:6px;">{{ $absentCount }}</div>
-                        <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Absent</div>
+                        <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Absent</div>
                     </div>
                     <div style="text-align:center;background:white;border:1px solid #e5e7eb;border-radius:12px;padding:20px 15px;border-top:3px solid #0c5460;">
                         <div style="font-size:1.8rem;font-weight:800;color:#0c5460;margin-bottom:6px;">{{ $excusedCount }}</div>
-                        <div style="font-size:0.7rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Excused</div>
+                        <div style="font-size:0.75rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.8px;font-weight:600;">Excused</div>
                     </div>
                 </div>
 
@@ -174,28 +174,28 @@
                             <td style="padding:8px;font-weight:600;color:#1f2937;">
                                 {{ $log->user?->name ?? '—' }}
                                 @if($log->user?->student_number)
-                                <br><span style="font-size:.7rem;color:#6b7280;">{{ $log->user->student_number }}</span>
+                                <br><span style="font-size:0.75rem;color:#6b7280;">{{ $log->user->student_number }}</span>
                                 @endif
                             </td>
                             <td style="padding:8px;color:#374151;">{{ $log->subject->name ?? $log->subject_code }}</td>
                             <td style="padding:8px;color:#374151;">{{ \Carbon\Carbon::parse($log->date)->format('M d, Y') }}</td>
                             <td style="padding:8px;">
                                 @if($log->excused || $log->status === 'Excused')
-                                <span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Excused</span>
+                                <span style="background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:99px;font-size:0.75rem;font-weight:600;">Excused</span>
                                 @elseif($log->status === 'Present')
-                                <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Present</span>
+                                <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:0.75rem;font-weight:600;">Present</span>
                                 @elseif($log->status === 'Late')
-                                <span style="background:#fffbeb;color:#d97706;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Late</span>
+                                <span style="background:#fffbeb;color:#d97706;padding:2px 8px;border-radius:99px;font-size:0.75rem;font-weight:600;">Late</span>
                                 @elseif($log->status === 'Escaped')
-                                <span style="background:#fef2f2;color:#dc2626;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Escaped</span>
+                                <span style="background:#fef2f2;color:#dc2626;padding:2px 8px;border-radius:99px;font-size:0.75rem;font-weight:600;">Escaped</span>
                                 @else
-                                <span style="background:#fef2f2;color:#dc2626;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">Absent</span>
+                                <span style="background:#fef2f2;color:#dc2626;padding:2px 8px;border-radius:99px;font-size:0.75rem;font-weight:600;">Absent</span>
                                 @endif
                             </td>
                             <td style="padding:8px;color:#6b7280;">{{ $log->time_in ? \Carbon\Carbon::parse($log->time_in)->format('h:i A') : '—' }}</td>
                             <td style="padding:8px;">
                                 @if($log->excused || $log->status === 'Excused')
-                                <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:.7rem;font-weight:600;">✓ Yes</span>
+                                <span style="background:#f0fdf4;color:#16a34a;padding:2px 8px;border-radius:99px;font-size:0.75rem;font-weight:600;">✓ Yes</span>
                                 @else
                                 <span style="color:#9ca3af;">—</span>
                                 @endif
@@ -220,7 +220,7 @@
 
             <!-- PDF Footer Preview -->
             <div style="margin-top:24px;padding-top:16px;border-top:1px solid #e2e8f0;text-align:center;">
-                <p style="font-size:.72rem;color:#9ca3af;margin:0;">
+                <p style="font-size:0.75rem;color:#9ca3af;margin:0;">
                     This document contains {{ $logs->count() }} attendance record{{ $logs->count() !== 1 ? 's' : '' }} &bull; 
                     Generated by {{ config('app.name') }} &bull; 
                     {{ now()->format('Y-m-d H:i:s') }}

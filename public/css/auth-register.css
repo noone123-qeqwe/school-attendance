@@ -1446,7 +1446,7 @@ body::after {
     .form-floating-custom select,
     .form-floating-custom textarea {
         min-height: 48px;
-        font-size: 16px;
+        font-size: 1rem;
     }
 
     .btn-premium {

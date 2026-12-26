@@ -211,7 +211,7 @@
             </button>
         </div>
         <div class="pf-modal-body">
-            <div class="pf-stack" style="gap:10px;font-size:12.5px;">
+            <div class="pf-stack" style="gap:10px;font-size:0.78125rem;">
                 <div style="display:flex;align-items:center;gap:10px;"><span class="pf-cal-dot pf-dot-present" style="width:9px;height:9px;"></span><span>Present / Attended class</span></div>
                 <div style="display:flex;align-items:center;gap:10px;"><span class="pf-cal-dot pf-dot-late" style="width:9px;height:9px;"></span><span>Late check-in recorded</span></div>
                 <div style="display:flex;align-items:center;gap:10px;"><span class="pf-cal-dot pf-dot-excused" style="width:9px;height:9px;"></span><span>Excused absence (approved)</span></div>
@@ -457,8 +457,8 @@ function scalRenderDay(dateStr) {
             content.insertAdjacentHTML('beforeend', `
                 <div class="pf-inspector-event ${accentCls}">
                     <div style="min-width:0;flex:1;">
-                        <div style="font-size:12.5px;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.subject_name || ev.title)}</div>
-                        <div style="font-size:12px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarClassTime(ev))} · ${parentEscapeHtml(ev.instructor_name || 'Faculty')}</div>
+                        <div style="font-size:0.78125rem;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.subject_name || ev.title)}</div>
+                        <div style="font-size:0.75rem;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarClassTime(ev))} · ${parentEscapeHtml(ev.instructor_name || 'Faculty')}</div>
                     </div>
                     <span class="pf-pill ${pillCls}">${parentEscapeHtml(statusText)}</span>
                 </div>
@@ -470,8 +470,8 @@ function scalRenderDay(dateStr) {
             content.insertAdjacentHTML('beforeend', `
                 <div class="pf-inspector-event ${accentCls}">
                     <div style="min-width:0;flex:1;">
-                        <div style="font-size:12.5px;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.title)}</div>
-                        <div style="font-size:12px;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarEventTime(ev) + (ev.location ? ' · ' + ev.location : ''))}</div>
+                        <div style="font-size:0.78125rem;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.title)}</div>
+                        <div style="font-size:0.75rem;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarEventTime(ev) + (ev.location ? ' · ' + ev.location : ''))}</div>
                     </div>
                     <span class="pf-pill ${pillCls}" style="text-transform:capitalize;">${parentEscapeHtml(typeLabel)}</span>
                 </div>

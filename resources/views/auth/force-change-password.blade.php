@@ -9,8 +9,8 @@
             <div class="sf-bio-icon is-rose" style="width:52px;height:52px;margin:0 auto 14px;">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             </div>
-            <h1 style="margin:0 0 6px;font-size:19px;font-weight:700;color:var(--sf-text);letter-spacing:-0.02em;">Update Your Password</h1>
-            <p style="margin:0;color:var(--sf-text-secondary);font-size:12.5px;line-height:1.5;">
+            <h1 style="margin:0 0 6px;font-size:1.1875rem;font-weight:700;color:var(--sf-text);letter-spacing:-0.02em;">Update Your Password</h1>
+            <p style="margin:0;color:var(--sf-text-secondary);font-size:0.78125rem;line-height:1.5;">
                 Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.
             </p>
         </div>
@@ -110,7 +110,7 @@
             <div class="pf-empty-icon" style="margin:0 auto 12px;">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             </div>
-            <h2 style="margin:0 0 6px;font-size:18px;font-weight:700;color:var(--pf-text);letter-spacing:-0.02em;">Update Your Password</h2>
+            <h2 style="margin:0 0 6px;font-size:1.125rem;font-weight:700;color:var(--pf-text);letter-spacing:-0.02em;">Update Your Password</h2>
             <p class="pf-card-sub" style="margin:0;line-height:1.5;">
                 Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.
             </p>
@@ -119,7 +119,7 @@
         @if($errors->any())
             <div class="pf-warning-box is-severe" role="alert" data-alert-required>
                 <span class="pf-warning-sev">Please fix the following</span>
-                <ul style="margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--pf-text);">
+                <ul style="margin:4px 0 0;padding-left:18px;font-size:0.75rem;color:var(--pf-text);">
                     @foreach($errors->all() as $error)
                         <li>{{ $error }}</li>
                     @endforeach
@@ -210,8 +210,8 @@
             <div style="width:52px;height:52px;border-radius:14px;background:var(--tf-brand-pill-bg);border:1px solid var(--tf-brand-pill-border);color:var(--tf-rose);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             </div>
-            <h1 style="margin:0 0 6px;font-size:19px;font-weight:700;color:var(--tf-text);letter-spacing:-0.02em;">Update Your Password</h1>
-            <p style="margin:0;color:var(--tf-text-secondary);font-size:12.5px;line-height:1.5;">
+            <h1 style="margin:0 0 6px;font-size:1.1875rem;font-weight:700;color:var(--tf-text);letter-spacing:-0.02em;">Update Your Password</h1>
+            <p style="margin:0;color:var(--tf-text-secondary);font-size:0.78125rem;line-height:1.5;">
                 Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.
             </p>
         </div>
@@ -408,7 +408,7 @@
             <div class="card-body p-4 p-md-5">
                 <div class="text-center mb-4">
                     <div style="width:56px;height:56px;border-radius:12px;background:#261B1B;border:1px solid rgba(212,175,55,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
-                        <i class="bi bi-shield-lock" style="font-size:24px;color:#D4AF37;" aria-hidden="true"></i>
+                        <i class="bi bi-shield-lock" style="font-size:1.5rem;color:#D4AF37;" aria-hidden="true"></i>
                     </div>
                     <h4 style="font-weight:700;color:#FAF8F5;letter-spacing:-0.02em;">Update Your Password</h4>
                     <p style="color:#D8CEC8;font-size:0.88rem;line-height:1.5;margin-bottom:0;">Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol.</p>

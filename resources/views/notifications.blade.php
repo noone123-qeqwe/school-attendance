@@ -117,15 +117,15 @@
                             @if($notification->subject_code)
                                 <span class="sf-code-chip">{{ $notification->subject_code }}</span>
                             @endif
-                            <span class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);">
+                            <span class="sf-mono" style="font-size:0.75rem;color:var(--sf-text-muted);">
                                 {{ $notification->created_at->diffForHumans() }} · {{ $notification->created_at->format('M j, g:i A') }}
                             </span>
                         </div>
-                        <div style="font-size:13px;color:var(--sf-text);line-height:1.45;">
+                        <div style="font-size:0.8125rem;color:var(--sf-text);line-height:1.45;">
                             {{ $notification->message }}
                         </div>
                         @if($notification->subject || $notification->sender)
-                            <div style="font-size:12px;color:var(--sf-text-muted);margin-top:5px;">
+                            <div style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:5px;">
                                 {{ collect([$notification->subject?->name, $notification->sender ? 'From ' . $notification->sender->name : null])->filter()->implode(' · ') }}
                             </div>
                         @endif

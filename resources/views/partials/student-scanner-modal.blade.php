@@ -45,7 +45,7 @@
 
         {{-- Mode 1: Camera QR Scanner --}}
         <div id="scannerActiveView" style="width:100%;display:flex;flex-direction:column;align-items:center;">
-            <h2 style="margin:0 0 4px;font-size:20px;font-weight:700;color:var(--sf-text);">Scan Classroom QR</h2>
+            <h2 style="margin:0 0 4px;font-size:1.25rem;font-weight:700;color:var(--sf-text);">Scan Classroom QR</h2>
             <p class="sf-scanner-sub">Align the instructor's rotating QR code inside the frame</p>
 
             <div id="scannerVideoContainer" class="sf-viewfinder">
@@ -56,21 +56,21 @@
                 <div class="sf-vf-corner br" aria-hidden="true"></div>
                 <div id="scannerLaser" class="sf-vf-laser" style="display:none;" aria-hidden="true"></div>
 
-                <div id="scannerLoadingOverlay" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,5,7,0.84);z-index:6;color:var(--sf-text-soft);font-size:12.5px;" role="status">
+                <div id="scannerLoadingOverlay" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,5,7,0.84);z-index:6;color:var(--sf-text-soft);font-size:0.78125rem;" role="status">
                     <div class="spinner-border spinner-border-sm" style="color:var(--sf-rose);width:26px;height:26px;" aria-hidden="true"></div>
                     <span>Starting camera...</span>
                 </div>
 
-                <div id="scannerProcessingOverlay" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,5,7,0.9);z-index:7;color:var(--sf-text);font-size:13px;font-weight:600;" role="status">
+                <div id="scannerProcessingOverlay" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,5,7,0.9);z-index:7;color:var(--sf-text);font-size:0.8125rem;font-weight:600;" role="status">
                     <div class="spinner-border spinner-border-sm" style="color:var(--sf-emerald);width:28px;height:28px;" aria-hidden="true"></div>
                     <span>Verifying attendance...</span>
-                    <div class="processing-sub" style="font-size:12px;color:var(--sf-text-muted);font-weight:500;"></div>
+                    <div class="processing-sub" style="font-size:0.75rem;color:var(--sf-text-muted);font-weight:500;"></div>
                 </div>
 
                 <div id="scannerFallbackNotice" style="position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:22px;background:var(--sf-surface);z-index:8;text-align:center;">
-                    <div id="fallbackIconWrap" style="font-size:26px;color:var(--sf-rose);margin-bottom:8px;"></div>
-                    <h3 id="fallbackTitle" style="margin:0 0 6px;font-size:15px;font-weight:700;color:var(--sf-text);">Camera Access Required</h3>
-                    <p id="scannerFallbackText" style="margin:0 0 14px;font-size:12px;color:var(--sf-text-secondary);line-height:1.45;">Camera access is required to scan the attendance QR code.</p>
+                    <div id="fallbackIconWrap" style="font-size:1.625rem;color:var(--sf-rose);margin-bottom:8px;"></div>
+                    <h3 id="fallbackTitle" style="margin:0 0 6px;font-size:0.9375rem;font-weight:700;color:var(--sf-text);">Camera Access Required</h3>
+                    <p id="scannerFallbackText" style="margin:0 0 14px;font-size:0.75rem;color:var(--sf-text-secondary);line-height:1.45;">Camera access is required to scan the attendance QR code.</p>
                     <div style="display:flex;flex-direction:column;gap:8px;width:100%;">
                         <button type="button" class="sf-btn sf-btn-primary sf-btn-block" id="retryCameraBtn" data-action="allow-camera">
                             <span id="retryCameraBtnText">Allow Camera</span>
@@ -97,8 +97,8 @@
         {{-- Mode 2: 6-Digit Instructor PIN View --}}
         <div id="scannerCodeView" style="display:none;width:100%;">
             <div class="sf-card" style="padding:22px 20px;text-align:left;">
-                <h2 style="margin:0 0 3px;font-size:17px;font-weight:700;color:var(--sf-text);">Enter Instructor PIN</h2>
-                <p style="margin:0 0 14px;font-size:12px;color:var(--sf-text-muted);">Type the 6-digit session code shown by your instructor</p>
+                <h2 style="margin:0 0 3px;font-size:1.0625rem;font-weight:700;color:var(--sf-text);">Enter Instructor PIN</h2>
+                <p style="margin:0 0 14px;font-size:0.75rem;color:var(--sf-text-muted);">Type the 6-digit session code shown by your instructor</p>
 
                 <label class="sf-label" for="sfPinBox0">6-Digit Session PIN</label>
                 <div class="sf-otp-row" role="group" aria-label="6-digit attendance PIN">
@@ -117,7 +117,7 @@
                 {{-- Backing input kept synchronized for full token paste & existing logic --}}
                 <input type="text" id="directSessionCodeInput" class="sf-sr-only" maxlength="500" autocomplete="off" aria-label="Attendance code">
 
-                <div id="codeEntryHint" style="font-size:12px;color:var(--sf-text-muted);margin-bottom:10px;" aria-live="polite">
+                <div id="codeEntryHint" style="font-size:0.75rem;color:var(--sf-text-muted);margin-bottom:10px;" aria-live="polite">
                     6-digit session PIN or copied QR token
                 </div>
 
@@ -143,11 +143,11 @@
         {{-- Mode 3: Verification Result View --}}
         <div id="scannerResultView" style="display:none;width:100%;">
             <div class="sf-card" style="padding:24px 20px;text-align:center;">
-                <div id="resultStatusIcon" style="width:60px;height:60px;border-radius:16px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:28px;"></div>
-                <h2 id="resultTitle" style="margin:0 0 6px;font-size:18px;font-weight:700;color:var(--sf-text);"></h2>
-                <p id="resultSubtitle" style="margin:0 0 16px;font-size:12.5px;color:var(--sf-text-secondary);"></p>
+                <div id="resultStatusIcon" style="width:60px;height:60px;border-radius:16px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:1.75rem;"></div>
+                <h2 id="resultTitle" style="margin:0 0 6px;font-size:1.125rem;font-weight:700;color:var(--sf-text);"></h2>
+                <p id="resultSubtitle" style="margin:0 0 16px;font-size:0.78125rem;color:var(--sf-text-secondary);"></p>
 
-                <div id="resultDetailsBox" style="text-align:left;padding:12px 14px;border-radius:11px;background:var(--sf-surface-2);border:1px solid var(--sf-border);margin-bottom:14px;display:flex;flex-direction:column;gap:8px;font-size:12.5px;">
+                <div id="resultDetailsBox" style="text-align:left;padding:12px 14px;border-radius:11px;background:var(--sf-surface-2);border:1px solid var(--sf-border);margin-bottom:14px;display:flex;flex-direction:column;gap:8px;font-size:0.78125rem;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                         <span style="color:var(--sf-text-muted);">Status</span>
                         <span id="resultBadge" class="sf-pill"></span>
@@ -171,7 +171,7 @@
                 </div>
 
                 <div id="resultAutoCloseNotice" style="display:none;margin-bottom:14px;">
-                    <div style="font-size:12px;color:var(--sf-emerald);margin-bottom:6px;">
+                    <div style="font-size:0.75rem;color:var(--sf-emerald);margin-bottom:6px;">
                         Redirecting in <strong id="autoCloseCountdown">3</strong>s...
                     </div>
                     <div class="sf-progress-track">
@@ -187,7 +187,7 @@
         </div>
     </div>
 
-    <div style="font-size:12px;color:var(--sf-text-muted);text-align:center;">
+    <div style="font-size:0.75rem;color:var(--sf-text-muted);text-align:center;">
         Protected by campus geofencing &amp; bound device verification
     </div>
 </div>
@@ -205,7 +205,7 @@
             </button>
         </div>
         <div class="sf-modal-body" style="display:flex;flex-direction:column;gap:12px;">
-            <p id="outsideRangeMessage" style="margin:0;font-size:12.5px;color:var(--sf-text-secondary);line-height:1.5;">
+            <p id="outsideRangeMessage" style="margin:0;font-size:0.78125rem;color:var(--sf-text-secondary);line-height:1.5;">
                 You are too far from the classroom to record attendance. You must be physically inside the room during class.
             </p>
             <div class="sf-drawer-info-grid">

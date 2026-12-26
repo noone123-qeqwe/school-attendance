@@ -54,7 +54,7 @@
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
                         <div>
                             <label class="sf-label" style="margin-bottom:2px;">Choose Subjects *</label>
-                            <div style="font-size:12px;color:var(--sf-text-muted);">Select one or more enrolled classes missed on this date</div>
+                            <div style="font-size:0.75rem;color:var(--sf-text-muted);">Select one or more enrolled classes missed on this date</div>
                         </div>
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                             <span id="subjectCountBadge" class="sf-pill is-rose sf-mono" aria-live="polite">0 of {{ count($subjects) }} Selected</span>
@@ -76,7 +76,7 @@
                         </div>
                     @endif
 
-                    <div id="subjectError" role="alert" style="display:none;color:var(--sf-danger);font-size:12px;margin-top:8px;font-weight:600;">
+                    <div id="subjectError" role="alert" style="display:none;color:var(--sf-danger);font-size:0.75rem;margin-top:8px;font-weight:600;">
                         Please select at least one subject to submit your excuse letter.
                     </div>
                 </div>
@@ -85,7 +85,7 @@
                 <div>
                     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
                         <label for="descInput" class="sf-label" style="margin-bottom:0;">Detailed Explanation *</label>
-                        <span id="charCount" class="sf-mono" style="font-size:12px;color:var(--sf-text-muted);">0 / 500</span>
+                        <span id="charCount" class="sf-mono" style="font-size:0.75rem;color:var(--sf-text-muted);">0 / 500</span>
                     </div>
                     <textarea name="description" id="descInput" rows="4" maxlength="500" class="sf-textarea" placeholder="Please provide a clear explanation for your absence..." required>{{ old('description') }}</textarea>
                 </div>
@@ -94,7 +94,7 @@
                 <div>
                     <label for="attachments" class="sf-label">Supporting Documents (Optional)</label>
                     <input type="file" name="attachments[]" id="attachments" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx" class="sf-input">
-                    <div id="generalAttachmentInfo" style="font-size:12px;color:var(--sf-text-muted);margin-top:5px;">Accepted formats: JPG, PNG, PDF, DOC, DOCX (Max 5 files · 5MB each)</div>
+                    <div id="generalAttachmentInfo" style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:5px;">Accepted formats: JPG, PNG, PDF, DOC, DOCX (Max 5 files · 5MB each)</div>
                 </div>
             </div>
 

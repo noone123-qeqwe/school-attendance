@@ -67,7 +67,7 @@
 <div class="saas-card">
     <div class="saas-card-header" style="justify-content:space-between; align-items:center;">
         <div>
-            <h2 class="saas-heading" style="font-size:16px;">All terms</h2>
+            <h2 class="saas-heading" style="font-size:1rem;">All terms</h2>
         </div>
     </div>
 

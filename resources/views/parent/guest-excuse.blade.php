@@ -231,7 +231,7 @@
             border-radius: var(--border-radius-md);
             color: #F3F0EC;
             padding: 11px 14px;
-            font-size: 16px;
+            font-size: 1rem;
             transition: border-color 0.2s ease, background-color 0.2s ease;
         }
         .form-select {

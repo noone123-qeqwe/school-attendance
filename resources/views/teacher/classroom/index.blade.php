@@ -154,7 +154,7 @@
             <div class="empty-state">
                 <i class="bi bi-journal-x" aria-hidden="true"></i>
                 <h3>{{ request()->filled('search') ? 'No classes match your search' : 'No Classes Assigned' }}</h3>
-                <p style="font-size:13px;max-width:440px;margin:0 auto 14px;">{{ request()->filled('search') ? 'Try another class name or subject code, or clear the search to see all your classes.' : 'Your assigned classes will appear here. Add a subject or contact your school administrator.' }}</p>
+                <p style="font-size:0.8125rem;max-width:440px;margin:0 auto 14px;">{{ request()->filled('search') ? 'Try another class name or subject code, or clear the search to see all your classes.' : 'Your assigned classes will appear here. Add a subject or contact your school administrator.' }}</p>
                 @if(request()->filled('search'))
                     <a href="{{ route('teacher.classroom.index', ($attendanceMode || $recordsMode) ? ['task' => request('task')] : []) }}" class="tf-btn tf-btn-ghost">Clear search</a>
                 @else
@@ -456,7 +456,7 @@
             <div class="empty-state">
                 <i class="bi bi-funnel" aria-hidden="true"></i>
                 <h3>No classes match your current filters</h3>
-                <p style="font-size:13px;max-width:420px;margin:0 auto 14px;">Try another search term, year level, or schedule filter to view your assigned classes.</p>
+                <p style="font-size:0.8125rem;max-width:420px;margin:0 auto 14px;">Try another search term, year level, or schedule filter to view your assigned classes.</p>
                 <button type="button" class="tf-btn tf-btn-ghost" id="mcEmptyResetBtn">Reset all filters</button>
             </div>
         </div>

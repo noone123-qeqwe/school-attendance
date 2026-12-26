@@ -16,7 +16,7 @@
     @if($errors->any())
         <div class="pf-warning-box is-severe" role="alert">
             <span class="pf-warning-sev">Please fix the following</span>
-            <ul style="margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--pf-text);">
+            <ul style="margin:4px 0 0;padding-left:18px;font-size:0.75rem;color:var(--pf-text);">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -50,20 +50,20 @@
             <div class="pf-list-divide">
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Student</span>
-                    <strong style="font-size:12.5px;">{{ $excuseSubmission->user?->name ?? 'Student' }}</strong>
+                    <strong style="font-size:0.78125rem;">{{ $excuseSubmission->user?->name ?? 'Student' }}</strong>
                 </div>
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Subject</span>
-                    <span style="font-size:12.5px;text-align:right;font-weight:500;">{{ $excuseSubmission->attendance?->subject?->name ?? $excuseSubmission->attendance?->subject_code ?? 'Unavailable' }}</span>
+                    <span style="font-size:0.78125rem;text-align:right;font-weight:500;">{{ $excuseSubmission->attendance?->subject?->name ?? $excuseSubmission->attendance?->subject_code ?? 'Unavailable' }}</span>
                 </div>
                 <div class="pf-list-row">
                     <span class="pf-card-sub">Date of Absence</span>
-                    <span class="pf-mono" style="font-size:12px;">{{ $excuseSubmission->attendance?->date ? \Carbon\Carbon::parse($excuseSubmission->attendance->date)->format('l, M d, Y') : 'Unavailable' }}</span>
+                    <span class="pf-mono" style="font-size:0.75rem;">{{ $excuseSubmission->attendance?->date ? \Carbon\Carbon::parse($excuseSubmission->attendance->date)->format('l, M d, Y') : 'Unavailable' }}</span>
                 </div>
                 @if($excuseSubmission->reviewer || $excuseSubmission->reviewed_at)
                     <div class="pf-list-row">
                         <span class="pf-card-sub">Reviewed By</span>
-                        <span style="font-size:12px;text-align:right;font-weight:500;">
+                        <span style="font-size:0.75rem;text-align:right;font-weight:500;">
                             {{ $excuseSubmission->reviewer?->name ?? 'Instructor' }}
                             @if($excuseSubmission->reviewed_at)
                                 · <span class="pf-card-sub">{{ $excuseSubmission->reviewed_at->format('M d, Y') }}</span>
@@ -75,7 +75,7 @@
 
             <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--pf-border);">
                 <div class="pf-label">Reason Provided</div>
-                <div style="padding:11px 12px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);font-size:12.5px;color:var(--pf-text-soft);line-height:1.55;white-space:pre-line;">{{ $excuseSubmission->description ?: $excuseSubmission->reason }}</div>
+                <div style="padding:11px 12px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);font-size:0.78125rem;color:var(--pf-text-soft);line-height:1.55;white-space:pre-line;">{{ $excuseSubmission->description ?: $excuseSubmission->reason }}</div>
             </div>
 
             @if(filled($excuseSubmission->admin_notes))
@@ -118,7 +118,7 @@
                             : mb_strtoupper(mb_substr($cParts[0] ?? 'US', 0, 2));
                     @endphp
                     <div class="pf-chat-msg {{ $isMine ? 'is-mine' : '' }}">
-                        <span class="pf-avatar" style="width:30px;height:30px;font-size:11px;">
+                        <span class="pf-avatar" style="width:30px;height:30px;font-size:0.75rem;">
                             @if(!empty($comment->user?->profile_image))
                                 <img src="{{ str_starts_with($comment->user->profile_image, 'http') ? $comment->user->profile_image : public_storage_url($comment->user->profile_image) }}" alt="{{ $commentAuthor }}">
                             @else
@@ -127,15 +127,15 @@
                         </span>
                         <div class="pf-chat-bubble">
                             <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px;">
-                                <strong style="font-size:12px;color:var(--pf-text);">{{ $commentAuthor }}</strong>
-                                <span style="font-size:12px;color:var(--pf-text-muted);">{{ $comment->created_at->diffForHumans() }}</span>
+                                <strong style="font-size:0.75rem;color:var(--pf-text);">{{ $commentAuthor }}</strong>
+                                <span style="font-size:0.75rem;color:var(--pf-text-muted);">{{ $comment->created_at->diffForHumans() }}</span>
                             </div>
-                            <div style="font-size:12.5px;color:var(--pf-text-soft);line-height:1.45;">{{ $comment->body }}</div>
+                            <div style="font-size:0.78125rem;color:var(--pf-text-soft);line-height:1.45;">{{ $comment->body }}</div>
                         </div>
                     </div>
                 @empty
                     <div class="pf-empty" style="padding:26px 12px;">
-                        <p class="pf-empty-title" style="font-size:13px;">No comments yet</p>
+                        <p class="pf-empty-title" style="font-size:0.8125rem;">No comments yet</p>
                         <p class="pf-empty-text">
                             @if($status === 'pending')
                                 Use this thread to communicate directly with the teacher while this request is under review.

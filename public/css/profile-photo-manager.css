@@ -335,7 +335,7 @@
 
 .ppm-modal-title {
     margin: 0;
-    font-size: 15.5px;
+    font-size: 0.96875rem;
     font-weight: 700;
     letter-spacing: -0.015em;
     color: var(--oc-text, #F3F0EC);
@@ -344,7 +344,7 @@
 
 .ppm-modal-subtitle {
     margin: 3px 0 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 400;
     color: var(--oc-text-secondary, #B8AEAE);
     line-height: 1.38;
@@ -534,7 +534,7 @@
     background: rgba(243, 240, 236, 0.06);
     border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.14));
     color: var(--oc-text-soft, #DBD5D3);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     line-height: 1.3;
 }
@@ -551,7 +551,7 @@
     color: var(--oc-accent, #D8BEC4);
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     font-variant-numeric: tabular-nums;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.3;
     flex-shrink: 0;
@@ -619,7 +619,7 @@
     flex: 0 0 auto;
     padding: 0 11px;
     gap: 5px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--oc-text-muted, #A39698);
     background: transparent;
@@ -720,7 +720,7 @@
     background: rgba(78, 28, 40, 0.24);
     border: 1px solid var(--oc-border-accent, rgba(216, 190, 196, 0.24));
     color: var(--oc-text-soft, #DBD5D3);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.45;
     text-align: left;
 }
@@ -744,7 +744,7 @@
     background: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
     border: 1px solid var(--oc-danger-border, rgba(240, 113, 132, 0.34));
     color: #FCA5A5;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     line-height: 1.4;
     text-align: left;
 }
@@ -769,7 +769,7 @@
     min-height: 44px;
     padding: 0 16px;
     border-radius: 11px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1;
     display: inline-flex;
     align-items: center;
@@ -903,14 +903,14 @@
 
 .ppm-remove-title {
     margin: 0;
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 700;
     color: var(--oc-text, #F3F0EC);
 }
 
 .ppm-remove-desc {
     margin: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     line-height: 1.48;
     color: var(--oc-text-secondary, #B8AEAE);
     max-width: 280px;

@@ -33,7 +33,7 @@
                 <tbody>
                     @forelse($warnings as $warning)
                     <tr>
-                        <td class="ac-lead"><div class="ac-person"><span class="af-avatar" style="width:38px;height:38px;font-size:12px;">{{ mb_strtoupper(mb_substr($warning->user->name ?? '?', 0, 2)) }}</span>
+                        <td class="ac-lead"><div class="ac-person"><span class="af-avatar" style="width:38px;height:38px;font-size:0.75rem;">{{ mb_strtoupper(mb_substr($warning->user->name ?? '?', 0, 2)) }}</span>
                                 <div>
                                     <div class="ac-title">{{ $warning->user->name ?? 'Unknown' }}</div>
                                     <div class="ac-sub ac-code">{{ $warning->user->student_number ?? '—' }}</div>

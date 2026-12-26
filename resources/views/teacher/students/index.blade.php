@@ -125,9 +125,9 @@
                                 <span class="tf-avatar">{{ $stuInit }}</span>
                                 <div>
                                     <div style="font-weight:650;color:var(--tf-text);">{{ $student->name }}</div>
-                                    <div class="tf-mono" style="font-size:12px;color:var(--tf-text-muted);">{{ $student->student_number ?: '—' }}</div>
+                                    <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $student->student_number ?: '—' }}</div>
                                 </div>
-                                <span class="row-brief tf-mono" style="font-size:13px;font-weight:700;color:{{ $rateColor }};"><span class="visually-hidden">Attendance rate </span>{{ $rate }}%</span>
+                                <span class="row-brief tf-mono" style="font-size:0.8125rem;font-weight:700;color:{{ $rateColor }};"><span class="visually-hidden">Attendance rate </span>{{ $rate }}%</span>
                                 <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $student->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                             </div>
                         </td>
@@ -143,10 +143,10 @@
                                 <div style="flex:1;height:6px;background:var(--tf-surface-2);border-radius:999px;overflow:hidden;max-width:78px;">
                                     <div style="width:{{ $rate }}%;height:100%;background:{{ $rateColor }};border-radius:999px;"></div>
                                 </div>
-                                <span class="tf-mono" style="font-size:12px;font-weight:700;color:{{ $rateColor }};">{{ $rate }}%</span>
+                                <span class="tf-mono" style="font-size:0.75rem;font-weight:700;color:{{ $rateColor }};">{{ $rate }}%</span>
                             </div>
                         </td>
-                        <td data-label="Total Records" class="tf-mono">{{ $total }} <span style="font-family:var(--tf-font-sans);font-size:12px;color:var(--tf-text-muted);">records</span></td>
+                        <td data-label="Total Records" class="tf-mono">{{ $total }} <span style="font-family:var(--tf-font-sans);font-size:0.75rem;color:var(--tf-text-muted);">records</span></td>
                         <td data-label="Actions" class="text-end">
                             <div class="row-tools">
                                 <a href="{{ route('teacher.student', $student) }}" class="tf-btn tf-btn-ghost tf-btn-sm">View</a>
@@ -163,7 +163,7 @@
                         <td colspan="6" class="empty-state">
                             <i class="bi bi-people" aria-hidden="true"></i>
                             <h3>No students found</h3>
-                            <p style="font-size:12.5px;margin:0;">No enrolled students match the selected filters.</p>
+                            <p style="font-size:0.78125rem;margin:0;">No enrolled students match the selected filters.</p>
                         </td>
                     </tr>
                 @endforelse

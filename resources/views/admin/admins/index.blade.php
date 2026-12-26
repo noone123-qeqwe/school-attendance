@@ -63,7 +63,7 @@
                     <td><input type="checkbox" class="admin-checkbox" aria-label="Select {{ $admin->name }}" name="selected_admins[]" value="{{ $admin->id }}" style="accent-color:var(--saas-primary);"></td>
                     <td>
                         <div style="display:flex;align-items:center;gap:12px;">
-                            <span class="af-avatar" style="width:36px;height:36px;font-size:11px;">
+                            <span class="af-avatar" style="width:36px;height:36px;font-size:0.75rem;">
                                 @if($admin->profile_image)
                                     <img src="{{ str_starts_with($admin->profile_image, 'http') ? $admin->profile_image : public_storage_url($admin->profile_image) }}" alt="{{ $admin->name }}">
                                 @else

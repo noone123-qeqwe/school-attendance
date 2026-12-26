@@ -465,7 +465,7 @@
                 </button>
             </div>
             <div class="tf-modal-body">
-                <p style="margin:0;color:var(--tf-text-secondary);font-size:13px;">Are you sure you want to log out of the Teacher Portal?</p>
+                <p style="margin:0;color:var(--tf-text-secondary);font-size:0.8125rem;">Are you sure you want to log out of the Teacher Portal?</p>
             </div>
             <div class="tf-modal-foot">
                 <button type="button" class="tf-btn tf-btn-ghost" data-close-modal="logoutConfirmModal">Cancel</button>
@@ -487,11 +487,11 @@
                 </button>
             </div>
             <div class="tf-modal-body">
-                <p id="tfConfirmMessage" style="margin:0;color:var(--tf-text-secondary);font-size:13px;line-height:1.55;"></p>
+                <p id="tfConfirmMessage" style="margin:0;color:var(--tf-text-secondary);font-size:0.8125rem;line-height:1.55;"></p>
                 <div id="tfConfirmNoteWrap" style="margin-top:14px;" hidden>
                     <label for="tfConfirmNoteInput" class="tf-label" id="tfConfirmNoteLabel">Note</label>
                     <textarea id="tfConfirmNoteInput" class="tf-textarea" rows="3" placeholder="Add a note..."></textarea>
-                    <div id="tfConfirmNoteError" style="margin-top:6px;font-size:12px;color:var(--tf-danger);" role="alert" hidden></div>
+                    <div id="tfConfirmNoteError" style="margin-top:6px;font-size:0.75rem;color:var(--tf-danger);" role="alert" hidden></div>
                 </div>
             </div>
             <div class="tf-modal-foot">

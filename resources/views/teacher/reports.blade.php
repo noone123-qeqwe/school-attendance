@@ -101,27 +101,27 @@
         <div class="teacher-report-stats" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(125px, 1fr));gap:12px;padding:16px 20px;border-bottom:1px solid var(--tf-border);">
             <div>
                 <div class="tf-label" style="margin-bottom:2px;">Total Logs</div>
-                <div class="tf-mono" style="font-size:20px;font-weight:700;color:var(--tf-text);">{{ number_format($stats['total'] ?? 0) }}</div>
+                <div class="tf-mono" style="font-size:1.25rem;font-weight:700;color:var(--tf-text);">{{ number_format($stats['total'] ?? 0) }}</div>
             </div>
             <div>
                 <div class="tf-label" style="margin-bottom:2px;color:var(--tf-emerald);">Present</div>
-                <div class="tf-mono" style="font-size:20px;font-weight:700;color:var(--tf-emerald);">{{ number_format($stats['present'] ?? 0) }}</div>
+                <div class="tf-mono" style="font-size:1.25rem;font-weight:700;color:var(--tf-emerald);">{{ number_format($stats['present'] ?? 0) }}</div>
             </div>
             <div>
                 <div class="tf-label" style="margin-bottom:2px;color:var(--tf-amber-text);">Late</div>
-                <div class="tf-mono" style="font-size:20px;font-weight:700;color:var(--tf-amber-text);">{{ number_format($stats['late'] ?? 0) }}</div>
+                <div class="tf-mono" style="font-size:1.25rem;font-weight:700;color:var(--tf-amber-text);">{{ number_format($stats['late'] ?? 0) }}</div>
             </div>
             <div>
                 <div class="tf-label" style="margin-bottom:2px;color:var(--tf-danger);">Absent</div>
-                <div class="tf-mono" style="font-size:20px;font-weight:700;color:var(--tf-danger);">{{ number_format($stats['absent'] ?? 0) }}</div>
+                <div class="tf-mono" style="font-size:1.25rem;font-weight:700;color:var(--tf-danger);">{{ number_format($stats['absent'] ?? 0) }}</div>
             </div>
             <div>
                 <div class="tf-label" style="margin-bottom:2px;color:var(--tf-sky);">Excused</div>
-                <div class="tf-mono" style="font-size:20px;font-weight:700;color:var(--tf-sky);">{{ number_format($stats['excused'] ?? 0) }}</div>
+                <div class="tf-mono" style="font-size:1.25rem;font-weight:700;color:var(--tf-sky);">{{ number_format($stats['excused'] ?? 0) }}</div>
             </div>
             <div>
                 <div class="tf-label" style="margin-bottom:2px;color:var(--tf-rose);">Attendance Rate</div>
-                <div class="tf-mono" style="font-size:20px;font-weight:700;color:var(--tf-rose);">{{ $stats['rate'] ?? 0 }}%</div>
+                <div class="tf-mono" style="font-size:1.25rem;font-weight:700;color:var(--tf-rose);">{{ $stats['rate'] ?? 0 }}%</div>
             </div>
         </div>
     @endif

@@ -301,7 +301,7 @@
 <div class="saas-card" style="margin-bottom:24px;">
     <div class="saas-card-header">
         <div>
-            <h2 class="saas-heading" style="font-size:16px;">Classes from MIS</h2>
+            <h2 class="saas-heading" style="font-size:1rem;">Classes from MIS</h2>
             <p class="ac-sub" style="margin-bottom:0;">These schedules come from MIS documents and cannot be edited here.</p>
         </div>
     </div>

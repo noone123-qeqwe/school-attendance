@@ -114,7 +114,7 @@ body.tf-body {
     background: var(--tf-bg);
     color: var(--tf-text);
     font-family: var(--tf-font-sans);
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -170,7 +170,7 @@ body.tf-body ::selection {
     background: var(--tf-cta-bg);
     color: var(--tf-cta-text);
     font-weight: 600;
-    font-size: 13px;
+    font-size: 0.8125rem;
 }
 .tf-skip-link:focus { top: 14px; }
 
@@ -203,7 +203,7 @@ body.tf-body ::selection {
     padding: 0 6px;
     border-radius: 999px;
     font-family: var(--tf-font-mono);
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1;
     background: var(--tf-brand-badge);
@@ -278,7 +278,7 @@ body.tf-body ::selection {
 }
 
 .tf-brand-title {
-    font-size: 14.5px;
+    font-size: 0.90625rem;
     font-weight: 700;
     letter-spacing: -0.015em;
     color: var(--tf-text);
@@ -291,7 +291,7 @@ body.tf-body ::selection {
 }
 
 .tf-brand-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--tf-text-muted);
     white-space: nowrap;
@@ -330,7 +330,7 @@ body.tf-body ::selection {
 
 .tf-nav-section {
     padding: 14px 10px 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -350,7 +350,7 @@ body.tf-body ::selection {
     border: 1px solid transparent;
     background: transparent;
     color: var(--tf-text-secondary);
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 500;
     text-align: left;
     cursor: pointer;
@@ -412,7 +412,7 @@ body.tf-body ::selection {
     border: 1px solid var(--tf-border);
     background: var(--tf-surface);
     color: var(--tf-text-secondary);
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 600;
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
@@ -455,7 +455,7 @@ body.tf-body ::selection {
     background: var(--tf-avatar-bg);
     border: 1px solid rgba(216, 190, 196, 0.35);
     color: var(--tf-avatar-text);
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -464,7 +464,7 @@ body.tf-body ::selection {
     flex-shrink: 0;
 }
 .tf-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.tf-avatar.is-lg { width: 42px; height: 42px; font-size: 14px; }
+.tf-avatar.is-lg { width: 42px; height: 42px; font-size: 0.875rem; }
 
 .tf-account-meta {
     flex: 1;
@@ -473,7 +473,7 @@ body.tf-body ::selection {
     flex-direction: column;
 }
 .tf-account-name {
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     color: var(--tf-text);
     white-space: nowrap;
@@ -481,7 +481,7 @@ body.tf-body ::selection {
     text-overflow: ellipsis;
 }
 .tf-account-role {
-    font-size: 12px;
+    font-size: 0.75rem;
     letter-spacing: -0.01em;
     color: var(--tf-text-muted);
     white-space: nowrap;
@@ -495,11 +495,11 @@ body.tf-body ::selection {
 }
 
 .tf-sidebar-footer .tf-account-name {
-    font-size: 13.5px;
+    font-size: 0.84375rem;
 }
 
 .tf-sidebar-footer .tf-account-role {
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 
 .tf-account-chevron {
@@ -535,7 +535,7 @@ body.tf-body ::selection {
 }
 .tf-popover-head strong {
     display: block;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--tf-text);
     white-space: nowrap;
     overflow: hidden;
@@ -544,7 +544,7 @@ body.tf-body ::selection {
 .tf-popover-head span {
     display: block;
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -560,7 +560,7 @@ body.tf-body ::selection {
     border: 0;
     background: transparent;
     color: var(--tf-text-secondary);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 500;
     text-align: left;
     cursor: pointer;
@@ -568,7 +568,7 @@ body.tf-body ::selection {
 }
 .tf-popover-item svg { width: 15px; height: 15px; flex-shrink: 0; }
 .tf-popover-item:hover { background: var(--tf-hover); color: var(--tf-text); }
-.tf-popover-item.is-lg { padding: 11px 12px; font-size: 13.5px; }
+.tf-popover-item.is-lg { padding: 11px 12px; font-size: 0.84375rem; }
 .tf-popover-item.is-danger { color: var(--tf-danger); }
 .tf-popover-item.is-danger:hover { background: var(--tf-danger-bg); color: var(--tf-danger); }
 .tf-popover-divider { height: 1px; background: var(--tf-border); margin: 4px 8px; }
@@ -685,7 +685,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 
 .tf-topbar-brand-copy { min-width: 0; }
 .tf-topbar-title {
-    font-size: 14.5px;
+    font-size: 0.90625rem;
     font-weight: 650;
     letter-spacing: -0.015em;
     color: var(--tf-text);
@@ -695,7 +695,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 }
 .tf-topbar-mobile-sub {
     display: none;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     line-height: 1.1;
 }
@@ -715,7 +715,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     border: 1px solid var(--tf-border);
     background: var(--tf-surface);
     color: var(--tf-text-secondary);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     display: inline-flex;
     align-items: center;
     justify-content: space-between;
@@ -749,7 +749,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 .tf-kbd-group { display: inline-flex; gap: 3px; flex-shrink: 0; }
 .tf-kbd {
     font-family: var(--tf-font-mono);
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 600;
     padding: 2px 5px;
     border-radius: 5px;
@@ -800,7 +800,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     min-width: 16px;
     height: 16px;
     padding: 0 4px;
-    font-size: 11px;
+    font-size: 0.75rem;
 }
 
 .tf-notif-dropdown {
@@ -828,12 +828,12 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     align-items: center;
     justify-content: space-between;
 }
-.tf-notif-dd-title { font-size: 13px; font-weight: 700; color: var(--tf-text); }
+.tf-notif-dd-title { font-size: 0.8125rem; font-weight: 700; color: var(--tf-text); }
 .tf-notif-dd-mark {
     border: 0;
     background: transparent;
     color: var(--tf-rose);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
 }
@@ -843,7 +843,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     padding: 28px 16px;
     text-align: center;
     color: var(--tf-text-muted);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
 }
 .tf-notif-dd-item {
     display: flex;
@@ -862,8 +862,8 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     flex-shrink: 0;
 }
 .tf-notif-dd-body { flex: 1; min-width: 0; }
-.tf-notif-dd-msg { font-size: 12.5px; color: var(--tf-text); line-height: 1.4; }
-.tf-notif-dd-time { font-size: 12px; color: var(--tf-text-muted); margin-top: 3px; }
+.tf-notif-dd-msg { font-size: 0.78125rem; color: var(--tf-text); line-height: 1.4; }
+.tf-notif-dd-time { font-size: 0.75rem; color: var(--tf-text-muted); margin-top: 3px; }
 .tf-notif-dd-foot {
     display: flex;
     align-items: center;
@@ -871,7 +871,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     gap: 6px;
     padding: 11px 14px;
     border-top: 1px solid var(--tf-border);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-rose);
     background: var(--tf-surface-2);
@@ -975,7 +975,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 }
 
 .tf-card-title {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 650;
     color: var(--tf-text);
     margin: 0;
@@ -985,7 +985,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 }
 
 .tf-card-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     margin: 2px 0 0;
 }
@@ -996,7 +996,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     display: inline-flex;
     align-items: center;
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 6px;
@@ -1010,7 +1010,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     padding: 3px 9px;
     border-radius: 999px;
@@ -1064,7 +1064,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     gap: 7px;
     padding: 9px 15px;
     border-radius: 11px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     line-height: 1.2;
     cursor: pointer;
@@ -1074,7 +1074,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 }
 .tf-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
 .tf-btn:disabled { opacity: 0.52; cursor: not-allowed; }
-.tf-btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 9px; }
+.tf-btn-sm { padding: 6px 11px; font-size: 0.75rem; border-radius: 9px; }
 
 .tf-btn-primary {
     background: var(--tf-brand);
@@ -1125,14 +1125,14 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 
 .tf-link-accent {
     color: var(--tf-rose);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
 }
 .tf-link-accent:hover { text-decoration: underline; }
 
 .tf-link-muted {
     color: var(--tf-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
 }
 .tf-link-muted:hover { color: var(--tf-text); }
@@ -1147,7 +1147,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     border: 1px solid var(--tf-border);
     background: var(--tf-input-bg);
     color: var(--tf-text);
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-family: inherit;
     transition: border-color 160ms ease, background-color 160ms ease;
 }
@@ -1159,7 +1159,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 }
 .tf-label {
     display: block;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -1180,14 +1180,14 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 }
 .tf-page-head h1 {
     margin: 0;
-    font-size: 20px;
+    font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--tf-text);
 }
 .tf-page-head p {
     margin: 3px 0 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--tf-text-secondary);
 }
 
@@ -1225,7 +1225,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     background: var(--tf-avatar-bg);
     border: 1px solid rgba(216, 190, 196, 0.35);
     color: var(--tf-avatar-text);
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -1252,7 +1252,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     flex-wrap: wrap;
     align-items: center;
     gap: 7px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--tf-rose);
 }
@@ -1269,14 +1269,14 @@ body.tf-sidebar-collapsed .tf-main-wrap {
 }
 .tf-hero-name {
     margin: 0;
-    font-size: 19px;
+    font-size: 1.1875rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--tf-text);
 }
 .tf-hero-id-pill {
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 6px;
@@ -1285,7 +1285,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     color: var(--tf-rose);
 }
 .tf-hero-meta {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
 }
 .tf-hero-meta .is-good { color: var(--tf-emerald); font-weight: 600; }
@@ -1320,9 +1320,9 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     justify-content: space-between;
     gap: 6px;
 }
-.tf-kpi-lbl { font-size: 12px; color: var(--tf-text-muted); font-weight: 500; }
-.tf-kpi-val { font-size: 21px; font-weight: 700; color: var(--tf-text); line-height: 1.15; font-variant-numeric: tabular-nums; }
-.tf-kpi-sub { font-size: 12px; color: var(--tf-text-secondary); }
+.tf-kpi-lbl { font-size: 0.75rem; color: var(--tf-text-muted); font-weight: 500; }
+.tf-kpi-val { font-size: 1.3125rem; font-weight: 700; color: var(--tf-text); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tf-kpi-sub { font-size: 0.75rem; color: var(--tf-text-secondary); }
 .tf-kpi-sub.is-emerald { color: var(--tf-emerald); }
 .tf-kpi-sub.is-rose { color: var(--tf-rose); }
 
@@ -1355,7 +1355,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     gap: 8px;
 }
 .tf-schedule-name {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 650;
     color: var(--tf-text);
 }
@@ -1364,7 +1364,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 10px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     margin-top: 5px;
 }
@@ -1387,7 +1387,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 .tf-stage-links { display: flex; flex-wrap: wrap; gap: 14px; }
 .tf-stage-link {
@@ -1416,7 +1416,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     gap: 8px;
 }
 .tf-excuse-student {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 650;
     color: var(--tf-text);
     white-space: nowrap;
@@ -1424,14 +1424,14 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     text-overflow: ellipsis;
 }
 .tf-excuse-subject {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-soft);
     display: flex;
     align-items: center;
     gap: 6px;
 }
 .tf-excuse-subject svg { width: 13px; height: 13px; color: var(--tf-rose); flex-shrink: 0; }
-.tf-excuse-meta { font-size: 12px; color: var(--tf-text-secondary); }
+.tf-excuse-meta { font-size: 0.75rem; color: var(--tf-text-secondary); }
 .tf-excuse-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1491,16 +1491,16 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     gap: 8px;
 }
 .tf-class-card-title {
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 700;
     color: var(--tf-text);
     margin: 10px 0 4px;
     line-height: 1.3;
 }
-.tf-class-card-meta { font-size: 12.5px; color: var(--tf-text-secondary); margin: 0; }
+.tf-class-card-meta { font-size: 0.78125rem; color: var(--tf-text-secondary); margin: 0; }
 .tf-class-card-sched {
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     margin: 4px 0 0;
 }
@@ -1516,7 +1516,7 @@ body.tf-sidebar-collapsed .tf-main-wrap {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-text-secondary);
     cursor: pointer;
@@ -1547,7 +1547,7 @@ body.tf-body .tch-table,
 body.tf-body .adm-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--tf-text);
 }
 .tf-table thead th,
@@ -1555,7 +1555,7 @@ body.tf-body .tch-table thead th,
 body.tf-body .adm-table thead th {
     padding: 11px 16px;
     text-align: left;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -1624,8 +1624,8 @@ body.tf-body .adm-table tbody td {
     justify-content: space-between;
     gap: 12px;
 }
-.tf-modal-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--tf-text); }
-.tf-modal-head p { margin: 2px 0 0; font-size: 12px; color: var(--tf-text-secondary); }
+.tf-modal-head h3 { margin: 0; font-size: 0.9375rem; font-weight: 700; color: var(--tf-text); }
+.tf-modal-head p { margin: 2px 0 0; font-size: 0.75rem; color: var(--tf-text-secondary); }
 .tf-modal-close {
     width: 30px;
     height: 30px;
@@ -1657,7 +1657,7 @@ body.tf-body .adm-table tbody td {
 }
 .tf-mobile-acc-copy { min-width: 0; }
 .tf-mobile-acc-name {
-    font-size: 14.5px;
+    font-size: 0.90625rem;
     font-weight: 700;
     color: var(--tf-text);
     white-space: nowrap;
@@ -1665,7 +1665,7 @@ body.tf-body .adm-table tbody td {
     text-overflow: ellipsis;
 }
 .tf-mobile-acc-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-rose);
     margin-top: 2px;
 }
@@ -1720,13 +1720,13 @@ body.tf-body .adm-table tbody td {
     border: 0;
     background: transparent;
     color: var(--tf-text);
-    font-size: 14px;
+    font-size: 0.875rem;
     outline: none;
 }
 .tf-cmd-body { padding: 6px; }
 .tf-cmd-group-label {
     padding: 6px 10px 4px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -1772,9 +1772,9 @@ body.tf-body .adm-table tbody td {
 }
 .tf-cmd-item-icon svg { width: 15px; height: 15px; }
 .tf-cmd-item-copy { display: flex; flex-direction: column; min-width: 0; }
-.tf-cmd-item-copy strong { font-size: 13px; font-weight: 600; color: var(--tf-text); }
-.tf-cmd-item-copy span { font-size: 12px; color: var(--tf-text-secondary); }
-.tf-cmd-enter { font-family: var(--tf-font-mono); font-size: 12px; color: var(--tf-text-muted); }
+.tf-cmd-item-copy strong { font-size: 0.8125rem; font-weight: 600; color: var(--tf-text); }
+.tf-cmd-item-copy span { font-size: 0.75rem; color: var(--tf-text-secondary); }
+.tf-cmd-enter { font-family: var(--tf-font-mono); font-size: 0.75rem; color: var(--tf-text-muted); }
 
 /* Toasts */
 .tf-toast-container {
@@ -1799,7 +1799,7 @@ body.tf-body .adm-table tbody td {
     background: var(--tf-surface);
     border: 1px solid var(--tf-border-strong);
     color: var(--tf-text);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 500;
     box-shadow: var(--tf-shadow-modal);
     overflow: hidden;
@@ -1855,7 +1855,7 @@ body.tf-body .adm-table tbody td {
     gap: 3px;
     padding: 4px 2px;
     color: var(--tf-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     transition: color 150ms ease;
 }
@@ -1877,7 +1877,7 @@ body.tf-body .adm-table tbody td {
     min-width: 16px;
     height: 16px;
     padding: 0 4px;
-    font-size: 11px;
+    font-size: 0.75rem;
 }
 
 .tf-bn-fab-slot {
@@ -1903,7 +1903,7 @@ body.tf-body .adm-table tbody td {
 .tf-bn-fab svg { width: 24px; height: 24px; }
 .tf-bn-fab-slot:active .tf-bn-fab { transform: scale(0.95); }
 .tf-bn-fab-label {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     color: var(--tf-rose);
     margin-top: 4px;
@@ -1929,14 +1929,14 @@ body.tf-body .portal-banner.is-warning { background: var(--tf-amber-bg); border-
 body.tf-body .portal-banner.is-live,
 body.tf-body .portal-banner.is-info { background: var(--tf-brand-pill-bg); border-color: var(--tf-brand-pill-border); color: var(--tf-text); }
 body.tf-body .portal-banner-lead { display: flex; align-items: center; gap: 10px; }
-body.tf-body .portal-banner-title { font-size: 13px; font-weight: 650; }
-body.tf-body .portal-banner-sub { font-size: 12px; opacity: 0.85; }
+body.tf-body .portal-banner-title { font-size: 0.8125rem; font-weight: 650; }
+body.tf-body .portal-banner-sub { font-size: 0.75rem; opacity: 0.85; }
 body.tf-body .portal-banner-btn {
     padding: 7px 13px;
     border-radius: 10px;
     background: var(--tf-cta-bg);
     color: var(--tf-cta-text);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     display: inline-flex;
     align-items: center;
@@ -1962,20 +1962,20 @@ body.tf-body .classroom-header {
 body.tf-body .tc-header,
 body.tf-body .classroom-header { padding: 18px 20px; margin-bottom: 16px; }
 body.tf-body .tc-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-body.tf-body .tc-title { margin: 4px 0 0; font-size: 20px; font-weight: 700; color: var(--tf-text); letter-spacing: -0.02em; }
+body.tf-body .tc-title { margin: 4px 0 0; font-size: 1.25rem; font-weight: 700; color: var(--tf-text); letter-spacing: -0.02em; }
 body.tf-body .tc-code-pill {
     display: inline-flex;
     align-items: center;
     padding: 2px 9px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     background: var(--tf-brand-pill-bg);
     border: 1px solid var(--tf-brand-pill-border);
     color: var(--tf-rose);
 }
 body.tf-body .tc-meta-tag {
-    font-size: 12px;
+    font-size: 0.75rem;
     padding: 2px 8px;
     border-radius: 6px;
     background: var(--tf-surface-2);
@@ -1991,8 +1991,8 @@ body.tf-body .tc-meta-strip {
     border-top: 1px solid var(--tf-border);
 }
 body.tf-body .tc-meta-cell { display: flex; flex-direction: column; gap: 2px; }
-body.tf-body .tc-meta-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tf-text-muted); font-weight: 600; }
-body.tf-body .tc-meta-val { font-size: 13px; font-weight: 600; color: var(--tf-text); }
+body.tf-body .tc-meta-kicker { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tf-text-muted); font-weight: 600; }
+body.tf-body .tc-meta-val { font-size: 0.8125rem; font-weight: 600; color: var(--tf-text); }
 body.tf-body .tc-actions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 body.tf-body .tc-tab-nav {
@@ -2014,7 +2014,7 @@ body.tf-body .tc-tab-btn {
     border: 1px solid transparent;
     background: transparent;
     color: var(--tf-text-secondary);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
@@ -2026,7 +2026,7 @@ body.tf-body .tc-tab-btn.active {
     color: var(--tf-text);
 }
 body.tf-body .tc-tab-count {
-    font-size: 11px;
+    font-size: 0.75rem;
     padding: 1px 7px;
     border-radius: 999px;
     background: var(--tf-surface-2);
@@ -2054,10 +2054,10 @@ body.tf-body .adm-stat {
 }
 body.tf-body .tc-stat-label,
 body.tf-body .tch-stat-lbl,
-body.tf-body .adm-stat-lbl { font-size: 12px; color: var(--tf-text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+body.tf-body .adm-stat-lbl { font-size: 0.75rem; color: var(--tf-text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 body.tf-body .tc-stat-value,
 body.tf-body .tch-stat-val,
-body.tf-body .adm-stat-val { font-size: 22px; font-weight: 700; color: var(--tf-text); font-variant-numeric: tabular-nums; }
+body.tf-body .adm-stat-val { font-size: 1.375rem; font-weight: 700; color: var(--tf-text); font-variant-numeric: tabular-nums; }
 body.tf-body .tc-stat-chip.is-present .tc-stat-value { color: var(--tf-emerald); }
 body.tf-body .tc-stat-chip.is-late .tc-stat-value { color: var(--tf-amber-text); }
 body.tf-body .tc-stat-chip.is-absent .tc-stat-value { color: var(--tf-danger); }
@@ -2098,7 +2098,7 @@ body.tf-body .tc-panel-title,
 body.tf-body .tch-card-title,
 body.tf-body .ts-card-title {
     margin: 0;
-    font-size: 14.5px;
+    font-size: 0.90625rem;
     font-weight: 700;
     color: var(--tf-text);
     display: flex;
@@ -2106,7 +2106,7 @@ body.tf-body .ts-card-title {
     gap: 10px;
 }
 body.tf-body .tc-panel-sub,
-body.tf-body .ts-card-sub { margin: 2px 0 0; font-size: 12px; color: var(--tf-text-secondary); }
+body.tf-body .ts-card-sub { margin: 2px 0 0; font-size: 0.75rem; color: var(--tf-text-secondary); }
 body.tf-body .tc-panel-body,
 body.tf-body .ts-card-body,
 body.tf-body .texc-card-body { padding: 18px 20px; }
@@ -2152,7 +2152,7 @@ body.tf-body .tc-session-row {
     justify-content: space-between;
     gap: 10px;
 }
-body.tf-body .tc-session-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--tf-text-secondary); margin-top: 4px; }
+body.tf-body .tc-session-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.75rem; color: var(--tf-text-secondary); margin-top: 4px; }
 body.tf-body .tc-filter-bar,
 body.tf-body .tch-filter-grid {
     display: grid;
@@ -2164,7 +2164,7 @@ body.tf-body .tc-filter-field { min-width: 0; }
 body.tf-body .tc-filter-field > :is(input, select) { width: 100%; }
 body.tf-body .text-muted { color: var(--tf-text-muted) !important; }
 body.tf-body .form-check-input { width: 17px; height: 17px; }
-body.tf-body .tch-stat-lbl { overflow-wrap: anywhere; }
+body.tf-body .tch-stat-lbl { overflow-wrap: normal; }
 body.tf-body .modal-body :is(.tch-input, .ds-input, .ds-select) { width: 100%; min-width: 0; }
 body.tf-body .modal .btn-close { flex: none; width: 40px; height: 40px; padding: 0; margin: -6px -6px -6px auto; background-size: 14px; }
 body.tf-body .tc-filter-actions,
@@ -2174,7 +2174,7 @@ body.tf-body .tc-student-link { color: var(--tf-text); font-weight: 650; }
 body.tf-body .tc-student-link:hover { color: var(--tf-rose); }
 body.tf-body .tc-method-tag {
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     padding: 2px 8px;
     border-radius: 6px;
     background: var(--tf-surface-2);
@@ -2185,7 +2185,7 @@ body.tf-body .tc-inline-feedback {
     padding: 10px 14px;
     border-radius: 10px;
     margin-bottom: 12px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
 }
 body.tf-body .tc-inline-feedback.is-success { background: var(--tf-emerald-bg); border: 1px solid var(--tf-emerald-border); color: var(--tf-emerald); }
@@ -2201,7 +2201,7 @@ body.tf-body .tc-pagination-bar {
     margin-top: 14px;
     padding-top: 14px;
     border-top: 1px solid var(--tf-border);
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
 }
 
@@ -2214,7 +2214,7 @@ body.tf-body .attendance-radio-pill {
     gap: 5px;
     padding: 6px 12px;
     border-radius: 9px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     border: 1px solid var(--tf-border);
     background: var(--tf-surface-2);
@@ -2235,7 +2235,7 @@ body.tf-body .btn-action {
     gap: 6px;
     padding: 8px 14px;
     border-radius: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     border: 1px solid var(--tf-border);
     background: var(--tf-surface-2);
@@ -2272,7 +2272,7 @@ body.tf-body .form-select {
     border-radius: 10px;
     color: var(--tf-text);
     padding: 8px 12px;
-    font-size: 13px;
+    font-size: 0.8125rem;
 }
 body.tf-body .ds-input:focus,
 body.tf-body .ds-select:focus,
@@ -2292,7 +2292,7 @@ body.tf-body .tch-filter-label,
 body.tf-body .ts-label,
 body.tf-body .texc-label {
     display: block;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -2308,7 +2308,7 @@ body.tf-body .teacher-settings-heading {
 }
 body.tf-body .teacher-settings-heading h1 {
     margin: 0;
-    font-size: 21px;
+    font-size: 1.3125rem;
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--tf-text);
@@ -2319,13 +2319,13 @@ body.tf-body .teacher-settings-heading h1[tabindex="-1"]:focus-visible {
 }
 body.tf-body .teacher-settings-heading p {
     margin: 4px 0 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--tf-text-secondary);
     line-height: 1.5;
 }
 body.tf-body .teacher-settings-detail-heading { margin-bottom: 16px; }
-body.tf-body .teacher-settings-detail-heading h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--tf-text); }
-body.tf-body .teacher-settings-detail-heading p { margin: 3px 0 0; font-size: 12.5px; color: var(--tf-text-secondary); }
+body.tf-body .teacher-settings-detail-heading h2 { margin: 0; font-size: 1.0625rem; font-weight: 700; color: var(--tf-text); }
+body.tf-body .teacher-settings-detail-heading p { margin: 3px 0 0; font-size: 0.78125rem; color: var(--tf-text-secondary); }
 body.tf-body .teacher-settings-back {
     display: inline-flex;
     align-items: center;
@@ -2336,7 +2336,7 @@ body.tf-body .teacher-settings-back {
     border: 1px solid var(--tf-border);
     background: var(--tf-surface-2);
     color: var(--tf-rose);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
@@ -2376,7 +2376,7 @@ body.tf-body .settings-mobile-pill {
     border: 1px solid var(--tf-border);
     background: var(--tf-surface);
     color: var(--tf-text-secondary);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
@@ -2400,7 +2400,7 @@ body.tf-body .ts-flash {
     padding: 12px 15px;
     border-radius: 12px;
     margin-bottom: 16px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
 }
 body.tf-body .ts-flash-ok { background: var(--tf-emerald-bg); border: 1px solid var(--tf-emerald-border); color: var(--tf-emerald); }
@@ -2412,7 +2412,7 @@ body.tf-body .ts-status-pill {
     gap: 6px;
     padding: 4px 10px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.2;
     white-space: nowrap;
@@ -2445,11 +2445,11 @@ body.tf-body .ts-status-dot {
 }
 
 body.tf-body .ts-profile-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
-body.tf-body .ts-user-name { font-size: 17px; font-weight: 700; color: var(--tf-text); }
-body.tf-body .ts-user-id { font-family: var(--tf-font-mono); font-size: 12px; color: var(--tf-rose); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+body.tf-body .ts-user-name { font-size: 1.0625rem; font-weight: 700; color: var(--tf-text); }
+body.tf-body .ts-user-id { font-family: var(--tf-font-mono); font-size: 0.75rem; color: var(--tf-rose); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
 body.tf-body .ts-badges-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
 body.tf-body .ts-role-pill {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     padding: 3px 10px;
     border-radius: 999px;
@@ -2468,7 +2468,7 @@ body.tf-body .ts-photo-change-btn {
     border-radius: 10px;
     background: var(--tf-cta-bg);
     color: var(--tf-cta-text);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 650;
     cursor: pointer;
 }
@@ -2488,7 +2488,7 @@ body.tf-body .ts-spec-tile:hover {
     border-color: var(--tf-border-strong);
 }
 body.tf-body .ts-spec-label {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     color: var(--tf-text-muted);
     text-transform: uppercase;
@@ -2498,13 +2498,13 @@ body.tf-body .ts-spec-label {
     gap: 6px;
 }
 body.tf-body .ts-spec-label i {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-rose);
     opacity: 0.78;
 }
 body.tf-body .ts-spec-value {
     margin-top: 5px;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 600;
     color: var(--tf-text);
     display: flex;
@@ -2663,7 +2663,7 @@ body.tf-body .ts-profile-hero-title-row {
 body.tf-body .ts-profile-hero-name {
     margin: 0;
     color: var(--tf-text);
-    font-size: 18px;
+    font-size: 1.125rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.25;
@@ -2671,7 +2671,7 @@ body.tf-body .ts-profile-hero-name {
 }
 body.tf-body .ts-profile-hero-meta {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--tf-text-soft);
     opacity: 0.9;
 }
@@ -2702,7 +2702,7 @@ body.tf-body .ts-user-information-grid .ts-spec-tile {
 }
 body.tf-body .ts-user-information-grid .ts-spec-value {
     margin-top: 5px;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
 }
 body.tf-body .ts-user-information-grid .ts-spec-value-text {
     min-width: 0;
@@ -2736,7 +2736,7 @@ body.tf-body .ts-account-shortcut-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: 1rem;
     flex-shrink: 0;
 }
 body.tf-body .ts-account-shortcut-copy {
@@ -2753,12 +2753,12 @@ body.tf-body .ts-shortcut-head {
     gap: 8px;
 }
 body.tf-body .ts-account-shortcut-copy strong {
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 650;
     color: var(--tf-text);
 }
 body.tf-body .ts-shortcut-value {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--tf-text-soft);
     overflow-wrap: anywhere;
@@ -2768,10 +2768,10 @@ body.tf-body .ts-password-dots {
     font-family: var(--tf-font-mono);
     letter-spacing: 0.14em;
     color: var(--tf-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 body.tf-body .ts-shortcut-desc {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     line-height: 1.45;
 }
@@ -2781,7 +2781,7 @@ body.tf-body .ts-account-shortcut .ts-shortcut-action {
     border: 1px solid var(--tf-border-strong);
     background: var(--tf-surface-2);
     color: var(--tf-text);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;
@@ -2804,7 +2804,7 @@ body.tf-body .ts-footnote-bar {
     background: var(--tf-surface-2);
     border: 1px solid var(--tf-border);
     color: var(--tf-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.45;
 }
 body.tf-body .ts-account-shortcuts .ts-footnote-bar {
@@ -2812,7 +2812,7 @@ body.tf-body .ts-account-shortcuts .ts-footnote-bar {
 }
 body.tf-body .ts-footnote-bar i {
     color: var(--tf-rose);
-    font-size: 14px;
+    font-size: 0.875rem;
     flex-shrink: 0;
     margin-top: 1px;
 }
@@ -2850,7 +2850,7 @@ body.tf-body .ts-edit-progress li:not(.ts-step-divider) {
     gap: 8px;
     padding: 6px 12px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     background: var(--tf-surface-2);
     border: 1px solid var(--tf-border);
@@ -2885,7 +2885,7 @@ body.tf-body .ts-step-number {
     align-items: center;
     justify-content: center;
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
 }
 body.tf-body .ts-edit-progress li.is-complete .ts-step-number {
@@ -2897,7 +2897,7 @@ body.tf-body .ts-edit-status {
     padding: 11px 14px;
     border-radius: 11px;
     margin-bottom: 14px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     line-height: 1.45;
     border: 1px solid var(--tf-border);
@@ -2926,19 +2926,19 @@ body.tf-body .ts-input-display {
 }
 body.tf-body .ts-input-display-icon {
     color: var(--tf-rose);
-    font-size: 15px;
+    font-size: 0.9375rem;
     flex-shrink: 0;
 }
 body.tf-body .ts-input-val {
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--tf-text);
 }
 body.tf-body .ts-help {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     margin: 7px 0 0;
     line-height: 1.5;
@@ -2952,13 +2952,13 @@ body.tf-body .ts-status-tile {
     background: var(--tf-brand-pill-bg);
     border: 1px solid var(--tf-brand-pill-border);
     color: var(--tf-text);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     line-height: 1.45;
     margin-bottom: 14px;
 }
 body.tf-body .ts-status-tile i {
     color: var(--tf-rose);
-    font-size: 15px;
+    font-size: 0.9375rem;
     flex-shrink: 0;
 }
 body.tf-body .ts-status-tile.is-emerald {
@@ -2987,7 +2987,7 @@ body.tf-body .ts-inline-resend-btn {
     border: 1px solid var(--tf-border-strong);
     background: var(--tf-surface);
     color: var(--tf-text);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -3012,7 +3012,7 @@ body.tf-body .ts-otp-input {
     height: 48px;
     text-align: center;
     font-family: var(--tf-font-mono);
-    font-size: 18px;
+    font-size: 1.125rem;
     font-weight: 700;
     border-radius: 10px;
     border: 1px solid var(--tf-border-strong);
@@ -3083,7 +3083,7 @@ body.tf-body .ts-pw-checklist li {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     transition: color 150ms ease;
 }
@@ -3092,7 +3092,7 @@ body.tf-body .ts-pw-checklist li.is-met {
 }
 body.tf-body .ts-field-hint {
     margin-top: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
 }
 body.tf-body .ts-field-hint[data-tone="success"] { color: var(--tf-emerald); }
@@ -3113,7 +3113,7 @@ body.tf-body .ts-btn {
     min-height: 38px;
     padding: 9px 16px;
     border-radius: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 650;
     line-height: 1.2;
     cursor: pointer;
@@ -3171,7 +3171,7 @@ body.tf-body .ts-passkey-cta-row {
     gap: 10px 14px;
 }
 body.tf-body .ts-passkey-cta-hint {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     line-height: 1.4;
 }
@@ -3179,7 +3179,7 @@ body.tf-body .ts-passkey-feedback {
     margin-top: 14px;
     padding: 10px 14px;
     border-radius: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     align-items: center;
     gap: 8px;
@@ -3208,19 +3208,19 @@ body.tf-body .ts-callout-amber {
     background: var(--tf-amber-bg);
     border: 1px solid var(--tf-amber-border);
     color: var(--tf-text);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     line-height: 1.45;
     margin-bottom: 16px;
 }
 body.tf-body .ts-callout-amber i {
     color: var(--tf-amber-text);
-    font-size: 16px;
+    font-size: 1rem;
     flex-shrink: 0;
     margin-top: 1px;
 }
 body.tf-body .ts-callout-amber strong {
     display: block;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 650;
     color: var(--tf-amber-text);
     margin-bottom: 2px;
@@ -3260,12 +3260,12 @@ body.tf-body .ts-recovery-warning {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 650;
     color: var(--tf-danger);
 }
 body.tf-body .ts-recovery-vault-tip {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
 }
 body.tf-body .ts-recovery-grid {
@@ -3285,7 +3285,7 @@ body.tf-body .recovery-code-chip {
     background: var(--tf-bg);
     color: var(--tf-text);
     font-family: var(--tf-font-mono);
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     font-variant-numeric: tabular-nums;
@@ -3297,7 +3297,7 @@ body.tf-body .recovery-code-chip:hover {
     background: var(--tf-surface);
 }
 body.tf-body .recovery-code-copy-icon {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     transition: color 140ms ease;
 }
@@ -3330,7 +3330,7 @@ body.tf-body .ts-recovery-ack-label {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--tf-text-soft);
     cursor: pointer;
     margin: 0;
@@ -3341,7 +3341,7 @@ body.tf-body .ts-recovery-ack-label .pk-consent-checkbox {
 
 /* Section 5: Notification preferences & custom Nocturne Medallion switches */
 body.tf-body .ts-pref-section-lbl {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -3393,18 +3393,18 @@ body.tf-body .ts-pref-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 15px;
+    font-size: 0.9375rem;
     flex-shrink: 0;
 }
 body.tf-body .ts-pref-title {
     display: block;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 650;
     color: var(--tf-text);
     margin: 0;
 }
 body.tf-body .ts-pref-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     margin-top: 2px;
     line-height: 1.45;
@@ -3472,7 +3472,7 @@ body.tf-body .ts-card-foot {
     background: rgba(14, 7, 9, 0.35);
 }
 body.tf-body .ts-dirty-hint {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--tf-text-muted);
 }
@@ -3488,7 +3488,7 @@ body.tf-body .badge-course {
     padding: 2px 8px;
     border-radius: 6px;
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     background: var(--tf-brand-pill-bg);
     border: 1px solid var(--tf-brand-pill-border);
@@ -3499,7 +3499,7 @@ body.tf-body .badge-year {
     align-items: center;
     padding: 2px 8px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     background: var(--tf-surface-2);
     border: 1px solid var(--tf-border);
@@ -3508,12 +3508,12 @@ body.tf-body .badge-year {
 
 /* Submit Faculty Excuse (.texc-*) */
 body.tf-body .texc-workspace { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-body.tf-body .texc-title { margin: 8px 0 4px; font-size: 20px; font-weight: 700; color: var(--tf-text); }
-body.tf-body .texc-sub { margin: 0; font-size: 13px; color: var(--tf-text-secondary); }
+body.tf-body .texc-title { margin: 8px 0 4px; font-size: 1.25rem; font-weight: 700; color: var(--tf-text); }
+body.tf-body .texc-sub { margin: 0; font-size: 0.8125rem; color: var(--tf-text-secondary); }
 body.tf-body .texc-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 body.tf-body .texc-field { margin-bottom: 14px; }
 body.tf-body .texc-label-row { display: flex; justify-content: space-between; align-items: center; }
-body.tf-body .texc-char-count { font-family: var(--tf-font-mono); font-size: 12px; color: var(--tf-text-muted); }
+body.tf-body .texc-char-count { font-family: var(--tf-font-mono); font-size: 0.75rem; color: var(--tf-text-muted); }
 body.tf-body .texc-reason-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 body.tf-body .texc-reason-chip {
     display: inline-flex;
@@ -3524,7 +3524,7 @@ body.tf-body .texc-reason-chip {
     border: 1px solid var(--tf-border);
     background: var(--tf-surface-2);
     color: var(--tf-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
 }
@@ -3546,9 +3546,9 @@ body.tf-body .texc-dropzone {
     text-align: center;
     cursor: pointer;
 }
-body.tf-body .texc-dropzone-icon { font-size: 24px; color: var(--tf-rose); }
-body.tf-body .texc-dropzone-title { font-size: 13px; font-weight: 600; color: var(--tf-text); }
-body.tf-body .texc-dropzone-sub { font-size: 12px; color: var(--tf-text-muted); }
+body.tf-body .texc-dropzone-icon { font-size: 1.5rem; color: var(--tf-rose); }
+body.tf-body .texc-dropzone-title { font-size: 0.8125rem; font-weight: 600; color: var(--tf-text); }
+body.tf-body .texc-dropzone-sub { font-size: 0.75rem; color: var(--tf-text-muted); }
 body.tf-body .texc-footer {
     padding: 14px 20px;
     border-top: 1px solid var(--tf-border);
@@ -3559,7 +3559,7 @@ body.tf-body .texc-footer {
     justify-content: space-between;
     gap: 10px;
 }
-body.tf-body .texc-footer-note { font-size: 12px; color: var(--tf-text-secondary); }
+body.tf-body .texc-footer-note { font-size: 0.75rem; color: var(--tf-text-secondary); }
 body.tf-body .texc-footer-actions { display: flex; gap: 8px; }
 
 /* Bootstrap Modals, Dropdowns, Pagination & Empty State Harmonization */
@@ -3576,7 +3576,7 @@ body.tf-body .dropdown-menu {
     border: 1px solid var(--tf-border-strong) !important;
     border-radius: 12px !important;
 }
-body.tf-body .dropdown-item { color: var(--tf-text) !important; font-size: 12.5px; }
+body.tf-body .dropdown-item { color: var(--tf-text) !important; font-size: 0.78125rem; }
 body.tf-body .dropdown-item:hover { background: var(--tf-hover) !important; }
 body.tf-body .empty-state {
     text-align: center;
@@ -3585,7 +3585,7 @@ body.tf-body .empty-state {
 }
 body.tf-body .empty-state i { font-size: 2rem; color: var(--tf-rose); display: block; margin-bottom: 8px; opacity: 0.7; }
 body.tf-body .empty-state h3,
-body.tf-body .empty-state h4 { font-size: 15px; font-weight: 700; color: var(--tf-text); margin: 0 0 4px; }
+body.tf-body .empty-state h4 { font-size: 0.9375rem; font-weight: 700; color: var(--tf-text); margin: 0 0 4px; }
 body.tf-body .ui-back-link {
     display: inline-flex;
     align-items: center;
@@ -3595,7 +3595,7 @@ body.tf-body .ui-back-link {
     border: 1px solid var(--tf-border);
     background: var(--tf-surface-2);
     color: var(--tf-text-secondary);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
 }
 body.tf-body .ui-back-link:hover { color: var(--tf-text); border-color: var(--tf-border-strong); }
@@ -3766,7 +3766,7 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
         width: 36px;
         height: 36px;
     }
-    .tf-mobile-avatar-btn .tf-avatar { width: 36px; height: 36px; font-size: 12.5px; }
+    .tf-mobile-avatar-btn .tf-avatar { width: 36px; height: 36px; font-size: 0.78125rem; }
 
     .tf-content {
         flex: 1 1 auto;
@@ -3825,7 +3825,7 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
     body.tf-body .form-control,
     body.tf-body .form-select,
     body.tf-body .tf-cmd-input {
-        font-size: 16px;
+        font-size: 1rem;
     }
 
     /* Mobile Dashboard Transformations */
@@ -3855,7 +3855,7 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
 
     body.tf-body .texc-row-2 { grid-template-columns: 1fr; }
     body.tf-body :is(.tf-mc-kpi-label, .tf-mc-kpi-sub, .tf-mc-meta-row > span) { white-space: normal; }
-    body.tf-body :is(.tf-mc-search-input, .tf-mc-select, .lam-search-input) { font-size: 16px; }
+    body.tf-body :is(.tf-mc-search-input, .tf-mc-select, .lam-search-input) { font-size: 1rem; }
 }
 
 @media (max-width: 1099.98px) {
@@ -3918,7 +3918,7 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
     body.tf-body .tch-table:has(td[data-label]) tbody td[data-label]::before,
     body.tf-body .adm-table:has(td[data-label]) tbody td[data-label]::before {
         content: attr(data-label);
-        font-size: 12px;
+        font-size: 0.75rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.06em;
@@ -3963,7 +3963,7 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
         border-radius: 14px;
     }
     body.tf-body .ts-profile-hero-main { gap: 14px; }
-    body.tf-body .ts-profile-hero-name { font-size: 16px; }
+    body.tf-body .ts-profile-hero-name { font-size: 1rem; }
     body.tf-body .ts-profile-hero-aside { width: 100%; }
     body.tf-body .ts-card-head { padding: 13px 14px; }
     body.tf-body .ts-card-body { padding: 14px; }
@@ -4073,13 +4073,13 @@ html.oc-kb-open .tf-content {
 .tf-hero-mobile-head { display: none; }
 .tf-mobile-fac-meta {
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-rose);
     margin: 0 0 2px;
 }
 .tf-mobile-fac-name {
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 700;
     color: var(--tf-text);
     margin: 0;
@@ -4090,7 +4090,7 @@ html.oc-kb-open .tf-content {
 .tf-mobile-sem-pill {
     padding: 3px 9px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     background: var(--tf-brand-pill-bg);
     border: 1px solid var(--tf-brand-pill-border);
@@ -4139,7 +4139,7 @@ html.oc-kb-open .tf-content {
 
 .tf-cal-month-title {
     margin: 0;
-    font-size: 18px;
+    font-size: 1.125rem;
     font-weight: 750;
     letter-spacing: -0.025em;
     color: var(--tf-text);
@@ -4176,7 +4176,7 @@ html.oc-kb-open .tf-content {
     border: none;
     background: transparent;
     color: var(--tf-text);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-family: inherit;
     outline: none;
 }
@@ -4222,7 +4222,7 @@ html.oc-kb-open .tf-content {
     border: 1px solid transparent;
     background: transparent;
     color: var(--tf-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
@@ -4258,7 +4258,7 @@ html.oc-kb-open .tf-content {
     border: 1px solid transparent;
     background: transparent;
     color: var(--tf-text-secondary);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     display: inline-flex;
     align-items: center;
@@ -4284,7 +4284,7 @@ html.oc-kb-open .tf-content {
 
 .tf-cal-filter-count {
     font-family: var(--tf-font-mono);
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     padding: 1px 5px;
     border-radius: 999px;
@@ -4341,7 +4341,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-cal-wd {
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.075em;
     text-transform: uppercase;
@@ -4501,7 +4501,7 @@ html.oc-kb-open .tf-content {
     background: rgba(243, 240, 236, 0.10);
     border: 1px solid rgba(243, 240, 236, 0.28);
     color: #F3F0EC;
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 800;
     letter-spacing: 0.07em;
     text-transform: uppercase;
@@ -4509,7 +4509,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-cal-num {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -4532,7 +4532,7 @@ html.oc-kb-open .tf-content {
     background: #F3F0EC;
     color: #180C10;
     font-weight: 800;
-    font-size: 12px;
+    font-size: 0.75rem;
     box-shadow: 0 2px 10px rgba(243, 240, 236, 0.32);
 }
 
@@ -4576,7 +4576,7 @@ html.oc-kb-open .tf-content {
 
 .tf-cal-count-badge {
     font-family: var(--tf-font-mono);
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--tf-text-secondary);
     padding: 1px 5px;
@@ -4597,7 +4597,7 @@ html.oc-kb-open .tf-content {
     width: 100%;
     padding: 3px 6px;
     border-radius: 5px;
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.25;
     white-space: nowrap;
@@ -4650,7 +4650,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-cal-more {
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--tf-rose);
     padding-left: 3px;
@@ -4698,7 +4698,7 @@ html.oc-kb-open .tf-content {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--tf-text-secondary);
 }
@@ -4710,7 +4710,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-cal-status-msg {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     display: inline-flex;
     align-items: center;
@@ -4787,7 +4787,7 @@ html.oc-kb-open .tf-content {
 .tf-cal-leaf-mon {
     width: 100%;
     text-align: center;
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -4803,7 +4803,7 @@ html.oc-kb-open .tf-content {
     align-items: center;
     justify-content: center;
     font-family: var(--tf-font-mono);
-    font-size: 15px;
+    font-size: 0.9375rem;
     font-weight: 700;
     color: var(--tf-text);
     line-height: 1;
@@ -4811,14 +4811,14 @@ html.oc-kb-open .tf-content {
 
 .tf-cal-agenda-title {
     margin: 0;
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 700;
     color: var(--tf-text);
     line-height: 1.25;
 }
 
 .tf-cal-agenda-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     margin-top: 2px;
 }
@@ -4856,14 +4856,14 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-cal-agenda-item-name {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 650;
     color: var(--tf-text);
     line-height: 1.3;
 }
 
 .tf-cal-agenda-item-meta {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     display: flex;
     align-items: center;
@@ -4873,7 +4873,7 @@ html.oc-kb-open .tf-content {
 
 .tf-cal-agenda-desc {
     margin: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     line-height: 1.45;
 }
@@ -4884,7 +4884,7 @@ html.oc-kb-open .tf-content {
     background: var(--tf-amber-bg);
     border: 1px solid var(--tf-amber-border);
     color: var(--tf-amber-text);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.4;
 }
 
@@ -4901,7 +4901,7 @@ html.oc-kb-open .tf-content {
     border: 1px dashed rgba(255, 255, 255, 0.11);
     background: rgba(14, 7, 10, 0.38);
     text-align: center;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     display: flex;
     flex-direction: column;
@@ -4917,7 +4917,7 @@ html.oc-kb-open .tf-content {
     border: 1px solid var(--tf-brand-pill-border);
     background: var(--tf-brand-pill-bg);
     color: #F3E4E8;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     padding: 5px 11px;
     border-radius: 999px;
@@ -4999,7 +4999,7 @@ html.oc-kb-open .tf-content {
 
 .tf-cal-upcoming-date {
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     padding: 3px 7px;
     border-radius: 6px;
@@ -5016,7 +5016,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-cal-upcoming-title {
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     color: var(--tf-text);
     white-space: nowrap;
@@ -5025,7 +5025,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-cal-upcoming-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -5035,7 +5035,7 @@ html.oc-kb-open .tf-content {
 
 .tf-cal-upcoming-rel {
     font-family: var(--tf-font-mono);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-text-secondary);
     padding: 2px 6px;
@@ -5083,7 +5083,7 @@ html.oc-kb-open .tf-content {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--tf-text-soft);
 }
 
@@ -5116,7 +5116,7 @@ html.oc-kb-open .tf-content {
         gap: 8px;
     }
     .tf-cal-month-title {
-        font-size: 15.5px;
+        font-size: 0.96875rem;
     }
     .tf-cal-search-wrap {
         display: none;
@@ -5154,7 +5154,7 @@ html.oc-kb-open .tf-content {
         margin-bottom: 0;
     }
     .tf-cal-wd {
-        font-size: 11px;
+        font-size: 0.75rem;
         letter-spacing: 0.06em;
         padding: 6px 0 3px;
     }
@@ -5197,7 +5197,7 @@ html.oc-kb-open .tf-content {
     .tf-cal-cell.is-today .tf-cal-num {
         min-width: 22px;
         height: 22px;
-        font-size: 11.5px;
+        font-size: 0.75rem;
     }
     .tf-cal-cell.is-selected .tf-cal-mobile-dot {
         box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
@@ -5211,7 +5211,7 @@ html.oc-kb-open .tf-content {
         justify-content: space-between;
     }
     .tf-cal-legend-item {
-        font-size: 12px;
+        font-size: 0.75rem;
         gap: 4px;
     }
     .tf-cal-legend-item .tf-cal-dot {
@@ -5236,7 +5236,7 @@ html.oc-kb-open .tf-content {
     display: flex;
     align-items: center;
     gap: 5px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--tf-text-muted);
     line-height: 1.2;
@@ -5280,7 +5280,7 @@ html.oc-kb-open .tf-content {
 
 .tf-cal-empty {
     padding: 16px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
 }
 
@@ -5311,7 +5311,7 @@ html.oc-kb-open .tf-content {
 }
 .tf-mc-head-copy h1 {
     margin: 0;
-    font-size: 25px;
+    font-size: 1.5625rem;
     font-weight: 760;
     letter-spacing: -0.025em;
     line-height: 1.15;
@@ -5319,7 +5319,7 @@ html.oc-kb-open .tf-content {
 }
 .tf-mc-head-copy p {
     margin: 5px 0 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--tf-text-secondary);
     line-height: 1.45;
 }
@@ -5332,7 +5332,7 @@ html.oc-kb-open .tf-content {
 .tf-mc-add-btn {
     padding: 9px 16px;
     border-radius: 11px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 650;
 }
 
@@ -5387,7 +5387,7 @@ html.oc-kb-open .tf-content {
     gap: 8px;
 }
 .tf-mc-kpi-label {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 550;
     color: var(--tf-text-secondary);
     white-space: nowrap;
@@ -5431,7 +5431,7 @@ html.oc-kb-open .tf-content {
     color: var(--tf-danger);
 }
 .tf-mc-kpi-val {
-    font-size: 24px;
+    font-size: 1.5rem;
     font-weight: 750;
     letter-spacing: -0.025em;
     line-height: 1.1;
@@ -5442,7 +5442,7 @@ html.oc-kb-open .tf-content {
 .tf-mc-kpi-val.is-amber { color: var(--tf-amber-text); }
 .tf-mc-kpi-val.is-danger { color: var(--tf-danger); }
 .tf-mc-kpi-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     line-height: 1.3;
     white-space: nowrap;
@@ -5514,7 +5514,7 @@ html.oc-kb-open .tf-content {
     background: transparent;
     color: var(--tf-text-secondary);
     font-family: inherit;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -5522,7 +5522,7 @@ html.oc-kb-open .tf-content {
 }
 .tf-mc-pill.is-compact {
     padding: 0 8px;
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 .tf-mc-pill:hover {
     color: var(--tf-text);
@@ -5539,7 +5539,7 @@ html.oc-kb-open .tf-content {
     color: var(--tf-emerald);
 }
 .tf-mc-pill-count {
-    font-size: 11px;
+    font-size: 0.75rem;
     line-height: 1;
     padding: 2px 5px;
     border-radius: 999px;
@@ -5574,7 +5574,7 @@ html.oc-kb-open .tf-content {
     background-size: 12px 12px;
     color: var(--tf-text-soft);
     font-family: inherit;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 550;
     cursor: pointer;
     appearance: none;
@@ -5621,7 +5621,7 @@ html.oc-kb-open .tf-content {
     background: var(--tf-input-bg);
     color: var(--tf-text);
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 .tf-mc-search-input::placeholder {
@@ -5645,7 +5645,7 @@ html.oc-kb-open .tf-content {
     border: 0;
     background: rgba(243, 240, 236, 0.08);
     color: var(--tf-text-secondary);
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1;
     display: inline-flex;
     align-items: center;
@@ -5679,7 +5679,7 @@ html.oc-kb-open .tf-content {
     background: transparent;
     color: var(--tf-text-muted);
     font-family: inherit;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
     transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
@@ -5707,7 +5707,7 @@ html.oc-kb-open .tf-content {
     border-radius: 10px;
     background: rgba(78, 28, 40, 0.22);
     border: 1px solid var(--tf-brand-pill-border);
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-soft);
 }
 .tf-mc-reset-link {
@@ -5715,7 +5715,7 @@ html.oc-kb-open .tf-content {
     border: 0;
     color: var(--tf-rose);
     font-family: inherit;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     cursor: pointer;
     padding: 2px 4px;
@@ -5783,7 +5783,7 @@ html.oc-kb-open .tf-content {
     gap: 5px;
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     letter-spacing: 0.01em;
     white-space: nowrap;
@@ -5806,7 +5806,7 @@ html.oc-kb-open .tf-content {
     flex-shrink: 0;
 }
 .tf-mc-term-tag {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-text-muted);
     padding: 2px 7px;
@@ -5870,7 +5870,7 @@ html.oc-kb-open .tf-content {
     gap: 9px;
     padding: 8px 10px;
     border-radius: 8px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 550;
     color: var(--tf-text-soft);
     text-decoration: none;
@@ -5907,7 +5907,7 @@ html.oc-kb-open .tf-content {
 }
 .tf-mc-title {
     margin: 0;
-    font-size: 15.5px;
+    font-size: 0.96875rem;
     font-weight: 700;
     letter-spacing: -0.015em;
     line-height: 1.32;
@@ -5935,7 +5935,7 @@ html.oc-kb-open .tf-content {
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     min-width: 0;
 }
@@ -5971,7 +5971,7 @@ html.oc-kb-open .tf-content {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-text-soft);
     white-space: nowrap;
@@ -5985,7 +5985,7 @@ html.oc-kb-open .tf-content {
 .tf-mc-metric-lbl {
     font-weight: 500;
     color: var(--tf-text-muted);
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 .tf-mc-metric-sep {
     width: 1px;
@@ -6032,7 +6032,7 @@ html.oc-kb-open .tf-content {
     height: 35px;
     padding: 0 13px;
     border-radius: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 620;
     line-height: 1;
     text-decoration: none;
@@ -6084,7 +6084,7 @@ html.oc-kb-open .tf-content {
     height: 30px;
     padding: 0 11px;
     border-radius: 8px;
-    font-size: 12px;
+    font-size: 0.75rem;
 }
 
 /* 4B. Compact Executive Desktop Table View */
@@ -6103,13 +6103,13 @@ html.oc-kb-open .tf-content {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     color: var(--tf-text);
 }
 .tf-mc-table thead th {
     padding: 11px 14px;
     text-align: left;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -6163,7 +6163,7 @@ html.oc-kb-open .tf-content {
     white-space: nowrap;
 }
 .tf-mc-row-roster-lbl {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
 }
 .tf-mc-row-title-wrap {
@@ -6187,14 +6187,14 @@ html.oc-kb-open .tf-content {
 .tf-mc-row-sched,
 .tf-mc-row-num {
     display: block;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-text-soft);
     white-space: nowrap;
 }
 .tf-mc-row-sub {
     display: block;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     margin-top: 2px;
     white-space: nowrap;
@@ -6204,7 +6204,7 @@ html.oc-kb-open .tf-content {
     align-items: center;
     padding: 2px 9px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     white-space: nowrap;
 }
@@ -6275,7 +6275,7 @@ html.oc-kb-open .tf-content {
         gap: 10px;
     }
     .tf-mc-head-copy h1 {
-        font-size: 21px;
+        font-size: 1.3125rem;
     }
     .tf-mc-head-actions,
     .tf-mc-add-btn {
@@ -6288,7 +6288,7 @@ html.oc-kb-open .tf-content {
         padding: 12px 13px;
     }
     .tf-mc-kpi-val {
-        font-size: 20px;
+        font-size: 1.25rem;
     }
     .tf-mc-divider {
         display: none;
@@ -6358,13 +6358,13 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-dash-reset-date {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
 }
 
 .tf-dash-greeting-title {
     margin: 0;
-    font-size: 22px;
+    font-size: 1.375rem;
     font-weight: 720;
     letter-spacing: -0.025em;
     color: var(--tf-text);
@@ -6376,7 +6376,7 @@ html.oc-kb-open .tf-content {
     align-items: center;
     gap: 8px;
     margin: 5px 0 0;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     color: var(--tf-text-secondary);
     line-height: 1.45;
 }
@@ -6412,14 +6412,14 @@ html.oc-kb-open .tf-content {
 .tf-take-att-btn {
     padding: 9px 15px;
     border-radius: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 650;
 }
 
 .tf-dash-sec-btn {
     padding: 9px 14px;
     border-radius: 10px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
 }
 
@@ -6464,7 +6464,7 @@ html.oc-kb-open .tf-content {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: 1rem;
     flex-shrink: 0;
 }
 
@@ -6479,14 +6479,14 @@ html.oc-kb-open .tf-content {
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     font-weight: 700;
     color: var(--tf-text);
 }
 
 .tf-dash-banner-sub {
     margin: 3px 0 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     line-height: 1.45;
 }
@@ -6527,13 +6527,13 @@ html.oc-kb-open .tf-content {
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: var(--tf-text);
 }
 
 .tf-dash-live-sec {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-text-secondary);
     padding: 1px 6px;
@@ -6547,7 +6547,7 @@ html.oc-kb-open .tf-content {
     align-items: center;
     gap: 6px;
     margin-top: 3px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
 }
 
@@ -6626,7 +6626,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-focus-hint {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--tf-text-muted);
     white-space: nowrap;
@@ -6650,7 +6650,7 @@ html.oc-kb-open .tf-content {
 
 .tf-focus-sec,
 .tf-focus-meta-chip {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-text-secondary);
     padding: 1px 7px;
@@ -6660,7 +6660,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-focus-rate {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     margin-left: auto;
 }
@@ -6670,7 +6670,7 @@ html.oc-kb-open .tf-content {
 
 .tf-focus-title {
     margin: 0;
-    font-size: 16.5px;
+    font-size: 1.03125rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--tf-text);
@@ -6695,7 +6695,7 @@ html.oc-kb-open .tf-content {
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 8px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
 }
 
@@ -6722,7 +6722,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-focus-live-stats {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     white-space: nowrap;
 }
@@ -6739,7 +6739,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-focus-text-link {
-    font-size: 12px;
+    font-size: 0.75rem;
     margin-left: auto;
 }
 
@@ -6801,7 +6801,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-kpi-card-label {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-text-secondary);
     white-space: nowrap;
@@ -6815,7 +6815,7 @@ html.oc-kb-open .tf-content {
     gap: 4px;
     padding: 1px 7px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
     flex-shrink: 0;
@@ -6866,7 +6866,7 @@ html.oc-kb-open .tf-content {
 .tf-kpi-spark.is-danger { color: var(--tf-danger); }
 
 .tf-kpi-card-value {
-    font-size: 23px;
+    font-size: 1.4375rem;
     font-weight: 740;
     letter-spacing: -0.025em;
     color: var(--tf-text);
@@ -6885,7 +6885,7 @@ html.oc-kb-open .tf-content {
 .tf-kpi-unit {
     margin-left: 5px;
     font-family: var(--tf-font-sans);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--tf-text-muted);
     letter-spacing: 0;
@@ -6917,7 +6917,7 @@ html.oc-kb-open .tf-content {
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     margin-top: auto;
     line-height: 1.3;
@@ -6989,7 +6989,7 @@ html.oc-kb-open .tf-content {
     background: transparent;
     border: 0;
     padding: 0 2px 10px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 550;
     color: var(--tf-text-muted);
     cursor: pointer;
@@ -7044,7 +7044,7 @@ html.oc-kb-open .tf-content {
     border: 0;
     background: transparent;
     color: var(--tf-text);
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.2;
     outline: none;
 }
@@ -7072,7 +7072,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-sched-time-primary {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     color: var(--tf-text);
     line-height: 1.25;
@@ -7082,7 +7082,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-sched-time-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     line-height: 1.25;
     white-space: nowrap;
@@ -7095,13 +7095,13 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-schedule-card .tf-schedule-name {
-    font-size: 13.5px;
+    font-size: 0.84375rem;
     min-width: 0;
 }
 
 .tf-schedule-card .tf-schedule-meta {
     gap: 4px 8px;
-    font-size: 12px;
+    font-size: 0.75rem;
     margin-top: 4px;
 }
 
@@ -7159,7 +7159,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-sched-toggle-btn {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
 }
 
@@ -7167,14 +7167,14 @@ html.oc-kb-open .tf-content {
     padding: 30px 18px;
     text-align: center;
     color: var(--tf-text-muted);
-    font-size: 12.5px;
+    font-size: 0.78125rem;
 }
 .tf-sched-tab-empty p {
     margin: 0 0 8px;
 }
 
 .tf-empty-copy {
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     max-width: 420px;
     margin: 0 auto 14px;
     color: var(--tf-text-secondary);
@@ -7191,7 +7191,7 @@ html.oc-kb-open .tf-content {
     gap: 5px;
     padding: 2px 7px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
 }
@@ -7267,7 +7267,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-health-rate {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
 }
 .tf-health-rate.is-amber { color: var(--tf-amber-text); }
@@ -7275,7 +7275,7 @@ html.oc-kb-open .tf-content {
 
 .tf-health-name {
     margin-top: 7px;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 600;
     color: var(--tf-text);
     white-space: nowrap;
@@ -7313,7 +7313,7 @@ html.oc-kb-open .tf-content {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
 }
 
@@ -7338,13 +7338,13 @@ html.oc-kb-open .tf-content {
 
 .tf-rail-title {
     margin: 0;
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: var(--tf-text);
 }
 
 .tf-rail-pill {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 550;
     color: var(--tf-text-secondary);
     background: rgba(219, 207, 207, 0.07);
@@ -7394,13 +7394,13 @@ html.oc-kb-open .tf-content {
 }
 .tf-caughtup-title {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 700;
     color: var(--tf-text);
     line-height: 1.25;
 }
 .tf-caughtup-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     margin-top: 2px;
 }
@@ -7435,7 +7435,7 @@ html.oc-kb-open .tf-content {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     flex-shrink: 0;
     background: rgba(219, 207, 207, 0.08);
@@ -7466,7 +7466,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-concern-name {
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 650;
     color: var(--tf-text);
     white-space: nowrap;
@@ -7480,7 +7480,7 @@ html.oc-kb-open .tf-content {
     align-items: center;
     gap: 5px;
     margin-top: 2px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
 }
 
@@ -7506,7 +7506,7 @@ html.oc-kb-open .tf-content {
     border-radius: 7px;
     border: 1px solid transparent;
     background: transparent;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 550;
     color: var(--tf-text-muted);
     cursor: pointer;
@@ -7536,7 +7536,7 @@ html.oc-kb-open .tf-content {
     border-radius: 7px;
     border: 1px solid transparent;
     background: transparent;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 600;
     color: var(--tf-text-muted);
     cursor: pointer;
@@ -7557,7 +7557,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-excuse-detail-link {
-    font-size: 12px;
+    font-size: 0.75rem;
     padding: 0 4px;
     white-space: nowrap;
 }
@@ -7575,7 +7575,7 @@ html.oc-kb-open .tf-content {
     justify-content: space-between;
     gap: 8px;
     padding: 9px 16px 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -7601,7 +7601,7 @@ html.oc-kb-open .tf-content {
     gap: 7px;
 }
 .tf-correction-name {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     color: var(--tf-text);
     white-space: nowrap;
@@ -7614,14 +7614,14 @@ html.oc-kb-open .tf-content {
     align-items: center;
     gap: 3px 5px;
     margin-top: 2px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
 }
 .tf-correction-meta .tf-mono {
     white-space: nowrap;
 }
 .tf-row-chevron {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     flex-shrink: 0;
 }
@@ -7641,12 +7641,12 @@ html.oc-kb-open .tf-content {
     background: rgba(234, 179, 84, 0.14);
 }
 .tf-assistant-alert-title {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--tf-amber-text);
 }
 .tf-assistant-alert-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     margin-top: 2px;
 }
@@ -7681,13 +7681,13 @@ html.oc-kb-open .tf-content {
     line-height: 1.05;
 }
 .tf-cal-month {
-    font-size: 11px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     color: var(--tf-rose);
 }
 .tf-cal-day {
-    font-size: 13px;
+    font-size: 0.8125rem;
     font-weight: 750;
     color: var(--tf-text);
     margin-top: 1px;
@@ -7700,7 +7700,7 @@ html.oc-kb-open .tf-content {
     gap: 8px;
 }
 .tf-cal-name {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 650;
     color: var(--tf-text);
     white-space: nowrap;
@@ -7708,7 +7708,7 @@ html.oc-kb-open .tf-content {
     text-overflow: ellipsis;
 }
 .tf-cal-sub {
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -7736,7 +7736,7 @@ html.oc-kb-open .tf-content {
 }
 
 .tf-announce-title {
-    font-size: 12.5px;
+    font-size: 0.78125rem;
     font-weight: 650;
     color: var(--tf-text);
     line-height: 1.35;
@@ -7744,7 +7744,7 @@ html.oc-kb-open .tf-content {
 
 .tf-announce-body {
     margin: 5px 0 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-secondary);
     line-height: 1.45;
 }
@@ -7755,7 +7755,7 @@ html.oc-kb-open .tf-content {
     align-items: center;
     gap: 6px;
     margin-top: 6px;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: var(--tf-text-muted);
 }
 
@@ -7811,10 +7811,10 @@ html.oc-kb-open .tf-content {
         width: 100%;
     }
     .tf-dash-greeting-title {
-        font-size: 20px;
+        font-size: 1.25rem;
     }
     .tf-dash-greeting-sub {
-        font-size: 12px;
+        font-size: 0.75rem;
     }
     .tf-hero.tf-dash-greeting .tf-dash-quick-actions {
         width: 100%;
@@ -7862,7 +7862,7 @@ html.oc-kb-open .tf-content {
         gap: 10px;
     }
     .tf-focus-title {
-        font-size: 15.5px;
+        font-size: 0.96875rem;
     }
     .tf-focus-foot {
         gap: 8px;
@@ -7882,14 +7882,14 @@ html.oc-kb-open .tf-content {
         gap: 4px;
     }
     .tf-kpi-card-value {
-        font-size: 20px;
+        font-size: 1.25rem;
     }
     .tf-kpi-spark {
         width: 58px;
         height: 22px;
     }
     .tf-kpi-badge {
-        font-size: 12px;
+        font-size: 0.75rem;
         padding: 1px 5px;
     }
     .tf-dash-stack .tf-kpi-card-foot {
@@ -7944,7 +7944,7 @@ html.oc-kb-open .tf-content {
     }
     .tf-schedule-card .tf-schedule-name {
         flex: 1 1 180px;
-        font-size: 13.5px;
+        font-size: 0.84375rem;
         line-height: 1.3;
     }
     .tf-schedule-card .tf-schedule-actions {

@@ -40,7 +40,7 @@
         </section>
     @elseif($totalWeeklySessions === 0)
         <div class="pf-filter-row">
-            <p class="pf-card-sub" style="margin:0;font-size:12.5px;">
+            <p class="pf-card-sub" style="margin:0;font-size:0.78125rem;">
                 Weekly timetable for <strong style="color:var(--pf-text);">{{ $selectedChild->name }}</strong> ({{ $sectionLabel }}).
             </p>
             @if($children->count() > 1)
@@ -61,7 +61,7 @@
     @else
         <div class="pf-filter-row">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <p class="pf-card-sub" style="margin:0;font-size:12.5px;">
+                <p class="pf-card-sub" style="margin:0;font-size:0.78125rem;">
                     Weekly timetable for <strong style="color:var(--pf-text);">{{ $selectedChild->name }}</strong> ({{ $sectionLabel }})
                 </p>
                 <span class="pf-pill pf-pill-brand pf-tabular">{{ count($uniqueSubjectCodes) }} {{ \Illuminate\Support\Str::plural('subject', count($uniqueSubjectCodes)) }} · {{ $totalWeeklySessions }} {{ \Illuminate\Support\Str::plural('session', $totalWeeklySessions) }}</span>
@@ -135,9 +135,9 @@
                                         <div style="display:flex;align-items:center;gap:6px;">
                                             <span class="pf-subject-code">{{ $subj?->code ?? 'SUBJ' }}</span>
                                             @if($slotState === 'live')
-                                                <span class="pf-pill pf-pill-emerald" style="padding:1px 7px;font-size:12px;">In progress</span>
+                                                <span class="pf-pill pf-pill-emerald" style="padding:1px 7px;font-size:0.75rem;">In progress</span>
                                             @elseif($slotState === 'next')
-                                                <span class="pf-pill pf-pill-brand" style="padding:1px 7px;font-size:12px;">Up next</span>
+                                                <span class="pf-pill pf-pill-brand" style="padding:1px 7px;font-size:0.75rem;">Up next</span>
                                             @endif
                                         </div>
                                         <span class="pf-card-sub">{{ $roomLabel }}</span>
