@@ -291,7 +291,7 @@
                 @if($auditFeed->isEmpty())
                     <div class="af-empty-box">No recent system or audit activity logged yet.</div>
                 @else
-                    <div class="af-feed-list">
+                    <div class="af-feed-list" data-show-first="3">
                         @foreach($auditFeed as $log)
                             <div class="af-feed-row">
                                 <div class="af-feed-main">

@@ -393,13 +393,12 @@
                     </div>
                 </div>
 
-                <div class="pf-card is-tight">
-                    <h3 class="pf-card-title" style="margin-bottom:8px;">Security Checklist</h3>
+                <x-more class="pf-card is-tight" label="Tips for a safe account">
                     <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
                         <p style="margin:0;">Use a strong passphrase with at least 12 characters, mixed uppercase/lowercase letters, digits, and a symbol.</p>
                         <p style="margin:0;">Every email or password update requires fresh OTP confirmation to protect your linked children's attendance records.</p>
                     </div>
-                </div>
+                </x-more>
             </div>
         </section>
 
@@ -436,13 +435,12 @@
                     <div id="fpMessage" style="display:none;font-size:0.78125rem;"></div>
                 </section>
 
-                <div class="pf-card is-tight">
-                    <h3 class="pf-card-title" style="margin-bottom:8px;">How device biometrics work</h3>
+                <x-more class="pf-card is-tight" label="How fingerprint and face sign-in works">
                     <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
                         <p style="margin:0;">Your device verifies you with its enrolled fingerprint or face recognition when you sign in.</p>
                         <p style="margin:0;">Your biometric data never leaves your device. Osmeña Colleges stores only a protected verification key and device details.</p>
                     </div>
-                </div>
+                </x-more>
             </div>
         </section>
 
@@ -494,13 +492,12 @@
                     </div>
                 </form>
 
-                <div class="pf-card is-tight">
-                    <h3 class="pf-card-title" style="margin-bottom:8px;">How Guardian Alerts Work</h3>
+                <x-more class="pf-card is-tight" label="How alerts work">
                     <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
                         <p style="margin:0;">Absence notifications and consecutive-absence warnings are delivered automatically when instructors finalize attendance.</p>
                         <p style="margin:0;">Keep email notifications enabled to receive daily digests and instant excuse submission links.</p>
                     </div>
-                </div>
+                </x-more>
 
                 <div class="pf-card is-tight">
                     @include('partials.app-updates-card', ['variant' => 'parent'])
@@ -559,13 +556,12 @@
                     </div>
                 </div>
 
-                <div class="pf-card is-tight">
-                    <h3 class="pf-card-title" style="margin-bottom:8px;">How Backup Codes Work</h3>
+                <x-more class="pf-card is-tight" label="How recovery codes work">
                     <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
                         <p style="margin:0;">Each recovery code works once. Keep a printed or offline copy stored safely outside your phone.</p>
                         <p style="margin:0;">Generating new codes immediately invalidates all unused codes from any previous batch.</p>
                     </div>
-                </div>
+                </x-more>
             </div>
         </section>
 

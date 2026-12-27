@@ -34,7 +34,7 @@
 
     {{-- Detailed Filters Form --}}
     <div class="pf-card is-tight">
-        <form method="GET" action="{{ route('parent.calendar') }}#attendance-records" class="pf-records-filter-grid">
+        <form method="GET" action="{{ route('parent.calendar') }}#attendance-records" class="pf-records-filter-grid" data-compact-filters>
             <input type="hidden" name="child_id" value="{{ $child->id }}">
             <input type="hidden" name="year" value="{{ $year }}" data-calendar-month="year">
             <input type="hidden" name="month" value="{{ $month }}" data-calendar-month="month">

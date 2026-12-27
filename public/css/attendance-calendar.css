@@ -218,7 +218,9 @@
 :is(.sf-cal-upcoming-list, .pf-inspector-upcoming-list, #tfCalendarApp .tf-cal-upcoming-list, #holidayCalendarPage .af-cal-agenda-list) { gap: 0; margin-inline: -8px; }
 .sf-cal-upcoming-list { max-height: none; }
 .pf-inspector-upcoming-list { max-height: 420px; }
-.ac-earlier { margin: 0; padding: 14px 8px 6px; border-top: 1px solid var(--oc-border); font-size: 0.75rem; font-weight: 600; color: var(--oc-text-muted); }
+.ac-earlier { border-top: 1px solid var(--oc-border); }
+.ac-earlier > summary { padding-inline: 8px; font-size: 0.75rem; color: var(--oc-text-muted); }
+.ac-earlier > .more-body { padding: 0; }
 #tfCalendarApp .tf-cal-layout { align-items: start; }
 #tfCalendarApp .tf-cal-upcoming-list { max-height: 400px; margin-inline: 0; padding: 6px 8px 8px; }
 #holidayCalendarPage .af-cal-agenda-list { grid-template-columns: minmax(0, 1fr); }

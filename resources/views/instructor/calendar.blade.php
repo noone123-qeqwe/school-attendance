@@ -282,6 +282,7 @@
 
     let currentYear = {{ (int) $year }};
     let currentMonth = {{ (int) $month }};
+    let earlierOpen = false;
     let activeFilter = 'all';
     let searchQuery = '';
     let allEvents = [];
@@ -850,12 +851,20 @@
             return;
         }
 
+        let target = listEl;
         items.forEach((ev, index) => {
             if (earlier.length && later.length && index === later.length) {
-                const heading = document.createElement('p');
-                heading.className = 'ac-earlier';
-                heading.textContent = 'Earlier this month';
-                listEl.appendChild(heading);
+                const box = document.createElement('details');
+                box.className = 'more ac-earlier';
+                box.open = earlierOpen;
+                box.addEventListener('toggle', () => { earlierOpen = box.open; });
+                const line = document.createElement('summary');
+                line.innerHTML = '<span class="more-label">Earlier this month</span><small class="more-hint"></small>';
+                line.lastChild.textContent = String(earlier.length);
+                target = document.createElement('div');
+                target.className = 'more-body';
+                box.append(line, target);
+                listEl.appendChild(box);
             }
             const dStr = eventDatePart(ev);
             const dObj = new Date(dStr + 'T00:00:00');
@@ -889,7 +898,7 @@
                 relSpan.textContent = rel;
                 row.appendChild(relSpan);
             }
-            listEl.appendChild(row);
+            target.appendChild(row);
         });
     }
 

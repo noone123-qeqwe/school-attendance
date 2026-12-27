@@ -164,7 +164,7 @@
                                     Eligible for an excuse request ({{ $eligible->count() }} of {{ $recentRecords->count() }})
                                 </label>
                             @endif
-                            <div id="familyRecords_{{ $child->id }}" class="pf-list-divide">
+                            <div id="familyRecords_{{ $child->id }}" class="pf-list-divide" data-show-first="3" data-show-always=".can-submit">
                                 @foreach($recentRecords as $att)
                                     @php
                                         $status = $att->excused ? 'Excused' : ucfirst(strtolower((string) $att->status));
@@ -231,7 +231,7 @@
                         </div>
 
                         @if($subjectStats->isNotEmpty())
-                            <div class="pf-subject-list">
+                            <div class="pf-subject-list" data-show-first="3" data-show-always=":has(.is-amber, .is-rose)">
                                 @foreach($subjectStats as $sub)
                                     @php
                                         $hasLogs = (int) ($sub->total ?? 0) > 0 && $sub->rate !== null;
@@ -319,6 +319,7 @@
                         @if($upcomingSchedule->isNotEmpty())
                             <div class="pf-sched-mini-list">
                                 @foreach($upcomingSchedule->take(4)->groupBy('day') as $day => $classes)
+                                    @if($loop->iteration === 2)<details class="more"><summary><span class="more-label">Next days</span></summary><div class="more-body">@endif
                                     <h4>{{ $day }}</h4>
                                     @foreach($classes as $cls)
                                         <div class="pf-sched-mini-item">
@@ -330,6 +331,7 @@
                                             <div class="pf-sched-mini-meta">{{ $cls->instructor }}</div>
                                         </div>
                                     @endforeach
+                                    @if($loop->last && $loop->count > 1)</div></details>@endif
                                 @endforeach
                             </div>
                         @else

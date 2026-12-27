@@ -140,10 +140,7 @@
 </div>
 
 @if(auth()->user()->canMutateAsAdmin())
-<section class="adm-card mb-4" aria-labelledby="faceEnrollmentHeading">
-    <div class="adm-card-head">
-        <h2 id="faceEnrollmentHeading" class="adm-card-title">Face enrollment</h2>
-    </div>
+<x-more class="adm-card mb-4" as="h2" label="Face enrollment" :hint="$faceEnrollmentRecord ? 'Enrolled' : 'Not Enrolled'" :open="$errors->any()">
     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;">
         <div data-face-photo-frame style="position:relative;width:92px;height:108px;overflow:hidden;border:1px solid var(--af-border);border-radius:12px;background:var(--af-surface-2);display:grid;place-items:center;flex:none;">
             @if($faceEnrollmentRecord)
@@ -170,14 +167,11 @@
             @endif
         </div>
     </div>
-</section>
+</x-more>
 @endif
 
 @if(auth()->user()->canMutateAsAdmin() && config('face_match.attendance_enabled'))
-<section class="adm-card mb-4" aria-labelledby="cameraAttendanceConsentHeading">
-    <div class="adm-card-head">
-        <h2 id="cameraAttendanceConsentHeading" class="adm-card-title">Camera attendance consent</h2>
-    </div>
+<x-more class="adm-card mb-4" as="h2" label="Camera attendance consent" :hint="app(\App\Services\FaceAttendanceConsent::class)->approved($student) ? 'On file' : 'Not recorded'" :open="$errors->any()">
     <div class="p-3">
         @if(app(\App\Services\FaceAttendanceConsent::class)->approved($student))
             <p>Consent is on file for the five-angle attendance check.</p>
@@ -202,7 +196,7 @@
             </form>
         @endif
     </div>
-</section>
+</x-more>
 @endif
 
 @push('scripts')

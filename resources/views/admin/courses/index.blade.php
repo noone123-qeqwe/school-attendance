@@ -106,10 +106,12 @@
                     <label class="saas-label">Program Name</label>
                     <input type="text" name="name" class="saas-input" placeholder="e.g. Bachelor of Science in Computer Science" required>
                 </div>
+                <x-more label="Add a description (optional)">
                 <div class="saas-form-group" style="margin-bottom:0;">
                     <label class="saas-label">Description (Optional)</label>
                     <textarea name="description" class="saas-input" rows="3" placeholder="Brief description..."></textarea>
                 </div>
+                </x-more>
             </div>
             <div class="saas-card-body" style="border-top:1px solid var(--saas-border); display:flex; justify-content:flex-end; gap:12px; background:rgba(0,0,0,0.2);">
                 <button type="button" class="saas-btn saas-btn-secondary" onclick="closeModal('addCourseModal')">Cancel</button>

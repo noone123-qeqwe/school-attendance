@@ -550,10 +550,7 @@
         </div>
 
         {{-- Registered Contact Information (Used for Borrowed-Device OTP Verification) --}}
-        <div class="sf-card" id="registeredContactsCard">
-            <div class="sf-card-head">
-                <h3 class="sf-card-title">Where we send codes</h3>
-            </div>
+        <x-more class="sf-card" id="registeredContactsCard" label="Where we send codes" :hint="$user->phone ? 'Text and email' : 'Email only'">
             <div class="sf-card-body">
                 <p style="margin:0 0 12px;font-size:0.75rem;color:var(--sf-text-secondary);">
                     When you sign in on someone else's device, the code goes only to these. You cannot change them during that sign-in.
@@ -571,14 +568,10 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </x-more>
 
         {{-- Security Activity Log --}}
-        <div class="sf-card" id="securityActivityCard">
-            <div class="sf-card-head">
-                <h3 class="sf-card-title">Security activity</h3>
-                <span class="sf-pill">Recent events</span>
-            </div>
+        <x-more class="sf-card" id="securityActivityCard" label="Security activity" :hint="isset($securityEvents) && $securityEvents->isNotEmpty() ? 'Last ' . $securityEvents->first()->created_at?->diffForHumans() : 'Nothing yet'">
             <div class="sf-card-body">
                 @if(isset($securityEvents) && $securityEvents->isNotEmpty())
                     <div style="display:flex;flex-direction:column;gap:8px;">
@@ -607,7 +600,7 @@
                     </p>
                 @endif
             </div>
-        </div>
+        </x-more>
     </section>
 
     {{-- ── PANEL 6: RECOVERY CODES ── --}}

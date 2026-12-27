@@ -184,7 +184,7 @@
                         No check-ins recorded for {{ $subject->code }} yet. Start a QR session or use Manual Roll Call under Attendance Sessions.
                     </p>
                 @else
-                    <div class="tc-overview-list">
+                    <div class="tc-overview-list" data-show-first="3">
                         @foreach($recentClassRecords as $recent)
                             @php
                                 $recentLabel = $recent->excused ? 'Excused' : ucfirst(strtolower((string) ($recent->status ?? 'Absent')));

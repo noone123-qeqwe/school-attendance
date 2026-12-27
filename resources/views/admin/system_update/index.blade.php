@@ -375,13 +375,8 @@
         </div>
 
         <!-- Operations & Maintenance Modules Grid -->
-        <div class="operations-grid-title">
-            <h2 class="section-title">
-                <i class="bi bi-toggles2 text-gold me-2"></i> Single tasks
-            </h2>
-            <p class="section-desc">Run one part of an update on its own.</p>
-        </div>
-
+        {{-- Open when one of these tasks is waiting: a database change, or a system that is still closed. --}}
+        <x-more class="operations-more" as="h2" label="Single tasks" hint="Run one part of an update on its own" :open="$pendingMigrationsCount > 0 || $isDown">
         <div class="operations-cards-grid">
             
             <!-- Operation 1: Database Migrations -->
@@ -526,6 +521,7 @@
             </div>
 
         </div>
+        </x-more>
 
     </div>
 

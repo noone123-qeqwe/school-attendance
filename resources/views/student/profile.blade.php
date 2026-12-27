@@ -162,11 +162,7 @@
         </section>
 
         {{-- Academic Record --}}
-        <section class="sf-card">
-            <div class="sf-card-head">
-                <h2 class="sf-card-title">Academic Record</h2>
-                <span class="sf-pill">Managed by Registrar</span>
-            </div>
+        <x-more class="sf-card" as="h2" label="Academic Record" hint="Managed by Registrar">
             <div class="sf-academic-grid sf-form-grid-2">
                 <div class="sf-academic-cell">
                     <small>Student ID</small>
@@ -185,19 +181,10 @@
                     <strong>{{ $authUser->semester ? 'Semester ' . $authUser->semester : '—' }}</strong>
                 </div>
             </div>
-        </section>
+        </x-more>
 
     {{-- Device Biometrics Card (preserves partials.profile-device-passkey-capability) --}}
-    <section class="sf-card">
-        <div class="sf-card-head">
-            <div class="sf-profile-bio-head">
-                <h2 class="sf-card-title">Fingerprint &amp; face sign-in</h2>
-                <span class="sf-pill {{ $hasFaceEnrollment ? 'is-emerald' : '' }}">
-                    {{ $hasFaceEnrollment ? 'Face enrolled' : 'Face not set up' }}
-                </span>
-            </div>
-            <a href="{{ route('settings') }}#tab-biometrics" class="sf-link">Manage in Settings →</a>
-        </div>
+    <x-more class="sf-card" id="profileSignIn" as="h2" label="Fingerprint & face sign-in" :hint="$hasFaceEnrollment ? 'Face enrolled' : 'Face not set up'">
         <div class="sf-card-body">
             <div id="webauthnUnsupported" role="status" class="sf-flash is-warning" style="display:none;">
                 <span id="webauthnUnsupportedMsg">Fingerprint or face sign-in is unavailable on this device.</span>
@@ -205,6 +192,7 @@
             <div id="deviceList" style="margin-bottom:12px;">
                 <div id="noDevices" style="font-size:0.78125rem;color:var(--sf-text-muted);">No biometric sign-in registered yet.</div>
             </div>
+            <a href="{{ route('settings') }}#tab-biometrics" class="sf-link sf-profile-bio-manage">Manage in Settings →</a>
             <div class="sf-profile-bio-actions">
                 <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="sf-btn sf-btn-primary">
                     Register device biometrics
@@ -215,7 +203,7 @@
             </div>
             <div id="fpMessage" style="display:none;margin-top:10px;font-size:0.78125rem;"></div>
         </div>
-    </section>
+    </x-more>
         </div>
     </div>
 </div>

@@ -323,8 +323,9 @@ function scalUpdateStats() {
     upList.replaceChildren();
 
     const { items, earlierFrom } = calendarUpcomingFirst(highlights);
+    let target = upList;
     items.forEach(({ dateStr, ev }, index) => {
-        if (index === earlierFrom) upList.appendChild(calendarEl('p', 'ac-earlier', 'Earlier this month'));
+        if (index === earlierFrom) target = calendarEarlierGroup(upList, items.length - earlierFrom);
         const dObj = new Date(dateStr + 'T00:00:00');
         const t = (ev.type || 'event').toLowerCase();
         const accentCls = t === 'holiday' ? 'is-holiday' : (t === 'exam' ? 'is-exam' : 'is-event');
@@ -351,7 +352,7 @@ function scalUpdateStats() {
             relEl.textContent = rel;
             btn.appendChild(relEl);
         }
-        upList.appendChild(btn);
+        target.appendChild(btn);
     });
 }
 

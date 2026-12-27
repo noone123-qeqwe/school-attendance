@@ -374,3 +374,47 @@ body.af-body .admin-inbox-actions :is(.saas-btn, a) { min-height: 32px; padding-
     .sf-content a.sf-link:not(.sf-dash-stack *), .pf-content a.pf-link:not(.pf-family *), .tf-content .lam-breadcrumb-link { display: inline-block; }
 }
 .hcal-form-label.hcal-form-label { text-transform: none; letter-spacing: 0; }
+
+/* ── Progressive disclosure ── */
+/* One look for every "show more" row, in every role. Markup: <x-more>. */
+.more > summary {
+    display: flex; align-items: center; gap: 4px 10px; min-height: 44px; list-style: none; cursor: pointer;
+    color: var(--oc-text); font-size: 0.875rem; font-weight: 600; line-height: 1.35;
+}
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::after {
+    content: ""; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 auto;
+    border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .18s ease;
+}
+.more[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.more > summary:hover .more-label { text-decoration: underline; text-underline-offset: 3px; }
+.more > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 8px; }
+.more-label { min-width: 0; margin: 0; color: inherit; font: inherit; }
+.classroom-header.more { padding-block: 6px; }
+.is-beyond { display: none !important; }
+.more-toggle {
+    display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-top: 1px solid var(--oc-border);
+    background: transparent; color: var(--oc-text-soft); font: 600 0.8125rem/1.2 'Inter', system-ui, sans-serif; cursor: pointer;
+}
+.more-toggle:hover { background: var(--oc-hover); color: var(--oc-text); }
+.more-hint { min-width: 0; margin-left: auto; color: var(--oc-text-muted); font-size: 0.75rem; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.more > summary:has(.more-hint)::after { margin-left: 0; }
+.more-body { padding-block: 6px 4px; }
+.sf-profile-bio-manage { display: inline-flex; align-items: center; min-height: 32px; margin-bottom: 10px; }
+.pf-records-filter-grid > .filter-toggle { grid-column: 1 / -1; width: 100%; }
+.pg-dialog .more-body { display: grid; gap: 14px; }
+.more.sf-card > summary { padding: 6px 16px; }
+.more.sf-card > .more-body { padding: 0; }
+.more.adm-card > summary { padding: 6px 16px; }
+.more.adm-card > .more-body { padding: 0; }
+@media (prefers-reduced-motion: reduce) { .more > summary::after { transition: none; } }
+/* Long filter bars keep only the search box on computers too. */
+@media screen and (min-width: 768px) {
+    .has-filter-toggle.is-many > .filter-toggle {
+        display: inline-flex; flex: none; align-items: center; align-self: flex-end; justify-content: center; width: auto; min-height: 38px; padding: 0 14px;
+        border: 1px solid var(--oc-border); border-radius: 10px; background: var(--oc-surface-2); color: var(--oc-text-soft);
+        font: 600 0.8125rem/1 'Inter', system-ui, sans-serif;
+    }
+    .has-filter-toggle.is-many > .filter-toggle[aria-expanded="true"] { border-color: var(--oc-border-strong); color: var(--oc-text); }
+    .has-filter-toggle.is-many:not(.is-open) > .is-extra:has(select, input) { display: none !important; }
+}

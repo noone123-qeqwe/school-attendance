@@ -28,6 +28,7 @@
                     <label class="adm-form-label">Email</label>
                     <input type="email" name="email" class="adm-input" value="{{ old('email', $teacher->email) }}" required style="width:100%;">
                 </div>
+                <div class="col-12"><x-more label="Department and position" :hint="collect([$teacher->department, $teacher->position])->filter()->implode(' · ') ?: 'Not set'" :open="$errors->any()"><div class="row g-3">
                 <div class="col-md-6">
                     <label class="adm-form-label">Department</label>
                     <input type="text" name="department" class="adm-input" value="{{ old('department', $teacher->department) }}" style="width:100%;">
@@ -36,6 +37,7 @@
                     <label class="adm-form-label">Position</label>
                     <input type="text" name="position" class="adm-input" value="{{ old('position', $teacher->position) }}" style="width:100%;">
                 </div>
+                </div></x-more></div>
                 <div class="col-12" style="margin-top:16px;">
                     <button type="submit" class="af-btn af-btn-primary"><i class="bi bi-save me-2"></i>Save Changes</button>
                     <a href="{{ route('admin.teachers') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>

@@ -47,6 +47,7 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="col-12"><x-more label="Class time, teacher and section (optional)" :open="$errors->any()"><div class="row g-3">
                 <div class="col-12">
                     <x-day-picker id="days-field" label-class="adm-form-label" :value="old('days')" />
                 </div>
@@ -77,6 +78,7 @@
                     <label class="adm-form-label">Section</label>
                     <input type="text" name="section" class="adm-input" value="{{ old('section') }}" style="width:100%;" placeholder="e.g. A, B, 1001, CS-1A">
                 </div>
+                </div></x-more></div>
                 <div class="col-12" style="margin-top:8px;">
                     <button type="submit" class="af-btn af-btn-primary"><i class="bi bi-check2 me-2"></i>Add Subject</button>
                     <a href="{{ route('admin.subjects') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>

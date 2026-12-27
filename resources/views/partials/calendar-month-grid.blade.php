@@ -144,6 +144,28 @@ function calendarEventTime(event) {
 }
 
 /* This month's dates with today and later first, and where the earlier ones begin. */
+// Dates that have passed wait behind one line. It stays open while the person picks between them.
+let calendarEarlierOpen = false;
+function calendarEarlierGroup(list, count) {
+    const box = document.createElement('details');
+    box.className = 'more ac-earlier';
+    box.open = calendarEarlierOpen;
+    box.addEventListener('toggle', () => { calendarEarlierOpen = box.open; });
+    const line = document.createElement('summary');
+    const label = document.createElement('span');
+    label.className = 'more-label';
+    label.textContent = 'Earlier this month';
+    const hint = document.createElement('small');
+    hint.className = 'more-hint';
+    hint.textContent = String(count);
+    line.append(label, hint);
+    const body = document.createElement('div');
+    body.className = 'more-body';
+    box.append(line, body);
+    list.appendChild(box);
+    return body;
+}
+
 function calendarUpcomingFirst(highlights) {
     const later = highlights.filter(item => item.dateStr >= CALENDAR_SERVER_TODAY);
     const earlier = highlights.filter(item => item.dateStr < CALENDAR_SERVER_TODAY);

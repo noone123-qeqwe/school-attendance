@@ -159,6 +159,7 @@
                 <input type="email" name="email" id="{{ $mode }}_email" class="saas-input" maxlength="255" value="{{ $keep('email') }}" required>
                 @if($isAdd)<small>The parent sets a password with “Forgot password” and a code sent to this email.</small>@endif
             </div>
+            <x-more :label="$isAdd ? 'Phone and student (optional)' : 'Phone, password and student'" :open="$isAdd && $failed">
             <div>
                 <label class="saas-label" for="{{ $mode }}_phone">Phone (optional)</label>
                 <input type="tel" name="phone" id="{{ $mode }}_phone" class="saas-input" maxlength="20" value="{{ $keep('phone') }}">
@@ -180,6 +181,7 @@
                 <small>Separate more than one with a comma.</small>
             </div>
             @endif
+            </x-more>
         </div>
         <footer>
             <button type="button" class="saas-btn saas-btn-secondary" data-close-dialog>Cancel</button>

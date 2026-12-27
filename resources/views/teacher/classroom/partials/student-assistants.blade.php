@@ -1,8 +1,11 @@
-<section class="classroom-header" aria-labelledby="assistant-heading">
+@php
+    $currentAssistants = $studentAssistants->filter(fn ($item) => $item->active_slot !== null);
+    $pastAssistants = $studentAssistants->filter(fn ($item) => $item->active_slot === null);
+@endphp
+<x-more class="classroom-header" as="h2" label="Student Assistants" :hint="$currentAssistants->isEmpty() ? 'None assigned' : $currentAssistants->count() . ' assigned'" :open="$currentAssistants->isNotEmpty() || $errors->any()">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div>
-            <h2 id="assistant-heading" style="font-size:1.25rem;font-weight:700;color:var(--tf-text);margin:0;">Student Assistants</h2>
-            <p style="color:var(--tf-text-secondary);margin:5px 0 0;">Assign up to two enrolled students to display the QR and, if permitted, submit attendance for your review.</p>
+            <p style="color:var(--tf-text-secondary);margin:0;">Assign up to two enrolled students to display the QR and, if permitted, submit attendance for your review.</p>
         </div>
         @if($availableAssistantSlots > 0 && $eligibleAssistantStudents->isNotEmpty())
             <button type="button" class="btn-action" data-bs-toggle="modal" data-bs-target="#assignAssistantModal">
@@ -15,13 +18,7 @@
         <div class="alert alert-danger mt-3" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    @php
-        $currentAssistants = $studentAssistants->filter(fn ($item) => $item->active_slot !== null);
-        $pastAssistants = $studentAssistants->filter(fn ($item) => $item->active_slot === null);
-    @endphp
-    @if($currentAssistants->isEmpty())
-        <p style="color:var(--tf-text-secondary);margin:18px 0 0;">No Student Assistants assigned yet.</p>
-    @else
+    @if($currentAssistants->isNotEmpty())
         <div class="row g-3 mt-1">
             @foreach($currentAssistants as $assistant)
                 <div class="col-12 col-md-6">
@@ -73,7 +70,7 @@
             </ul>
         </details>
     @endif
-</section>
+</x-more>
 
 @if($availableAssistantSlots > 0 && $eligibleAssistantStudents->isNotEmpty())
 <div class="modal fade" id="assignAssistantModal" tabindex="-1" aria-labelledby="assignAssistantTitle" aria-hidden="true">

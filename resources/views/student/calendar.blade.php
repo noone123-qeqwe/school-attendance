@@ -218,8 +218,9 @@ function scalUpdatePulse() {
     const visibleItems = (scalCampusExpanded || items.length <= 6) ? items : items.slice(0, 6);
     const activeDate = document.getElementById('daySummaryModal')?.dataset.date || '';
 
+    let target = upList;
     visibleItems.forEach(({ dateStr, ev }, index) => {
-        if (index === earlierFrom) upList.appendChild(calendarEl('p', 'ac-earlier', 'Earlier this month'));
+        if (index === earlierFrom) target = calendarEarlierGroup(upList, visibleItems.length - earlierFrom);
         const dObj = new Date(dateStr + 'T00:00:00');
         const t = (ev.type || 'event').toLowerCase();
         const accentCls = t === 'holiday' ? 'is-holiday' : (t === 'exam' ? 'is-exam' : 'is-event');
@@ -246,7 +247,7 @@ function scalUpdatePulse() {
             relEl.textContent = rel;
             btn.appendChild(relEl);
         }
-        upList.appendChild(btn);
+        target.appendChild(btn);
     });
 
     if (highlights.length > 6) {

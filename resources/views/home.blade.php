@@ -297,7 +297,7 @@
                     </div>
 
                     @if($recentAttendance->isNotEmpty())
-                        <ul class="sf-recent-list">
+                        <ul class="sf-recent-list" data-show-first="3">
                             @foreach($recentAttendance as $rec)
                                 @php
                                     $recStatus = $rec->excused ? 'Excused' : ucfirst(strtolower((string) $rec->status));

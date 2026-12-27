@@ -1,4 +1,4 @@
-// Shared small controls for every role: three-dot menus, right-click menus, tooltips and phone filters.
+// Shared small controls for every role: three-dot menus, right-click menus, tooltips, filters and hidden details.
 (() => {
     const canPopover = 'popover' in HTMLElement.prototype;
     const lists = '.action-menu-list';
@@ -190,5 +190,35 @@
         extra.forEach((field) => field.classList.add('is-extra'));
         extra[0].before(button);
         bar.classList.add('has-filter-toggle');
+        // On computers, three or more filters beside a search box wait behind the button until one is used.
+        const choices = extra.filter((field) => field.matches('select, input') || field.querySelector('select, input'));
+        const search = bar.querySelector('.is-search, input[type="search"], input[name="search"], input[name="q"]');
+        if (choices.length >= 3 && search) {
+            bar.classList.add('is-many');
+            const wide = matchMedia('(min-width: 768px)').matches;
+            if (wide) button.textContent = `More ${button.textContent.toLowerCase()}`; // The form's own button already says Filter.
+            if (used && wide) button.click();
+        }
     }));
+    // Lists marked data-show-first="3" show that many rows. Rows matching data-show-always, such as ones that need action, never hide.
+    start(() => document.querySelectorAll('[data-show-first]').forEach((list) => {
+        const always = list.dataset.showAlways;
+        const extra = [...list.children].slice(Number(list.dataset.showFirst)).filter((row) => !(always && row.matches(always)));
+        if (!extra.length) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'more-toggle';
+        const set = (open) => {
+            extra.forEach((row) => row.classList.toggle('is-beyond', !open));
+            button.setAttribute('aria-expanded', String(open));
+            button.textContent = open ? 'Show fewer' : `Show ${extra.length} more`;
+        };
+        button.addEventListener('click', () => set(button.getAttribute('aria-expanded') !== 'true'));
+        set(false);
+        list.after(button);
+    }));
+    // A field the browser rejects must be visible, or the form seems to do nothing.
+    document.addEventListener('invalid', (event) => {
+        for (let box = event.target.closest('details:not([open])'); box; box = box.parentElement?.closest('details:not([open])')) box.open = true;
+    }, true);
 })();

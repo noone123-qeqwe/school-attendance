@@ -47,6 +47,7 @@
                         <option value="3" {{ $semester == '3' ? 'selected' : '' }}>Summer</option>
                     </select>
                 </div>
+                <div class="col-12"><x-more label="Class time, units and section (optional)" :open="$errors->any()"><div class="row g-3">
                 <div class="col-12">
                     <x-day-picker id="subjDays" label-class="tf-label" :value="old('days')" />
                 </div>
@@ -66,6 +67,7 @@
                     <label class="tf-label" for="subjSection">Section</label>
                     <input type="text" id="subjSection" name="section" class="tf-input" value="{{ old('section') }}" placeholder="e.g. BSCS 4-2">
                 </div>
+                </div></x-more></div>
                 <div class="col-12 pt-2 d-flex gap-2">
                     <button type="submit" class="tf-btn tf-btn-primary">Add Subject</button>
                     <a href="{{ route('teacher.classroom.index') }}" class="tf-btn tf-btn-ghost">Cancel</a>

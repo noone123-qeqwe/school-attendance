@@ -34,6 +34,7 @@
                     <label class="adm-form-label">Email</label>
                     <input type="email" name="email" class="adm-input" value="{{ old('email') }}" required style="width:100%;">
                 </div>
+                <div class="col-12"><x-more label="Department and position (optional)" :open="$errors->any()"><div class="row g-3">
                 <div class="col-md-6">
                     <label class="adm-form-label">Department</label>
                     <input type="text" name="department" class="adm-input" value="{{ old('department') }}" style="width:100%;">
@@ -42,6 +43,7 @@
                     <label class="adm-form-label">Position</label>
                     <input type="text" name="position" class="adm-input" value="{{ old('position') }}" style="width:100%;">
                 </div>
+                </div></x-more></div>
                 <div class="col-md-6">
                     <label class="adm-form-label" for="a_pw1">Password</label>
                     <div style="position: relative;">
