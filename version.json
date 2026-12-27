@@ -1,33 +1,33 @@
 {
-    "version": "9.1.292",
-    "installed_version": "9.1.292",
-    "release_id": "20261226.010",
-    "build": "20261226.010",
-    "commit": "baca898",
-    "release_date": "2026-12-26",
+    "version": "9.1.293",
+    "installed_version": "9.1.293",
+    "release_id": "20261227.001",
+    "build": "20261227.001",
+    "commit": "241ae52",
+    "release_date": "2026-12-27",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.292",
+        "version": "9.1.293",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "fix(ui): polish every role's pages on phones and tablets"
+            "Fix wrong attendance marks and improve sign-up, classes, profile and alerts"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.292",
-            "build": "20261226.010",
+            "version": "9.1.293",
+            "build": "20261227.001",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.292",
-            "build": "20261226.010",
-            "sw_version": "v20261226010",
+            "version": "9.1.293",
+            "build": "20261227.001",
+            "sw_version": "v20261227001",
             "min_supported_version": null
         },
         "android": {
