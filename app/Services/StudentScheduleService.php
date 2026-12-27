@@ -70,7 +70,7 @@ final class StudentScheduleService
                     // is missing or does not match the section assigned to the slot,
                     // except for irregular/cross-section students explicitly enrolled in a single-section subject.
                     $matchedSlots = $configuredSlots
-                        ->filter(fn (ClassSchedule $slot) => $this->belongsToStudentSection($slot, $student));
+                        ->filter(fn (ClassSchedule $slot) => $slot->isForSectionOf($student));
 
                     if ($matchedSlots->isEmpty() && $isExplicitlyEnrolled) {
                         $distinctSectionIds = $configuredSlots->pluck('section_id')->filter()->unique();
@@ -176,20 +176,5 @@ final class StudentScheduleService
                 ];
             })
             ->all();
-    }
-
-    private function belongsToStudentSection(ClassSchedule $slot, User $student): bool
-    {
-        $section = $slot->section;
-        $studentSection = trim((string) $student->section);
-        $sectionCourse = trim((string) $section?->course?->code);
-        $studentCourse = trim((string) ($student->course ?: 'BSCS'));
-
-        return $studentSection !== ''
-            && $section !== null
-            && strcasecmp(trim((string) $section->name), $studentSection) === 0
-            && (string) $section->year_level === (string) $student->year_level
-            && $sectionCourse !== ''
-            && strcasecmp($sectionCourse, $studentCourse) === 0;
     }
 }

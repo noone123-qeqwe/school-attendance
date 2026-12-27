@@ -40,7 +40,7 @@
     <header class="teacher-settings-heading">
         <button type="button" class="teacher-settings-back" data-account-back hidden>
             <x-back-arrow />
-            <span data-account-back-label>Back to Password &amp; email</span>
+            <span data-account-back-label>Back to Email, phone &amp; password</span>
         </button>
         <h1 id="teacherSettingsPageTitle" tabindex="-1">Settings</h1>
         <p id="teacherSettingsPageDescription">Manage your faculty profile, account security, and notification preferences.</p>
@@ -181,9 +181,8 @@
             </section>
         </div>
 
-        <!-- ── PANEL 2: PASSWORD & EMAIL ── -->
+        <!-- ── PANEL 2: EMAIL, PHONE & PASSWORD ── -->
         <div id="tab-credentials" class="spanel">
-            @include('partials.device-usage-settings')
             <div class="ts-account-shortcuts" id="teacherCredentialShortcuts" hidden>
                 <article class="ts-account-shortcut">
                     <span class="ts-account-shortcut-icon"><i class="bi bi-envelope-at" aria-hidden="true"></i></span>
@@ -506,6 +505,13 @@
                     </div>
                 </div>
             </div>
+
+            <div class="ts-card">
+                <div class="ts-card-body">
+                    @include('partials.phone-number-form', ['user' => $teacher, 'labelClass' => 'ts-label', 'inputClass' => 'ts-input', 'buttonClass' => 'tf-btn tf-btn-primary'])
+                </div>
+            </div>
+            @include('partials.device-usage-settings')
         </div>
 
         <!-- ── SUB-PANELS FOR PROGRESSIVE CREDENTIAL FLOWS ── -->

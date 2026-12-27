@@ -1127,7 +1127,6 @@ async function startFaceScan() {
                 progressLabel.textContent = count + '/5 samples captured';
                 if (ovalGuide && count >= 5) ovalGuide.dataset.state = 'complete';
                 confirmation.textContent = count ? 'Sample ' + count + ' of 5 validated.' : '';
-                if (count) window.triggerHaptic?.('light');
             },
             onChunk: frames => streamer?.enqueue(0, frames),
             onReset: () => streamer?.abort(),

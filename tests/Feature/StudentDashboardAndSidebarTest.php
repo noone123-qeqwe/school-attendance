@@ -352,7 +352,7 @@ class StudentDashboardAndSidebarTest extends TestCase
             'Profile',
             'Guardians',
             'Security & attendance',
-            'Password & email',
+            'Email, phone & password',
             'Biometrics',
             'Attendance device',
             'Recovery codes',
@@ -403,11 +403,11 @@ class StudentDashboardAndSidebarTest extends TestCase
         $dom->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($dom);
 
-        $this->assertSame(1, $xpath->query('//*[@id="tab-profile"]//input[@name="phone"]')->length);
-        $this->assertSame(route('settings.update'), $xpath->evaluate('string(//*[@id="tab-profile"]//form[@id="personalInfoForm"]/@action)'));
+        $this->assertSame(1, $xpath->query('//*[@id="tab-credentials"]//input[@name="phone"]')->length);
+        $this->assertSame(route('settings.update'), $xpath->evaluate('string(//*[@id="tab-credentials"]//form[@id="personalInfoForm"]/@action)'));
 
         $phone = '+63 900 000-0012';
-        $this->post(route('settings.update'), ['phone' => $phone])->assertRedirect(route('settings'));
+        $this->post(route('settings.update'), ['phone' => $phone])->assertRedirect(route('settings') . '#tab-credentials');
         $this->assertSame($phone, $student->fresh()->phone);
     }
 
@@ -1104,7 +1104,7 @@ class StudentDashboardAndSidebarTest extends TestCase
             ->get(route('settings'))
             ->assertOk()
             ->assertSee('class="sf-avatar-cam-btn"', false)
-            ->assertSeeInOrder(['Change photo', 'Contact details', 'Email address', $student->email, 'Mobile phone number'])
+            ->assertSeeInOrder(['Change photo', 'Account email', $student->email, 'Phone number', 'Change password'])
             ->assertSee('for="ppmFileInput"', false)
             ->assertSee('Change photo', false)
             ->assertDontSee('id="ppmCameraBadge"', false)

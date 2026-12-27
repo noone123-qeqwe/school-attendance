@@ -72,6 +72,7 @@
                         <i class="bi {{ $notification->type === 'announcement' ? 'bi-megaphone-fill' : ($notification->type === 'excuse' ? 'bi-envelope-paper' : 'bi-bell') }}" aria-hidden="true"></i>
                         <div class="admin-inbox-message">
                             <div class="admin-inbox-title">
+                                <x-notification-level :type="$notification->type" />
                                 <strong>{{ $types[$notification->type] ?? 'Notification' }}</strong>
                                 @unless($notification->is_read)<small>Unread</small>@endunless
                             </div>

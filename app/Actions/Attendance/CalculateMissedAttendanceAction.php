@@ -380,6 +380,12 @@ class CalculateMissedAttendanceAction
                 }
             }
 
+            // A class cannot have been missed before it was added.
+            $classAddedAt = $subj->created_at ? Carbon::parse($subj->created_at)->timezone('Asia/Manila') : null;
+            if ($classAddedAt !== null && $classAddedAt->gt($subjStartDate)) {
+                $subjStartDate = $classAddedAt->copy()->startOfDay();
+            }
+
             $expectedSessions = 0;
             $cursor = $subjStartDate->copy();
 
@@ -400,6 +406,9 @@ class CalculateMissedAttendanceAction
 
                         // Only count sessions whose real end timestamp has already concluded
                         if ($slotEnd->gte($now)) {
+                            continue;
+                        }
+                        if ($classAddedAt !== null && $slotStart->lt($classAddedAt)) {
                             continue;
                         }
                         // If the date is the student's registration date, skip sessions that started before registration!

@@ -614,6 +614,8 @@ class TeacherBackendHardeningTest extends TestCase
         $subject = $this->createSubject($teacher);
         $studentPresent = $this->createStudent();
         $studentAbsent = $this->createStudent();
+        // This class has no time, so only a student placed in it can be absent.
+        \Illuminate\Support\Facades\DB::table('enrollments')->insert(['user_id' => $studentAbsent->id, 'subject_id' => $subject->id, 'created_at' => now(), 'updated_at' => now()]);
 
         $session = AttendanceSession::create([
             'subject_code' => $subject->code,

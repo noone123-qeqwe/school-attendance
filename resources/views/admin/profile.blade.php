@@ -235,6 +235,7 @@
 <nav class="adm-settings-nav" aria-label="Account settings sections">
     <a href="#admProfileSection"><i class="bi bi-person-circle" aria-hidden="true"></i><span>Profile</span></a>
     <a href="#admEmailSection"><i class="bi bi-envelope" aria-hidden="true"></i><span>Email</span></a>
+    <a href="#admPhoneSection"><i class="bi bi-telephone" aria-hidden="true"></i><span>Phone</span></a>
     <a href="#admPasswordSection"><i class="bi bi-key" aria-hidden="true"></i><span>Password</span></a>
     <a href="#admPasskeysSection"><i class="bi bi-fingerprint" aria-hidden="true"></i><span>Biometrics</span></a>
     <a href="#admRecoverySection"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Recovery codes</span></a>
@@ -244,7 +245,7 @@
 <section class="adm-info-card adm-security-card" id="admSecuritySection" aria-labelledby="admSecuritySectionTitle">
             <div class="adm-info-card-head">
                 <div class="adm-info-card-icon"><i class="bi bi-shield-lock-fill"></i></div>
-                <div><h2 class="adm-info-card-title" id="admSecuritySectionTitle">Sign-in &amp; security</h2><div class="adm-info-card-sub">Update your sign-in email, password, and recovery methods</div></div>
+                <div><h2 class="adm-info-card-title" id="admSecuritySectionTitle">Email, phone &amp; password</h2><div class="adm-info-card-sub">Update your contact details, sign-in, and recovery methods</div></div>
             </div>
             <div class="adm-info-card-body adm-security-card-grid">
 
@@ -300,6 +301,11 @@
                 </section>
 
                 <!-- OTP Password Change -->
+                <section class="adm-sec-block" id="admPhoneSection" aria-labelledby="admPhoneSectionTitle">
+                    <h3 class="adm-sec-heading" id="admPhoneSectionTitle">Phone number</h3>
+                    @include('partials.phone-number-form', ['labelClass' => 'adm-form-label', 'inputClass' => 'adm-input', 'buttonClass' => 'adm-save-btn'])
+                </section>
+
                 <section class="adm-sec-block" id="admPasswordSection" aria-labelledby="admPasswordSectionTitle">
                     <h3 class="adm-sec-heading" id="admPasswordSectionTitle">Password</h3>
                     <div id="admOtpStep1">

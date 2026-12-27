@@ -498,6 +498,8 @@ Route::middleware('auth')->group(function () {
                 ->middleware(['throttle:10,1,face-enrollment-delete', App\Http\Middleware\RequireBiometricPassword::class])
                 ->name('biometrics.face.enrollment.delete');
         });
+        // Every role edits their own phone number here.
+        Route::post('/settings/update', [App\Http\Controllers\HomeController::class, 'update'])->name('settings.update');
         Route::post('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'update'])->middleware('throttle:profile-photo')->name('profile.image.update');
         Route::delete('/profile/image', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('profile.image.delete');
         Route::post('/profile/image/remove', [App\Http\Controllers\ProfilePhotoController::class, 'destroy'])->middleware(App\Http\Middleware\RequireBiometricPassword::class)->name('profile.image.remove');
@@ -590,7 +592,6 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::get('/settings', [App\Http\Controllers\HomeController::class, 'settings'])->name('settings');
     Route::get('/profile/face-enrollment/photo', [App\Http\Controllers\ProfilePhotoController::class, 'showFaceEnrollmentPhoto'])->middleware('throttle:180,1,face-enrollment-photo')->name('profile.face.enrollment.photo');
     Route::view('/settings/biometrics/fingerprint', 'student.biometrics.fingerprint')->name('settings.biometrics.fingerprint');
-    Route::post('/settings/update', [App\Http\Controllers\HomeController::class, 'update'])->name('settings.update');
     Route::post('/settings/preferences/update', [App\Http\Controllers\HomeController::class, 'updatePreferences'])->name('settings.preferences.update');
     Route::get('/notifications', [App\Http\Controllers\HomeController::class, 'notifications'])->name('notifications');
     Route::post('/notifications/read', [App\Http\Controllers\HomeController::class, 'markNotificationsRead'])->name('notifications.read');

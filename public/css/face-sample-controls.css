@@ -183,8 +183,42 @@
     visibility: hidden;
     pointer-events: none;
 }
-.face-sample-checks { font-size: .8rem; font-weight: 600; margin-bottom: .45rem; }
-.face-sample-checks span { white-space: nowrap; }
+/* Four even steps, each with its own bar. The first one still to fix stands out. */
+.face-sample-checks {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
+    gap: .4rem;
+    margin-bottom: .6rem;
+    font-size: .8rem;
+    font-weight: 600;
+    text-align: center;
+}
+.face-sample-checks span { white-space: nowrap; opacity: .72; transition: opacity .2s ease, color .2s ease; }
+.face-sample-checks span::after {
+    content: "";
+    display: block;
+    height: 4px;
+    margin-top: .35rem;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: .35;
+    transition: opacity .2s ease;
+}
+.face-sample-checks [data-state="ready"], .face-sample-checks [data-next="1"] { opacity: 1; }
+.face-sample-checks [data-state="ready"]::after, .face-sample-checks [data-next="1"]::after { opacity: 1; }
+.face-sample-dots { display: flex; justify-content: center; gap: .45rem; margin-bottom: .5rem; }
+.face-sample-dots span {
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--face-ok, #67e9ba);
+    border-radius: 50%;
+    transition: background-color .2s ease;
+}
+.face-sample-dots [data-done="1"] { background: var(--face-ok, #67e9ba); }
+@media (prefers-reduced-motion: reduce) {
+    .face-sample-checks span, .face-sample-checks span::after, .face-sample-dots span { transition: none; }
+}
 .face-sample-checks [data-state="ready"] { color: var(--face-ok, #67e9ba); }
 .face-sample-checks [data-state="invalid"] { color: var(--face-err, #f87171); }
 .face-sample-checks [data-state="pending"] { color: var(--face-warn, #fbbf24); }
@@ -204,4 +238,4 @@
 .face-sample-actions button:last-child { background: #fff2e9; color: #261419; }
 .face-sample-actions button:disabled { opacity: .55; cursor: default; }
 .face-sample-actions button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-[data-theme="light"] .face-sample-checks { --face-ok: #006848; --face-warn: #9a6700; --face-err: #b42318; }
+[data-theme="light"] :is(.face-sample-checks, .face-sample-dots) { --face-ok: #006848; --face-warn: #9a6700; --face-err: #b42318; }

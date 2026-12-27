@@ -17,7 +17,7 @@
         if ($type === 'warning_2' || str_contains($type, 'warning')) {
             return ['pill' => 'is-amber', 'label' => 'Attendance Warning'];
         }
-        if ($type === 'absence') {
+        if (in_array($type, ['absence', 'absence_alert'], true)) {
             return ['pill' => 'is-danger', 'label' => 'Absence Recorded'];
         }
         if (str_contains($type, 'excuse')) {
@@ -110,6 +110,7 @@
                 <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                     <div style="flex:1 1 260px;min-width:0;">
                         <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px;">
+                            <x-notification-level :type="$notification->type" />
                             <span class="sf-pill {{ $vis['pill'] }}">{{ $vis['label'] }}</span>
                             @if($isUnread)
                                 <span class="sf-pill is-rose" id="itemUnreadBadge_{{ $notification->id }}">Unread</span>
@@ -132,7 +133,7 @@
                     </div>
 
                     <div class="sf-notif-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">
-                        @if($notification->type === 'absence' || str_contains((string) $notification->type, 'warning'))
+                        @if(in_array($notification->type, ['absence', 'absence_alert'], true) || str_contains((string) $notification->type, 'warning'))
                             <a href="{{ route('excuses') }}" class="sf-btn sf-btn-secondary sf-btn-sm">Submit Excuse</a>
                         @endif
                         @if($notification->type === 'class_added' && auth()->user()->isStudent())

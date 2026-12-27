@@ -7,7 +7,7 @@
     const config = window.__TEACHER_SETTINGS_CONFIG__ || {};
     const pages = {
         profile: ['Settings', 'Manage your faculty profile, account security, and notification preferences.', 'profile'],
-        credentials: ['Password & email', 'Keep your sign-in details up to date. Changes require an email verification code.', 'credentials'],
+        credentials: ['Email, phone & password', 'Keep your contact and sign-in details up to date. Changing your email or password needs a code.', 'credentials'],
         'change-email': ['Change email address', 'Verify a new Gmail address before it becomes your account email.', 'account-email'],
         'change-password': ['Change password', 'Confirm your email with a one-time code and choose a strong new password.', 'account-password'],
         biometrics: ['Fingerprint & face registration', 'Use fingerprint or face recognition supported by your device. Your biometric data stays on the device.', 'biometrics'],

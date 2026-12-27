@@ -69,7 +69,7 @@
                 <button type="button" class="sf-mobile-settings-row" data-settings-page="credentials">
                     <span class="sf-mobile-settings-row-left">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        <span>Password &amp; email</span>
+                        <span>Email, phone &amp; password</span>
                     </span>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--sf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                 </button>
@@ -145,40 +145,6 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                 Change photo
             </label>
-        </div>
-
-        {{-- Contact details --}}
-        <div class="sf-card">
-            <div class="sf-card-head">
-                <h3 class="sf-card-title">Contact details</h3>
-            </div>
-            <form data-guard-unsaved action="{{ route('settings.update') }}" method="POST" id="personalInfoForm">
-                @csrf
-                <div class="sf-card-body">
-                    <dl class="sf-contact-details">
-                        <dt class="sf-label">Email address</dt>
-                        <dd>{{ $user->email ?: 'Not provided' }}</dd>
-                    </dl>
-                    <label class="sf-label" for="phoneInput">Mobile phone number</label>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        <input type="tel"
-                               id="phoneInput"
-                               aria-describedby="phoneHint"
-                               name="phone"
-                               class="sf-input"
-                               style="flex:1;min-width:200px;"
-                               value="{{ old('phone', $user->phone) }}"
-                               placeholder="+63 900 000 0000"
-                               inputmode="tel"
-                               autocomplete="tel"
-                               maxlength="20"
-                               pattern="[0-9+\s\-]{0,20}">
-                        <div id="phoneHint">Leave blank to clear your saved number.</div>
-                        <button type="submit" id="savePhoneBtn" class="sf-btn sf-btn-primary">Save changes</button>
-                    </div>
-                    <div id="phoneFormStatus" role="status" aria-live="polite" style="margin-top:8px;font-size:0.75rem;color:var(--sf-rose);" hidden></div>
-                </div>
-            </form>
         </div>
 
         {{-- Academic Record --}}
@@ -287,12 +253,12 @@
         </div>
     </section>
 
-    {{-- ── PANEL 3: PASSWORD & EMAIL ── --}}
+    {{-- ── PANEL 3: EMAIL, PHONE & PASSWORD ── --}}
     <section class="sf-settings-panel spanel" id="tab-credentials" data-panel-key="credentials">
         <div class="sf-settings-head">
             <div>
-                <h1>Password &amp; email</h1>
-                <p>Verify changes to your account email address or password with a one-time security code</p>
+                <h1>Email, phone &amp; password</h1>
+                <p>Keep your contact details current. Changing your email or password needs a one-time code.</p>
             </div>
         </div>
 
@@ -343,6 +309,17 @@
                         </div>
                     </form>
                 </div>
+            </div>
+        </div>
+
+        {{-- Phone Number Card --}}
+        <div class="sf-card">
+            <div class="sf-card-head">
+                <h3 class="sf-card-title">Phone number</h3>
+                <span class="sf-pill">{{ $user->phone ? 'Saved' : 'Not added' }}</span>
+            </div>
+            <div class="sf-card-body">
+                @include('partials.phone-number-form', ['labelClass' => 'sf-label', 'inputClass' => 'sf-input', 'buttonClass' => 'sf-btn sf-btn-primary'])
             </div>
         </div>
 
@@ -585,12 +562,12 @@
                     <div class="sf-info-tile">
                         <small>Mobile number</small>
                         <strong class="sf-mono">{{ $user->phone ?: 'Not registered' }}</strong>
-                        <span>{{ $user->phone ? 'Gets codes by text' : 'Add it in Profile' }}</span>
+                        <span>{{ $user->phone ? 'Gets codes by text' : 'Add it in Email, phone & password' }}</span>
                     </div>
                     <div class="sf-info-tile">
                         <small>Email address</small>
                         <strong>{{ $user->email ?: 'Not registered' }}</strong>
-                        <span>{{ $user->email ? 'Gets codes by email' : 'Add it in Password & email' }}</span>
+                        <span>{{ $user->email ? 'Gets codes by email' : 'Add it in Email, phone & password' }}</span>
                     </div>
                 </div>
             </div>

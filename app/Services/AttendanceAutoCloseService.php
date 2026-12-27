@@ -87,8 +87,8 @@ class AttendanceAutoCloseService
         }
         $today = $sessionStart->toDateString();
 
-        // Get all students who should attend this class
-        $enrolledStudents = $subject->getAllStudents();
+        // Only students who have this class on their own schedule can miss it
+        $enrolledStudents = $subject->studentsExpectedOn($sessionStart);
         $studentIds = $enrolledStudents->modelKeys();
 
         // Pre-fetch explicit enrollments and already-recorded attendance user IDs in 2 batched queries

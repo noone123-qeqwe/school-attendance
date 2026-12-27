@@ -237,6 +237,42 @@ class Subject extends Model
         return $explicit->merge($implicit)->unique('id')->values();
     }
 
+    /**
+     * The students who can be marked absent on this date: only those who see this class on their own schedule.
+     * Follows the same rules as StudentScheduleService, which builds that schedule.
+     *
+     * @return EloquentCollection<int, User>
+     */
+    public function studentsExpectedOn(CarbonInterface $date): EloquentCollection
+    {
+        if (!$this->runsOn($date)) {
+            return new EloquentCollection();
+        }
+
+        $students = $this->getAllStudents();
+        if ($students->isEmpty()) {
+            return $students;
+        }
+
+        $enrolled = \Illuminate\Support\Facades\DB::table('enrollments')
+            ->where('subject_id', $this->id)
+            ->pluck('user_id')
+            ->flip();
+        $slots = ClassSchedule::with('section.course')->where('subject_id', $this->id)->get();
+
+        if ($slots->isEmpty()) {
+            // Without any class time, only students placed in the class by name were expected.
+            return $this->schedules()->exists()
+                ? $students
+                : $students->filter(fn (User $student): bool => $enrolled->has($student->id))->values();
+        }
+
+        $oneSection = $slots->pluck('section_id')->filter()->unique()->count() === 1;
+
+        return $students->filter(fn (User $student): bool => ($oneSection && $enrolled->has($student->id))
+            || $slots->contains(fn (ClassSchedule $slot): bool => $slot->isForSectionOf($student)))->values();
+    }
+
     // Accessor to get days as a string (for backward compatibility)
    public function getDaysAttribute(): string
 {

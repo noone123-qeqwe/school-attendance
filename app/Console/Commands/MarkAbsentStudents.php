@@ -91,7 +91,7 @@ class MarkAbsentStudents extends Command
                 if ($classSchedule !== null) {
                     $subjectDistinctSectionCount = $subjectDistinctSectionCounts->get((int) $subject->id, 0);
                     $students = $students->filter(function (User $student) use ($classSchedule, $enrollmentsByUserId, $subjectDistinctSectionCount): bool {
-                        if ($this->belongsToSlotSection($classSchedule, $student)) {
+                        if ($classSchedule->isForSectionOf($student)) {
                             return true;
                         }
 
@@ -206,6 +206,9 @@ class MarkAbsentStudents extends Command
             }
             $start = Carbon::parse($slotDateStr . ' ' . $cs->start_time, 'Asia/Manila');
             $end = Carbon::parse($slotDateStr . ' ' . $cs->end_time, 'Asia/Manila');
+            if ($this->wasAddedAfter($cs, $start)) {
+                continue;
+            }
             $isOvernight = $end->lte($start);
             if ($isOvernight) {
                 $end->addDay();
@@ -237,6 +240,9 @@ class MarkAbsentStudents extends Command
             }
             $start = Carbon::parse($slotDateStr . ' ' . $schedule->start_time, 'Asia/Manila');
             $end = Carbon::parse($slotDateStr . ' ' . $schedule->end_time, 'Asia/Manila');
+            if ($this->wasAddedAfter($schedule, $start)) {
+                continue;
+            }
             $isOvernight = $end->lte($start);
             if ($isOvernight) {
                 $end->addDay();
@@ -257,19 +263,12 @@ class MarkAbsentStudents extends Command
         return $slots;
     }
 
-    private function belongsToSlotSection(ClassSchedule $slot, User $student): bool
+    /** A class time added in the afternoon was not on anyone's schedule that morning. */
+    private function wasAddedAfter(\Illuminate\Database\Eloquent\Model $slot, Carbon $start): bool
     {
-        $section = $slot->section;
-        $studentSection = trim((string) $student->section);
-        $sectionCourse = trim((string) $section?->course?->code);
-        $studentCourse = trim((string) ($student->course ?: 'BSCS'));
+        $addedAt = $slot->getAttribute('created_at');
 
-        return $studentSection !== ''
-            && $section !== null
-            && strcasecmp(trim((string) $section->name), $studentSection) === 0
-            && (string) $section->year_level === (string) $student->year_level
-            && $sectionCourse !== ''
-            && strcasecmp($sectionCourse, $studentCourse) === 0;
+        return $addedAt !== null && Carbon::parse($addedAt)->greaterThan($start);
     }
 
     private function sendAbsenceNotification($student, $subject, $date)

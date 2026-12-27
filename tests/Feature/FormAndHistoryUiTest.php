@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Attendance;
 use App\Models\Subject;
 use App\Models\User;
+use App\Support\NotificationLevel;
 use App\Services\SubjectScheduleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
@@ -145,5 +146,73 @@ class FormAndHistoryUiTest extends TestCase
     public function test_the_role_picker_has_a_name_for_screen_readers(): void
     {
         $this->assertStringContainsString('<select name="role" aria-label="Role"', File::get(resource_path('views/admin/roles/index.blade.php')));
+    }
+
+    private function account(string $role, array $extra = []): User
+    {
+        return User::forceCreate($extra + ['name' => 'Test Account', 'email' => $role . '.account@gmail.com', 'password' => 'secret', 'role' => $role, 'email_verified_at' => now()]);
+    }
+
+    public function test_teacher_sign_up_asks_only_for_the_name_and_employee_id(): void
+    {
+        $page = File::get(resource_path('views/auth/register.blade.php'));
+        foreach (['first_name', 'middle_name', 'surname', 'employee_id'] as $field) {
+            $this->assertStringContainsString('name="' . $field . '"', $page);
+        }
+        foreach (['department', 'position', 'specialization'] as $field) {
+            $this->assertStringNotContainsString('name="' . $field . '"', $page);
+        }
+    }
+
+    public function test_an_admin_adds_a_teacher_with_separate_names_and_an_employee_id(): void
+    {
+        $admin = $this->account('admin', ['admin_sub_role' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.teacher.create'))->assertOk()
+            ->assertSee('name="surname"', false)->assertDontSee('name="department"', false)->assertDontSee('name="position"', false);
+
+        $this->actingAs($admin)->post(route('admin.teacher.store'), [
+            'first_name' => 'Ana', 'middle_name' => 'Reyes', 'surname' => 'Santos', 'employee_id' => 'T-901', 'email' => 'ana.santos@gmail.com',
+            'password' => 'Str0ng!Passw0rd#26', 'password_confirmation' => 'Str0ng!Passw0rd#26',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', ['name' => 'Ana Reyes Santos', 'employee_id' => 'T-901', 'role' => 'teacher']);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['teacher', 'teacher.profile', 'tab-credentials'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['parent', 'parent.profile', 'tab-security'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['admin', 'admin.profile', 'admPhoneSection'])]
+    public function test_email_phone_and_password_are_together_for_every_role(string $role, string $route, string $section): void
+    {
+        $user = $this->account($role, $role === 'admin' ? ['admin_sub_role' => 'admin'] : []);
+        $this->withSession(['admin_2fa_verified' => true, 'admin_2fa_user_id' => $user->id, 'admin_2fa_verified_at' => now()->timestamp]);
+        $page = $this->actingAs($user)->get(route($route));
+        $this->assertSame('', (string) $page->headers->get('Location'));
+        $dom = new \DOMDocument();
+        $dom->loadHTML($page->assertOk()->assertSee('Email, phone &amp; password', false)->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $this->assertSame(1, (new \DOMXPath($dom))->query('//*[@id="' . $section . '"]//input[@name="phone"]')->length);
+
+        $this->actingAs($user)->post(route('settings.update'), ['phone' => '09171234567'])->assertRedirect(route($route) . '#' . $section);
+        $this->assertSame('09171234567', $user->fresh()->phone);
+    }
+
+    public function test_every_kind_of_notification_says_how_much_it_matters(): void
+    {
+        $this->assertSame('Urgent', NotificationLevel::for('warning_3')->label());
+        $this->assertSame('Important', NotificationLevel::for('absence_alert')->label());
+        $this->assertSame('For your info', NotificationLevel::for('something_new')->label());
+        foreach (['notifications', 'parent/notifications', 'admin/notifications/index', 'teacher/notifications/index'] as $view) {
+            $this->assertStringContainsString('<x-notification-level', File::get(resource_path("views/{$view}.blade.php")), $view);
+        }
+        foreach (['student', 'parent', 'teacher', 'admin'] as $role) {
+            $this->assertStringContainsString('level_label', File::get(public_path("js/{$role}-frontend.js")), $role);
+        }
+    }
+
+    public function test_the_account_menu_has_no_manage_devices_and_no_founding_year(): void
+    {
+        foreach (['layouts/sidebars/partials/account-footer', 'layouts/teacher-shell', 'layouts/app', 'auth/login', 'auth/register'] as $view) {
+            $path = resource_path("views/{$view}.blade.php");
+            $this->assertDoesNotMatchRegularExpression('/Manage devices|Est\. 1948/i', File::get($path), $view);
+        }
     }
 }

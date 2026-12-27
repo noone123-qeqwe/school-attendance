@@ -1308,7 +1308,9 @@ class ParentController extends Controller
         }
 
         $user->name = trim((string) $request->name);
-        $user->phone = $request->filled('phone') ? trim((string) $request->phone) : null;
+        if ($request->has('phone')) {
+            $user->phone = $request->filled('phone') ? trim((string) $request->phone) : null;
+        }
 
         // Only mutate notification preferences when not scoped strictly to profile details
         if ($scope !== 'profile') {

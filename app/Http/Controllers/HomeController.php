@@ -638,6 +638,8 @@ class HomeController extends Controller
             return [
                 'id' => $notif->id,
                 'type' => $notif->type,
+                'level' => ($level = \App\Support\NotificationLevel::for($notif->type))->value,
+                'level_label' => $level->label(),
                 'message' => $displayMessage,
                 'is_read' => $isMirroredChild
                     ? ((bool) $notif->is_read || $notif->parentReads->isNotEmpty())
@@ -666,7 +668,14 @@ class HomeController extends Controller
         $user->phone = $request->phone;
         $user->save();
 
-        return redirect()->route('settings')->with('success', 'Phone number updated successfully!');
+        $page = route(\App\Support\SettingsNavigation::accountRoute($user));
+        $section = match (true) {
+            $user->isAdmin() => '#admPhoneSection',
+            $user->isParent() => '#tab-security',
+            default => '#tab-credentials',
+        };
+
+        return redirect()->to($page . $section)->with('success', 'Phone number updated successfully!');
     }
 
     public function updatePreferences(Request $request)

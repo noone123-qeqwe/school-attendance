@@ -5015,20 +5015,13 @@ button.is-navigating {
     white-space: nowrap;
 }
 
-/* Two-Column Academic & Attendance Section */
-.sf-profile-two-col {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-    gap: 14px;
-}
-
-.sf-profile-two-col .sf-academic-grid {
+.sf-profile-main .sf-academic-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
     padding: 14px 16px;
 }
 
-.sf-profile-two-col .sf-academic-cell {
+.sf-profile-main .sf-academic-cell {
     background: var(--sf-surface-2);
     border: 1px solid var(--sf-border);
     border-radius: 10px;
@@ -5036,7 +5029,7 @@ button.is-navigating {
     min-width: 0;
 }
 
-.sf-profile-two-col .sf-academic-cell strong {
+.sf-profile-main .sf-academic-cell strong {
     overflow-wrap: anywhere;
 }
 
@@ -5194,3 +5187,32 @@ button.is-navigating {
     background: var(--sf-surface-3); color: var(--sf-text); font: inherit; font-weight: 600; cursor: pointer;
 }
 .sf-input[type="file"]:hover::file-selector-button { border-color: var(--sf-rose); }
+
+/* ── My Profile: who you are on the left, your records on the right ── */
+.sf-profile-layout { display: grid; grid-template-columns: minmax(270px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.sf-profile-side, .sf-profile-main { min-width: 0; display: grid; gap: 16px; }
+.sf-profile-page .sf-profile-layout .sf-card { margin: 0; }
+.sf-profile-side .sf-profile-hero--card { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 16px; padding: 22px 20px; }
+.sf-profile-side .sf-profile-identity { flex: none; width: 100%; min-width: 0; }
+.sf-profile-side .sf-profile-name { font-size: 1.25rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+.sf-profile-side .sf-profile-action-btn { width: 100%; justify-content: center; margin: 0; }
+.sf-profile-att-lead { margin: 0 0 14px; color: var(--sf-text-secondary); font-size: 0.8125rem; line-height: 1.5; }
+.sf-profile-att-lead strong { margin-right: 4px; color: var(--sf-text); font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.sf-profile-main .sf-stat-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sf-profile-main .sf-info-tile strong { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.sf-profile-main .sf-academic-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+@media (max-width: 1180px) {
+    .sf-profile-main .sf-academic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 959.98px) {
+    .sf-profile-layout { grid-template-columns: minmax(0, 1fr); }
+    .sf-profile-side .sf-profile-hero--card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 18px 16px; }
+    .sf-profile-side .sf-profile-action-btn { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+    .sf-profile-main .sf-stat-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.sf-profile-id-pill { min-height: 32px; }
+.sf-profile-edit { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; margin: -8px -10px -8px 0; }

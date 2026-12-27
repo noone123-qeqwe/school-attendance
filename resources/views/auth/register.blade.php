@@ -23,7 +23,7 @@
                 <img src="{{ asset('images/logo.png') }}" alt="Osmeña Colleges 1948" class="brand-crest">
                 <span class="brand-copy">
                     <span class="brand-title">Smart Classroom Attendance</span>
-                    <span class="brand-sub">Osmeña Colleges · Est. 1948</span>
+                    <span class="brand-sub">Osmeña Colleges</span>
                 </span>
             </a>
             <a href="{{ route('login') }}" class="topbar-signin-pill">Sign in</a>
@@ -236,47 +236,14 @@
                                 </div>
                             </div>
 
-                            <!-- Teacher-specific professional information -->
+                            <!-- Teachers give only their name and employee ID here. -->
                             <div id="teacher-fields" style="{{ old('role') == 'teacher' ? 'display:block;' : 'display:none;' }}">
-                                <div class="teacher-callout">
-                                    <div class="teacher-callout-head">
-                                        <i class="bi bi-shield-check" aria-hidden="true"></i>
-                                        <span>Teacher account review</span>
+                                <div class="reg-field-block">
+                                    <div class="form-floating-custom" id="wrap-employee_id">
+                                        <label for="employee_id" class="reg-field-label">Employee ID</label>
+                                        <input type="text" name="employee_id" id="employee_id" placeholder="Your official employee ID" value="{{ old('employee_id') }}" maxlength="50" autocomplete="off">
                                     </div>
-                                    <div class="teacher-callout-body">
-                                        Enter your official school details. An administrator must approve the account before teacher tools are available.
-                                    </div>
-                                </div>
-
-                                <div class="reg-grid-2">
-                                    <div class="reg-field-block">
-                                        <div class="form-floating-custom" id="wrap-employee_id">
-                                            <label for="employee_id" class="reg-field-label">Employee ID</label>
-                                            <input type="text" name="employee_id" id="employee_id" placeholder="Your official employee ID" value="{{ old('employee_id') }}" maxlength="50" autocomplete="off">
-                                        </div>
-                                        <div class="field-feedback" id="feedback-employee_id"></div>
-                                    </div>
-                                    <div class="reg-field-block">
-                                        <div class="form-floating-custom" id="wrap-department">
-                                            <label for="department" class="reg-field-label">Department <span class="reg-optional-tag">Optional</span></label>
-                                            <input type="text" name="department" id="department" placeholder="e.g. Computer Science" value="{{ old('department') }}" maxlength="255" autocomplete="organization-title">
-                                        </div>
-                                        <div class="field-feedback" id="feedback-department"></div>
-                                    </div>
-                                    <div class="reg-field-block">
-                                        <div class="form-floating-custom" id="wrap-position">
-                                            <label for="position" class="reg-field-label">Position <span class="reg-optional-tag">Optional</span></label>
-                                            <input type="text" name="position" id="position" placeholder="e.g. Instructor" value="{{ old('position') }}" maxlength="255" autocomplete="organization-title">
-                                        </div>
-                                        <div class="field-feedback" id="feedback-position"></div>
-                                    </div>
-                                    <div class="reg-field-block">
-                                        <div class="form-floating-custom" id="wrap-specialization">
-                                            <label for="specialization" class="reg-field-label">Subject Area <span class="reg-optional-tag">Optional</span></label>
-                                            <input type="text" name="specialization" id="specialization" placeholder="e.g. Network Security" value="{{ old('specialization') }}" maxlength="500" autocomplete="off">
-                                        </div>
-                                        <div class="field-feedback" id="feedback-specialization"></div>
-                                    </div>
+                                    <div class="field-feedback" id="feedback-employee_id"></div>
                                 </div>
                             </div>
                         </div>
@@ -633,7 +600,7 @@
                 teacher: {
                     label: 'Teacher',
                     title: 'Teacher account details',
-                    intro: 'Use the name and employee ID on your school record.'
+                    intro: 'Use the name and employee ID on your school record. An administrator approves the account before you can use it.'
                 }
             };
             const selected = guidance[role] || {
@@ -1136,6 +1103,9 @@
             }
 
             stepTitle?.focus({ preventScroll: true });
+            // On wide screens the page stays still and only the form column can scroll.
+            const formColumn = document.querySelector('.registration-main');
+            if (formColumn) formColumn.scrollTop = 0;
             const scroller = document.documentElement.classList.contains('oc-vh-locked') ? document.body : window;
             scroller.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
         }

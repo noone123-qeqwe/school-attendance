@@ -430,6 +430,15 @@
                 time.className = 'af-notif-dd-time';
                 time.textContent = item.created_at_human || '';
 
+                if (item.level_label) {
+                    const level = document.createElement('div');
+                    level.className = 'notif-level is-' + item.level;
+                    const mark = document.createElement('i');
+                    mark.className = 'notif-level-mark';
+                    mark.setAttribute('aria-hidden', 'true');
+                    level.append(mark, String(item.level_label));
+                    body.appendChild(level);
+                }
                 body.append(msg, time);
                 row.appendChild(body);
                 notifList.appendChild(row);

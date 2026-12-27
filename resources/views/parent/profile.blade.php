@@ -15,7 +15,7 @@
     $uInitials = mb_strtoupper(mb_substr($uParts[0] ?? 'G', 0, 1))
         . (count($uParts) > 1 ? mb_strtoupper(mb_substr($uParts[count($uParts) - 1], 0, 1)) : mb_strtoupper(mb_substr($uParts[0] ?? 'D', 1, 1)));
     $uInitials = trim($uInitials) ?: 'GD';
-    $hasSecurityErrors = $errors->hasAny(['otp', 'new_email', 'current_password', 'password', 'password_confirmation']);
+    $hasSecurityErrors = $errors->hasAny(['phone', 'otp', 'new_email', 'current_password', 'password', 'password_confirmation']);
     $hasEmailErrors = $errors->hasAny(['new_email', 'current_password']) || ($errors->has('otp') && old('new_email'));
     $hasPasswordErrors = $errors->hasAny(['password', 'password_confirmation']) || ($errors->has('otp') && !old('new_email'));
     $initialTab = $hasSecurityErrors ? 'security' : 'profile';
@@ -24,13 +24,13 @@
         [
             'id' => 'profile',
             'label' => 'Profile & Guardian',
-            'sub' => ($user->phone ?: 'Add phone number') . ' · Guardian details',
+            'sub' => 'Name, photo, and linked students',
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>',
         ],
         [
             'id' => 'security',
-            'label' => 'Password & Email',
-            'sub' => $user->email,
+            'label' => 'Email, phone & password',
+            'sub' => $user->email . ' · ' . ($user->phone ?: 'Add phone number'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>',
         ],
         [
@@ -179,7 +179,7 @@
         <section id="tab-profile" role="tabpanel" aria-labelledby="parentAccountTab-profile" aria-hidden="{{ $initialTab === 'profile' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'profile' ? 'active' : '' }}">
             <div style="margin-bottom:14px;">
                 <h2 class="pf-card-title" style="font-size:1rem;">Profile &amp; Guardian Details</h2>
-                <p class="pf-card-sub" style="margin:3px 0 0;">Keep your contact details current so the school can reach you for urgent attendance notices.</p>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Your name and photo as the school sees them, and the students linked to you.</p>
             </div>
 
             <div class="pf-settings-grid">
@@ -204,10 +204,6 @@
                             <div>
                                 <label class="pf-label" for="pfGuardName">Full Name</label>
                                 <input type="text" id="pfGuardName" name="name" class="pf-input" value="{{ old('name', $user->name) }}" autocomplete="name" required>
-                            </div>
-                            <div>
-                                <label class="pf-label" for="pfGuardPhone">Phone Number</label>
-                                <input type="tel" id="pfGuardPhone" name="phone" class="pf-input pf-mono" value="{{ old('phone', $user->phone) }}" placeholder="+63 900 000 0000" autocomplete="tel" inputmode="tel">
                             </div>
                         </div>
 
@@ -272,16 +268,19 @@
             </div>
         </section>
 
-        {{-- ── TAB 2: PASSWORD & EMAIL ── --}}
+        {{-- ── TAB 2: EMAIL, PHONE & PASSWORD ── --}}
         <section id="tab-security" role="tabpanel" aria-labelledby="parentAccountTab-security" aria-hidden="{{ $initialTab === 'security' ? 'false' : 'true' }}" class="pf-settings-panel {{ $initialTab === 'security' ? 'active' : '' }}">
             @include('partials.device-usage-settings')
             <div style="margin-bottom:14px;">
-                <h2 class="pf-card-title" style="font-size:1rem;">Password &amp; Email</h2>
-                <p class="pf-card-sub" style="margin:3px 0 0;">Verify with a one-time email code before updating your sign-in email or password.</p>
+                <h2 class="pf-card-title" style="font-size:1rem;">Email, phone &amp; password</h2>
+                <p class="pf-card-sub" style="margin:3px 0 0;">Keep your contact details current so the school can reach you. Changing your email or password needs a one-time code.</p>
             </div>
 
             <div class="pf-settings-grid">
                 <div class="pf-card pf-stack">
+                    <div style="padding-bottom:16px;border-bottom:1px solid var(--pf-border);">
+                        @include('partials.phone-number-form', ['labelClass' => 'pf-label', 'inputClass' => 'pf-input', 'buttonClass' => 'pf-btn pf-btn-primary is-sm'])
+                    </div>
                     {{-- Change Email via OTP --}}
                     <div style="padding-bottom:16px;border-bottom:1px solid var(--pf-border);">
                         <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
@@ -581,7 +580,7 @@
 
     const SECTION_TITLES = {
         profile: 'Profile & Guardian',
-        security: 'Password & Email',
+        security: 'Email, phone & password',
         fingerprint: 'Device Sign-in',
         preferences: 'Alert Preferences',
         recovery: 'Recovery Codes',

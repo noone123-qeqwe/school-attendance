@@ -399,7 +399,7 @@
                         <img src="{{ asset('images/logo.png') }}" alt="Osme&ntilde;a Colleges" width="34" height="34" class="guest-brand-crest">
                         <span class="guest-brand-copy">
                             <span class="guest-header-text">{{ config('app.name') }}</span>
-                            <span class="guest-header-sub">Osme&ntilde;a Colleges &middot; Est. 1948</span>
+                            <span class="guest-header-sub">Osme&ntilde;a Colleges</span>
                         </span>
                     </a>
                     @unless(request()->routeIs('login'))

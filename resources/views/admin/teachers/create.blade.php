@@ -16,25 +16,25 @@
         <form data-guard-unsaved method="POST" action="{{ route('admin.teacher.store') }}">
             @csrf
             <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="adm-form-label">Full Name</label>
-                    <input type="text" name="name" class="adm-input" value="{{ old('name') }}" required style="width:100%;">
+                <div class="col-md-4">
+                    <label class="adm-form-label" for="t_first">First name</label>
+                    <input type="text" name="first_name" id="t_first" class="adm-input" value="{{ old('first_name') }}" maxlength="100" autocomplete="off" required style="width:100%;">
+                </div>
+                <div class="col-md-4">
+                    <label class="adm-form-label" for="t_middle">Middle name (optional)</label>
+                    <input type="text" name="middle_name" id="t_middle" class="adm-input" value="{{ old('middle_name') }}" maxlength="100" autocomplete="off" style="width:100%;">
+                </div>
+                <div class="col-md-4">
+                    <label class="adm-form-label" for="t_surname">Surname</label>
+                    <input type="text" name="surname" id="t_surname" class="adm-input" value="{{ old('surname') }}" maxlength="100" autocomplete="off" required style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label class="adm-form-label">Employee ID</label>
-                    <input type="text" name="employee_id" class="adm-input" value="{{ old('employee_id') }}" required style="width:100%;">
-                </div>
-                <div class="col-md-12">
-                    <label class="adm-form-label">Email</label>
-                    <input type="email" name="email" class="adm-input" value="{{ old('email') }}" required style="width:100%;">
+                    <label class="adm-form-label" for="t_employee">Employee ID</label>
+                    <input type="text" name="employee_id" id="t_employee" class="adm-input" value="{{ old('employee_id') }}" maxlength="50" autocomplete="off" required style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label class="adm-form-label">Department</label>
-                    <input type="text" name="department" class="adm-input" value="{{ old('department') }}" style="width:100%;">
-                </div>
-                <div class="col-md-6">
-                    <label class="adm-form-label">Position</label>
-                    <input type="text" name="position" class="adm-input" value="{{ old('position') }}" style="width:100%;">
+                    <label class="adm-form-label" for="t_email">Email</label>
+                    <input type="email" name="email" id="t_email" class="adm-input" value="{{ old('email') }}" autocomplete="off" required style="width:100%;">
                 </div>
                 <div class="col-md-6">
                     <label class="adm-form-label" for="t_pw1">Password</label>

@@ -184,12 +184,10 @@
 
     /* ── Student ─────────────────────────────────────────────────────────── */
     .sf-content .temp-session-banner { margin-bottom: 20px; }
-    .sf-content .sf-course-row { padding: 18px var(--dc-inset); }
     .sf-content .sf-record-item { padding: 16px var(--dc-inset); }
     .sf-content .sf-classes-section-head { margin-top: 20px; }
     .sf-content .sf-classes-section-head h2 { font-size: 1rem; }
     .sf-content .sf-profile-page { max-width: none; gap: var(--dc-gap); }
-    .sf-content .sf-profile-two-col { gap: var(--dc-gap); }
 
     /* ── Teacher ─────────────────────────────────────────────────────────── */
     .tf-content .tf-dash-stack .tf-schedule-row { grid-template-columns: 112px minmax(0, 1fr) auto; }

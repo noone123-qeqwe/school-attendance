@@ -151,6 +151,7 @@
 
                         <div style="min-width:0;flex:1;">
                             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <x-notification-level :type="$notif->type" />
                                 <strong style="font-size:0.8125rem;color:var(--pf-text);">{{ $titleLabel }}</strong>
                                 @if(!$notif->is_read)
                                     <span data-parent-alert-new style="width:7px;height:7px;border-radius:50%;background:var(--pf-rose);display:inline-block;" title="Unread"></span>

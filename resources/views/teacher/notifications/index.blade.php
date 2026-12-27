@@ -117,12 +117,13 @@
                                 <span>{{ $notification->user->name ?? 'User' }}</span>
                             </div>
                             <div class="tf-mono row-more" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $notification->user->student_number ?? '' }}</div>
-                            <div class="row-brief" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $typeLabel }} · {{ $notification->subject_code ?: 'General' }} · {{ $notification->created_at->format('M j') }}</div>
+                            <div class="row-brief" style="font-size:0.75rem;color:var(--tf-text-muted);"><x-notification-level :type="$notification->type" /> · {{ $typeLabel }} · {{ $notification->subject_code ?: 'General' }} · {{ $notification->created_at->format('M j') }}</div>
                             </div>
                             <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $notification->user->name ?? 'User' }}, {{ $typeLabel }}, {{ $notification->created_at->format('M j, g:i A') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                             </div>
                         </td>
                         <td data-label="Type">
+                            <div style="margin-bottom:5px;"><x-notification-level :type="$notification->type" /></div>
                             @if($notification->type === 'system_update')
                                 <span class="tf-pill tf-pill-live">Update</span>
                             @elseif($notification->type === 'warning_2')

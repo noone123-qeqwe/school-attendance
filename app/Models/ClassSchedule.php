@@ -37,4 +37,20 @@ class ClassSchedule extends Model
     {
         return $this->belongsTo(Section::class);
     }
+
+    /** Whether this time slot is for the student's own section. */
+    public function isForSectionOf(User $student): bool
+    {
+        $section = $this->section;
+        $studentSection = trim((string) $student->section);
+        $sectionCourse = trim((string) $section?->course?->code);
+        $studentCourse = trim((string) ($student->course ?: 'BSCS'));
+
+        return $studentSection !== ''
+            && $section !== null
+            && strcasecmp(trim((string) $section->name), $studentSection) === 0
+            && (string) $section->year_level === (string) $student->year_level
+            && $sectionCourse !== ''
+            && strcasecmp($sectionCourse, $studentCourse) === 0;
+    }
 }

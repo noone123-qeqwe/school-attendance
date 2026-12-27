@@ -137,7 +137,6 @@ class UiRedundancyAuditTest extends TestCase
 
         $this->assertStringContainsString('id="sfClassesListPanel"', $html);
         $this->assertStringContainsString('id="sfClassesWeeklyPanel"', $html);
-        $this->assertStringContainsString('id="sfMobileCoursesList"', $html);
         $this->assertStringContainsString('id="scheduleSearchInput"', $html);
         $this->assertStringContainsString('id="sfClassesResultCount"', $html);
         $this->assertStringContainsString('student-classes.css', $html);

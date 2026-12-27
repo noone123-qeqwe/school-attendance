@@ -694,7 +694,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
 
             // 4. Student settings, phone update, preferences update & student-initiated meeting with Teacher A
             $this->asActor($s1)->get(route('settings'))->assertOk();
-            $this->asActor($s1)->post(route('settings.update'), ['phone' => '09189876543'])->assertRedirect(route('settings'));
+            $this->asActor($s1)->post(route('settings.update'), ['phone' => '09189876543'])->assertRedirect(route('settings') . '#tab-credentials');
             $this->assertSame('09189876543', $s1->fresh()->phone);
 
             $this->asActor($s1)->post(route('settings.preferences.update'), [

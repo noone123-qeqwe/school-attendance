@@ -29,7 +29,7 @@
     <header class="sf-page-head sf-profile-page-head">
         <div class="sf-profile-head-copy">
             <h1 data-same-title>My Profile</h1>
-            <p>Your student identity, enrollment record, and attendance standing</p>
+            <p>Your details, attendance, and sign-in methods</p>
         </div>
         <div class="sf-page-actions sf-profile-head-actions">
             <a href="{{ route('settings') }}" class="sf-btn sf-btn-secondary">
@@ -42,9 +42,11 @@
         </div>
     </header>
 
+    <div class="sf-profile-layout">
+        <div class="sf-profile-side">
     {{-- Identity Hero Card --}}
     <section class="sf-card sf-profile-hero sf-profile-hero--card" aria-label="Student profile summary">
-        <x-profile-photo-manager :user="$authUser" :size="76" avatar-id="studentAvatarDisplay" :show-overlay-trigger="false" />
+        <x-profile-photo-manager :user="$authUser" :size="104" avatar-id="studentAvatarDisplay" :show-overlay-trigger="false" />
 
         <div class="sf-profile-identity">
             <h2 class="sf-profile-name">{{ $authUser->name }}</h2>
@@ -72,8 +74,6 @@
             @endif
         </div>
 
-        <div class="sf-profile-hero-divider" aria-hidden="true"></div>
-
         <label for="ppmFileInput"
                class="sf-btn sf-btn-secondary sf-profile-action-btn"
                tabindex="0"
@@ -91,7 +91,7 @@
     <section class="sf-card">
         <div class="sf-card-head">
             <h2 class="sf-card-title">Contact details</h2>
-            <a href="{{ route('settings') }}" class="sf-link">Edit in Settings →</a>
+            <a href="{{ route('settings') }}#tab-credentials" class="sf-link sf-profile-edit">Edit</a>
         </div>
         <dl class="sf-contact-list">
             <div class="sf-contact-row">
@@ -115,14 +115,52 @@
                 <dd class="sf-contact-value {{ $authUser->phone ? '' : 'is-empty' }}">
                     <span>{{ $authUser->phone ?: 'Not provided' }}</span>
                     @if(!$authUser->phone)
-                        <a href="{{ route('settings') }}" class="sf-link sf-contact-add-link">Add in Settings →</a>
+                        <a href="{{ route('settings') }}#tab-credentials" class="sf-link sf-contact-add-link">Add in Settings →</a>
                     @endif
                 </dd>
             </div>
         </dl>
     </section>
+        </div>
 
-    <div class="sf-profile-two-col">
+        <div class="sf-profile-main">
+        {{-- Attendance Summary --}}
+        <section class="sf-card">
+            <div class="sf-card-head">
+                <h2 class="sf-card-title">Attendance Summary</h2>
+                <a href="{{ route('student.calendar') }}#attendance-records" class="sf-link">View records →</a>
+            </div>
+            <div class="sf-card-body sf-profile-att-body">
+                <p class="sf-profile-att-lead">
+                    @if($totalAll > 0)
+                        <strong>{{ $onTimeShare }}%</strong> on time across {{ $totalAll }} {{ $totalAll === 1 ? 'class' : 'classes' }}
+                    @else
+                        No attendance recorded yet. Your first check-in will show here.
+                    @endif
+                </p>
+                @if($totalAll > 0)
+                    <div class="sf-att-bar" aria-label="Attendance distribution: {{ $totalPresent }} present, {{ $totalLate }} late, {{ $totalAbsent }} absent, {{ $totalExcused }} excused">
+                        @if($totalPresent > 0)<span class="sf-att-bar-seg is-present" style="width: {{ $presentPct }}%;"></span>@endif
+                        @if($totalLate > 0)<span class="sf-att-bar-seg is-late" style="width: {{ $latePct }}%;"></span>@endif
+                        @if($totalAbsent > 0)<span class="sf-att-bar-seg is-absent" style="width: {{ $absentPct }}%;"></span>@endif
+                        @if($totalExcused > 0)<span class="sf-att-bar-seg is-excused" style="width: {{ $excusedPct }}%;"></span>@endif
+                    </div>
+                @endif
+                <div class="sf-stat-grid-4">
+                    <div class="sf-info-tile"><small>Present</small><strong style="color:var(--sf-emerald);">{{ $totalPresent }}</strong></div>
+                    <div class="sf-info-tile"><small>Late</small><strong style="color:var(--sf-amber-text);">{{ $totalLate }}</strong></div>
+                    <div class="sf-info-tile"><small>Absent</small><strong style="color:var(--sf-danger);">{{ $totalAbsent }}</strong></div>
+                    <div class="sf-info-tile"><small>Excused</small><strong style="color:var(--sf-sky);">{{ $totalExcused }}</strong></div>
+                </div>
+                <div class="sf-profile-att-foot">
+                    <span class="sf-profile-device-status {{ $binding ? 'is-bound' : '' }}">
+                        <span class="sf-profile-status-dot" aria-hidden="true"></span>
+                        <span>{{ $binding ? 'Device bound: ' . ($binding->device_name ?: 'Authorized') : 'No attendance device bound yet' }}</span>
+                    </span>
+                </div>
+            </div>
+        </section>
+
         {{-- Academic Record --}}
         <section class="sf-card">
             <div class="sf-card-head">
@@ -148,38 +186,6 @@
                 </div>
             </div>
         </section>
-
-        {{-- Attendance Summary --}}
-        <section class="sf-card">
-            <div class="sf-card-head">
-                <h2 class="sf-card-title">Attendance Summary</h2>
-                <span class="sf-pill sf-mono {{ $totalAll > 0 ? 'is-emerald' : '' }}">{{ $totalAll > 0 ? $onTimeShare . '% on-time' : '0 logged' }}</span>
-            </div>
-            <div class="sf-card-body sf-profile-att-body">
-                @if($totalAll > 0)
-                    <div class="sf-att-bar" aria-label="Attendance distribution: {{ $totalPresent }} present, {{ $totalLate }} late, {{ $totalAbsent }} absent, {{ $totalExcused }} excused">
-                        @if($totalPresent > 0)<span class="sf-att-bar-seg is-present" style="width: {{ $presentPct }}%;"></span>@endif
-                        @if($totalLate > 0)<span class="sf-att-bar-seg is-late" style="width: {{ $latePct }}%;"></span>@endif
-                        @if($totalAbsent > 0)<span class="sf-att-bar-seg is-absent" style="width: {{ $absentPct }}%;"></span>@endif
-                        @if($totalExcused > 0)<span class="sf-att-bar-seg is-excused" style="width: {{ $excusedPct }}%;"></span>@endif
-                    </div>
-                @endif
-                <div class="sf-stat-grid-4">
-                    <div class="sf-info-tile"><small>Present</small><strong style="color:var(--sf-emerald);">{{ $totalPresent }}</strong></div>
-                    <div class="sf-info-tile"><small>Late</small><strong style="color:var(--sf-amber-text);">{{ $totalLate }}</strong></div>
-                    <div class="sf-info-tile"><small>Absent</small><strong style="color:var(--sf-danger);">{{ $totalAbsent }}</strong></div>
-                    <div class="sf-info-tile"><small>Excused</small><strong style="color:var(--sf-sky);">{{ $totalExcused }}</strong></div>
-                </div>
-                <div class="sf-profile-att-foot">
-                    <span class="sf-profile-device-status {{ $binding ? 'is-bound' : '' }}">
-                        <span class="sf-profile-status-dot" aria-hidden="true"></span>
-                        <span>{{ $binding ? 'Device bound: ' . ($binding->device_name ?: 'Authorized') : 'No attendance device bound yet' }}</span>
-                    </span>
-                    <a href="{{ route('student.calendar') }}#attendance-records" class="sf-link">View records →</a>
-                </div>
-            </div>
-        </section>
-    </div>
 
     {{-- Device Biometrics Card (preserves partials.profile-device-passkey-capability) --}}
     <section class="sf-card">
@@ -210,6 +216,8 @@
             <div id="fpMessage" style="display:none;margin-top:10px;font-size:0.78125rem;"></div>
         </div>
     </section>
+        </div>
+    </div>
 </div>
 
 @include('partials.profile-device-passkey-capability')

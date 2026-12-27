@@ -60,11 +60,11 @@
         <img src="{{ asset('images/logo.png') }}" alt="" class="glass-logo">
         <div class="login-topbar-copy">
             <div class="login-topbar-title">Smart Classroom Attendance</div>
-            <div class="login-topbar-sub">Osme&ntilde;a Colleges Mobo &middot; Est. 1948</div>
+            <div class="login-topbar-sub">Osme&ntilde;a Colleges Mobo</div>
         </div>
     </div>
     <div class="campus-caption">
-        <span class="campus-meta">Mobo Campus &middot; Est. 1948</span>
+        <span class="campus-meta">Mobo Campus</span>
         <div>Osme&ntilde;a Colleges</div>
         <p class="campus-caption-subtitle">Your campus attendance portal</p>
     </div>

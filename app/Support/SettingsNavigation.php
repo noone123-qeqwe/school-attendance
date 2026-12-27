@@ -57,8 +57,8 @@ class SettingsNavigation
                     [
                         'destination' => 'credentials',
                         'icon' => 'bi-lock',
-                        'label' => 'Password & email',
-                        'description' => 'Update your sign-in email and password',
+                        'label' => 'Email, phone & password',
+                        'description' => 'Update your contact and sign-in details',
                     ],
                     [
                         'destination' => 'biometrics',
@@ -89,7 +89,7 @@ class SettingsNavigation
                 'destination' => 'profile',
                 'icon' => 'bi-person-circle',
                 'label' => 'Profile',
-                'description' => $user?->isStudent() ? 'Photo and school information' : 'Photo, contact number, and school information',
+                'description' => $user?->isStudent() ? 'Photo and school information' : 'Photo and account information',
             ],
         ];
 
@@ -108,8 +108,8 @@ class SettingsNavigation
                 [
                     'destination' => 'credentials',
                     'icon' => 'bi-shield-lock',
-                    'label' => 'Password & email',
-                    'description' => $user?->isStudent() ? 'Manage your password, email, and phone number' : 'Update your sign-in details',
+                    'label' => 'Email, phone & password',
+                    'description' => 'Update your contact and sign-in details',
                 ],
                 [
                     'destination' => 'biometrics',

@@ -9,6 +9,11 @@ export function createCaptureControls(after, video, { allowManual = true } = {})
     const row = document.createElement('div');
     row.className = 'face-sample-checks';
     const labels = ['Position', 'Light', 'Focus', 'Steady'];
+    // One dot for each picture. Hidden until the first one is taken.
+    const dots = document.createElement('div');
+    dots.className = 'face-sample-dots';
+    dots.hidden = true;
+    dots.setAttribute?.('aria-hidden', 'true');
     const checks = labels.map(label => {
         const item = document.createElement('span');
         item.textContent = label;
@@ -25,11 +30,11 @@ export function createCaptureControls(after, video, { allowManual = true } = {})
     primary.hidden = true;
     actions.append(secondary, primary);
     if (allowManual) {
-        panel.append(row, actions);
+        panel.append(row, dots, actions);
     } else {
         panel.dataset.manualDisabled = '1';
         actions.hidden = true;
-        panel.append(row);
+        panel.append(row, dots);
     }
     after.after(panel);
     const box = video.parentElement;
@@ -61,6 +66,15 @@ export function createCaptureControls(after, video, { allowManual = true } = {})
     video.addEventListener('loadedmetadata', fit);
     fit();
 
+    // A check can outlast a phone's screen timeout. Browsers that cannot hold the screen on just carry on.
+    let screenLock = null, closed = false;
+    try {
+        globalThis.navigator?.wakeLock?.request('screen').then(lock => {
+            if (closed) lock.release().catch(() => {});
+            else screenLock = lock;
+        }).catch(() => {});
+    } catch (_) {}
+
     let manual = false, requested = false;
     function toggle() {
         manual = !manual;
@@ -91,12 +105,23 @@ export function createCaptureControls(after, video, { allowManual = true } = {})
         if (!stable) requested = false;
         const passed = [Boolean(sample?.positioned), Boolean(sample?.lit), Boolean(sample?.sharp), Boolean(stable)];
         const isInvalid = sample?.state === 'invalid';
+        // Point at one thing to fix at a time: the first check that has not passed.
+        const next = passed.indexOf(false);
         checks.forEach((item, i) => {
             const state = passed[i] ? 'ready' : (isInvalid && i === 0 ? 'invalid' : 'pending');
+            item.dataset.next = i === next ? '1' : '0';
             if (item.dataset.state === state) return;
             item.dataset.state = state;
-            item.textContent = (passed[i] ? '✓ ' : '· ') + labels[i];
+            item.textContent = (passed[i] ? '✓ ' : '') + labels[i];
         });
+    }
+
+    function taken(done, total) {
+        while (dots.children.length < total) dots.append(document.createElement('span'));
+        [...dots.children].forEach((dot, i) => { dot.dataset.done = i < done ? '1' : '0'; });
+        dots.hidden = !done;
+        // The page already says the number in words, so this only adds a light tap on phones.
+        if (done) { try { globalThis.navigator?.vibrate?.(done === total ? [12, 28, 18] : 12); } catch (_) {} }
     }
 
     function review(video, frame, signal, remaining, lighting) {
@@ -159,6 +184,9 @@ export function createCaptureControls(after, video, { allowManual = true } = {})
         });
     }
     function dispose() {
+        closed = true;
+        screenLock?.release().catch(() => {});
+        screenLock = null;
         observer?.disconnect();
         video.removeEventListener('resize', fit);
         video.removeEventListener('loadedmetadata', fit);
@@ -166,5 +194,5 @@ export function createCaptureControls(after, video, { allowManual = true } = {})
         for (const name of ['--sample-oval', '--sample-oval-w', '--sample-oval-h']) box.style.removeProperty(name);
         panel.remove();
     }
-    return { update, review, outline, get manual() { return allowManual && manual; }, get requested() { return allowManual && requested; }, dispose };
+    return { update, taken, review, outline, get manual() { return allowManual && manual; }, get requested() { return allowManual && requested; }, dispose };
 }

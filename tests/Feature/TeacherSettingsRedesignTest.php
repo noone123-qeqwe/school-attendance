@@ -82,7 +82,7 @@ class TeacherSettingsRedesignTest extends TestCase
             'Account',
             'Profile & faculty details',
             'Security',
-            'Password & email',
+            'Email, phone & password',
             'Fingerprint & face',
             'Recovery codes',
             'Preferences',

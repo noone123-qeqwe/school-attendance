@@ -16,6 +16,15 @@
     ];
     $dayOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
+    $toMinutes = function ($time): ?int {
+        if (!$time) {
+            return null;
+        }
+        $at = \Carbon\Carbon::parse($time);
+
+        return $at->hour * 60 + $at->minute;
+    };
+
     $coursesData = [];
     $hasWeekend = false;
 
@@ -33,7 +42,7 @@
         $slotList = $slots->sortBy(function ($s) use ($dayOrder) {
             $dayIndex = array_search((string) $s->day, $dayOrder, true);
             return sprintf('%02d-%s', $dayIndex === false ? 99 : $dayIndex, (string) ($s->start_time ?? '99:99:99'));
-        })->map(function ($s) use ($shortDayMap) {
+        })->map(function ($s) use ($shortDayMap, $toMinutes) {
             $day = trim((string) ($s->day ?? ''));
             $startTime = $s->start_time ? \Carbon\Carbon::parse($s->start_time)->format('g:i A') : '';
             $endTime = $s->end_time ? \Carbon\Carbon::parse($s->end_time)->format('g:i A') : '';
@@ -48,8 +57,31 @@
                     : ($startTime !== '' ? 'Starts ' . $startTime : ($endTime !== '' ? 'Ends ' . $endTime : 'Time TBA')),
                 'sort_time' => (string) ($s->start_time ?? '99:99:99'),
                 'room' => ($r !== '' && strtoupper($r) !== 'TBA') ? $r : 'Room TBA',
+                'start_min' => $toMinutes($s->start_time),
+                'end_min' => $toMinutes($s->end_time),
             ];
         })->values()->all();
+
+        // Days with the same time and room become one line: "Mon, Wed" or "Mon – Fri".
+        $slotGroups = collect($slotList)
+            ->groupBy(fn ($slot) => $slot['time_range'] . '|' . $slot['room'])
+            ->map(function ($same) use ($dayOrder, $shortDayMap) {
+                $days = array_values(array_intersect($dayOrder, $same->pluck('day')->all()));
+                $indexes = array_map(fn ($day) => array_search($day, $dayOrder, true), $days);
+                $inARow = count($days) >= 3 && end($indexes) - $indexes[0] === count($days) - 1;
+                $names = array_map(fn ($day) => $shortDayMap[$day], $days);
+
+                return [
+                    'days' => match (true) {
+                        $names === [] => 'Day TBA',
+                        count($names) === 7 => 'Every day',
+                        $inARow => $names[0] . ' – ' . end($names),
+                        default => implode(', ', $names),
+                    },
+                    'time_range' => $same[0]['time_range'],
+                    'room' => $same[0]['room'],
+                ];
+            })->values()->all();
 
         $section = (string) ($subject->section ?: ($user->section ?: 'Unassigned'));
         $searchText = strtolower(implode(' ', array_filter([
@@ -71,6 +103,7 @@
             'is_today' => in_array($todayName, $rawDays, true),
             'search_text' => $searchText,
             'slots' => $slotList,
+            'slot_groups' => $slotGroups,
             'credited_count' => (int) ($attInfo['count'] ?? 0),
             'attendance_record_count' => (int) ($attInfo['total'] ?? 0),
             'recent_records' => $attInfo['recent'] ?? [],
@@ -80,6 +113,20 @@
     $weekColumns = $hasWeekend
         ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
         : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
+    $meetings = collect($coursesData)->flatMap(fn ($c) => collect($c['slots'])->map(fn ($slot) => $c + ['slot' => $slot]));
+    $todayClasses = $meetings->where('slot.day', $todayName)->sortBy('slot.sort_time')->values();
+    $nextClass = null;
+    if ($todayClasses->isEmpty()) {
+        for ($ahead = 1; $ahead <= 6 && !$nextClass; $ahead++) {
+            $nextClass = $meetings->where('slot.day', now()->addDays($ahead)->format('l'))->sortBy('slot.sort_time')->first();
+        }
+    }
+
+    // The timetable covers whole hours, from the first class to the last one.
+    $timed = $meetings->filter(fn ($m) => $m['slot']['start_min'] !== null && $m['slot']['end_min'] !== null && $m['slot']['end_min'] > $m['slot']['start_min']);
+    $firstHour = $timed->isNotEmpty() ? intdiv((int) $timed->min('slot.start_min'), 60) : 7;
+    $lastHour = $timed->isNotEmpty() ? (int) ceil($timed->max('slot.end_min') / 60) : 17;
 
     $subtitleMeta = collect([
         $user->course,
@@ -94,180 +141,102 @@
     <header class="sf-page-head">
         <div>
             <h1 data-same-title>Classes &amp; Schedule</h1>
-            <p>{{ $subtitleMeta !== '' ? $subtitleMeta . ' · ' : '' }}Enrolled subjects and weekly timetable</p>
+            @if($subtitleMeta !== '')<p>{{ $subtitleMeta }}</p>@endif
         </div>
-        <div class="sf-page-actions">
-            @if(!empty($hasActiveAssistantAssignment))
-                <a href="{{ route('student-assistant.classes') }}" class="sf-btn sf-btn-secondary sf-mobile-only">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
-                    <span>Student Assistant</span>
-                </a>
-            @endif
-            <div class="sf-segmented sf-desktop-only" role="group" aria-label="Classes layout mode">
-                <button type="button" class="sf-segmented-btn active" id="sfClassesViewListBtn" data-classes-view="list" aria-pressed="true">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
-                    <span>List</span>
-                </button>
-                <button type="button" class="sf-segmented-btn" id="sfClassesViewGridBtn" data-classes-view="weekly" aria-pressed="false">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
-                    <span>Weekly Grid</span>
-                </button>
+        @if(!empty($hasActiveAssistantAssignment))
+            <div class="sf-page-actions">
+                <a href="{{ route('student-assistant.classes') }}" class="sf-btn sf-btn-secondary sf-mobile-only">Student Assistant</a>
             </div>
-        </div>
+        @endif
     </header>
 
-    {{-- Filter Toolbar --}}
+    {{-- Today --}}
+    @if(count($coursesData) > 0)
+        <section class="sf-card sf-today" aria-labelledby="sfTodayTitle">
+            <div class="sf-today-head">
+                <h2 id="sfTodayTitle">Today</h2>
+                <span>{{ now()->format('l, F j') }}</span>
+            </div>
+            @if($todayClasses->isNotEmpty())
+                <ol class="sf-today-list" id="sfTodayList" data-now-minutes="{{ now()->hour * 60 + now()->minute }}">
+                    @foreach($todayClasses as $item)
+                        <li data-start="{{ $item['slot']['start_min'] }}" data-end="{{ $item['slot']['end_min'] }}">
+                            <button type="button" data-course-code="{{ $item['code'] }}">
+                                <span class="sf-today-time">{{ $item['slot']['start_time'] ?: 'Time TBA' }}@if($item['slot']['end_time'])<small>to {{ $item['slot']['end_time'] }}</small>@endif</span>
+                                <span class="sf-today-copy"><strong>{{ $item['name'] }}</strong><small>{{ $item['code'] }} · {{ $item['slot']['room'] }}</small></span>
+                                <span class="sf-today-state"></span>
+                            </button>
+                        </li>
+                    @endforeach
+                </ol>
+            @else
+                <p class="sf-today-none">No classes today.@if($nextClass) Next is <strong>{{ $nextClass['name'] }}</strong> on {{ $nextClass['slot']['day'] }}{{ $nextClass['slot']['start_time'] ? ' at ' . $nextClass['slot']['start_time'] : '' }}.@endif</p>
+            @endif
+        </section>
+    @endif
+
+    {{-- View, day and search --}}
     <div class="sf-toolbar sf-classes-toolbar">
+        <div class="sf-segmented" role="group" aria-label="Classes layout mode">
+            <button type="button" class="sf-segmented-btn active" id="sfClassesViewListBtn" data-classes-view="list" aria-pressed="true">Courses</button>
+            <button type="button" class="sf-segmented-btn" id="sfClassesViewGridBtn" data-classes-view="weekly" aria-pressed="false">Weekly</button>
+        </div>
         <div class="sf-filter-pills" role="group" aria-label="Filter by day">
-            <button type="button" class="sf-filter-pill active" data-day-filter="all" aria-pressed="true">All Days</button>
+            <button type="button" class="sf-filter-pill active" data-day-filter="all" aria-pressed="true">All</button>
             @foreach($weekColumns as $dayName)
-                <button type="button" class="sf-filter-pill" data-day-filter="{{ $dayName }}" aria-pressed="false">{{ $shortDayMap[$dayName] }}</button>
+                <button type="button" class="sf-filter-pill {{ $dayName === $todayName ? 'is-today' : '' }}" data-day-filter="{{ $dayName }}" aria-pressed="false" aria-label="{{ $dayName }}{{ $dayName === $todayName ? ', today' : '' }}">{{ $shortDayMap[$dayName] }}</button>
             @endforeach
         </div>
-
         <div class="sf-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input type="search" id="scheduleSearchInput" class="sf-input" placeholder="Filter courses or rooms..." aria-label="Filter courses or rooms">
+            <input type="search" id="scheduleSearchInput" class="sf-input" placeholder="Search course, teacher or room" aria-label="Search course, teacher or room">
         </div>
     </div>
 
     <div class="sf-classes-section-head">
-        <div>
-            <h2>Enrolled courses</h2>
-            <p>Select a course to view its schedule and attendance.</p>
-        </div>
+        <h2>My classes</h2>
         <span class="sf-classes-result-count" id="sfClassesResultCount" role="status" aria-live="polite" aria-atomic="true">
             {{ count($coursesData) }} {{ count($coursesData) === 1 ? 'course' : 'courses' }}
         </span>
     </div>
 
-    {{-- Desktop Views (List + Weekly Grid) --}}
-    <div class="sf-desktop-course-views">
-        {{-- List View --}}
-        <section class="sf-card" id="sfClassesListPanel" aria-label="Enrolled courses list">
-            @forelse($coursesData as $course)
-                <button type="button"
-                     class="sf-course-row"
-                     data-course-code="{{ $course['code'] }}"
-                     data-days="{{ implode(',', $course['raw_days']) }}"
-                     data-search="{{ $course['search_text'] }}">
-                    <div class="sf-sched-left">
-                        <span class="sf-code-chip is-rose">{{ $course['code'] }}</span>
-                        <div class="sf-sched-copy">
-                            <strong>{{ $course['name'] }}</strong>
-                            <span>{{ $course['instructor'] }} · {{ $course['section'] === 'Unassigned' ? 'Section TBA' : 'Section ' . $course['section'] }} · {{ $course['units'] }} units</span>
-                        </div>
-                    </div>
-                    <div class="sf-course-meta-right">
-                        <div class="sf-course-meetings" aria-label="Meeting schedule">
-                            @forelse($course['slots'] as $slot)
-                                <span class="sf-course-meeting-line">
-                                    <span class="sf-course-meeting-day">{{ $slot['short_day'] }}</span>
-                                    <span>{{ $slot['time_range'] }}</span>
-                                    <span class="sf-course-meeting-room">{{ $slot['room'] }}</span>
-                                </span>
-                            @empty
-                                <span class="sf-course-meeting-tba">Schedule to be announced</span>
-                            @endforelse
-                        </div>
-                        <span class="sf-pill sf-mono {{ $course['credited_count'] > 0 ? 'is-emerald' : '' }}"
-                              aria-label="{{ $course['credited_count'] }} credited attendance {{ $course['credited_count'] === 1 ? 'record' : 'records' }} out of {{ $course['attendance_record_count'] }} {{ $course['attendance_record_count'] === 1 ? 'record' : 'records' }}">
-                            {{ $course['credited_count'] }} credited
-                        </span>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--sf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-                    </div>
-                </button>
-            @empty
-                <div class="sf-empty-state">
-                    <span class="sf-empty-icon-box">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                    </span>
-                    <h3>No enrolled courses</h3>
-                    <p>You are currently not registered for any subjects this semester.</p>
-                </div>
-            @endforelse
-            <div class="sf-empty-state" id="sfListFilterEmpty" hidden>
-                <h3>No matching courses</h3>
-                <p>Try clearing your day filter or searching for another code, room, or instructor.</p>
-            </div>
-        </section>
-
-        {{-- Weekly Grid View --}}
-        <section class="sf-weekly-grid {{ $hasWeekend ? 'has-weekend' : '' }}" id="sfClassesWeeklyPanel" aria-label="Weekly schedule grid" hidden>
-            @foreach($weekColumns as $dayCol)
-                @php
-                    $dayItems = collect($coursesData)
-                        ->flatMap(function ($c) use ($dayCol) {
-                            return collect($c['slots'])
-                                ->where('day', $dayCol)
-                                ->map(fn ($slot) => array_merge($c, ['slot' => $slot]));
-                        })
-                        ->sortBy('slot.sort_time')
-                        ->values();
-                @endphp
-                <div class="sf-week-col {{ $dayCol === $todayName ? 'is-today' : '' }}" data-week-col="{{ $dayCol }}">
-                    <div class="sf-week-col-head">
-                        <strong>{{ $dayCol }}</strong>
-                        <span>{{ $dayItems->count() }}</span>
-                    </div>
-                    @forelse($dayItems as $item)
-                        <button type="button"
-                                class="sf-week-card"
-                                data-course-code="{{ $item['code'] }}"
-                                data-days="{{ $dayCol }}"
-                                data-search="{{ strtolower($item['code'] . ' ' . $item['name'] . ' ' . $item['instructor'] . ' ' . $item['slot']['room']) }}">
-                            <div class="sf-week-card-code">{{ $item['code'] }}</div>
-                            <div class="sf-week-card-title">{{ $item['name'] }}</div>
-                            <div class="sf-week-card-meta">
-                                {{ $item['slot']['start_time'] }}{{ $item['slot']['end_time'] ? ' – ' . $item['slot']['end_time'] : '' }}<br>
-                                {{ $item['slot']['room'] }}
-                            </div>
-                        </button>
-                    @empty
-                        <div style="font-size:0.75rem;color:var(--sf-text-muted);text-align:center;padding:24px 6px;">
-                            No classes
-                        </div>
-                    @endforelse
-                </div>
-            @endforeach
-            <div class="sf-card sf-empty-state" id="sfWeeklyFilterEmpty" style="grid-column:1/-1;" hidden>
-                <h3>No matching classes in weekly grid</h3>
-                <p>Try clearing your day filter or searching for another code, room, or instructor.</p>
-            </div>
-            <div class="sf-card sf-empty-state" id="sfWeeklyNoSchedule" style="grid-column:1/-1;" hidden>
-                <h3>No scheduled meeting times yet</h3>
-                <p>Courses with a confirmed timetable will appear here.</p>
-            </div>
-        </section>
-    </div>
-
-    {{-- Mobile Stacked Course Cards --}}
-    <div class="sf-mobile-course-cards" id="sfMobileCoursesList">
+    {{-- Course cards: the same on phones and computers --}}
+    <section class="sf-course-cards" id="sfClassesListPanel" aria-label="Enrolled courses list">
         @forelse($coursesData as $course)
+            @php
+                $attTotal = $course['attendance_record_count'];
+                $attShare = $attTotal > 0 ? (int) round(min($course['credited_count'], $attTotal) / $attTotal * 100) : 0;
+            @endphp
             <button type="button"
-                    class="sf-mobile-course-card"
-                    data-course-code="{{ $course['code'] }}"
-                    data-days="{{ implode(',', $course['raw_days']) }}"
-                    data-search="{{ $course['search_text'] }}">
-                <span class="sf-mobile-course-card-top">
-                    <span style="display:inline-flex;align-items:center;gap:6px;">
-                        <span class="sf-code-chip is-rose">{{ $course['code'] }}</span>
-                        <span class="sf-pill sf-mono">{{ $course['units'] }}u</span>
-                    </span>
-                    <span class="sf-pill sf-mono {{ $course['credited_count'] > 0 ? 'is-emerald' : '' }}">{{ $course['credited_count'] }} credited</span>
+                 class="sf-course-row"
+                 data-course-code="{{ $course['code'] }}"
+                 data-days="{{ implode(',', $course['raw_days']) }}"
+                 data-search="{{ $course['search_text'] }}">
+                <span class="sf-course-card-top">
+                    <span class="sf-code-chip is-rose">{{ $course['code'] }}</span>
+                    <span class="sf-course-units">{{ $course['units'] }} {{ $course['units'] === '1' ? 'unit' : 'units' }}</span>
+                    @if($course['is_today'])<span class="sf-pill is-emerald">Today</span>@endif
                 </span>
-                <span class="sf-mobile-course-title">{{ $course['name'] }}</span>
-                <span class="sf-mobile-course-meta">{{ $course['instructor'] }} · {{ $course['section'] === 'Unassigned' ? 'Section TBA' : 'Section ' . $course['section'] }}</span>
+                <strong class="sf-course-card-title">{{ $course['name'] }}</strong>
+                <span class="sf-course-card-meta">{{ $course['instructor'] }} · {{ $course['section'] === 'Unassigned' ? 'Section TBA' : 'Section ' . $course['section'] }}</span>
                 <span class="sf-course-meetings">
-                    @forelse($course['slots'] as $slot)
+                    @forelse($course['slot_groups'] as $group)
                         <span class="sf-course-meeting-line">
-                            <span class="sf-course-meeting-day">{{ $slot['short_day'] }}</span>
-                            <span>{{ $slot['time_range'] }}</span>
-                            <span class="sf-course-meeting-room">{{ $slot['room'] }}</span>
+                            <span class="sf-course-meeting-day">{{ $group['days'] }}</span>
+                            <span>{{ $group['time_range'] }}</span>
+                            <span class="sf-course-meeting-room">{{ $group['room'] }}</span>
                         </span>
                     @empty
                         <span class="sf-course-meeting-tba">Schedule to be announced</span>
                     @endforelse
+                </span>
+                <span class="sf-course-attendance">
+                    @if($attTotal > 0)
+                        <span class="sf-course-attendance-bar" aria-hidden="true"><span style="width:{{ $attShare }}%"></span></span>
+                        <span>{{ $course['credited_count'] }} of {{ $attTotal }} attended or excused</span>
+                    @else
+                        <span>No attendance yet</span>
+                    @endif
                 </span>
             </button>
         @empty
@@ -276,11 +245,72 @@
                 <p>You are currently not registered for any subjects this semester.</p>
             </div>
         @endforelse
-        <div class="sf-card sf-empty-state" id="sfMobileFilterEmpty" hidden>
+        <div class="sf-card sf-empty-state" id="sfListFilterEmpty" hidden>
             <h3>No matching courses</h3>
-            <p>Try a different day filter or search query.</p>
+            <p>Try another day, or search for another code, room, or instructor.</p>
         </div>
-    </div>
+    </section>
+
+    {{-- Weekly timetable: by the hour on computers, day by day on smaller screens --}}
+    <section class="sf-weekly-grid" id="sfClassesWeeklyPanel" aria-label="Weekly schedule grid" style="--hours:{{ $lastHour - $firstHour }}" hidden>
+        <div class="sf-week-hours" aria-hidden="true">
+            @for($hour = $firstHour; $hour < $lastHour; $hour++)
+                <span>{{ \Carbon\Carbon::createFromTime($hour)->format('g A') }}</span>
+            @endfor
+        </div>
+        @foreach($weekColumns as $dayCol)
+            @php
+                $dayItems = $meetings->where('slot.day', $dayCol)->sortBy('slot.sort_time')->values();
+                // Classes at the same time sit side by side.
+                $lanes = [];
+                $placed = [];
+                foreach ($dayItems as $i => $item) {
+                    $start = $item['slot']['start_min'];
+                    if ($start === null || !$item['slot']['end_min'] || $item['slot']['end_min'] <= $start) {
+                        $placed[$i] = null;
+                        continue;
+                    }
+                    $lane = 0;
+                    while (isset($lanes[$lane]) && $lanes[$lane] > $start) {
+                        $lane++;
+                    }
+                    $lanes[$lane] = $item['slot']['end_min'];
+                    $placed[$i] = $lane;
+                }
+                $laneCount = max(1, count($lanes));
+            @endphp
+            <div class="sf-week-col {{ $dayCol === $todayName ? 'is-today' : '' }} {{ $dayItems->isEmpty() ? 'is-free' : '' }}" data-week-col="{{ $dayCol }}">
+                <div class="sf-week-col-head">
+                    <strong>{{ $dayCol }}</strong>
+                    @if($dayCol === $todayName)<span>Today</span>@endif
+                </div>
+                <div class="sf-week-col-body">
+                    @forelse($dayItems as $i => $item)
+                        <button type="button"
+                                class="sf-week-card {{ $placed[$i] === null ? 'is-untimed' : '' }}"
+                                data-course-code="{{ $item['code'] }}"
+                                data-days="{{ $dayCol }}"
+                                data-search="{{ strtolower($item['code'] . ' ' . $item['name'] . ' ' . $item['instructor'] . ' ' . $item['slot']['room']) }}"
+                                @if($placed[$i] !== null) style="--from:{{ round($item['slot']['start_min'] / 60 - $firstHour, 3) }};--long:{{ round(($item['slot']['end_min'] - $item['slot']['start_min']) / 60, 3) }};--lane:{{ $placed[$i] }};--lanes:{{ $laneCount }}" @endif>
+                            <span class="sf-week-card-meta">{{ $item['slot']['time_range'] }}</span>
+                            <span class="sf-week-card-title">{{ $item['name'] }}</span>
+                            <span class="sf-week-card-code">{{ $item['code'] }} · {{ $item['slot']['room'] }}</span>
+                        </button>
+                    @empty
+                        <p class="sf-week-free">No classes</p>
+                    @endforelse
+                </div>
+            </div>
+        @endforeach
+        <div class="sf-card sf-empty-state" id="sfWeeklyFilterEmpty" hidden>
+            <h3>No matching classes in weekly grid</h3>
+            <p>Try another day, or search for another code, room, or instructor.</p>
+        </div>
+        <div class="sf-card sf-empty-state" id="sfWeeklyNoSchedule" hidden>
+            <h3>No scheduled meeting times yet</h3>
+            <p>Courses with a confirmed timetable will appear here.</p>
+        </div>
+    </section>
 </div>
 
 {{-- Desktop Slide-Over Course Detail Drawer --}}
@@ -309,7 +339,7 @@
             <div class="sf-info-tile">
                 <small>Section</small>
                 <strong id="sfDrawerSection">Section TBA</strong>
-                <span id="sfDrawerAttendance">0 credited of 0 records</span>
+                <span id="sfDrawerAttendance">No attendance yet</span>
             </div>
         </div>
 
@@ -356,7 +386,7 @@
                 <div class="sf-info-tile">
                     <small>Section</small>
                     <strong id="sfMobCourseSection">Section TBA</strong>
-                    <span id="sfMobCourseAttendance">0 credited of 0 records</span>
+                    <span id="sfMobCourseAttendance">No attendance yet</span>
                 </div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -389,7 +419,6 @@
     const dayBtns = document.querySelectorAll('[data-day-filter]');
     const listRows = Array.from(document.querySelectorAll('.sf-course-row'));
     const weekCards = Array.from(document.querySelectorAll('.sf-week-card'));
-    const mobileCards = Array.from(document.querySelectorAll('.sf-mobile-course-card'));
     const resultCount = document.getElementById('sfClassesResultCount');
 
     // View mode switcher (List | Weekly Grid)
@@ -429,7 +458,6 @@
     function applyFilter() {
         const q = (searchInput?.value || '').trim().toLowerCase();
         let listVisible = 0;
-        let mobileVisible = 0;
 
         listRows.forEach((row) => {
             const days = (row.dataset.days || '').split(',');
@@ -438,15 +466,6 @@
             const ok = matchDay && matchQ;
             row.hidden = !ok;
             if (ok) listVisible++;
-        });
-
-        mobileCards.forEach((card) => {
-            const days = (card.dataset.days || '').split(',');
-            const matchDay = activeDay === 'all' || days.includes(activeDay);
-            const matchQ = !q || (card.dataset.search || '').includes(q);
-            const ok = matchDay && matchQ;
-            card.hidden = !ok;
-            if (ok) mobileVisible++;
         });
 
         let weekVisible = 0;
@@ -461,19 +480,22 @@
 
         const listEmpty = document.getElementById('sfListFilterEmpty');
         if (listEmpty) listEmpty.hidden = listRows.length === 0 || listVisible > 0;
-        const mobEmpty = document.getElementById('sfMobileFilterEmpty');
-        if (mobEmpty) mobEmpty.hidden = mobileCards.length === 0 || mobileVisible > 0;
         const weeklyEmpty = document.getElementById('sfWeeklyFilterEmpty');
         const weeklyNoSchedule = document.getElementById('sfWeeklyNoSchedule');
         if (weeklyEmpty) {
             const showWeeklyEmpty = weekCards.length > 0 && weekVisible === 0;
             weeklyEmpty.hidden = !showWeeklyEmpty;
             if (weeklyNoSchedule) weeklyNoSchedule.hidden = courses.length === 0 || weekCards.length > 0;
-            document.querySelectorAll('[data-week-col]').forEach((col) => { col.hidden = showWeeklyEmpty || (courses.length > 0 && weekCards.length === 0); });
+            const noColumns = showWeeklyEmpty || (courses.length > 0 && weekCards.length === 0);
+            document.querySelectorAll('[data-week-col]').forEach((col) => {
+                col.hidden = noColumns || (activeDay !== 'all' && col.dataset.weekCol !== activeDay);
+            });
+            const hours = document.querySelector('.sf-week-hours');
+            if (hours) hours.hidden = noColumns;
         }
 
-        const useWeeklyCount = window.matchMedia('(min-width: 768px)').matches && weeklyPanel && !weeklyPanel.hidden;
-        const visibleCount = useWeeklyCount ? weekVisible : (window.matchMedia('(max-width: 767.98px)').matches ? mobileVisible : listVisible);
+        const useWeeklyCount = weeklyPanel && !weeklyPanel.hidden;
+        const visibleCount = useWeeklyCount ? weekVisible : listVisible;
         const noun = useWeeklyCount ? 'meeting' : 'course';
         if (resultCount) resultCount.textContent = visibleCount + ' ' + noun + (visibleCount === 1 ? '' : 's');
     }
@@ -490,6 +512,29 @@
         });
     });
     searchInput?.addEventListener('input', applyFilter);
+
+    // Mark which of today's classes is on now, next, or done. The school's clock is used, not the device's.
+    const todayList = document.getElementById('sfTodayList');
+    if (todayList) {
+        const openedAt = Date.now();
+        const minutesAtOpen = Number(todayList.dataset.nowMinutes);
+        const updateToday = () => {
+            const now = minutesAtOpen + (Date.now() - openedAt) / 60000;
+            let nextFound = false;
+            todayList.querySelectorAll('[data-start]').forEach((item) => {
+                const start = item.dataset.start === '' ? null : Number(item.dataset.start);
+                const end = item.dataset.end === '' ? null : Number(item.dataset.end);
+                const label = item.querySelector('.sf-today-state');
+                let state = '';
+                if (start !== null && now < start) { state = nextFound ? 'later' : 'next'; nextFound = true; }
+                else if (start !== null && end !== null && end > start) state = now < end ? 'now' : 'done';
+                item.dataset.state = state;
+                if (label) label.textContent = { now: 'Now', next: 'Next', later: 'Later', done: 'Done' }[state] || '';
+            });
+        };
+        updateToday();
+        setInterval(updateToday, 30000);
+    }
 
     // Course Detail Drawer / Mobile Modal
     const drawer = document.getElementById('sfCourseDrawer');
@@ -538,7 +583,7 @@
             line.className = 'sf-course-meeting-line';
             const day = document.createElement('span');
             day.className = 'sf-course-meeting-day';
-            day.textContent = slot.short_day || 'Day TBA';
+            day.textContent = slot.days || 'Day TBA';
             const time = document.createElement('span');
             time.textContent = slot.time_range || 'Time TBA';
             const room = document.createElement('span');
@@ -552,7 +597,7 @@
     function attendanceSummary(course) {
         const credited = Number(course.credited_count) || 0;
         const total = Number(course.attendance_record_count) || 0;
-        return credited + ' credited of ' + total + (total === 1 ? ' record' : ' records');
+        return total ? credited + ' of ' + total + ' attended or excused' : 'No attendance yet';
     }
 
     function openCourseDetail(code) {
@@ -567,7 +612,7 @@
             document.getElementById('sfMobCourseInstructor').textContent = course.instructor;
             document.getElementById('sfMobCourseSection').textContent = course.section === 'Unassigned' ? 'Section TBA' : ('Section ' + course.section);
             document.getElementById('sfMobCourseAttendance').textContent = attendanceSummary(course);
-            renderScheduleNodes(document.getElementById('sfMobCourseSchedule'), course.slots);
+            renderScheduleNodes(document.getElementById('sfMobCourseSchedule'), course.slot_groups);
             const mobLogsLink = document.getElementById('sfMobCourseAllLogsLink');
             if (mobLogsLink) mobLogsLink.href = calendarBaseUrl + '?q=' + encodeURIComponent(course.code) + '#attendance-records';
             renderLogNodes(document.getElementById('sfMobCourseLogs'), course.recent_records);
@@ -582,7 +627,7 @@
         document.getElementById('sfDrawerInstructor').textContent = course.instructor;
         document.getElementById('sfDrawerSection').textContent = course.section === 'Unassigned' ? 'Section TBA' : ('Section ' + course.section);
         document.getElementById('sfDrawerAttendance').textContent = attendanceSummary(course);
-        renderScheduleNodes(document.getElementById('sfDrawerSchedule'), course.slots);
+        renderScheduleNodes(document.getElementById('sfDrawerSchedule'), course.slot_groups);
         document.getElementById('sfDrawerLogsHeading').textContent = 'Recent attendance (' + course.attendance_record_count + (course.attendance_record_count === 1 ? ' record)' : ' records)');
         const logsLink = document.getElementById('sfDrawerAllLogsLink');
         if (logsLink) logsLink.href = calendarBaseUrl + '?q=' + encodeURIComponent(course.code) + '#attendance-records';

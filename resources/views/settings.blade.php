@@ -325,7 +325,7 @@
             </button>
             <button type="button" class="sec-subnav-pill" data-sec-sub="credentials" onclick="switchSecuritySub('credentials', this)">
                 <i class="bi bi-key-fill"></i>
-                <span>Password &amp; Email</span>
+                <span>Email, phone &amp; password</span>
             </button>
             <button type="button" class="sec-subnav-pill" data-sec-sub="biometrics" onclick="switchSecuritySub('biometrics', this)">
                 <i class="bi bi-fingerprint"></i>
@@ -351,7 +351,7 @@
                         <i class="bi bi-key-fill"></i>
                     </div>
                     <div>
-                        <div class="sec-group-title">Password &amp; email</div>
+                        <div class="sec-group-title">Email, phone &amp; password</div>
                         <div class="sec-group-desc">{{ $user->isStudent()
                             ? 'Update your phone number, or verify changes to your email address and password with a security code.'
                             : 'Verify changes to your email address and password with a security code.' }}</div>

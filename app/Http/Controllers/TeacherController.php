@@ -3012,7 +3012,7 @@ class TeacherController extends Controller
             'date' => 'required|date|before_or_equal:' . now('Asia/Manila')->toDateString(),
             'attendance' => 'required|array',
             'attendance.*' => 'required|string|in:Present,Late,Absent,Excused,present,late,absent,excused',
-        ]);
+        ], ['attendance.required' => 'Mark at least one student before you save.']);
 
         $rosterStudents = $subject->getAllStudents()
             ->where('role', 'student')

@@ -11,5 +11,5 @@
             <circle cx="20" cy="120" r="3" fill="currentColor"/>
         </g>
     </svg>
-    <img src="{{ asset($method === 'face' ? 'images/face-contours.webp' : 'images/registration-fingerprint.webp') }}" alt="" width="240" height="240" decoding="async">
+    <img src="{{ asset($method === 'face' ? 'images/face-neutral.webp' : 'images/registration-fingerprint.webp') }}" alt="" width="240" height="240" decoding="async">
 </div>

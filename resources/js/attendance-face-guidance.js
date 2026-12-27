@@ -503,6 +503,7 @@ export async function captureSequence({
         if (frames.length) {
             frames.length = 0;
             onProgress(0);
+            controls?.taken(0, count);
             if (streamed) onReset?.();
         }
     };
@@ -754,6 +755,7 @@ export async function captureSequence({
                         if (counts) counts.selected++;
                         recordQuality(video, best, stable, counts, angles);
                         onProgress(frames.length);
+                        controls?.taken(frames.length, count);
                         if (!review && frames.length === 2 && !streamed && onChunk) {
                             streamed = true;
                             onChunk(frames.slice());

@@ -873,7 +873,8 @@ class QrAttendanceController extends Controller
         
         if ($subject) {
             try {
-                $students = $subject->getAllStudents();
+                // Only students who have this class on their own schedule can miss it
+                $students = $subject->studentsExpectedOn($sessionStart);
                 $studentIds = $students->modelKeys();
 
                 // Pre-fetch explicit enrollments and already-recorded students in 2 batched queries

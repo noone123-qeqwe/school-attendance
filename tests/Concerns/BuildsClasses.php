@@ -67,6 +67,9 @@ trait BuildsClasses
             'end_time' => '11:00',
             'room' => '511',
         ]);
+        // The class was on the timetable well before the day a test looks at.
+        DB::table('subjects')->where('id', $subject->id)->update(['created_at' => '2026-08-01 08:00:00']);
+        DB::table('schedules')->where('subject_id', $subject->id)->update(['created_at' => '2026-08-01 08:00:00']);
 
         return $subject;
     }

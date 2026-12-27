@@ -14,7 +14,7 @@
         'security-credentials': 'credentials',
         'change-email': 'credentials',
         'change-password': 'credentials',
-        'change-phone': 'profile',
+        'change-phone': 'credentials',
         passkeys: 'biometrics',
         fingerprint: 'biometrics',
         face: 'biometrics',

@@ -1,254 +1,147 @@
-/* Classes & Schedule page refinements. */
-.sf-classes-page {
-    min-width: 0;
-}
+/* Classes & Schedule: today, course cards, and the weekly timetable. */
+.sf-classes-page { min-width: 0; }
+.sf-classes-page [hidden] { display: none !important; }
 
-.sf-classes-page .sf-toolbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
-    align-items: center;
-}
-
-.sf-classes-page .sf-filter-pills {
-    min-width: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 2px 1px 5px;
-}
-
-.sf-classes-page .sf-filter-pills::-webkit-scrollbar {
-    display: none;
-}
-
-.sf-classes-page .sf-filter-pill {
-    flex: 0 0 auto;
-}
-
-.sf-classes-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 2px 0 10px;
-}
-
-.sf-classes-section-head h2 {
-    margin: 0;
-    color: var(--sf-text);
-    font-size: 0.875rem;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-}
-
-.sf-classes-section-head p {
-    margin: 2px 0 0;
-    color: var(--sf-text-muted);
-    font-size: 0.75rem;
-}
-
-.sf-classes-result-count {
-    flex: 0 0 auto;
-    padding: 5px 9px;
-    border: 1px solid var(--sf-border);
-    border-radius: 999px;
-    background: var(--sf-surface-2);
-    color: var(--sf-text-secondary);
-    font-family: var(--sf-font-mono);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.sf-classes-page .sf-course-row {
+/* Today */
+.sf-today { margin-bottom: 16px; padding: 14px 16px; }
+.sf-today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sf-today-head h2, .sf-classes-section-head h2 { margin: 0; color: var(--sf-text); font-size: 0.9375rem; font-weight: 650; letter-spacing: -0.01em; }
+.sf-today-head span { color: var(--sf-text-muted); font-size: 0.75rem; }
+.sf-today-none { margin: 6px 0 0; color: var(--sf-text-secondary); font-size: 0.8125rem; line-height: 1.5; }
+.sf-today-none strong { color: var(--sf-text); font-weight: 600; }
+.sf-today-list { display: grid; margin: 8px -8px -6px; padding: 0; list-style: none; }
+.sf-today-list button {
     width: 100%;
-    min-height: 78px;
-    appearance: none;
+    display: grid;
+    grid-template-columns: 82px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 8px;
     border: 0;
-    border-bottom: 1px solid var(--sf-border);
-    border-radius: 0;
+    border-radius: 10px;
     background: transparent;
     color: inherit;
     font: inherit;
     text-align: left;
-    box-shadow: none;
+    cursor: pointer;
 }
+.sf-today-list button:hover { background: var(--sf-surface-hover); }
+.sf-today-time { color: var(--sf-text); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sf-today-list small { display: block; color: var(--sf-text-muted); font-size: 0.75rem; font-weight: 400; line-height: 1.45; }
+.sf-today-copy { min-width: 0; padding-left: 12px; border-left: 2px solid var(--sf-border-strong); }
+.sf-today-copy strong { display: block; color: var(--sf-text); font-size: 0.875rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.sf-today-state { color: var(--sf-text-muted); font-size: 0.75rem; font-weight: 600; }
+.sf-today-list [data-state="now"] .sf-today-copy { border-left-color: var(--sf-emerald); }
+.sf-today-list [data-state="now"] .sf-today-state { color: var(--sf-emerald); }
+.sf-today-list [data-state="next"] .sf-today-copy { border-left-color: var(--sf-rose); }
+.sf-today-list [data-state="next"] .sf-today-state { color: var(--sf-rose); }
 
-.sf-classes-page .sf-course-row:focus-visible {
-    position: relative;
-    z-index: 1;
-    outline-offset: -3px;
-}
+/* View, day and search */
+.sf-classes-page .sf-toolbar { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(200px, 270px); align-items: center; gap: 10px 14px; margin-bottom: 16px; }
+.sf-classes-page .sf-filter-pills { min-width: 0; display: flex; flex-wrap: nowrap; gap: 6px; }
+.sf-classes-page .sf-filter-pill { justify-content: center; }
+.sf-classes-page .sf-search-wrap { width: 100%; max-width: none; }
+.sf-classes-page .sf-filter-pill.is-today { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.sf-classes-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.sf-classes-result-count { color: var(--sf-text-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
-.sf-classes-page .sf-sched-left {
-    flex: 1 1 38%;
-}
-
-.sf-course-meta-right {
+/* Course cards */
+.sf-course-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.sf-course-cards > .sf-empty-state { grid-column: 1 / -1; }
+.sf-classes-page .sf-course-row {
     min-width: 0;
-    flex: 1 1 54%;
-    justify-content: flex-end;
-}
-
-.sf-course-meetings {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-}
-
-.sf-course-meeting-line {
-    display: grid;
-    grid-template-columns: 38px minmax(110px, auto) minmax(0, 1fr);
-    align-items: baseline;
-    gap: 4px 7px;
-    min-width: 0;
-    color: var(--sf-text-secondary);
-    font-family: var(--sf-font-mono);
-    font-size: 0.75rem;
-    line-height: 1.4;
-    font-variant-numeric: tabular-nums;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    padding: 16px;
+    appearance: none;
+    border: 1px solid var(--sf-border);
+    border-radius: 14px;
+    background: var(--sf-surface);
+    color: inherit;
+    font: inherit;
     text-align: left;
+    box-shadow: var(--sf-shadow-sm);
+    transition: border-color 140ms ease, background-color 140ms ease;
 }
+.sf-classes-page .sf-course-row:hover { border-color: var(--sf-border-accent); background: var(--sf-surface-hover); }
+.sf-course-card-top { display: flex; align-items: center; gap: 9px; min-height: 24px; }
+.sf-course-card-top .sf-pill { margin-left: auto; }
+.sf-course-units { color: var(--sf-text-muted); font-size: 0.75rem; }
+.sf-course-card-title { margin-top: 10px; color: var(--sf-text); font-size: 0.9375rem; font-weight: 650; line-height: 1.35; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.sf-course-card-meta { margin: 3px 0 14px; color: var(--sf-text-secondary); font-size: 0.78125rem; line-height: 1.45; }
+.sf-course-attendance { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--sf-text-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.sf-course-attendance-bar { flex: 1 1 auto; height: 4px; border-radius: 2px; background: var(--sf-surface-3); overflow: hidden; }
+.sf-course-attendance-bar span { display: block; height: 100%; border-radius: inherit; background: var(--sf-emerald); }
 
-.sf-course-meeting-day {
-    color: var(--sf-rose);
-    font-weight: 600;
-}
+/* Meeting times, also used in the course details */
+.sf-course-meetings { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sf-course-row .sf-course-meetings { flex: 1 0 auto; padding-top: 12px; border-top: 1px solid var(--sf-border); }
+.sf-course-meeting-line { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 1px 10px; color: var(--sf-text-soft); font-size: 0.78125rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.sf-course-meeting-day { color: var(--sf-rose); font-weight: 600; }
+.sf-course-meeting-room { grid-column: 2; min-width: 0; overflow-wrap: anywhere; color: var(--sf-text-muted); font-size: 0.75rem; }
+.sf-course-meeting-tba { color: var(--sf-text-muted); font-size: 0.75rem; }
+.sf-course-detail-schedule { grid-column: 1 / -1; }
+.sf-info-tile .sf-course-meeting-line > span { margin-top: 0; font-size: 0.78125rem; }
+.sf-info-tile .sf-course-meeting-day { color: var(--sf-rose); }
 
-.sf-course-meeting-room {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    color: var(--sf-text-muted);
-}
+/* Week, day by day */
+.sf-classes-page .sf-weekly-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 18px 14px; align-items: start; }
+.sf-weekly-grid > .sf-empty-state { grid-column: 1 / -1; }
+.sf-week-hours { display: none; }
+.sf-classes-page .sf-week-col { min-height: 0; padding: 0; gap: 8px; border: 0; border-radius: 0; background: none; }
+.sf-classes-page .sf-week-col-head { padding: 0 0 8px; }
+.sf-classes-page .sf-week-col-head span { color: var(--sf-emerald); font-family: inherit; font-weight: 600; }
+.sf-week-col-body { display: grid; gap: 8px; }
+.sf-classes-page .sf-week-card { width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 2px; font: inherit; border-left: 3px solid var(--sf-border-accent); }
+.sf-classes-page .sf-week-card :is(.sf-week-card-meta, .sf-week-card-title, .sf-week-card-code) { margin: 0; font-family: inherit; line-height: 1.35; }
+.sf-classes-page .sf-week-card-meta { color: var(--sf-text-secondary); font-variant-numeric: tabular-nums; }
+.sf-classes-page .sf-week-card-code { color: var(--sf-text-muted); font-weight: 400; }
+.sf-week-free { margin: 0; color: var(--sf-text-muted); font-size: 0.75rem; }
 
-.sf-course-meeting-tba {
-    color: var(--sf-text-muted);
-    font-size: 0.75rem;
-}
-
-.sf-course-detail-schedule {
-    grid-column: 1 / -1;
-}
-
-.sf-info-tile .sf-course-meeting-line {
-    grid-template-columns: 38px minmax(110px, auto) minmax(0, 1fr);
-    font-size: 0.75rem;
-}
-
-.sf-weekly-grid.has-weekend {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-}
-
-@media (max-width: 1200px) {
-    .sf-classes-page .sf-course-row {
-        align-items: flex-start;
-        flex-wrap: wrap;
+/* Week, by the hour */
+@media (min-width: 1200px) {
+    .sf-classes-page .sf-weekly-grid { --hour: 62px; grid-template-columns: 48px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 0 0 4px; border: 1px solid var(--sf-border); border-radius: 14px; background: var(--sf-surface); overflow: hidden; }
+    .sf-week-hours { display: block; padding-top: 42px; }
+    .sf-week-hours span { display: block; height: var(--hour); padding: 3px 8px 0 0; color: var(--sf-text-muted); font-size: 0.75rem; line-height: 1; text-align: right; }
+    .sf-classes-page .sf-week-col { gap: 0; border-left: 1px solid var(--sf-border); }
+    .sf-classes-page .sf-week-col-head { height: 42px; padding: 0 10px; border-bottom: 1px solid var(--sf-border); }
+    .sf-classes-page .sf-week-col.is-today .sf-week-col-head { background: var(--sf-brand-soft); }
+    .sf-week-col-body { position: relative; display: block; min-height: calc(var(--hours) * var(--hour)); background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) - 1px), var(--sf-border) calc(var(--hour) - 1px) var(--hour)); }
+    .sf-week-free { display: none; }
+    .sf-classes-page .sf-week-card:not(.is-untimed) {
+        position: absolute;
+        top: calc(var(--from) * var(--hour) + 1px);
+        left: calc(var(--lane) * 100% / var(--lanes) + 3px);
+        width: calc(100% / var(--lanes) - 6px);
+        height: calc(var(--long) * var(--hour) - 4px);
+        padding: 6px 7px;
+        border-radius: 8px;
+        overflow: hidden;
     }
-
-    .sf-classes-page .sf-sched-left,
-    .sf-course-meta-right {
-        flex: 1 1 100%;
-    }
-
-    .sf-course-meta-right {
-        padding-left: 46px;
-        justify-content: space-between;
-    }
+    .sf-classes-page .sf-week-card-title { order: -1; min-height: 0; overflow: hidden; }
+    .sf-classes-page .sf-week-card :is(.sf-week-card-meta, .sf-week-card-code) { flex: none; }
 }
 
-@media (max-width: 1200px) and (min-width: 961px) {
-    .sf-weekly-grid.has-weekend {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
+/* An empty result takes the whole width instead of the hours column. */
+.sf-classes-page .sf-weekly-grid:has(> .sf-empty-state:not([hidden])) { display: block; }
 
-@media (max-width: 960px) {
-    .sf-weekly-grid.has-weekend {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+@media (max-width: 1099.98px) {
+    .sf-classes-page .sf-toolbar { grid-template-columns: auto minmax(200px, 1fr); }
+    .sf-classes-page .sf-filter-pills { grid-column: 1 / -1; grid-row: 2; }
 }
 
 @media (max-width: 767.98px) {
-    .sf-classes-page .sf-page-head {
-        margin-bottom: 14px;
-    }
-
-    .sf-classes-page .sf-page-head h1 {
-        font-size: 1.3125rem;
-    }
-
-    .sf-classes-page .sf-toolbar {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 8px;
-        margin-bottom: 14px;
-    }
-
-    .sf-classes-page .sf-filter-pills {
-        margin-inline: -3px;
-        padding-inline: 3px;
-        scroll-snap-type: x proximity;
-    }
-
-    .sf-classes-page .sf-filter-pill {
-        scroll-snap-align: start;
-    }
-
-    .sf-classes-page .sf-search-wrap {
-        width: 100%;
-    }
-
-    .sf-classes-section-head {
-        align-items: flex-start;
-        margin-bottom: 9px;
-    }
-
-    .sf-classes-section-head p {
-        max-width: 230px;
-        line-height: 1.4;
-    }
-
-    .sf-classes-result-count {
-        margin-top: 1px;
-    }
-
-    .sf-mobile-course-card {
-        padding: 15px;
-        border-radius: 13px;
-        box-shadow: var(--sf-shadow-sm);
-    }
-
-    .sf-mobile-course-card .sf-course-meetings {
-        margin-top: 10px;
-        padding-top: 9px;
-        border-top: 1px solid var(--sf-border);
-    }
-
-    .sf-mobile-course-card .sf-course-meeting-line {
-        grid-template-columns: 42px minmax(0, 1fr);
-        gap: 2px 8px;
-        font-family: var(--sf-font-sans);
-        font-size: 0.75rem;
-    }
-
-    .sf-mobile-course-card .sf-course-meeting-room {
-        grid-column: 2;
-        font-size: 0.75rem;
-    }
-
-    .sf-info-tile .sf-course-meeting-line {
-        grid-template-columns: 38px minmax(0, 1fr);
-        font-family: var(--sf-font-sans);
-        font-size: 0.75rem;
-    }
-
-    .sf-info-tile .sf-course-meeting-room {
-        grid-column: 2;
-        font-size: 0.75rem;
-    }
-}
-
-/* Beside the sidebar the days and the search each get a row. */
-@media (min-width: 768px) and (max-width: 1099.98px) {
-    .sf-classes-page .sf-toolbar { grid-template-columns: minmax(0, 1fr); }
-    .sf-classes-page .sf-filter-pills { flex-wrap: wrap; }
+    .sf-classes-page .sf-page-head { margin-bottom: 12px; }
+    .sf-today { padding: 14px; }
+    .sf-today-list button { grid-template-columns: 74px minmax(0, 1fr) auto; gap: 10px; min-height: 48px; }
+    .sf-classes-page .sf-toolbar { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .sf-classes-page .sf-toolbar > * { grid-column: 1; grid-row: auto; }
+    .sf-classes-page .sf-segmented { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .sf-classes-page .sf-segmented-btn { justify-content: center; min-height: 40px; }
+    .sf-classes-page .sf-filter-pills { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+    .sf-classes-page .sf-filter-pill { min-width: 0; padding-inline: 0; font-size: 0.75rem; }
+    .sf-classes-page .sf-week-col.is-free { display: none; }
 }

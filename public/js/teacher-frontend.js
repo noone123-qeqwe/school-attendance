@@ -303,6 +303,15 @@
                 const time = document.createElement('div');
                 time.className = 'tf-notif-dd-time';
                 time.textContent = String(n.created_at_human || '');
+                if (n.level_label) {
+                    const level = document.createElement('div');
+                    level.className = 'notif-level is-' + n.level;
+                    const mark = document.createElement('i');
+                    mark.className = 'notif-level-mark';
+                    mark.setAttribute('aria-hidden', 'true');
+                    level.append(mark, String(n.level_label));
+                    body.appendChild(level);
+                }
                 body.append(msg, time);
                 row.append(dotEl, body);
                 list.appendChild(row);

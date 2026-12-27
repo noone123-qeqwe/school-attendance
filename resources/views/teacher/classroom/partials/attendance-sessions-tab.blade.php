@@ -65,7 +65,7 @@
         <div class="tc-panel-head">
             <div>
                 <h2 id="tcManualRollCallHeading" class="tc-panel-title">Manual Attendance Roll Call</h2>
-                <p class="tc-panel-sub">Batch-record attendance for {{ $subject->code }} when running offline or manual roll call.</p>
+                <p class="tc-panel-sub">Batch-record attendance for {{ $subject->code }} when running offline or manual roll call. Only the students you mark are saved.</p>
             </div>
         </div>
 
@@ -114,7 +114,7 @@
                                         <td data-label="Status" class="text-center">
                                             <div class="d-flex gap-2 justify-content-center flex-wrap">
                                                 <label class="attendance-radio-label">
-                                                    <input type="radio" name="attendance[{{ $student->id }}]" value="Present" checked>
+                                                    <input type="radio" name="attendance[{{ $student->id }}]" value="Present">
                                                     <span class="attendance-radio-pill present"><i class="bi bi-check-lg" aria-hidden="true"></i> Present</span>
                                                 </label>
                                                 <label class="attendance-radio-label">

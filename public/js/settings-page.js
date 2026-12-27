@@ -224,7 +224,7 @@ window.updateSettingsBreadcrumbs = function(tabId, secSub) {
     };
     let info = meta[tabId] || { cat: 'Settings', name: tabId.charAt(0).toUpperCase() + tabId.slice(1) };
     if (tabId === 'security' && secSub && secSub !== 'all') {
-        if (secSub === 'credentials') info = { cat: 'Security & Access', name: 'Password & Email Credentials' };
+        if (secSub === 'credentials') info = { cat: 'Security & Access', name: 'Email, phone & password' };
         else if (secSub === 'biometrics') info = { cat: 'Security & Access', name: 'Biometrics Verification (FIDO2)' };
         else if (secSub === 'device') info = { cat: 'Security & Access', name: 'Device Binding & Telemetry' };
         else if (secSub === 'recovery') info = { cat: 'Security & Access', name: 'Recovery codes' };
