@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendNewPhoneAlerts;
 use App\Models\AuthorizedLoginDevice;
 use App\Models\Notification;
 use App\Models\PhoneNotificationDevice;
@@ -12,6 +13,7 @@ use Illuminate\Http\Client\Request as Sent;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Concerns\BuildsClasses;
 use Tests\TestCase;
@@ -42,6 +44,7 @@ class PhoneNotificationTest extends TestCase
             ])),
         ]);
         Cache::flush();
+        Queue::fake([SendNewPhoneAlerts::class]);
     }
 
     private static function privateKey(): string
@@ -216,6 +219,53 @@ class PhoneNotificationTest extends TestCase
         $this->assertSame(['title' => 'New announcement', 'body' => str_repeat('ñ', 300).'…'], $this->pushes()[0]['notification']);
     }
 
+    public function test_saving_an_alert_sends_it_within_seconds(): void
+    {
+        $this->fakeFirebase();
+        $student = $this->makeUser('student');
+        $this->phone($student);
+
+        $this->alert($student, 'system_update', 'Version 9.2 is ready.');
+        Notification::insert(['user_id' => $student->id, 'type' => 'announcement', 'message' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+        // Reading alerts, or saving anything else, sends nothing.
+        Notification::query()->update(['is_read' => false]);
+
+        Queue::assertPushed(SendNewPhoneAlerts::class, 1);
+        Queue::assertPushed(SendNewPhoneAlerts::class, fn ($job) => $job->afterCommit === true && $job->delay === 2);
+
+        app()->call([new SendNewPhoneAlerts(), 'handle']);
+        $this->assertSame("• Version 9.2 is ready.\n• x", $this->pushes()[0]['notification']['body']);
+    }
+
+    public function test_without_firebase_saving_an_alert_queues_nothing(): void
+    {
+        config(['phone_notifications.service_account' => null]);
+        $this->alert($this->makeUser('student'));
+        Queue::assertNotPushed(SendNewPhoneAlerts::class);
+    }
+
+    public function test_two_overlapping_runs_never_send_the_same_alert_twice(): void
+    {
+        $student = $this->makeUser('student');
+        $this->phone($student);
+        $first = $this->alert($student, 'announcement', 'First');
+        $this->alert($student, 'announcement', 'Second');
+        $this->fakeFirebase();
+        // Another run marks the first alert after this one has read the list.
+        $done = false;
+        DB::listen(function ($query) use (&$done, $first) {
+            if (!$done && str_contains($query->sql, 'phone_notification_devices" as "phone"')) {
+                $done = true;
+                DB::table('notifications')->where('id', $first->id)->update(['pushed_at' => now()]);
+            }
+        });
+
+        $this->sendPending();
+
+        $this->assertTrue($done);
+        $this->assertSame(['title' => 'New announcement', 'body' => 'Second'], $this->pushes()[0]['notification']);
+    }
+
     public function test_a_later_alert_does_not_replace_an_earlier_one(): void
     {
         $this->fakeFirebase();
@@ -251,7 +301,7 @@ class PhoneNotificationTest extends TestCase
         $this->phone($student);
         DB::table('notifications')->where('id', $this->alert($student)->id)->update(['created_at' => now()->subMinutes(20)]);
         $this->alert($student)->update(['is_read' => true]);
-        $this->alert($student, 'system_update');
+        $this->alert($student, 'attendance_recorded');
         $this->alert($student, 'attendance_session_started');
 
         $off = $this->makeUser('student', ['notification_preferences' => ['in_app' => false]]);

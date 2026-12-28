@@ -18,7 +18,8 @@ The app gets its Firebase settings from the website, so changing the project nee
 
 ## How it works
 
-- `notifications:send-to-phones` runs every minute and sends unsent alerts from the last 15 minutes
+- Saving an alert queues `SendNewPhoneAlerts`, which sends it within seconds. As a backup,
+  `notifications:send-to-phones` runs every minute and sends unsent alerts from the last 15 minutes
   (`notifications.pushed_at`). Several alerts for one person arrive as one notification.
 - The phone shows what the alert says, including names and classes. To hide that on the lock screen, people
   choose "Hide sensitive content" in the phone's settings. Types in `private_types` never show their text.

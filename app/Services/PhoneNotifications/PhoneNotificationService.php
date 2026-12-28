@@ -2,12 +2,14 @@
 
 namespace App\Services\PhoneNotifications;
 
+use App\Jobs\SendNewPhoneAlerts;
 use App\Models\AuthorizedLoginDevice;
 use App\Models\PhoneNotificationDevice;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -71,6 +73,36 @@ class PhoneNotificationService
         }
     }
 
+    /** Never lets a phone problem stop the alert itself from being saved. */
+    public function sendSoon(): void
+    {
+        try {
+            if ($this->settings->ready()) {
+                SendNewPhoneAlerts::dispatch();
+            }
+        } catch (\Throwable $e) {
+            Log::warning('New alerts wait for the scheduled phone notifications.', ['error_class' => $e::class]);
+        }
+    }
+
+    /**
+     * Two runs can see the same alerts. Each one keeps only those it marked itself.
+     *
+     * @param Collection<int, \stdClass> $alerts
+     * @return Collection<int, \stdClass>
+     */
+    private function claim(Collection $alerts): Collection
+    {
+        $ids = DB::transaction(function () use ($alerts) {
+            $free = DB::table('notifications')->whereIn('id', $alerts->pluck('id'))->whereNull('pushed_at')->lockForUpdate()->pluck('id');
+            DB::table('notifications')->whereIn('id', $free)->update(['pushed_at' => now()]);
+
+            return $free;
+        });
+
+        return $alerts->whereIn('id', $ids->all());
+    }
+
     /** @return int People notified. */
     public function sendPending(int $limit = 200): int
     {
@@ -100,12 +132,14 @@ class PhoneNotificationService
             if (microtime(true) > $stopAt) {
                 break;
             }
-            // Claimed first, so an overlapping run cannot send the same alert twice.
-            $claimed = DB::table('notifications')->whereIn('id', $alerts->pluck('id'))->whereNull('pushed_at')->update(['pushed_at' => now()]);
+            $alerts = $this->claim($alerts);
+            if ($alerts->isEmpty()) {
+                continue;
+            }
             $loud = $this->wantsAlerts($alerts->first()->notification_preferences)
                 ? $alerts->reject(fn ($alert) => Str::is(config('phone_notifications.quiet_types'), $alert->type))
                 : collect();
-            if (!$claimed || $loud->isEmpty()) {
+            if ($loud->isEmpty()) {
                 continue;
             }
 
@@ -188,6 +222,7 @@ class PhoneNotificationService
             Str::is(['meeting', 'holiday', 'calendar_*'], $type) => 'Calendar update',
             Str::is(['warning*', 'absence_alert', 'early_warning_flag', 'chronic_absenteeism', 'system_absence_threshold',
                 'status_override', 'attendance*', 'presence_restored', 'uncertain'], $type) => 'Attendance alert',
+            $type === 'system_update' => 'App update',
             default => 'New alert',
         };
     }

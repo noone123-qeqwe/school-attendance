@@ -44,6 +44,13 @@ class AppServiceProvider extends ServiceProvider
             \Illuminate\Http\Middleware\TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_PROTO);
         }
 
+        // Many places save alerts in bulk, without model events, so new rows are noticed here.
+        \Illuminate\Support\Facades\DB::listen(static function (\Illuminate\Database\Events\QueryExecuted $query): void {
+            if (preg_match('/\A\s*insert\s+(?:ignore\s+|or ignore\s+)?into\s+[`"]?notifications[`"]?\s/i', $query->sql)) {
+                app(\App\Services\PhoneNotifications\PhoneNotificationService::class)->sendSoon();
+            }
+        });
+
         // Event listeners in app/Listeners are auto-discovered by Laravel; do not double-register them.
         Event::listen(\Illuminate\Auth\Events\Login::class, static function (\Illuminate\Auth\Events\Login $event): void {
             if ($event->guard === 'web' && app()->bound('request') && request()->hasSession()) {
