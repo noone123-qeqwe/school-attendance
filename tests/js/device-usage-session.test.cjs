@@ -13,7 +13,7 @@ async function open(answers) {
     const timers = new Map();
     let nextTimer = 1;
     const element = () => ({
-        dataset: {}, style: {}, elements: { _token: { value: 't' }, password: {}, label: {} },
+        dataset: {}, style: {}, elements: { _token: { value: 't' }, password: { addEventListener() {} }, label: {} },
         addEventListener() {}, querySelector: element, querySelectorAll: () => [], contains: () => false,
     });
     const dialog = Object.assign(element(), { dataset: { accountId: '7', mode: 'personal', prompt: '0' } });

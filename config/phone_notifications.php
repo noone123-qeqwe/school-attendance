@@ -19,4 +19,7 @@ return [
 
     // Alerts that repeat what the person just did, or that go out with every release.
     'quiet_types' => ['system_update', 'attendance_recorded', 'attendance_qr_*', 'attendance_session_*'],
+
+    // The phone shows only that there is an alert, not what it says.
+    'private_types' => ['security_alert', 'device_binding'],
 ];

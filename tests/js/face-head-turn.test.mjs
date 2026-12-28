@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTurnTracker, noseShift, turnPoints, turnRules } from '../../resources/js/face-head-turn.js';
+import { createTurnTracker, endTurns, noseShift, turnPoints, turnRules } from '../../resources/js/face-head-turn.js';
 
 const head = [[-32, -35, 0], [32, -35, 0], [0, 0, 32], [-25, 35, 2], [25, 35, 2]];
 function seen(yaw, flat = false) {
@@ -120,4 +120,27 @@ test('needs exactly one face', () => {
     assert.equal(turnPoints({ faceLandmarks: [marks] }, 100, 200)[2].y, 100);
     assert.equal(turnPoints({ faceLandmarks: [marks, marks] }, 100, 200), null);
     assert.equal(turnPoints({ faceLandmarks: [] }, 100, 200), null);
+});
+
+test('after the last turn nothing is left beside the face while the pictures are compressed', async () => {
+    const log = [];
+    await endTurns({
+        arrow: { point: side => log.push(['arrow', side]) },
+        sampler: { dispose: () => log.push(['sampler']) },
+        outline: { dispose: () => log.push(['outline']) },
+        onGuide: (message, state, done) => log.push(['guide', message, state, done]),
+        paint: async () => { log.push(['paint']); },
+    });
+    assert.deepEqual(log, [['arrow', null], ['sampler'], ['outline'],
+        ['guide', 'All turns done. You can move now.', 'valid', true], ['paint']]);
+    // Phones without the outline finish the same way.
+    await endTurns({ arrow: { point() {} }, sampler: { dispose() {} }, outline: null, paint: async () => {} });
+});
+
+test('the turns end before the first picture is compressed', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('../../resources/js/attendance-face-guidance.js', import.meta.url), 'utf8');
+    const turns = source.slice(source.indexOf('export async function captureHeadTurns'));
+    assert.ok(turns.indexOf('await endTurns(') > 0);
+    assert.ok(turns.indexOf('await endTurns(') < turns.indexOf('encodeFrame('));
 });

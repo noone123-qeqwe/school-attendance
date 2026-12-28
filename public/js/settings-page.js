@@ -321,6 +321,11 @@ window.handleBindCurrentDevice = async function(stepUpPassword = null) {
     }
 
     const bindBtns = document.querySelectorAll('#tabDeviceBindBtn, #secQuickBindBtn');
+    // A second tap shares the first one's password check, so both arrive here. Only one may go on:
+    // the other would save the waiting text as the button's normal text and leave it there.
+    if ([...bindBtns].some(b => b.disabled)) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
     bindBtns.forEach(b => {
         b.disabled = true;
         b._origHtml = b.innerHTML;
@@ -378,6 +383,7 @@ window.handleBindCurrentDevice = async function(stepUpPassword = null) {
 
         const resp = await fetch(((window.__SETTINGS_CONFIG__ || {}).routes?.deviceBind || ''), {
             method: 'POST',
+            signal: controller.signal,
             headers: requestHeaders,
             body: JSON.stringify(payload),
         });
@@ -407,6 +413,7 @@ window.handleBindCurrentDevice = async function(stepUpPassword = null) {
         if (typeof showToast === 'function') showToast('Network or server error while binding device.', 'error');
         else alert('Network error while binding device.');
     } finally {
+        clearTimeout(timeout);
         bindBtns.forEach(b => {
             b.disabled = false;
             if (b._origHtml) b.innerHTML = b._origHtml;
@@ -562,6 +569,11 @@ window.handleUnbindDevice = async function() {
     }
 
     const unbindBtns = document.querySelectorAll('#tabDeviceUnbindBtn, #secQuickUnbindBtn');
+    // A second tap shares the first one's password check, so both arrive here. Only one may go on:
+    // the other would save the waiting text as the button's normal text and leave it there.
+    if ([...unbindBtns].some(b => b.disabled)) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
     unbindBtns.forEach(b => {
         b.disabled = true;
         b._origHtml = b.innerHTML;
@@ -583,6 +595,7 @@ window.handleUnbindDevice = async function() {
 
         const resp = await fetch(((window.__SETTINGS_CONFIG__ || {}).routes?.deviceUnbind || ''), {
             method: 'POST',
+            signal: controller.signal,
             headers: requestHeaders,
             body: JSON.stringify(payload),
         });
@@ -612,6 +625,7 @@ window.handleUnbindDevice = async function() {
         if (typeof showToast === 'function') showToast('Network or server error while unbinding device.', 'error');
         else alert('Network error while unbinding device.');
     } finally {
+        clearTimeout(timeout);
         unbindBtns.forEach(b => {
             b.disabled = false;
             if (b._origHtml) b.innerHTML = b._origHtml;

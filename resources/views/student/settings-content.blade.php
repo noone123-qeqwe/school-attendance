@@ -510,6 +510,8 @@
             </div>
         </div>
 
+        @include('partials.android-app-link', ['student' => true])
+
         {{-- Registered Authorized Sign-In Devices --}}
         <div class="sf-card" id="registeredDevicesCard">
             <div class="sf-card-head">

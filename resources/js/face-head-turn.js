@@ -117,6 +117,18 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
     };
 }
 
+/**
+ * The last turn counts while the head is still turned, and compressing the pictures then holds up the page.
+ * Take the outline and arrow away first, or they stay frozen beside the face.
+ */
+export async function endTurns({ arrow, sampler, outline, onGuide, paint }) {
+    arrow.point(null);
+    sampler.dispose();
+    outline?.dispose();
+    onGuide?.('All turns done. You can move now.', 'valid', true);
+    await paint();
+}
+
 export function isMirroredPreview(video) {
     return typeof getComputedStyle === 'function' && /^matrix(3d)?\(\s*-/.test(getComputedStyle(video).transform || '');
 }

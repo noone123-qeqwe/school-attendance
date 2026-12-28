@@ -30,6 +30,12 @@
 }
 .device-usage-settings h3 { font-size: 1rem; color: inherit; margin: 0; }
 .device-usage-settings p { font-size: .875rem; color: #cbbab9; margin: .35rem 0 0; }
+.device-usage-settings a {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}
+.device-usage-settings a,
 .device-usage-settings button {
     min-height: 44px;
     padding: .6rem .9rem;
@@ -94,4 +100,11 @@
     color: #28171c;
     font-weight: 700;
     margin-top: .5rem;
+}
+
+/* After the full-width buttons above, which would otherwise leave the name one letter wide. */
+.device-usage-list-item > div { flex: 1; min-width: 0; }
+.device-usage-dialog .device-usage-list-item button.device-secondary {
+    width: auto;
+    margin: 0;
 }

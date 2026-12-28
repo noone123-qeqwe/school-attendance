@@ -2421,8 +2421,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                 navigator.vibrate(50);
             }
 
-            // 2. After simulated packaging delay, trigger file download & complete progress
-            setTimeout(() => {
+            // 2. Start the download at once: a phone may ignore one that starts later than the tap.
+            {
                 const tempLink = document.createElement('a');
                 tempLink.href = apkUrl;
                 tempLink.download = 'SmartAttendance.apk';
@@ -2444,13 +2444,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                     alertEl.style.display = 'flex';
                 }
 
-                // Mark APK as downloaded so the floating install banner stops appearing.
-                try {
-                    localStorage.setItem('pwa_apk_downloaded', 'true');
-                    localStorage.setItem('pwa_app_installed', 'true');
-                } catch (e) {}
-                hideInstallBanner(30);
-                syncPwaInstallVisibility();
+                // A started download may still be blocked or cancelled, so it does not count as installed.
+                hideInstallBanner(1);
 
                 if (window.triggerHaptic) {
                     window.triggerHaptic('success');
@@ -2468,7 +2463,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                     if (iconEl) iconEl.className = 'bi bi-arrow-down-circle-fill pwa-dl-icon';
                     isDownloadingApk = false;
                 }, 3500);
-            }, 800);
+            }
         }
     }
 

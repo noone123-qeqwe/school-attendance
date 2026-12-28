@@ -2455,9 +2455,9 @@ async function startFaceVerificationLogin(identifier) {
             signal: attemptObj.signal,
             expiresIn: optData.face_challenge.expires_in,
             startedAt: optionsIssuedAt,
-            onGuide: function(message, state) {
+            onGuide: function(message, state, done) {
                 if (faceGuideEl) faceGuideEl.dataset.state = state;
-                updateFaceCaptureStatus(message, 'Turn toward the arrow', state);
+                updateFaceCaptureStatus(message, done ? 'Checking…' : 'Turn toward the arrow', state);
             },
             onProgress: function(done, total) {
                 if (progressFill) progressFill.style.width = Math.round((done / total) * 100) + '%';

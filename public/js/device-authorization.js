@@ -342,11 +342,11 @@
                 signal,
                 expiresIn: challenge.expires_in,
                 startedAt: optionsIssuedAt,
-                onGuide(message, state) {
+                onGuide(message, state, done) {
                     if (ovalGuide) ovalGuide.dataset.state = state;
                     if (statusDot) statusDot.dataset.state = state;
                     if (statusText) statusText.textContent = message;
-                    if (progressStatus) progressStatus.textContent = 'Turn toward the arrow';
+                    if (progressStatus) progressStatus.textContent = done ? 'Checking…' : 'Turn toward the arrow';
                 },
                 onProgress(done, total) {
                     if (progressLabel) progressLabel.textContent = done + '/' + total + ' head turns';

@@ -7,7 +7,7 @@ import {
 import { createCaptureControls } from './face-capture-controls.js';
 import { canShowOutline, createFaceOutline, createOutlineSampler, measureOutline, traceOutline } from './face-outline.js';
 import { createFarFaceFinder, createFrameStack } from './face-frame-stack.js';
-import { createTurnArrow, createTurnTracker, isMirroredPreview, turnPoints, turnRules } from './face-head-turn.js';
+import { createTurnArrow, createTurnTracker, endTurns, isMirroredPreview, turnPoints, turnRules } from './face-head-turn.js';
 export {
     buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis,
     detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks, resolveCaptureLimits,
@@ -962,7 +962,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             // Leave the page time to draw, but do not miss a fast turn.
             await waitWithSignal(Math.max(8, 40 - (performance.now() - now)), signal);
         }
-        arrow.point(null);
+        await endTurns({ arrow, sampler, outline, onGuide, paint: () => waitWithSignal(50, signal) });
         const encoded = { front: await encodeFrame(front, false), turns: [] };
         const sent = new Set([encoded.front]);
         for (const group of pictures) {

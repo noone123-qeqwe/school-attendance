@@ -7,3 +7,4 @@
     </div>
     <button type="button" data-device-usage-open aria-haspopup="dialog" aria-controls="deviceUsageDialog">Manage devices</button>
 </section>
+@include('partials.android-app-link')

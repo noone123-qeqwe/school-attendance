@@ -20,7 +20,9 @@ The app gets its Firebase settings from the website, so changing the project nee
 
 - `notifications:send-to-phones` runs every minute and sends unsent alerts from the last 15 minutes
   (`notifications.pushed_at`). Several alerts for one person arrive as one notification.
-- The text never names a student, class or reason, because anyone nearby can read a lock screen.
+- The phone shows what the alert says, including names and classes. To hide that on the lock screen, people
+  choose "Hide sensitive content" in the phone's settings. Types in `private_types` never show their text.
+- The text passes through Google's servers on its way to the phone.
 - Quiet types are listed in `config/phone_notifications.php`. People who switched alerts off get none.
 - A phone belongs to one sign-in. Signing out, removing the device or signing in as someone else stops the alerts.
 

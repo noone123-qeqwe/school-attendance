@@ -169,7 +169,7 @@ class PhoneNotificationTest extends TestCase
         $this->assertSame(0, PhoneNotificationDevice::count());
     }
 
-    public function test_a_new_alert_is_sent_once_without_private_details(): void
+    public function test_a_new_alert_is_sent_once_with_its_details(): void
     {
         $this->fakeFirebase();
         $parent = $this->makeUser('parent');
@@ -182,7 +182,8 @@ class PhoneNotificationTest extends TestCase
         $push = $this->pushes();
         $this->assertCount(1, $push);
         $this->assertSame('Attendance alert', $push[0]['notification']['title']);
-        $this->assertStringNotContainsString('Reyes', (string) json_encode($push));
+        $this->assertSame('Ana Reyes was absent in SDM.', $push[0]['notification']['body']);
+        $this->assertSame('PRIVATE', $push[0]['android']['notification']['visibility']);
         $this->assertSame('attendance_alerts', $push[0]['android']['notification']['channel_id']);
         Http::assertSent(fn (Sent $request) => str_contains($request->url(), '/projects/school-test/') && $request->hasHeader('Authorization', 'Bearer firebase-access'));
     }
@@ -192,11 +193,55 @@ class PhoneNotificationTest extends TestCase
         $this->fakeFirebase();
         $student = $this->makeUser('student');
         $this->phone($student);
-        Notification::insert(array_fill(0, 3, ['user_id' => $student->id, 'type' => 'announcement', 'message' => 'x', 'created_at' => now(), 'updated_at' => now()]));
+        Notification::insert(array_map(fn ($n) => ['user_id' => $student->id, 'type' => 'announcement', 'message' => "News <b>{$n}</b>\n today",
+            'created_at' => now(), 'updated_at' => now()], range(1, 6)));
 
         $this->sendPending();
 
-        $this->assertSame(['3 new alerts'], array_column(array_column($this->pushes(), 'notification'), 'title'));
+        $this->assertCount(1, $this->pushes());
+        $this->assertSame(['title' => '6 new alerts', 'body' => "• News 1 today\n• News 2 today\n• News 3 today\n• News 4 today\nand 2 more"],
+            $this->pushes()[0]['notification']);
+    }
+
+    public function test_the_same_announcement_twice_is_shown_once_and_long_text_is_shortened(): void
+    {
+        $this->fakeFirebase();
+        $student = $this->makeUser('student');
+        $this->phone($student);
+        $this->alert($student, 'announcement', str_repeat('ñ', 5000));
+        $this->alert($student, 'announcement', str_repeat('ñ', 5000));
+
+        $this->sendPending();
+
+        $this->assertSame(['title' => 'New announcement', 'body' => str_repeat('ñ', 300).'…'], $this->pushes()[0]['notification']);
+    }
+
+    public function test_a_later_alert_does_not_replace_an_earlier_one(): void
+    {
+        $this->fakeFirebase();
+        $student = $this->makeUser('student');
+        $this->phone($student);
+        $this->alert($student);
+        $this->sendPending();
+        $this->alert($student, 'holiday', 'No classes on Friday.');
+        $this->sendPending();
+
+        $this->assertCount(2, array_unique(array_map(fn ($push) => $push['android']['notification']['tag'], $this->pushes())));
+    }
+
+    public function test_security_alerts_keep_their_details_in_the_app(): void
+    {
+        $this->fakeFirebase();
+        $admin = $this->makeAdmin();
+        $this->phone($admin);
+        $this->alert($admin, 'security_alert', 'Sign-in from 203.0.113.9');
+        $this->sendPending();
+        $this->assertSame(['title' => 'Security alert', 'body' => 'Open the app to see the details.'], $this->pushes()[0]['notification']);
+
+        $this->alert($admin, 'device_binding', 'Ana switched phones. IP: 203.0.113.9');
+        $this->alert($admin, 'announcement', 'Faculty meeting at 3 PM');
+        $this->sendPending();
+        $this->assertSame("• Security alert\n• Faculty meeting at 3 PM", $this->pushes()[1]['notification']['body']);
     }
 
     public function test_old_read_quiet_and_switched_off_alerts_are_not_sent(): void

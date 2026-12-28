@@ -23,7 +23,7 @@ class FirebaseSender
     }
 
     /** @return self::SENT|self::GONE|self::RETRY */
-    public function send(string $token, string $title, string $body): string
+    public function send(string $token, string $title, string $body, string $tag = 'attendance_alerts'): string
     {
         $account = $this->settings->serviceAccount();
         if (!$account) {
@@ -39,7 +39,7 @@ class FirebaseSender
                     'android' => [
                         'priority' => 'HIGH',
                         'ttl' => '3600s',
-                        'notification' => ['channel_id' => 'attendance_alerts', 'tag' => 'attendance_alerts', 'visibility' => 'PRIVATE'],
+                        'notification' => ['channel_id' => 'attendance_alerts', 'tag' => $tag, 'visibility' => 'PRIVATE'],
                     ],
                 ]]);
         } catch (ConnectionException|RuntimeException $e) {

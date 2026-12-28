@@ -17,6 +17,8 @@ use Illuminate\Support\Str;
 class PhoneNotificationService
 {
     private const BODY = 'Open the app to see the details.';
+    private const SHOWN = 4;
+    private const MAX_TEXT = 300;
 
     public function __construct(private FirebaseSettings $settings, private FirebaseSender $sender)
     {
@@ -89,7 +91,7 @@ class PhoneNotificationService
                 ->whereColumn('phone.created_at', '<=', 'notifications.created_at'))
             ->orderBy('notifications.created_at')
             ->limit($limit * 5)
-            ->get(['notifications.id', 'notifications.user_id', 'notifications.type', 'users.notification_preferences']);
+            ->get(['notifications.id', 'notifications.user_id', 'notifications.type', 'notifications.message', 'users.notification_preferences']);
 
         $people = 0;
         $failures = 0;
@@ -108,8 +110,11 @@ class PhoneNotificationService
             }
 
             $phones = PhoneNotificationDevice::where('user_id', $userId)->get();
+            // The same announcement posted twice is worth reading once.
+            $loud = $loud->unique(fn ($alert) => $alert->type.'|'.$alert->message)->values();
             $title = $loud->count() > 1 ? $loud->count().' new alerts' : $this->title($loud->first()->type);
-            if ($this->sendTo($phones, $title, self::BODY)) {
+            // A tag of its own, so the next alert does not replace one that was not read yet.
+            if ($this->sendTo($phones, $title, $this->body($loud), 'attendance_alert_'.$loud->last()->id)) {
                 $people++;
                 $failures = 0;
             } elseif (PhoneNotificationDevice::where('user_id', $userId)->exists()) {
@@ -125,7 +130,7 @@ class PhoneNotificationService
     }
 
     /** @param Collection<int, PhoneNotificationDevice> $phones */
-    private function sendTo(Collection $phones, string $title, string $body): bool
+    private function sendTo(Collection $phones, string $title, string $body, string $tag = 'attendance_alerts'): bool
     {
         $sent = false;
         foreach ($phones as $phone) {
@@ -134,7 +139,7 @@ class PhoneNotificationService
                 $phone->delete();
                 continue;
             }
-            $result = $this->sender->send($phone->token, $title, $body);
+            $result = $this->sender->send($phone->token, $title, $body, $tag);
             if ($result === FirebaseSender::GONE) {
                 $phone->delete();
             }
@@ -151,7 +156,28 @@ class PhoneNotificationService
         return ($preferences['push_notifications'] ?? $preferences['push'] ?? $preferences['in_app'] ?? true) !== false;
     }
 
-    /** The lock screen can be read by anyone nearby, so it never names a student, class or reason. */
+    /**
+     * What the alerts say, by the school's decision. Phones that hide sensitive content on the
+     * lock screen still hide it. Security alerts name internet addresses, so they stay in the app.
+     *
+     * @param Collection<int, \stdClass> $alerts
+     */
+    private function body(Collection $alerts): string
+    {
+        $texts = $alerts->map(fn ($alert) => Str::is(config('phone_notifications.private_types'), $alert->type)
+            ? '' : Str::squish(strip_tags((string) $alert->message)));
+        if ($alerts->count() === 1) {
+            return Str::limit($texts->first(), self::MAX_TEXT, '…') ?: self::BODY;
+        }
+
+        $lines = $alerts->take(self::SHOWN)->map(fn ($alert, $i) => '• '.(Str::limit($texts[$i], 120, '…') ?: $this->title($alert->type)));
+        if ($alerts->count() > self::SHOWN) {
+            $lines->push('and '.($alerts->count() - self::SHOWN).' more');
+        }
+
+        return $lines->implode("\n");
+    }
+
     private function title(string $type): string
     {
         return match (true) {

@@ -12,6 +12,25 @@
     let saving = false;
     let revokeId = null;
     let current = null;
+    let early = null;
+
+    // Get the device's part ready while the password is typed, so Authorize has less to wait for.
+    // The server's challenge lasts 90 seconds; an older one is not used.
+    function prepareProof() {
+        if (revokeId || saving || (early && Date.now() - early.at < 60000)) return;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 45000);
+        const entry = { at: Date.now() };
+        entry.proof = window.LoginDevice.proof(dialog.dataset.challenge, 'authorize', csrf, controller.signal)
+            .catch(() => null).finally(() => clearTimeout(timeout));
+        early = entry;
+    }
+
+    async function deviceProof(signal) {
+        const ready = early && Date.now() - early.at < 60000 ? await early.proof : null;
+        early = null;
+        return ready || window.LoginDevice.proof(dialog.dataset.challenge, 'authorize', csrf, signal);
+    }
 
     function showError(message) {
         error.textContent = message;
@@ -36,7 +55,7 @@
     async function loadDevices() {
         list.hidden = false;
         list.textContent = 'Checking devices…';
-        authorize.hidden = true;
+        authorize.hidden = dialog.dataset.mode === 'personal';
         try {
             const response = await fetch(dialog.dataset.list, { cache: 'no-store', headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error();
@@ -64,7 +83,7 @@
                 row.append(name, button);
                 list.append(row);
             }
-            authorize.hidden = !!current;
+            if (form.hidden) authorize.hidden = !!current;
         } catch {
             list.textContent = 'Could not load your devices. Close and reopen to retry.';
         }
@@ -76,6 +95,7 @@
         loadDevices();
     }
     authorize.addEventListener('click', () => showForm(null));
+    form.elements.password.addEventListener('focus', prepareProof);
     close.addEventListener('click', () => {
         if (form.hidden) return dialog.close();
         form.reset();
@@ -95,13 +115,16 @@
         event.preventDefault();
         if (saving) return;
         saving = submit.disabled = close.disabled = true;
+        const submitText = submit.textContent;
+        let reloading = false;
+        submit.textContent = revokeId ? 'Revoking…' : 'Authorizing…';
         error.hidden = true;
         const password = form.elements.password.value;
         form.elements.password.value = '';
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 20000);
+        const timeout = setTimeout(() => controller.abort(), 45000);
         try {
-            const signed = revokeId ? null : await window.LoginDevice.proof(dialog.dataset.challenge, 'authorize', csrf, controller.signal);
+            const signed = revokeId ? null : await deviceProof(controller.signal);
             if (!revokeId && !signed) {
                 showError('Use HTTPS and enable browser storage to authorize this device.');
                 return;
@@ -124,6 +147,9 @@
                 form.hidden = true;
                 await loadDevices();
             } else {
+                // Stay busy until the new page shows, so a finished step never looks like nothing happened.
+                reloading = true;
+                submit.textContent = 'Authorized. Reloading…';
                 window.studentSettingsRememberReturn?.();
                 location.reload();
             }
@@ -131,7 +157,10 @@
             showError('Could not confirm this change. Check your connection and browser storage, then try again.');
         } finally {
             clearTimeout(timeout);
-            saving = submit.disabled = close.disabled = false;
+            if (!reloading) {
+                saving = submit.disabled = close.disabled = false;
+                submit.textContent = submitText;
+            }
         }
     });
     document.addEventListener('click', event => {
