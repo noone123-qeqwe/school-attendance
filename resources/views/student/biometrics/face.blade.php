@@ -150,7 +150,7 @@
                     @if(auth()->user()->isTeacher())
                         I agree to store an encrypted face reference for optional face sign-in.
                     @else
-                        @if(empty($hasFaceConsent)) I am an adult and @endif I agree to store one encrypted face photo and template for sign-in, liveness and attendance checks.
+                        @if(empty($hasFaceConsent)) I am an adult and @endif I agree to store one encrypted face photo and template for sign-in, liveness and attendance checks, and to check that no other account uses my face.
                         @if(empty($hasFaceConsent)) Minors need guardian consent recorded by the school. @endif
                         You can ask your teacher to record attendance instead.
                     @endif

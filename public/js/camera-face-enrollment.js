@@ -177,7 +177,7 @@
                 status.textContent = message;
                 return;
             }
-            if (errorTitle) errorTitle.textContent = title;
+            if (errorTitle) errorTitle.textContent = code === 'FACE_ALREADY_REGISTERED' ? 'Face already registered' : title;
             if (errorText) errorText.textContent = message;
             if (errorCodeEl) {
                 if (code) {

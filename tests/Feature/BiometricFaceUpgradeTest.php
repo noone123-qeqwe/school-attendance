@@ -443,10 +443,10 @@ class BiometricFaceUpgradeTest extends TestCase
             ->assertJsonPath('error_code', BiometricErrorCode::INSUFFICIENT_SAMPLES);
     }
 
-    public function test_all_twenty_six_canonical_error_codes_have_safe_messages(): void
+    public function test_all_twenty_seven_canonical_error_codes_have_safe_messages(): void
     {
         $codes = BiometricErrorCode::all();
-        $this->assertCount(26, $codes);
+        $this->assertCount(27, $codes);
         foreach ($codes as $code) {
             $payload = BiometricErrorCode::payload($code);
             $this->assertSame($code, $payload['error_code']);

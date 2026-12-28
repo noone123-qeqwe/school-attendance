@@ -81,3 +81,7 @@ Schedule::call(function () {
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Faces registered before templates were kept, so new registrations can be compared with them too.
+Schedule::call(fn () => app(\App\Services\FaceOwnershipGuard::class)->prepareOlderFaces())
+    ->everyTenMinutes()->name('face-templates-prepare')->onOneServer()->withoutOverlapping();

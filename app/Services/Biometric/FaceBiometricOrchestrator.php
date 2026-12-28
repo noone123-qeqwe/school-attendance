@@ -14,6 +14,8 @@ use App\Services\FaceEnrollmentAdvisor;
 use App\Services\FaceEvidenceGuard;
 use App\Services\FaceReferenceEmbeddingCache;
 use App\Services\FeatureFlagService;
+use App\Exceptions\FaceAlreadyRegisteredException;
+use App\Services\FaceOwnershipGuard;
 use App\Services\LiveProfileFaceMatcher;
 use App\Services\ProfileFaceEnrollmentService;
 use App\Services\ProfileFacePhotoService;
@@ -870,7 +872,7 @@ class FaceBiometricOrchestrator
 
         $selectedJpeg = $views[$quality['reference_index']];
         try {
-            $result = DB::transaction(function () use ($user, $session, $selectedJpeg, $quality): array {
+            $result = app(FaceOwnershipGuard::class)->saveIfUnused($user, $quality['embeddings'] ?? null, fn () => DB::transaction(function () use ($user, $session, $selectedJpeg, $quality): array {
                 $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
                 if ($lockedUser->isStudent() && !$this->consent->approved($lockedUser)) {
                     $this->consent->update($lockedUser, $lockedUser, 'adult_student');
@@ -916,7 +918,11 @@ class FaceBiometricOrchestrator
                     'meta' => $meta,
                     'enrollment' => $enrollment,
                 ];
-            });
+            }));
+        } catch (FaceAlreadyRegisteredException) {
+            $this->finishSession($session, 'failed', BiometricErrorCode::FACE_ALREADY_REGISTERED, true, false);
+            $this->authLog->record($user, $session->id, 'face_enroll_complete', 'failure', self::PROVIDER_LOCAL_LIVE, BiometricErrorCode::FACE_ALREADY_REGISTERED);
+            return $this->fail(BiometricErrorCode::FACE_ALREADY_REGISTERED);
         } catch (\Throwable $e) {
             Log::error('Local face enrollment storage failed', ['user_id' => $user->id, 'exception' => $e::class]);
             $this->finishSession($session, 'failed', BiometricErrorCode::BIOMETRIC_STORAGE_FAILED, true, true);

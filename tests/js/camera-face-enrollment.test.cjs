@@ -542,3 +542,22 @@ test('external FaceTec provider preserves Step 1 samples on liveness_failed and 
     assert.equal(h.captureCalls.length, 1, 'Retry in FaceTec mode must not re-run Step 1');
     assert.equal(h.root.dataset.phase, 'saved');
 });
+
+test('a face that another account already has is refused with its own title and message', async () => {
+    const message = 'This face is already registered on another account.';
+    const h = createFakeDom({
+        fetch: async (url) => url.includes('/enroll/complete')
+            ? { ok: false, status: 409, json: async () => ({ success: false, error_code: 'FACE_ALREADY_REGISTERED', message }) }
+            : { ok: true, status: 200, json: async () => ({ success: true, session_id: 's1', provider: 'local_live', expires_in_seconds: 60 }) },
+    });
+
+    h.elementsById.get('cameraFaceStartBtn').click();
+    await h.flush(30);
+    h.elementsById.get('cameraFaceSaveBtn').click();
+    await h.flush(40);
+
+    assert.equal(h.root.dataset.phase, 'idle');
+    assert.equal(h.elementsById.get('cameraFaceErrorBox').hidden, false);
+    assert.equal(h.elementsById.get('cameraFaceErrorTitle').textContent, 'Face already registered');
+    assert.equal(h.elementsById.get('cameraFaceErrorText').textContent, message);
+});

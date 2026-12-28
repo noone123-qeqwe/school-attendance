@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Storage;
 
 class ProfileFacePhotoService
 {
-    private const CAMERA_ENROLLMENT_SOURCE = 'camera-face-enrollment';
+    public const CAMERA_ENROLLMENT_SOURCE = 'camera-face-enrollment';
     private const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
     private const MAX_SIDE = 1280;
     public const MAX_CAMERA_CAPTURE_BYTES = 3 * 1024 * 1024;

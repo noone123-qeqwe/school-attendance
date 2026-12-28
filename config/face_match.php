@@ -30,6 +30,8 @@ return [
     // Scores of every model are recorded for these user IDs until this date.
     'shadow_user_ids' => env('FACE_SHADOW_USER_IDS', '2'),
     'shadow_until' => env('FACE_SHADOW_UNTIL', '2027-01-06'),
+    // Score at which a new scan counts as a face that another account already registered. Measured in docs/biometric-face-architecture.md.
+    'duplicate_threshold' => env('FACE_DUPLICATE_THRESHOLD', 0.55),
     'threshold' => (function () {
         $threshold = env('FACE_MATCH_THRESHOLD');
 

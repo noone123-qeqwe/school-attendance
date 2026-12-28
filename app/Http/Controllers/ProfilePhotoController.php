@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use App\Exceptions\FaceAlreadyRegisteredException;
 use App\Models\FaceBiometricEnrollment;
 use App\Models\PeerFaceEnrollment;
 use App\Models\User;
@@ -16,6 +17,7 @@ use App\Services\Biometric\BiometricErrorCode;
 use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceAttendanceConsent;
 use App\Services\FaceEvidenceGuard;
+use App\Services\FaceOwnershipGuard;
 use App\Services\LiveProfileFaceMatcher;
 use App\Services\FaceReferenceEmbeddingCache;
 use App\Services\FeatureFlagService;
@@ -150,7 +152,7 @@ class ProfilePhotoController extends Controller
         $jpeg = $views[$quality['reference_index']];
         unset($views);
         try {
-            $metadata = DB::transaction(function () use ($photos, $consent, $user, $jpeg, $ticket, $cache, $quality) {
+            $metadata = app(FaceOwnershipGuard::class)->saveIfUnused($user, $quality['embeddings'] ?? null, fn () => DB::transaction(function () use ($photos, $consent, $user, $jpeg, $ticket, $cache, $quality) {
                 $student = User::query()->lockForUpdate()->find($user->id);
                 if (!$student || !($student->isStudent() || $student->isTeacher()) || !$student->isActive()
                     || $ticket['approved'] !== $consent->approved($student)
@@ -195,7 +197,9 @@ class ProfilePhotoController extends Controller
                 ])->log('Updated frontal camera face enrollment');
 
                 return $meta;
-            });
+            }));
+        } catch (FaceAlreadyRegisteredException) {
+            return response()->json(BiometricErrorCode::payload(BiometricErrorCode::FACE_ALREADY_REGISTERED), 409);
         } catch (\Throwable $e) {
             Log::error('Camera face enrollment storage failed', ['exception' => $e::class]);
 

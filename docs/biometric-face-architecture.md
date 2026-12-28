@@ -399,3 +399,18 @@ A sign-in with a face on a device that is not registered to the account, and eve
 - Each check adds a `face-head-turn` row with numbers only to `activity_log`.
 
 The limits come from one person, one webcam and one phone photo (23 December 2026), so check the logged numbers of more people before adding accounts. The turns do not stop somebody who picks the right clip by hand for each arrow, a changed page, a synthetic camera, or a live deepfake.
+
+### One face, one account, 28 December 2026
+
+`FaceOwnershipGuard` compares every new registration with the saved face of every other student and teacher, and refuses a face that another account already has. The person is not told whose account it is; the activity log names it for admins. Registrations are saved one at a time. Faces saved before templates were kept have only a photo, so a scheduled task turns ten of them into templates every ten minutes. A deleted account or a removed face no longer counts.
+
+One registration is compared with the whole school, so the sign-in limit would refuse far too many people who only look alike. The guard uses the same score with its own limit, `FACE_DUPLICATE_THRESHOLD`, 0.55. It was measured on 8,317 usable LFW photos of 5,458 people (14.9 million pairs of different people). LFW is a mixed group, so the FairFace same-group rates above were used to estimate people from one group. The photos are not in the repository.
+
+| Limit | Duplicate missed, 1 photo each | Duplicate missed, 2 photos each | New person wrongly refused, 1,000 registered: men | Women |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.50 | 7.0% | 0.9% | 2.09% | 4.25% |
+| 0.52 | 11.2% | 0.9% | 0.83% | 1.67% |
+| **0.55** | 16.8% | 1.5% | 0.26% | 0.44% |
+| 0.58 | 22.8% | 3.3% | 0.09% | 0.15% |
+
+Limits: web photos, not camera scans. The one-group columns are an estimate, compare single photos, and leave out relatives. Identical twins will usually be refused.

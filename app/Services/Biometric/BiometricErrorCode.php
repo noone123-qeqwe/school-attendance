@@ -32,6 +32,7 @@ final class BiometricErrorCode
     public const LIVENESS_RATE_LIMITED = 'LIVENESS_RATE_LIMITED';
     public const LIVENESS_VERIFICATION_FAILED = 'LIVENESS_VERIFICATION_FAILED';
     public const FACE_MATCH_FAILED = 'FACE_MATCH_FAILED';
+    public const FACE_ALREADY_REGISTERED = 'FACE_ALREADY_REGISTERED';
     public const BIOMETRIC_STORAGE_FAILED = 'BIOMETRIC_STORAGE_FAILED';
     public const BACKEND_VERIFICATION_ERROR = 'BACKEND_VERIFICATION_ERROR';
 
@@ -63,6 +64,7 @@ final class BiometricErrorCode
             self::LIVENESS_RATE_LIMITED,
             self::LIVENESS_VERIFICATION_FAILED,
             self::FACE_MATCH_FAILED,
+            self::FACE_ALREADY_REGISTERED,
             self::BIOMETRIC_STORAGE_FAILED,
             self::BACKEND_VERIFICATION_ERROR,
         ];
@@ -110,6 +112,7 @@ final class BiometricErrorCode
             self::CAMERA_NOT_AVAILABLE, self::CAMERA_INITIALIZATION_FAILED,
             self::CAMERA_STREAM_INTERRUPTED, self::CAMERA_FRAME_UNAVAILABLE => 400,
             self::FACE_MATCH_FAILED => 401,
+            self::FACE_ALREADY_REGISTERED => 409,
             self::LIVENESS_SESSION_CREATION_FAILED => 503,
             self::LIVENESS_NETWORK_TIMEOUT => 504,
             self::LIVENESS_RATE_LIMITED => 429,
@@ -121,7 +124,7 @@ final class BiometricErrorCode
 
     public static function retryable(string $code): bool
     {
-        return $code !== self::CAMERA_NOT_AVAILABLE;
+        return !in_array($code, [self::CAMERA_NOT_AVAILABLE, self::FACE_ALREADY_REGISTERED], true);
     }
 
     public static function userMessage(string $code): string
@@ -175,6 +178,8 @@ final class BiometricErrorCode
                 'Live human presence could not be verified. Use the live camera directly in even light (static photos cannot verify liveness), or use device verification.',
             self::FACE_MATCH_FAILED =>
                 'Your live face did not match the registered biometric profile. Retry in even lighting or use another verification method.',
+            self::FACE_ALREADY_REGISTERED =>
+                'This face is already registered on another account. Each account needs its own face. If this is your only account, ask your school administrator for help.',
             self::BIOMETRIC_STORAGE_FAILED =>
                 'Your biometric registration could not be stored securely. Please retry.',
             default =>

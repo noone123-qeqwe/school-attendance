@@ -208,6 +208,23 @@ class FaceReferenceEmbeddingCache
     }
 
     /**
+     * Read stored embeddings of a user whatever photo version they were saved with.
+     * Only for comparing accounts. Sign-in must use decryptTemplate().
+     *
+     * @return list<string>|null
+     */
+    public function storedEmbeddings(?string $ciphertext, int $userId): ?array
+    {
+        try {
+            $version = json_decode(Crypt::decryptString((string) $ciphertext), true, 8, JSON_THROW_ON_ERROR)['version'] ?? null;
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return is_string($version) ? $this->decryptTemplate($ciphertext, $version, $userId) : null;
+    }
+
+    /**
      * Refresh the auxiliary gallery slot with a high-confidence liveness-verified live embedding
      * while permanently keeping original enrolled anchor slots pinned against gradual drift.
      * Only one recent look is kept. It replaces the previous one, never an enrolled anchor,
