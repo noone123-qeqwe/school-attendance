@@ -332,6 +332,10 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertMatchesRegularExpression('/<div id="idleQrStage"[^>]*\bhidden\b/', $activeHtml);
             $this->assertDoesNotMatchRegularExpression('/<section id="liveAttendanceMonitor"[^>]*\bhidden\b/', $activeHtml);
             $this->assertStringContainsString('Live Attendance Monitor', $activeHtml);
+            // The teacher can always see whether students must be in the room, and can switch the check on.
+            $this->assertStringContainsString('id="locationCheckOn"', $activeHtml);
+            $this->assertStringContainsString('id="locationCheckOff"', $activeHtml);
+            $this->assertStringContainsString('Students can check in from anywhere until you turn it on.', $activeHtml);
             $this->assertStringNotContainsString('Session Activity Log', $activeHtml);
             $this->assertStringContainsString('data-lam-action="projector"', $activeHtml);
             $this->assertStringContainsString('data-lam-action="release-checked-in"', $activeHtml);

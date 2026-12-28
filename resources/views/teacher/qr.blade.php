@@ -226,6 +226,15 @@
             </div>
 
             <div class="lam-utility-right">
+                {{-- Stays visible for the whole session, so nobody checks in from anywhere without the teacher knowing. --}}
+                <span id="locationCheckOn" class="lam-context-chip is-muted" hidden>
+                    <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                    <span id="locationCheckOnText">Location check on</span>
+                </span>
+                <button type="button" id="locationCheckOff" class="lam-util-btn is-alert" hidden>
+                    <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                    <span id="locationCheckOffText">Location check off. Turn on</span>
+                </button>
                 @if (auth()->user()->isTeacher() && (int) $subject->instructor_id === (int) auth()->id())
                     <a href="{{ route('teacher.classroom.assistant-attendance.index', $subject->code) }}" class="lam-util-btn">
                         <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
@@ -651,6 +660,7 @@ function enterActiveMonitorState(sessionData) {
     if (idleQrStage) idleQrStage.hidden = true;
 
     updateQrDockControls();
+    updateLocationCheckStatus();
     showQRCode(sessionData.scan_url);
     if (document.getElementById('qrRefreshCountdown')) {
         document.getElementById('qrRefreshCountdown').style.display = 'flex';
@@ -774,14 +784,14 @@ startBtn.addEventListener('click', async () => {
 
             enterActiveMonitorState(data);
 
-            const startToastMsg = !GPS_VERIFICATION_ENABLED
+            const startToastMsg = !GPS_VERIFICATION_ENABLED || DEFAULT_GPS_RADIUS <= 0
                 ? 'Live Attendance Monitor is active.'
                 : (selectedRadius <= 0
-                    ? 'Live Attendance Monitor started (device GPS unavailable — geofence paused).'
+                    ? 'Session started without a location check. Students can check in from anywhere until you turn it on.'
                     : (selectedLocationSource === 'campus_anchor'
                         ? `Live Attendance Monitor active (${selectedRadius}m campus geofence).`
                         : `Live Attendance Monitor active (${selectedRadius}m classroom geofence).`));
-            showTeacherToast(startToastMsg, 'success');
+            showTeacherToast(startToastMsg, GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0 && selectedRadius <= 0 ? 'warning' : 'success');
         } else {
             renderStatusAlert('qr-alert-warning', 'bi-exclamation-triangle-fill', '#f59e0b', 'bi-exclamation-triangle', 'Cannot Start Session', [data.message || 'Unable to start session.']);
         }
@@ -1264,6 +1274,7 @@ function returnToInactiveState(summaryNotice = null) {
     if (typeof abortTeacherLocationCapture === 'function') abortTeacherLocationCapture();
 
     currentSession = null;
+    updateLocationCheckStatus();
     if (idleQrStage) idleQrStage.hidden = false;
 
     updateGeneratorChip('');
@@ -1545,6 +1556,66 @@ function computeIndoorRadiusForAccuracy(accuracyMeters) {
     }
     return Math.max(DEFAULT_GPS_RADIUS, 200);
 }
+
+// Shows whether students must be in the room, and lets the teacher switch the check on mid-session.
+function updateLocationCheckStatus() {
+    const on = document.getElementById('locationCheckOn');
+    const off = document.getElementById('locationCheckOff');
+    if (!on || !off) return;
+    const applies = Boolean(currentSession) && GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0;
+    on.hidden = !applies || selectedRadius <= 0;
+    off.hidden = !applies || selectedRadius > 0;
+    document.getElementById('locationCheckOnText').textContent = `Location check on, within ${selectedRadius} m`;
+}
+
+document.getElementById('locationCheckOff')?.addEventListener('click', async () => {
+    const button = document.getElementById('locationCheckOff');
+    const text = document.getElementById('locationCheckOffText');
+    const sessionId = currentSession?.session_id || currentSession?.id;
+    if (!sessionId || button.disabled) return;
+    button.disabled = true;
+    text.textContent = 'Getting your location...';
+    try {
+        const fix = await captureTeacherLocation();
+        const useCampus = CAMPUS_GPS_ANCHOR && !(fix && fix.accuracy <= TEACHER_PRECISE_ACCURACY_METERS);
+        if (!fix && !useCampus) {
+            showTeacherToast(teacherLocationIssue === 'permission_denied'
+                ? 'Location is blocked. Allow location for this site in your browser, then try again.'
+                : 'Your location could not be found. Move near a window or use your phone, then try again.', 'error');
+            return;
+        }
+        const response = await fetch('{{ route("teacher.qr.update-location") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json' },
+            body: JSON.stringify(useCampus
+                ? { session_id: sessionId, location_source: 'campus_anchor', radius_meters: DEFAULT_GPS_RADIUS }
+                : {
+                    session_id: sessionId,
+                    location_source: 'device',
+                    classroom_lat: fix.latitude,
+                    classroom_lng: fix.longitude,
+                    teacher_accuracy: fix.accuracy,
+                    teacher_location_timestamp_ms: fix.timestamp,
+                    radius_meters: computeIndoorRadiusForAccuracy(fix.accuracy),
+                })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) {
+            showTeacherToast(data.message || 'The location check could not be turned on. Please try again.', 'error');
+            return;
+        }
+        selectedLocationSource = data.location_source;
+        selectedRadius = Number(data.radius_meters);
+        if (currentSession) currentSession.radius_meters = selectedRadius;
+        showTeacherToast(`Location check is on. Students must be within ${selectedRadius} m.`, 'success');
+    } catch (_) {
+        showTeacherToast('The location check could not be turned on. Check your connection and try again.', 'error');
+    } finally {
+        button.disabled = false;
+        text.textContent = 'Location check off. Turn on';
+        updateLocationCheckStatus();
+    }
+});
 
 let teacherGeoAbortController = null;
 function abortTeacherLocationCapture() {

@@ -129,6 +129,12 @@
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
+.lam-util-btn.is-alert,
+.lam-util-btn.is-alert i { color: var(--tf-amber-text); }
+.lam-util-btn.is-alert { border-color: var(--tf-amber-border); background: var(--tf-amber-bg); }
+.lam-util-btn[hidden],
+.lam-context-chip[hidden] { display: none; }
+
 .lam-util-btn i {
     font-size: 0.84375rem;
     color: var(--oc-text-secondary, #B8AEAE);
