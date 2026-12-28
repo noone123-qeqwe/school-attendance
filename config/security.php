@@ -17,4 +17,9 @@ return [
 
     // Optional external webhook / Slack channel for critical security & backup alerts.
     'alert_slack_webhook' => trim((string) env('LOG_SLACK_WEBHOOK_URL', '')),
+
+    // Student numbers, employee numbers or emails that are not locked after wrong passwords while testing.
+    // Works only until the end time, which may be at most 24 hours away.
+    'lockout_test_accounts' => env('LOCKOUT_TEST_ACCOUNTS'),
+    'lockout_test_until' => env('LOCKOUT_TEST_UNTIL'),
 ];

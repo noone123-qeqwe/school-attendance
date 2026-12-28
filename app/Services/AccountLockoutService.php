@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -285,7 +287,39 @@ class AccountLockoutService
     private function accountKey(?string $identifier): ?string
     {
         $clean = $this->normalizeIdentifier($identifier);
+        if ($clean !== '' && $this->isTestAccount($clean)) {
+            return null;
+        }
+
         return $clean !== '' ? 'lockout:acc:' . $this->fingerprint($clean) : null;
+    }
+
+    /**
+     * Accounts being tested are not locked, so nothing is counted for them. The per-minute
+     * sign-in limit and the IP lock still apply. An end time that is missing, passed or more
+     * than a day away turns this off, so a forgotten setting cannot leave an account open.
+     */
+    private function isTestAccount(string $identifier): bool
+    {
+        $listed = array_filter(array_map('trim', explode(',', (string) config('security.lockout_test_accounts'))));
+        $until = trim((string) config('security.lockout_test_until'));
+        if ($listed === [] || $until === '') {
+            return false;
+        }
+        try {
+            $end = Carbon::parse($until, config('app.timezone'));
+        } catch (\Throwable) {
+            return false;
+        }
+        if ($end->isPast() || $end->gt(now()->addDay())) {
+            return false;
+        }
+
+        $id = str_starts_with($identifier, 'uid:')
+            ? (int) substr($identifier, 4)
+            : (int) User::findByIdentifier($identifier, false)?->id;
+
+        return $id > 0 && collect($listed)->contains(fn (string $account) => User::findByIdentifier($account, false)?->id === $id);
     }
 
     private function ipKey(?string $ip): ?string
