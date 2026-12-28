@@ -230,3 +230,9 @@ window.__PWA_CONFIG__ = @json($pwaRuntimeConfig);
 <script @cspNonce src="{{ asset('js/password-toggle.js') }}?v={{ file_exists(public_path('js/password-toggle.js')) ? filemtime(public_path('js/password-toggle.js')) : time() }}" defer></script>
 <script @cspNonce src="{{ asset('js/pwa-runtime.js') }}?v={{ filemtime(public_path('js/pwa-runtime.js')) }}" defer></script>
 @include('partials.device-usage')
+
+@if(app(\App\Services\PhoneNotifications\PhoneNotificationService::class)->shouldRegister(request()))
+<script @cspNonce src="{{ asset('js/phone-notifications.js') }}?v={{ filemtime(public_path('js/phone-notifications.js')) }}"
+    data-url="{{ route('phone-notifications.store') }}"
+    data-firebase="{{ json_encode(app(\App\Services\PhoneNotifications\FirebaseSettings::class)->androidApp()) }}"></script>
+@endif

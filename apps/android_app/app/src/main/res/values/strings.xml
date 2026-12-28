@@ -3,4 +3,5 @@
     <string name="launch_error_title">Can’t open Smart Attendance</string>
     <string name="launch_error_message">Check your connection, then try again.</string>
     <string name="launch_error_retry">Try again</string>
+    <string name="notification_channel">Attendance alerts</string>
 </resources>

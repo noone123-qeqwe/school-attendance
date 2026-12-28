@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Services\PhoneNotifications;
+
+use App\Models\AuthorizedLoginDevice;
+use App\Models\PhoneNotificationDevice;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Sends new alerts to phones. It looks for unsent rows instead of hooking into each
+ * place that creates an alert, because many of them insert in bulk.
+ */
+class PhoneNotificationService
+{
+    private const BODY = 'Open the app to see the details.';
+
+    public function __construct(private FirebaseSettings $settings, private FirebaseSender $sender)
+    {
+    }
+
+    /** The sign-in on the person's own phone, or null on a borrowed one. */
+    public function loginDeviceId(Request $request): ?string
+    {
+        $id = $request->session()->get('device_usage.device_id');
+
+        return $request->session()->get('device_usage.mode') === 'personal' && is_string($id) && $id !== '' ? $id : null;
+    }
+
+    public function shouldRegister(Request $request): bool
+    {
+        return str_contains((string) $request->userAgent(), 'SmartAttendanceApp/')
+            && $request->hasSession()
+            && $request->user() !== null
+            && $this->loginDeviceId($request) !== null
+            && (int) $request->session()->get('phone_notifications_ready', 0) < now()->subHours(12)->timestamp
+            && $this->settings->ready();
+    }
+
+    public function register(User $user, string $loginDeviceId, string $token): void
+    {
+        $hash = hash('sha256', $token);
+        $device = DB::transaction(function () use ($user, $loginDeviceId, $token, $hash) {
+            // One phone, one account: whoever signed in last gets the alerts.
+            PhoneNotificationDevice::where('token_hash', $hash)
+                ->where(fn ($query) => $query->where('user_id', '!=', $user->id)->orWhere('login_device_id', '!=', $loginDeviceId))
+                ->delete();
+            // Firebase replaced this phone's address.
+            PhoneNotificationDevice::where('login_device_id', $loginDeviceId)->where('token_hash', '!=', $hash)->delete();
+
+            return PhoneNotificationDevice::createOrFirst(
+                ['token_hash' => $hash],
+                ['user_id' => $user->id, 'login_device_id' => $loginDeviceId, 'token' => $token],
+            );
+        });
+
+        if ($device->wasRecentlyCreated) {
+            $this->sendTo(collect([$device]), 'Notifications are on', 'This phone will now receive your attendance alerts.');
+        }
+    }
+
+    public function forget(?string $loginDeviceId): void
+    {
+        if ($loginDeviceId) {
+            PhoneNotificationDevice::where('login_device_id', $loginDeviceId)->delete();
+        }
+    }
+
+    /** @return int People notified. */
+    public function sendPending(int $limit = 200): int
+    {
+        if (!$this->settings->ready()) {
+            return 0;
+        }
+
+        $rows = DB::table('notifications')
+            ->join('users', 'users.id', '=', 'notifications.user_id')
+            ->whereNull('notifications.pushed_at')
+            ->where('notifications.created_at', '>=', now()->subMinutes((int) config('phone_notifications.max_age_minutes')))
+            ->where('notifications.is_read', false)
+            ->whereNull('notifications.archived_at')
+            ->where('users.is_active', true)
+            ->whereNull('users.deleted_at')
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('phone_notification_devices as phone')
+                ->whereColumn('phone.user_id', 'notifications.user_id')
+                ->whereColumn('phone.created_at', '<=', 'notifications.created_at'))
+            ->orderBy('notifications.created_at')
+            ->limit($limit * 5)
+            ->get(['notifications.id', 'notifications.user_id', 'notifications.type', 'users.notification_preferences']);
+
+        $people = 0;
+        $failures = 0;
+        $stopAt = microtime(true) + 45;
+        foreach ($rows->groupBy('user_id')->take($limit) as $userId => $alerts) {
+            if (microtime(true) > $stopAt) {
+                break;
+            }
+            // Claimed first, so an overlapping run cannot send the same alert twice.
+            $claimed = DB::table('notifications')->whereIn('id', $alerts->pluck('id'))->whereNull('pushed_at')->update(['pushed_at' => now()]);
+            $loud = $this->wantsAlerts($alerts->first()->notification_preferences)
+                ? $alerts->reject(fn ($alert) => Str::is(config('phone_notifications.quiet_types'), $alert->type))
+                : collect();
+            if (!$claimed || $loud->isEmpty()) {
+                continue;
+            }
+
+            $phones = PhoneNotificationDevice::where('user_id', $userId)->get();
+            $title = $loud->count() > 1 ? $loud->count().' new alerts' : $this->title($loud->first()->type);
+            if ($this->sendTo($phones, $title, self::BODY)) {
+                $people++;
+                $failures = 0;
+            } elseif (PhoneNotificationDevice::where('user_id', $userId)->exists()) {
+                // Nothing got through: leave the alerts for the next minute.
+                DB::table('notifications')->whereIn('id', $alerts->pluck('id'))->update(['pushed_at' => null]);
+                if (++$failures === 3) {
+                    break; // Firebase is unreachable or refuses the key. No point asking for everyone.
+                }
+            }
+        }
+
+        return $people;
+    }
+
+    /** @param Collection<int, PhoneNotificationDevice> $phones */
+    private function sendTo(Collection $phones, string $title, string $body): bool
+    {
+        $sent = false;
+        foreach ($phones as $phone) {
+            // Removed from the account's device list, or signed out there.
+            if (!AuthorizedLoginDevice::whereKey($phone->login_device_id)->where('user_id', $phone->user_id)->exists()) {
+                $phone->delete();
+                continue;
+            }
+            $result = $this->sender->send($phone->token, $title, $body);
+            if ($result === FirebaseSender::GONE) {
+                $phone->delete();
+            }
+            $sent = $sent || $result === FirebaseSender::SENT;
+        }
+
+        return $sent;
+    }
+
+    private function wantsAlerts(?string $preferences): bool
+    {
+        $preferences = (array) json_decode((string) $preferences, true);
+
+        return ($preferences['push_notifications'] ?? $preferences['push'] ?? $preferences['in_app'] ?? true) !== false;
+    }
+
+    /** The lock screen can be read by anyone nearby, so it never names a student, class or reason. */
+    private function title(string $type): string
+    {
+        return match (true) {
+            Str::is(['security_alert', 'device_binding'], $type) => 'Security alert',
+            Str::is(['excuse_*', 'faculty_excuse'], $type) => 'Excuse letter update',
+            Str::is('correction_*', $type) => 'Attendance correction update',
+            Str::is(['announcement', 'school'], $type) => 'New announcement',
+            Str::is(['meeting', 'holiday', 'calendar_*'], $type) => 'Calendar update',
+            Str::is(['warning*', 'absence_alert', 'early_warning_flag', 'chronic_absenteeism', 'system_absence_threshold',
+                'status_override', 'attendance*', 'presence_restored', 'uncertain'], $type) => 'Attendance alert',
+            default => 'New alert',
+        };
+    }
+}

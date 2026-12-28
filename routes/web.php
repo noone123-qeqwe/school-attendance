@@ -608,6 +608,11 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::post('/excuses', [App\Http\Controllers\HomeController::class, 'storeExcuse'])->middleware('throttle:20,1')->name('excuses.store');
 });
 
+Route::middleware('auth')->controller(App\Http\Controllers\PhoneNotificationController::class)->group(function () {
+    Route::post('/phone-notifications', 'store')->middleware('throttle:20,1')->name('phone-notifications.store');
+    Route::get('/phone-notifications/open', 'open')->name('phone-notifications.open');
+});
+
 Route::middleware(['auth', 'admin.ip', 'admin.2fa'])->get('/notifications/poll', [App\Http\Controllers\HomeController::class, 'pollNotifications'])->name('notifications.poll');
 
 // QR Scan (student) - allow public access so guests can scan and login through the QR flow

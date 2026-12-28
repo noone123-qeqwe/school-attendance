@@ -103,6 +103,7 @@ public class MainActivity extends AppCompatActivity {
     private static final boolean TUNNEL_BUILD = BuildConfig.ATTENDANCE_HOST.endsWith(".ngrok-free.dev");
     private static final Uri APP_ORIGIN = Uri.parse(APP_URL);
     private static final String SIGN_IN_URL = APP_URL + "/login";
+    private static final String ALERTS_URL = APP_URL + "/phone-notifications/open";
     private static final String WEB_VIEW_ORIGIN_STATE = "attendance.webViewOrigin";
     private static final String KEYSTORE_PREFS = "app_passkey_keystore";
     private static final String KEYSTORE_ENTRIES_KEY = "entries_json";
@@ -173,7 +174,9 @@ public class MainActivity extends AppCompatActivity {
         });
 
         // Saved history from an app pointed at a previous host must never drive startup.
-        if (savedInstanceState == null
+        if (savedInstanceState == null && openedFromAlert(getIntent())) {
+            webView.loadUrl(ALERTS_URL);
+        } else if (savedInstanceState == null
                 || !APP_URL.equals(savedInstanceState.getString(WEB_VIEW_ORIGIN_STATE))
                 || webView.restoreState(savedInstanceState) == null) {
             openSignIn();
@@ -285,6 +288,20 @@ public class MainActivity extends AppCompatActivity {
                 webView.evaluateJavascript(js, null);
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (openedFromAlert(intent)) {
+            webView.loadUrl(ALERTS_URL);
+        }
+    }
+
+    /** Another app could add this extra, so it only ever opens our own alerts page. */
+    private static boolean openedFromAlert(@Nullable Intent intent) {
+        return intent != null && intent.hasExtra(PhoneNotifications.OPENED_FROM_ALERT);
     }
 
     private void openSignIn() {
@@ -454,6 +471,10 @@ public class MainActivity extends AppCompatActivity {
                 pushSafeAreaInsetsToWebView();
                 if (launchError.getVisibility() == View.VISIBLE) {
                     return;
+                }
+                if (isAttendanceLoginUrl(url)) {
+                    // Signed-in people are sent on from this page, so nobody is signed in.
+                    PhoneNotifications.disable(MainActivity.this);
                 }
                 if (updateManager != null && isAttendanceOriginUrl(url)) {
                     pushUpdateStateToWebView(updateManager.getStateJson());
@@ -1487,6 +1508,19 @@ public class MainActivity extends AppCompatActivity {
         @android.webkit.JavascriptInterface
         public boolean isNativeApp() {
             return true;
+        }
+
+        @android.webkit.JavascriptInterface
+        public void enablePhoneNotifications(String firebase) {
+            if (!onAttendanceOrigin) {
+                return;
+            }
+            PhoneNotifications.enable(getApplicationContext(), firebase, token -> runOnUiThread(() -> {
+                if (webView != null && !isDestroyed() && isAttendanceOriginUrl(webView.getUrl())) {
+                    webView.evaluateJavascript("window.__ocPhoneNotificationToken&&window.__ocPhoneNotificationToken("
+                            + JSONObject.quote(token) + ");", null);
+                }
+            }));
         }
 
         @android.webkit.JavascriptInterface

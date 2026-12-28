@@ -41,6 +41,9 @@ Schedule::call(function () {
     app(\App\Services\AnnouncementNotificationService::class)->dispatchDueAnnouncements();
 })->everyMinute()->name('announcement-notifications')->onOneServer()->withoutOverlapping();
 
+// Send new alerts to phones with the Android app. In the background, so a slow reply from Firebase cannot delay the tasks above.
+Schedule::command('notifications:send-to-phones')->everyMinute()->onOneServer()->withoutOverlapping(5)->runInBackground();
+
 // Send daily attendance digest to parents
 Schedule::command('app:send-parent-digests')->dailyAt('18:00')->onOneServer()->withoutOverlapping(); // Evening digest
 

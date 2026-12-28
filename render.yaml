@@ -116,3 +116,7 @@ services:
         sync: false
       - key: LOG_SLACK_WEBHOOK_URL
         sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: FIREBASE_ANDROID_CONFIG
+        sync: false

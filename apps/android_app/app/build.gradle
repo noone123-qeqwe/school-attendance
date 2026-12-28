@@ -23,8 +23,8 @@ android {
         buildConfigField 'String', 'ATTENDANCE_HOST', '"' + attendanceHost + '"'
         minSdk 24
         targetSdk 35
-        versionCode 20944
-        versionName "9.1.27"
+        versionCode 20945
+        versionName "9.1.28"
 
         testInstrumentationRunner "com.school.attendance.biometrics.FingerprintProbeInstrumentation"
     }
@@ -92,6 +92,8 @@ dependencies {
     implementation 'androidx.credentials:credentials-play-services-auth:1.6.0-beta02'
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.biometric:biometric:1.1.0'
+    // Phone notifications. Set up at run time, so no google-services.json is needed here.
+    implementation 'com.google.firebase:firebase-messaging:24.1.2'
 }
 
 // Runs on the JVM without Android hardware. Device prompts require device testing.

@@ -170,6 +170,7 @@ class DeviceUsageService
         // A concurrent background request can finish saving the old session after invalidate().
         $key = $this->revocationKey($request);
         $this->forgetRememberedLogin($request);
+        app(PhoneNotifications\PhoneNotificationService::class)->forget($request->session()->get('device_usage.device_id'));
         Auth::guard('web')->logoutCurrentDevice();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
