@@ -63,8 +63,12 @@ class FaceOwnershipGuard
     public function otherOwner(int $userId, array $embeddings): ?array
     {
         $new = array_map($this->prepare(...), $this->templates->sanitizeEmbeddings($embeddings) ?? []);
+        $twinIds = app(FaceTwinService::class)->twinIds($userId);
         $best = null;
         foreach ($this->savedFaces($userId) as $ownerId => $saved) {
+            if (in_array($ownerId, $twinIds, true)) {
+                continue;
+            }
             $score = $this->score($new, $saved);
             if ($score >= $this->limit() && $score > ($best['score'] ?? -1.0)) {
                 $best = ['user_id' => $ownerId, 'score' => $score];
@@ -75,7 +79,7 @@ class FaceOwnershipGuard
     }
 
     /**
-     * Accounts that already share a face. Reads only.
+     * Accounts that already share a face, without confirmed twins. Reads only.
      *
      * @return list<array{first: int, second: int, score: float}>
      */
@@ -85,7 +89,8 @@ class FaceOwnershipGuard
         $ids = array_keys($faces);
         $shared = [];
         foreach ($ids as $i => $first) {
-            foreach (array_slice($ids, $i + 1) as $second) {
+            $twinIds = app(FaceTwinService::class)->twinIds($first);
+            foreach (array_diff(array_slice($ids, $i + 1), $twinIds) as $second) {
                 $score = $this->score($faces[$first], $faces[$second]);
                 if ($score >= $this->limit()) {
                     $shared[] = ['first' => $first, 'second' => $second, 'score' => $score];
@@ -117,6 +122,14 @@ class FaceOwnershipGuard
         }
 
         return $prepared;
+    }
+
+    /** Make sure a face saved before templates were kept has one now. */
+    public function prepareFace(int $userId): void
+    {
+        if ($this->savedFace($userId) === null && $this->cameraFaces()->where('user_id', $userId)->exists()) {
+            $this->prepareOlderFace($userId);
+        }
     }
 
     private function prepareOlderFace(int $userId): bool

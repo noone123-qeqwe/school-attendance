@@ -15,6 +15,7 @@ use App\Services\FaceAttendanceConsent;
 use App\Services\FaceLivenessShadow;
 use App\Services\FaceVerificationAttemptLimiter;
 use App\Services\FeatureFlagService;
+use App\Services\FaceTwinService;
 use App\Services\LiveProfileFaceMatcher;
 use App\Services\ProfileFacePhotoService;
 use App\Services\WebauthnService;
@@ -682,6 +683,14 @@ class WebAuthnController extends Controller
             ], 404);
         }
 
+        if (!app(FaceTwinService::class)->mayUseThisPhone($request, $user)) {
+            return response()->json([
+                'success' => false,
+                'code' => 'TWIN_PHONE_REQUIRED',
+                'message' => app(LiveProfileFaceMatcher::class)->message('TWIN_PHONE_REQUIRED'),
+            ], 422)->header('Cache-Control', 'private, no-store');
+        }
+
         $limiter = app(FaceVerificationAttemptLimiter::class);
         if ($limiter->isLocked($user, 0)) {
             return $this->faceCooldownResponse($limiter, $user);
@@ -822,6 +831,14 @@ class WebAuthnController extends Controller
                 'code' => 'FACE_VERIFICATION_FAILED',
                 'message' => 'Face sign-in is unavailable for those account details. Sign in with your password instead.',
             ], 401)->header('Cache-Control', 'private, no-store');
+        }
+
+        if (!app(FaceTwinService::class)->mayUseThisPhone($request, $user)) {
+            return response()->json([
+                'success' => false,
+                'code' => 'TWIN_PHONE_REQUIRED',
+                'message' => app(LiveProfileFaceMatcher::class)->message('TWIN_PHONE_REQUIRED'),
+            ], 422)->header('Cache-Control', 'private, no-store');
         }
 
         $limiter = app(FaceVerificationAttemptLimiter::class);

@@ -414,3 +414,12 @@ One registration is compared with the whole school, so the sign-in limit would r
 | 0.58 | 22.8% | 3.3% | 0.09% | 0.15% |
 
 Limits: web photos, not camera scans. The one-group columns are an estimate, compare single photos, and leave out relatives. Identical twins will usually be refused.
+
+### Identical twins, 28 December 2026
+
+An admin can confirm two students as identical twins on the student page (password required, written to the activity log). Both can then register, and nobody else can take either face. The scan cannot tell identical twins apart for certain, so `FaceTwinService` adds two rules for them:
+
+- **Closer to themselves than to their twin.** The matcher compares the live face with both saved faces. The average difference over the five pictures (`twin_margin`) must be at least `FACE_TWIN_MARGIN`, 0.05. Anything less is refused as `TWIN_UNCERTAIN`. No recent look is kept for twins.
+- **Their own phone.** Face sign-in and face check-in need a phone already linked to the account. On a borrowed phone the face alone is not enough and a code is always needed. A classmate's phone cannot check a twin in.
+
+A confirmation cannot be removed while both faces are registered, because nothing would keep them apart. The 0.05 margin has not been measured on real twins. The phone rule is the stronger of the two.

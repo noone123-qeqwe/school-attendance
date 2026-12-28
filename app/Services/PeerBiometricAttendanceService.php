@@ -194,6 +194,7 @@ class PeerBiometricAttendanceService
                 'face_count' => 'Exactly one face must be visible.',
                 'image_quality' => 'Improve lighting and keep your face inside the guide.',
                 'liveness' => 'Liveness check failed. Please try again.',
+                'twin' => 'This student has a confirmed twin, so a classmate cannot check them in. They can use their own phone or ask the teacher.',
                 default => 'The live face could not be verified.',
             });
         }

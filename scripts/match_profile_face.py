@@ -1698,6 +1698,15 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     out = build_result(code == "MATCH", code, score, count, liveness_passed=True)
     if emitted is not None:
         out["computed_reference_embeddings"] = emitted
+    rivals = req.get("rival_embeddings")
+    if rivals:
+        # A confirmed twin's saved faces. The caller decides if this face is far enough from them.
+        rivals = [decode_embedding(value) for value in rivals]
+        enrolled = references[:req.get("enrolled_reference_count") or len(references)]
+        out["twin_margin"] = sum(best_reference_score(enrolled, f, recognizer) - best_reference_score(rivals, f, recognizer)
+                                 for f in features) / count
+        # No recent look is kept for twins, so one can never drift into the other.
+        return out
     # A recent look may join the references only if it strongly matches the enrolled
     # scan itself. Matching an earlier recent look is not enough, or the references
     # could walk away from the enrolled person one sign-in at a time.

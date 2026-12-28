@@ -137,9 +137,11 @@ class BorrowedDeviceAuthorizationService
         return $this->methodSummary($user);
     }
 
-    public function requiresCodeAfterFace(): bool
+    /** A confirmed twin always needs the code, because a borrowed phone cannot show which twin it is. */
+    public function requiresCodeAfterFace(User $user): bool
     {
-        return (bool) config('device_usage.require_code_after_face', false);
+        return (bool) config('device_usage.require_code_after_face', false)
+            || app(FaceTwinService::class)->twinIds((int) $user->id) !== [];
     }
 
     /**

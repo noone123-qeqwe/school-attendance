@@ -16,6 +16,7 @@ use App\Services\FaceReferenceEmbeddingCache;
 use App\Services\FeatureFlagService;
 use App\Exceptions\FaceAlreadyRegisteredException;
 use App\Services\FaceOwnershipGuard;
+use App\Services\FaceTwinService;
 use App\Services\LiveProfileFaceMatcher;
 use App\Services\ProfileFaceEnrollmentService;
 use App\Services\ProfileFacePhotoService;
@@ -472,6 +473,15 @@ class FaceBiometricOrchestrator
         }
         /** @var FaceBiometricSession $session */
         $session = $claimed['session'];
+
+        if (!app(FaceTwinService::class)->mayUseThisPhone($request, $user)) {
+            $this->finishSession($session, 'failed', BiometricErrorCode::FACE_MATCH_FAILED, false, false);
+
+            return $this->fail(
+                BiometricErrorCode::FACE_MATCH_FAILED,
+                app(LiveProfileFaceMatcher::class)->message('TWIN_PHONE_REQUIRED')
+            ) + ['verified' => false];
+        }
 
         if (in_array($session->provider, [self::PROVIDER_FACETEC, self::PROVIDER_AWS_REKOGNITION], true)) {
             $goResp = $this->goClient->request(

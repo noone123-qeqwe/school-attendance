@@ -32,6 +32,8 @@ return [
     'shadow_until' => env('FACE_SHADOW_UNTIL', '2027-01-06'),
     // Score at which a new scan counts as a face that another account already registered. Measured in docs/biometric-face-architecture.md.
     'duplicate_threshold' => env('FACE_DUPLICATE_THRESHOLD', 0.55),
+    // How much closer a confirmed twin's live face must be to their own saved face than to their twin's.
+    'twin_margin' => env('FACE_TWIN_MARGIN', 0.05),
     'threshold' => (function () {
         $threshold = env('FACE_MATCH_THRESHOLD');
 

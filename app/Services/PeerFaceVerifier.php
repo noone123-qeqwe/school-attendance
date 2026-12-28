@@ -55,6 +55,11 @@ class PeerFaceVerifier
     /** @param UploadedFile[] $frames */
     public function verify(PeerVouchRequest $attempt, string $nonce, string $subjectRef, array $frames): array
     {
+        // A classmate's phone cannot show which twin is in front of it.
+        if (app(FaceTwinService::class)->twinIds((int) $attempt->subject_student_id) !== []) {
+            return ['accepted' => false, 'reason' => 'twin'];
+        }
+
         if ($this->usesExternalVerifier()) {
             return $this->verifyExternally($attempt, $nonce, $subjectRef, $frames);
         }

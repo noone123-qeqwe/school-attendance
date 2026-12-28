@@ -26,7 +26,7 @@
         LIVENESS_RATE_LIMITED: 'Too many scan attempts in a short time. Wait a moment before trying again.',
         LIVENESS_VERIFICATION_FAILED: 'Live human presence could not be verified. Look directly into the live camera in even light (static photos cannot verify liveness), or use device verification.',
         FACE_MATCH_FAILED: 'Your live face did not match the registered biometric profile. Retry in even lighting.',
-        FACE_ALREADY_REGISTERED: 'This face is already registered on another account. Each account needs its own face. If this is your only account, ask your school administrator for help.',
+        FACE_ALREADY_REGISTERED: 'This face is already registered on another account. Each account needs its own face. If this is your only account, or you have an identical twin, ask your school administrator for help.',
         BIOMETRIC_STORAGE_FAILED: 'Your biometric registration could not be saved securely. Please retry.',
         BACKEND_VERIFICATION_ERROR: 'Biometric verification encountered a server error. Please retry shortly.',
     });

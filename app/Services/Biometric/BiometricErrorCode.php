@@ -98,7 +98,7 @@ final class BiometricErrorCode
             'LIVENESS_FAILED', 'LIVENESS_UNCERTAIN' => self::LIVENESS_VERIFICATION_FAILED,
             'MATCHER_TIMEOUT' => self::LIVENESS_NETWORK_TIMEOUT,
             'FACE_ATTEMPTS_EXHAUSTED', 'ACCOUNT_LOCKED', 'TOO_MANY_ATTEMPTS' => self::LIVENESS_RATE_LIMITED,
-            'BIOMETRIC_MISMATCH', 'IDENTITY_UNCERTAIN', 'PROFILE_IDENTITY_MISMATCH',
+            'BIOMETRIC_MISMATCH', 'IDENTITY_UNCERTAIN', 'PROFILE_IDENTITY_MISMATCH', 'TWIN_UNCERTAIN',
             'NO_PROFILE_PHOTO' => self::FACE_MATCH_FAILED,
             'MATCHER_UNAVAILABLE', 'FACE_VERIFICATION_UNAVAILABLE' => self::LIVENESS_SESSION_CREATION_FAILED,
             default => self::BACKEND_VERIFICATION_ERROR,
@@ -179,7 +179,7 @@ final class BiometricErrorCode
             self::FACE_MATCH_FAILED =>
                 'Your live face did not match the registered biometric profile. Retry in even lighting or use another verification method.',
             self::FACE_ALREADY_REGISTERED =>
-                'This face is already registered on another account. Each account needs its own face. If this is your only account, ask your school administrator for help.',
+                'This face is already registered on another account. Each account needs its own face. If this is your only account, or you have an identical twin, ask your school administrator for help.',
             self::BIOMETRIC_STORAGE_FAILED =>
                 'Your biometric registration could not be stored securely. Please retry.',
             default =>

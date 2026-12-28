@@ -51,6 +51,16 @@ class FrontalMatcherTests(unittest.TestCase):
         self.rec.match.side_effect = [.99, .2, .98]
         self.assertEqual(self.execute(self.enroll())["code"], "PROFILE_IDENTITY_MISMATCH")
 
+    def test_a_confirmed_twin_adds_the_distance_between_both_faces(self):
+        self.assertNotIn("twin_margin", self.execute())
+        self.assertIn("adaptive_live_embedding", self.execute())
+        rival = m.encode_embedding(m.np.full((1, 128), 2., dtype="float32"))
+        with patch.object(m, "best_reference_score", side_effect=lambda refs, *_: .6 if float(refs[0].flat[0]) == 2. else .75):
+            out = self.execute(dict(self.req, rival_embeddings=[rival]))
+        self.assertEqual(out["code"], "MATCH")
+        self.assertAlmostEqual(out["twin_margin"], .15)
+        self.assertNotIn("adaptive_live_embedding", out)
+
     def test_liveness_must_pass_before_identity(self):
         for req in [self.req, self.enroll()]:
             for score, code in [(.1, "LIVENESS_FAILED"), (.899, "LIVENESS_UNCERTAIN")]:

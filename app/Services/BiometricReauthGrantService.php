@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Str;
 
 /**
  * Stores short-lived, action-scoped password confirmation grants in the
@@ -62,13 +63,18 @@ class BiometricReauthGrantService
         ],
         'admin.student.face-attendance-consent.store' => ['admin.student.face-attendance-consent.store'],
         'admin.student.face-attendance-consent.destroy' => ['admin.student.face-attendance-consent.destroy'],
+        'admin.student.face-twins.store' => ['admin.student.face-twins.store'],
+        'admin.student.face-twins.destroy' => ['admin.student.face-twins.destroy'],
     ];
+
+    /** These are granted for one student at a time. */
+    private const STUDENT_SCOPES = ['admin.student.face-attendance-consent.', 'admin.student.face-twins.'];
 
     public function isAllowedScope(string $scope): bool
     {
         return (array_key_exists($scope, self::SCOPES)
-                && !str_starts_with($scope, 'admin.student.face-attendance-consent.'))
-            || preg_match('/\Aadmin\.student\.face-attendance-consent\.(?:store|destroy):[1-9][0-9]*\z/D', $scope) === 1;
+                && !Str::startsWith($scope, self::STUDENT_SCOPES))
+            || preg_match('/\Aadmin\.student\.(?:face-attendance-consent|face-twins)\.(?:store|destroy):[1-9][0-9]*\z/D', $scope) === 1;
     }
 
     public function scopeForRouteName(?string $routeName, ?string $resourceId = null): ?string
@@ -79,7 +85,7 @@ class BiometricReauthGrantService
 
         foreach (self::SCOPES as $scope => $routes) {
             if (in_array($routeName, $routes, true)) {
-                if (str_starts_with($scope, 'admin.student.face-attendance-consent.')) {
+                if (Str::startsWith($scope, self::STUDENT_SCOPES)) {
                     return is_string($resourceId) && preg_match('/\A[1-9][0-9]*\z/D', $resourceId) === 1
                         ? $scope.':'.$resourceId
                         : null;

@@ -283,7 +283,7 @@ class LiveProfileFaceMatcher
                 'poses' => array_values($poses),
                 'frames_by_index' => $framesB64,
                 'precomputed_samples' => $precomputed,
-            ] + self::padPayload($user);
+            ] + self::padPayload($user) + app(FaceTwinService::class)->matcherPayload((int) $user->id);
             if ($cachedEmbeddings !== null) {
                 $payload['reference_embeddings'] = $cachedEmbeddings;
                 $payload['enrolled_reference_count'] = $gallery['enrolled'];
@@ -372,7 +372,7 @@ class LiveProfileFaceMatcher
             ];
             if ($cameraOnly) {
                 $payload['poses'] = array_values($poses);
-                $payload += self::padPayload($user);
+                $payload += self::padPayload($user) + app(FaceTwinService::class)->matcherPayload((int) $user->id);
             }
             if ($cachedEmbeddings !== null) {
                 $payload['reference_embeddings'] = $cachedEmbeddings;
@@ -507,6 +507,11 @@ class LiveProfileFaceMatcher
                 : 'BIOMETRIC_MISMATCH';
         }
 
+        if ($match && !app(FaceTwinService::class)->isClearlyThisPerson($userId, $result)) {
+            $match = false;
+            $code = 'TWIN_UNCERTAIN';
+        }
+
         if ($match && $livenessPassed && $activeMeta !== null && is_string($result['adaptive_live_embedding'] ?? null)) {
             $baseEmbeddings = $activeGallery['embeddings']
                 ?? (is_array($result['computed_reference_embeddings'] ?? null) ? $result['computed_reference_embeddings'] : null);
@@ -621,6 +626,8 @@ class LiveProfileFaceMatcher
             'LIVE_POSE_MISMATCH' => 'Look straight at the camera with your face centered and your head level.',
             'LIVENESS_FAILED' => 'Liveness could not be verified. Use the live camera, device verification, or ask your teacher for help.',
             'IDENTITY_UNCERTAIN' => 'The face match was unclear. Try again in even light or ask your teacher for help.',
+            'TWIN_UNCERTAIN' => 'We could not tell you apart from your twin. Try again in even light, or use your fingerprint or password.',
+            'TWIN_PHONE_REQUIRED' => 'You have a confirmed twin, so your face only works on your own linked phone. Use that phone, or your password or fingerprint, or ask your teacher for help.',
             'LIVENESS_UNCERTAIN' =>
                 'The camera picture was not clear enough to confirm a live person. Hold the camera about an arm\'s length away, face an even light and retry.',
             'LIVENESS_MOTION_INSUFFICIENT' =>

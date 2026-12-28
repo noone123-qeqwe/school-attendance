@@ -33,7 +33,7 @@ class BorrowedDeviceAuthorizationController extends Controller
                 'accountName' => $user->name,
                 'accountIdentifier' => $user->student_number ?: BorrowedDeviceAuthorizationService::maskEmail($user->email),
                 'faceVerified' => $faceVerified,
-                'codeRequired' => $faceVerified || $service->requiresCodeAfterFace(),
+                'codeRequired' => $faceVerified || $service->requiresCodeAfterFace($user),
                 'faceReady' => app(LiveProfileFaceMatcher::class)->attendanceReady(),
                 'methods' => $faceVerified ? $service->methodSummary($user) : null,
                 'expiresAt' => (int) $state['expires_at'],
@@ -327,7 +327,7 @@ class BorrowedDeviceAuthorizationController extends Controller
             $audit->record($user, $request, 0, true, 'device_auth_face_match', $result['similarity'] ?? null);
             $methods = $service->markFaceVerified($request, $user);
 
-            if (! $service->requiresCodeAfterFace()) {
+            if (! $service->requiresCodeAfterFace($user)) {
                 return $this->json([
                     'success' => true,
                     'code' => 'FACE_VERIFIED',

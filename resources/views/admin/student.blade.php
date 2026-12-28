@@ -170,6 +170,34 @@
 </x-more>
 @endif
 
+@if(auth()->user()->canMutateAsAdmin())
+@php
+    $faceTwins = app(\App\Services\FaceTwinService::class)->twins($student);
+@endphp
+<x-more class="adm-card mb-4" as="h2" label="Identical twin" :hint="$faceTwins->isEmpty() ? 'None confirmed' : $faceTwins->pluck('name')->join(', ')" :open="$errors->hasAny(['twin_student_number', 'twins_verified'])">
+    <div class="p-3">
+        <p>A face can belong to one account only. Confirm identical twins here so both can register. Their face then works only on their own linked phone, and only when it is clearly closer to them than to their twin.</p>
+        @foreach($faceTwins as $twin)
+            <form method="POST" data-biometric-reauth="remove this twin confirmation" data-biometric-reauth-scope="admin.student.face-twins.destroy:{{ $student->getKey() }}" action="{{ route('admin.student.face-twins.destroy', [$student, $twin]) }}" class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                @csrf
+                @method('DELETE')
+                <span>{{ $twin->name }} · {{ $twin->student_number }}</span>
+                <button type="submit" class="af-btn af-btn-ghost">Remove</button>
+            </form>
+        @endforeach
+        <form method="POST" data-biometric-reauth="confirm these students as twins" data-biometric-reauth-scope="admin.student.face-twins.store:{{ $student->getKey() }}" action="{{ route('admin.student.face-twins.store', $student) }}" class="d-grid gap-3">
+            @csrf
+            <label>Other twin's student number
+                <input type="text" name="twin_student_number" class="form-control" value="{{ old('twin_student_number') }}" autocomplete="off" maxlength="32" required @error('twin_student_number') aria-invalid="true" aria-describedby="twinNumberError" @enderror>
+            </label>
+            @error('twin_student_number')<p id="twinNumberError" class="ds-invalid-feedback mb-0" role="alert">{{ $message }}</p>@enderror
+            <label><input type="checkbox" name="twins_verified" value="1" required> The school checked that they are two different people.</label>
+            <div><button type="submit" class="af-btn af-btn-primary">Confirm twins</button></div>
+        </form>
+    </div>
+</x-more>
+@endif
+
 @if(auth()->user()->canMutateAsAdmin() && config('face_match.attendance_enabled'))
 <x-more class="adm-card mb-4" as="h2" label="Camera attendance consent" :hint="app(\App\Services\FaceAttendanceConsent::class)->approved($student) ? 'On file' : 'Not recorded'" :open="$errors->any()">
     <div class="p-3">

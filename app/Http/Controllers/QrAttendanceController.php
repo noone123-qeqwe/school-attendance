@@ -3391,6 +3391,12 @@ class QrAttendanceController extends Controller
         if ($limiter->isLocked($user, $sessionId)) {
             return $this->faceCooldown($limiter, $user, $session);
         }
+        if (!app(\App\Services\FaceTwinService::class)->mayUseThisPhone($request, $user)) {
+            $audit->record($user, $request, $sessionId, false, 'twin_phone_required');
+
+            return response()->json(['success' => false, 'code' => 'TWIN_PHONE_REQUIRED',
+                'message' => app(LiveProfileFaceMatcher::class)->message('TWIN_PHONE_REQUIRED')], 422);
+        }
 
         $challengeService = app(FaceAttendanceChallenge::class);
         $challengeId = (string) $request->input('face_challenge', '');
