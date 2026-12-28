@@ -13,6 +13,9 @@ class Holiday extends Model
 {
     use HasFactory;
 
+    /** Longest break that can be saved at once, so a mistyped year cannot fill the calendar. */
+    public const MAX_BREAK_DAYS = 120;
+
     protected $fillable = [
         'date',
         'name',
@@ -69,6 +72,25 @@ class Holiday extends Model
         $dateStr = $date instanceof \DateTimeInterface ? $date->format('Y-m-d') : Carbon::parse($date)->format('Y-m-d');
         return self::active()->forDate($dateStr)->exists() ||
                \App\Models\Event::where('type', 'holiday')->where('status', '!=', 'cancelled')->where('date', $dateStr)->exists();
+    }
+
+    /** The holiday or break that stops classes on this date, if the school lets holidays stop attendance. */
+    public static function closedOn($date): ?self
+    {
+        return filter_var(Setting::get('auto_holiday', 1), FILTER_VALIDATE_BOOLEAN) ? self::getHoliday($date) : null;
+    }
+
+    /** Every day saved together with this one, such as one Christmas break. */
+    public function scopeSameBreak($query, self $holiday)
+    {
+        return $query->where('name', $holiday->name)
+            ->where('type', $holiday->type)
+            ->where('created_by', $holiday->created_by)
+            ->where('created_at', $holiday->created_at)
+            ->whereBetween('date', [
+                $holiday->date->copy()->subDays(self::MAX_BREAK_DAYS)->format('Y-m-d'),
+                $holiday->date->copy()->addDays(self::MAX_BREAK_DAYS)->format('Y-m-d'),
+            ]);
     }
 
     public static function getHoliday($date)

@@ -518,7 +518,7 @@
     .hcal-modal-overlay {
         position: fixed;
         inset: 0;
-        z-index: 2100;
+        z-index: 1990; /* Under the confirmation box (2000) that asks before a delete. */
         background: var(--af-overlay);
         backdrop-filter: blur(6px);
         -webkit-backdrop-filter: blur(6px);
@@ -583,6 +583,8 @@
         gap: 8px;
     }
     .hcal-form-group { margin-bottom: 14px; }
+    .hcal-form-group[hidden] { display: none; }
+    .hcal-form-hint { margin: 6px 0 0; font-size: 0.75rem; line-height: 1.45; color: var(--af-text-muted); }
     .hcal-form-label {
         display: block;
         font-size: 0.75rem;
@@ -908,8 +910,13 @@
                     <input type="text" name="name" class="hcal-form-input" id="hcalName" required placeholder="e.g. Midterm Examinations / National Heroes Day">
                 </div>
                 <div class="hcal-form-group">
-                    <label class="hcal-form-label" for="hcalDate">Date *</label>
+                    <label class="hcal-form-label" for="hcalDate" id="hcalDateLabel">First day *</label>
                     <input type="date" name="date" class="hcal-form-input" id="hcalDate" required>
+                </div>
+                <div class="hcal-form-group" id="hcalEndGroup">
+                    <label class="hcal-form-label" for="hcalEndDate">Last day (for a break)</label>
+                    <input type="date" name="end_date" class="hcal-form-input" id="hcalEndDate" aria-describedby="hcalEndHint">
+                    <p class="hcal-form-hint" id="hcalEndHint">Leave empty for one day. No attendance is taken from the first day to the last day.</p>
                 </div>
                 <div class="hcal-form-group">
                     <label class="hcal-form-label" for="hcalType">Type *</label>
@@ -1001,6 +1008,15 @@ function openHcalDateDetails(dateKey, formattedDate) {
                     <div style="font-size: 0.875rem; font-weight: 700; color: var(--af-text); margin-bottom: 4px;">${escapeHtml(evt.name)}</div>
                     ${evt.author ? `<div style="font-size: 0.75rem; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-person me-1"></i>Posted by <strong>${escapeHtml(evt.author)}</strong></div>` : ''}
                     ${evt.location ? `<div style="font-size: 0.75rem; color: var(--af-text-secondary); margin-bottom: 4px;"><i class="bi bi-geo-alt me-1"></i>${escapeHtml(evt.location)}</div>` : ''}
+                    ${(isHoliday && !hcalIsAuditor && Number.isFinite(safeId) && evt.break_days > 1) ? `
+                        <form action="/admin/calendar/${safeId}" method="POST" style="margin: 8px 0 0;" data-af-confirm="Remove all ${Number(evt.break_days)} days of this break? Attendance opens again on those days." data-af-confirm-title="Remove whole break" data-af-confirm-label="Remove break" data-af-confirm-tone="danger">
+                            <input type="hidden" name="_token" value="${escapeHtml(csrfToken)}">
+                            <input type="hidden" name="_method" value="DELETE">
+                            <input type="hidden" name="entity_type" value="holiday">
+                            <input type="hidden" name="whole_break" value="1">
+                            <button type="submit" class="af-btn af-btn-ghost">Remove whole break (${Number(evt.break_days)} days)</button>
+                        </form>
+                    ` : ''}
                     ${evt.description ? `<div style="font-size: 0.78125rem; color: var(--af-text-soft); line-height: 1.5; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--af-border);">${escapeHtml(evt.description)}</div>` : ''}
                 </div>
             `;
@@ -1103,6 +1119,19 @@ document.querySelectorAll('[data-hcal-filter]').forEach(button => {
 });
 applyHcalFilter('all');
 
+// A break has a last day. A school event, or one day being edited, does not.
+function syncHcalBreakFields() {
+    const editing = document.getElementById('hcalMethodField').innerHTML !== '';
+    const canRepeat = !editing && document.getElementById('hcalType').value !== 'school_event';
+    const end = document.getElementById('hcalEndDate');
+    document.getElementById('hcalEndGroup').hidden = !canRepeat;
+    document.getElementById('hcalDateLabel').textContent = canRepeat ? 'First day *' : 'Date *';
+    end.disabled = !canRepeat;
+    end.min = document.getElementById('hcalDate').value;
+}
+document.getElementById('hcalType').addEventListener('change', syncHcalBreakFields);
+document.getElementById('hcalDate').addEventListener('change', syncHcalBreakFields);
+
 function openHcalModal(prefillDate = null) {
     document.getElementById('hcalModalTitle').textContent = 'Add Holiday / Event';
     document.getElementById('hcalForm').action = '{{ route("admin.calendar.store") }}';
@@ -1110,6 +1139,8 @@ function openHcalModal(prefillDate = null) {
     document.getElementById('hcalName').value = '';
     document.getElementById('hcalDate').value = prefillDate || selectedHcalDate || '';
     document.getElementById('hcalType').value = 'national';
+    document.getElementById('hcalEndDate').value = '';
+    syncHcalBreakFields();
     document.getElementById('hcalDesc').value = '';
     document.getElementById('hcalSubmitBtn').innerHTML = '<i class="bi bi-check-lg"></i> Save Event';
     document.getElementById('hcalModalOverlay').classList.add('active');
@@ -1122,6 +1153,8 @@ function openHcalEditModal(id, name, desc, type, date) {
     document.getElementById('hcalName').value = name || '';
     document.getElementById('hcalDate').value = date || '';
     document.getElementById('hcalType').value = type || 'national';
+    document.getElementById('hcalEndDate').value = '';
+    syncHcalBreakFields();
     document.getElementById('hcalDesc').value = desc || '';
     document.getElementById('hcalSubmitBtn').innerHTML = '<i class="bi bi-check-lg"></i> Update Event';
     document.getElementById('hcalModalOverlay').classList.add('active');

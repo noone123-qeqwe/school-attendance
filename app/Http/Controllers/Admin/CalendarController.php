@@ -95,15 +95,25 @@ class CalendarController extends Controller
             'name' => 'required|string|max:255',
             'type' => 'required|in:class,exam,meeting,school_event,holiday,national,local,school,no_class',
             'date' => 'required|date',
+            'end_date' => 'nullable|date|after_or_equal:date',
             'start_time' => 'nullable|string|max:8',
             'end_time' => 'nullable|string|max:8',
             'location' => 'nullable|string|max:255',
             'description' => 'nullable|string|max:5000',
-        ]);
+        ], ['end_date.after_or_equal' => 'The last day must be on or after the first day.']);
 
         $cleanDate = Carbon::parse($validated['date'])->format('Y-m-d');
         $cleanName = trim($validated['name']);
         $cleanDescription = isset($validated['description']) ? trim($validated['description']) : null;
+
+        $lastDate = !empty($validated['end_date']) ? Carbon::parse($validated['end_date'])->format('Y-m-d') : $cleanDate;
+        if ($lastDate !== $cleanDate) {
+            if (!in_array($validated['type'], self::HOLIDAY_TYPES, true)) {
+                throw ValidationException::withMessages(['end_date' => 'Only a holiday or a "No Classes" break can cover several days.']);
+            }
+
+            return $this->storeBreak($request, $cleanName, $cleanDescription, $validated['type'], $cleanDate, $lastDate);
+        }
 
         if (in_array($validated['type'], self::HOLIDAY_TYPES, true)) {
             $holiday = DB::transaction(function () use ($cleanDate, $cleanName, $cleanDescription, $validated) {
@@ -175,6 +185,56 @@ class CalendarController extends Controller
             return response()->json(['success' => true, 'event' => $event], 200, ['Cache-Control' => 'private, no-store']);
         }
         return back()->with('success', 'Event saved successfully!');
+    }
+
+    /** Save one entry for each day of a break. Days that already have a holiday keep it. */
+    private function storeBreak(Request $request, string $name, ?string $description, string $type, string $first, string $last)
+    {
+        $days = collect(\Carbon\CarbonPeriod::create($first, $last))->map(fn ($day) => $day->format('Y-m-d'));
+        if ($days->count() > Holiday::MAX_BREAK_DAYS) {
+            throw ValidationException::withMessages(['end_date' => 'A break can be at most ' . Holiday::MAX_BREAK_DAYS . ' days. Please check the dates.']);
+        }
+
+        $added = DB::transaction(function () use ($days, $name, $description, $type, $first, $last) {
+            $taken = Holiday::whereBetween('date', [$first, $last])->lockForUpdate()->get()
+                ->map(fn (Holiday $holiday) => $holiday->date->format('Y-m-d'));
+            $new = $days->diff($taken)->values();
+            if ($new->isEmpty()) {
+                throw ValidationException::withMessages(['date' => 'Every day in this break already has a holiday.']);
+            }
+
+            // One shared time marks these days as one break, so they can be removed together.
+            $now = now();
+            Holiday::insert($new->map(fn (string $day) => [
+                'date' => $day,
+                'name' => $name,
+                'description' => $description,
+                'type' => $type,
+                'is_active' => true,
+                'created_by' => Auth::id(),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->all());
+
+            activity('calendar')
+                ->causedBy(Auth::user())
+                ->withProperties(['from' => $first, 'to' => $last, 'type' => $type, 'days_added' => $new->count()])
+                ->log("Saved calendar break '{$name}'");
+
+            return $new->count();
+        });
+
+        AnalyticsService::forgetCalendarCache();
+
+        $kept = $days->count() - $added;
+        $message = "{$name} saved: {$added} " . \Illuminate\Support\Str::plural('day', $added) . ' added.'
+            . ($kept > 0 ? " {$kept} " . \Illuminate\Support\Str::plural('day', $kept) . ' already had a holiday and stayed the same.' : '')
+            . ($first < now('Asia/Manila')->toDateString() ? ' Absences already saved on past days were not changed.' : '');
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['success' => true, 'days_added' => $added, 'message' => $message], 200, ['Cache-Control' => 'private, no-store']);
+        }
+        return back()->with('success', $message);
     }
 
     /**
@@ -462,19 +522,22 @@ class CalendarController extends Controller
         if ($holiday !== null) {
             $this->authorize('create', [Event::class, 'holiday']);
 
-            DB::transaction(function () use ($holiday) {
+            $wholeBreak = $request->boolean('whole_break');
+            $removed = DB::transaction(function () use ($holiday, $wholeBreak) {
                 $locked = Holiday::whereKey($holiday->id)->lockForUpdate()->first();
                 if (!$locked) {
-                    return;
+                    return 0;
                 }
                 $holidayName = $locked->name;
                 $holidayDate = $locked->date?->format('Y-m-d');
-                $locked->delete();
+                $removed = $wholeBreak ? Holiday::sameBreak($locked)->delete() : (int) $locked->delete();
 
                 activity('calendar')
                     ->causedBy(Auth::user())
-                    ->withProperties(['holiday_id' => $holiday->id, 'date' => $holidayDate])
+                    ->withProperties(['holiday_id' => $holiday->id, 'date' => $holidayDate, 'days_removed' => $removed])
                     ->log("Deleted calendar holiday '{$holidayName}'");
+
+                return $removed;
             });
 
             AnalyticsService::forgetCalendarCache();
@@ -482,7 +545,7 @@ class CalendarController extends Controller
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json(['success' => true], 200, ['Cache-Control' => 'private, no-store']);
             }
-            return back()->with('success', 'Holiday deleted successfully!');
+            return back()->with('success', $removed > 1 ? "Break removed: {$removed} days." : 'Holiday deleted successfully!');
         }
 
         if (!$event) {

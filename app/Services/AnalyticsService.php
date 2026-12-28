@@ -354,6 +354,13 @@ class AnalyticsService
                 ->get();
 
             $hcalEventsMap = [];
+            // Days saved together are one break, which may start or end outside these months.
+            $breakKey = fn (Holiday $h) => implode('|', [$h->name, $h->type, $h->created_by, $h->created_at]);
+            $breakDays = Holiday::whereBetween('date', [
+                Carbon::parse($rangeStart)->subDays(Holiday::MAX_BREAK_DAYS)->toDateString(),
+                Carbon::parse($rangeEnd)->addDays(Holiday::MAX_BREAK_DAYS)->toDateString(),
+            ])->get()->countBy($breakKey);
+
             foreach ($calendarHolidays as $hol) {
                 $dateKey = $hol->date->format('Y-m-d');
                 $hcalEventsMap[$dateKey][] = [
@@ -365,6 +372,7 @@ class AnalyticsService
                     'date_formatted' => $hol->date->format('M j, Y'),
                     'type_label' => $hol->type_label,
                     'source' => 'holiday',
+                    'break_days' => $breakDays->get($breakKey($hol), 1),
                 ];
             }
 

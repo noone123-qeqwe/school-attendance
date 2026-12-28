@@ -634,6 +634,13 @@ function updateScheduleUI(scheduleData) {
             );
             break;
 
+        case 'no_classes':
+            startBtn.disabled = true;
+            startBtn.className = 'btn modern-btn btn-lg';
+            startBtn.innerHTML = '<i class="bi bi-calendar-x me-2" aria-hidden="true"></i> No classes today';
+            renderStatusAlert('qr-alert-warning', 'bi-calendar-x', '#f59e0b', 'bi-info-circle', 'Attendance is closed', [scheduleData.message]);
+            break;
+
         case 'ad_hoc':
         case 'ready':
         default:

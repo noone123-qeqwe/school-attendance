@@ -24,6 +24,9 @@ class QrSessionService
         }
 
         $now = now('Asia/Manila');
+        if ($holiday = \App\Models\Holiday::closedOn($now)) {
+            throw QrSessionException::noClassesToday($holiday->name);
+        }
         $todayName = $now->format('l');
 
         $todaySchedule = $subject->schedules->first(function ($schedule) use ($todayName) {

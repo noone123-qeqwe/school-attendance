@@ -983,6 +983,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
                 'accuracy' => 9,
                 'location_timestamp_ms' => now()->getTimestampMs(),
             ])->assertStatus(422)->assertJsonPath('success', false);
+            Holiday::where('name', 'Simulated Campus Holiday')->delete();
 
             // 4. Deleting a subject mid-session immediately closes its active QR session & tokens
             $auxSubject = Subject::create([

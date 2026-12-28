@@ -31,6 +31,14 @@ class QrSessionException extends AppException
         );
     }
 
+    public static function noClassesToday(string $holidayName): static
+    {
+        return new static(
+            "No classes today: {$holidayName}. If your class is meeting today, ask an administrator to remove this date from the School calendar.",
+            'NO_CLASSES_TODAY'
+        );
+    }
+
     public static function sessionExpired(): static
     {
         return new static('The QR attendance session has expired.', 'QR_SESSION_EXPIRED', [], 410);

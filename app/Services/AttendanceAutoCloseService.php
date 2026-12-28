@@ -87,6 +87,11 @@ class AttendanceAutoCloseService
         }
         $today = $sessionStart->toDateString();
 
+        // A holiday or break added while the session was running: nobody missed a class.
+        if (\App\Models\Holiday::closedOn($today)) {
+            return;
+        }
+
         // Only students who have this class on their own schedule can miss it
         $enrolledStudents = $subject->studentsExpectedOn($sessionStart);
         $studentIds = $enrolledStudents->modelKeys();

@@ -206,6 +206,15 @@ class QrAttendanceController extends Controller
             $now = now('Asia/Manila');
             $todayName = $now->format('l');
 
+            if ($holiday = \App\Models\Holiday::closedOn($now)) {
+                return response()->json([
+                    'has_schedule' => false,
+                    'status' => 'no_classes',
+                    'message' => \App\Exceptions\QrSessionException::noClassesToday($holiday->name)->getMessage(),
+                    'can_start' => false,
+                ]);
+            }
+
             $todaySchedule = $subject->schedules->first(function ($schedule) use ($todayName) {
                 return strcasecmp(trim($schedule->day ?? ''), $todayName) === 0;
             });
@@ -870,8 +879,9 @@ class QrAttendanceController extends Controller
             $sessionStart = $sessionEnd->copy();
         }
         $attendanceDate = $sessionStart->toDateString();
-        
-        if ($subject) {
+
+        // On a holiday or break nobody missed a class.
+        if ($subject && !\App\Models\Holiday::closedOn($attendanceDate)) {
             try {
                 // Only students who have this class on their own schedule can miss it
                 $students = $subject->studentsExpectedOn($sessionStart);
