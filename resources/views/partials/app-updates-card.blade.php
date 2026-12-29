@@ -4,6 +4,9 @@
     $versionService = app(\App\Services\VersionService::class);
     $installedVer = ltrim($versionService->getInstalledVersion(), 'vV ');
     $latestVer = ltrim($versionService->getLatestVersion(), 'vV ');
+    $latestDate = \Carbon\Carbon::parse($versionService->getReleaseDate())->format('M j, Y');
+    // Only the newest release's date is stored, so an older installed version has none to show.
+    $installedDate = $installedVer === $latestVer ? $latestDate : '';
     $policy = $versionService->getUpdatePolicy();
     $initialNotes = is_array($policy['notes'] ?? null) ? array_slice($policy['notes'], 0, 5) : [];
     $checkBtnId = $isAdminVariant ? 'adminCheckUpdateBtn' : 'checkUpdateBtn';
@@ -26,20 +29,12 @@
 
     <div class="app-updates-meta-grid">
         <div class="app-updates-meta-item">
-            <span class="app-updates-meta-label">Installed Version</span>
-            <span class="app-updates-meta-value" data-update-installed>v{{ $installedVer }}</span>
+            <span class="app-updates-meta-label">App version</span>
+            <span class="app-updates-meta-value"><span data-update-installed>v{{ $installedVer }}</span><span data-update-installed-date>{{ $installedDate ? ' · '.$installedDate : '' }}</span></span>
         </div>
         <div class="app-updates-meta-item">
-            <span class="app-updates-meta-label">Latest Available</span>
-            <span class="app-updates-meta-value" data-update-latest>v{{ $latestVer }}</span>
-        </div>
-        <div class="app-updates-meta-item">
-            <span class="app-updates-meta-label">Last Update Check</span>
-            <span class="app-updates-meta-value" data-update-last-checked>Not checked yet</span>
-        </div>
-        <div class="app-updates-meta-item">
-            <span class="app-updates-meta-label">Last Successful Update</span>
-            <span class="app-updates-meta-value" data-update-last-updated>Initial install</span>
+            <span class="app-updates-meta-label">New version</span>
+            <span class="app-updates-meta-value"><span data-update-latest>v{{ $latestVer }}</span><span data-update-latest-date> · {{ $latestDate }}</span></span>
         </div>
     </div>
 

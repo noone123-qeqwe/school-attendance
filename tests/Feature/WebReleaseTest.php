@@ -179,4 +179,25 @@ class WebReleaseTest extends TestCase
         $this->assertStringContainsString("partials.app-updates-card", $studentSettingsBlade);
         $this->assertStringContainsString("partials.app-updates-card", $settingsBlade);
     }
+
+    public function test_the_updates_card_shows_only_the_two_versions_with_their_dates(): void
+    {
+        config(['version.release_date' => '2026-12-29', 'changelog.installed_version' => '9.1.301', 'changelog.default_version' => '9.1.301']);
+        $card = fn (): string => trim((string) preg_replace('/\s+/', ' ', strip_tags(view('partials.app-updates-card')->render())));
+
+        $this->assertStringContainsString('App version v9.1.301 · Dec 29, 2026 New version v9.1.301 · Dec 29, 2026', $card());
+        $this->assertStringNotContainsString('Last Update Check', $card());
+        $this->assertStringNotContainsString('Last Successful Update', $card());
+
+        // The stored date belongs to the newest version only.
+        config(['changelog.installed_version' => '9.1.300']);
+        $this->assertStringContainsString('App version v9.1.300 New version v9.1.301 · Dec 29, 2026', $card());
+    }
+
+    public function test_a_release_is_dated_with_the_day_at_the_school(): void
+    {
+        $script = file_get_contents(base_path('scripts/version-bump.php')) ?: '';
+
+        $this->assertLessThan(strpos($script, "date('Y"), strpos($script, "date_default_timezone_set('Asia/Manila')"));
+    }
 }

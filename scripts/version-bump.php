@@ -16,6 +16,9 @@
  *   php scripts/version-bump.php [--type=patch|minor|major] [--set=2.4.7] [--priority=minor|major|critical] [--min-version=<ver>] [--reason=<text>] [--notes=<text>] [--ci --release] [--dry-run]
  */
 
+// The release server runs on UTC, which is still the day before until 8 AM at the school.
+date_default_timezone_set('Asia/Manila');
+
 $rootDir = dirname(__DIR__);
 $versionJsonPath = $rootDir . DIRECTORY_SEPARATOR . 'version.json';
 $packageJsonPath = $rootDir . DIRECTORY_SEPARATOR . 'package.json';

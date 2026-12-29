@@ -668,17 +668,12 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         syncSettingsWidgets(snapshot);
     }
 
-    function formatUpdateTimestamp(ms) {
-        if (!ms || !Number.isFinite(Number(ms))) return 'Not checked yet';
-        const diffSec = Math.max(0, Math.round((Date.now() - Number(ms)) / 1000));
-        if (diffSec < 45) return 'Just now';
-        if (diffSec < 3600) return Math.floor(diffSec / 60) + 'm ago';
-        if (diffSec < 86400) return Math.floor(diffSec / 3600) + 'h ago';
-        try {
-            return new Date(Number(ms)).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-        } catch (e) {
-            return 'Recently';
-        }
+    /** '2026-12-29' as 'Dec 29, 2026'. Not read as UTC, which would show the day before in some places. */
+    function formatReleaseDate(value) {
+        const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
+        if (!parts) return '';
+        return new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]))
+            .toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     }
 
     function syncSettingsWidgets(snapshot) {
@@ -689,25 +684,18 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         widgets.forEach(widget => {
             const installedEl = widget.querySelector('[data-update-installed]');
             if (installedEl) {
-                let verLabel = 'v' + String(snapshot.installedVersion || DOC_INSTALLED_VER).replace(/^v/i, '');
-                if (snapshot.platform === 'android' && snapshot.nativeVersion) {
-                    verLabel += ' · Android v' + String(snapshot.nativeVersion).replace(/^v/i, '') + (snapshot.nativeVersionCode ? ' (' + snapshot.nativeVersionCode + ')' : '');
-                } else if (snapshot.platform === 'desktop' && snapshot.nativeVersion) {
-                    verLabel += ' · Desktop v' + String(snapshot.nativeVersion).replace(/^v/i, '');
-                }
-                installedEl.textContent = verLabel;
+                installedEl.textContent = 'v' + String(snapshot.installedVersion || DOC_INSTALLED_VER).replace(/^v/i, '');
             }
 
             const latestEl = widget.querySelector('[data-update-latest]');
             if (latestEl) {
-                let latestText = 'v' + String(snapshot.latestVersion || snapshot.installedVersion || DOC_INSTALLED_VER).replace(/^v/i, '');
-                if (snapshot.platform === 'android' && snapshot.latestNativeVersion) {
-                    latestText += ' · APK v' + String(snapshot.latestNativeVersion).replace(/^v/i, '');
-                } else if (snapshot.platform === 'desktop' && snapshot.latestNativeVersion) {
-                    latestText += ' · Desktop v' + String(snapshot.latestNativeVersion).replace(/^v/i, '');
-                }
-                latestEl.textContent = latestText;
+                latestEl.textContent = 'v' + String(snapshot.latestVersion || snapshot.installedVersion || DOC_INSTALLED_VER).replace(/^v/i, '');
             }
+
+            // The installed version keeps the date it was rendered with.
+            const latestDateEl = widget.querySelector('[data-update-latest-date]');
+            const latestDate = formatReleaseDate(snapshot.releaseDate);
+            if (latestDateEl && latestDate) latestDateEl.textContent = ' · ' + latestDate;
 
             const badgeEl = widget.querySelector('[data-update-status-badge]');
             const statusEl = widget.querySelector('[data-update-status]');
@@ -758,18 +746,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             }
             if (statusEl) {
                 statusEl.textContent = statusLine;
-            }
-
-            const lastCheckedEl = widget.querySelector('[data-update-last-checked]');
-            if (lastCheckedEl) {
-                lastCheckedEl.textContent = formatUpdateTimestamp(snapshot.lastCheckedAt);
-            }
-
-            const lastUpdatedEl = widget.querySelector('[data-update-last-updated]');
-            if (lastUpdatedEl) {
-                lastUpdatedEl.textContent = snapshot.lastUpdatedAt
-                    ? (formatUpdateTimestamp(snapshot.lastUpdatedAt) + (snapshot.lastUpdatedVersion ? (' (v' + String(snapshot.lastUpdatedVersion).replace(/^v/i, '') + ')') : ''))
-                    : 'Initial install';
             }
 
             const notesWrap = widget.querySelector('[data-update-notes-wrap]');
