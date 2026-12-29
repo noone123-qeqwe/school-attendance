@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const parsedRadius = parseFloat(document.getElementById('radius').value);
     let currentLat = Number.isFinite(parsedLat) && Math.abs(parsedLat) <= 90 ? parsedLat : 12.37186;
     let currentLng = Number.isFinite(parsedLng) && Math.abs(parsedLng) <= 180 ? parsedLng : 123.62011;
-    let currentRadius = Number.isFinite(parsedRadius) && parsedRadius >= 10 && parsedRadius <= 1000 ? parsedRadius : 50;
+    let currentRadius = Number.isFinite(parsedRadius) && parsedRadius >= 10 && parsedRadius <= 1000 ? parsedRadius : @json(\App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS);
     
     // The map comes from another site. If it is blocked, the boxes and the location button still work.
     const noMap = { setView() {}, on() {}, setLatLng() {}, setRadius() {} };

@@ -17,10 +17,10 @@ class GpsController extends Controller
 
         $rawLat = Setting::get('gps_lat', '12.37186');
         $rawLng = Setting::get('gps_lng', '123.62011');
-        $rawRadius = Setting::get('gps_radius', '50');
+        $rawRadius = Setting::get('gps_radius', (string) LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS);
         $currentLat = is_numeric($rawLat) ? (string) $rawLat : '12.37186';
         $currentLng = is_numeric($rawLng) ? (string) $rawLng : '123.62011';
-        $currentRadius = is_numeric($rawRadius) ? (string) max(10, min(1000, (int) $rawRadius)) : '50';
+        $currentRadius = is_numeric($rawRadius) ? (string) max(10, min(1000, (int) $rawRadius)) : (string) LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS;
 
         return view('admin.gps-config', compact('currentLat', 'currentLng', 'currentRadius'));
     }
@@ -81,7 +81,7 @@ class GpsController extends Controller
         // Preserve configured campus radius unless explicitly provided
         $radius = isset($validated['radius'])
             ? (int) $validated['radius']
-            : (LocationIntegrityService::defaultCampusRadius() ?: 50);
+            : (LocationIntegrityService::defaultCampusRadius() ?: LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS);
 
         DB::transaction(function () use ($lat, $lng, $radius): void {
             Setting::set('gps_lat', number_format($lat, 6, '.', ''));

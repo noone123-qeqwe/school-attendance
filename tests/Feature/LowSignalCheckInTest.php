@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Server decisions for weak, edge, outside and stale location readings around a 50 m classroom. */
+/** Server decisions for weak, edge, outside and stale location readings around a classroom. */
 class LowSignalCheckInTest extends TestCase
 {
     use RefreshDatabase;
@@ -22,7 +22,7 @@ class LowSignalCheckInTest extends TestCase
     private const LNG = 123.620110;
     private const METERS_PER_DEGREE = 111194.9;
 
-    /** @return array<string, array{0: float, 1: mixed, 2: int, 3: string}> */
+    /** @return array<string, array{0: float, 1: mixed, 2: int, 3: string, 4?: int}> */
     public static function readings(): array
     {
         return [
@@ -46,6 +46,10 @@ class LowSignalCheckInTest extends TestCase
             'inside, 19 seconds old' => [10, 10, 19, 'accepted'],
             'inside, 25 seconds old' => [10, 10, 25, 'stale_location'],
             'phone clock 15 seconds ahead' => [10, 10, -15, 'stale_location'],
+            '25 m: beside the teacher' => [5, 15, 0, 'accepted', 25],
+            '25 m: back of the room, precise' => [15, 8, 0, 'accepted', 25],
+            '25 m: back of the room, normal indoor' => [10, 20, 0, 'location_uncertain', 25],
+            '25 m: outside, precise' => [40, 5, 0, 'outside_classroom', 25],
         ];
     }
 
@@ -58,7 +62,7 @@ class LowSignalCheckInTest extends TestCase
     }
 
     #[DataProvider('readings')]
-    public function test_server_decision(float $metres, mixed $accuracy, int $ageSeconds, string $expected): void
+    public function test_server_decision(float $metres, mixed $accuracy, int $ageSeconds, string $expected, int $radius = 50): void
     {
         $now = Carbon::today('Asia/Manila')->setTime(9, 10);
         Carbon::setTestNow($now);
@@ -80,7 +84,7 @@ class LowSignalCheckInTest extends TestCase
         $student->enrolledSubjects()->attach($subject->id);
         AttendanceSession::create([
             'subject_code' => $subject->code, 'created_by' => $teacher->id, 'token' => bin2hex(random_bytes(16)),
-            'session_code' => '515253', 'classroom_lat' => self::LAT, 'classroom_lng' => self::LNG, 'radius_meters' => 50,
+            'session_code' => '515253', 'classroom_lat' => self::LAT, 'classroom_lng' => self::LNG, 'radius_meters' => $radius,
             'grace_period_minutes' => 5, 'expires_at' => $now->copy()->addSeconds(15), 'session_ends_at' => $now->copy()->addMinutes(45), 'active' => true,
         ]);
 

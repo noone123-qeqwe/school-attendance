@@ -378,7 +378,7 @@
         && !\App\Services\LocationIntegrityService::isNullIsland((float) $campusLatValue, (float) $campusLngValue)
         ? ['latitude' => (float) $campusLatValue, 'longitude' => (float) $campusLngValue]
         : null;
-    $defaultCampusRadius = \App\Services\LocationIntegrityService::defaultCampusRadius() ?: 50;
+    $defaultCampusRadius = \App\Services\LocationIntegrityService::defaultCampusRadius() ?: \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS;
     $gpsVerificationEnabled = $gpsVerificationEnabled ?? app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
 @endphp
 <script nonce="{{ csp_nonce() }}">
@@ -709,7 +709,7 @@ function updateQrDockControls() {
     }
 }
 
-// Start session (silent automatic geofence resolution capped to 50m / 100m / 200m)
+// Start session (silent automatic geofence resolution)
 startBtn.addEventListener('click', async () => {
     if (isStartingSession) return;
     try {
@@ -1504,21 +1504,14 @@ function showTeacherToast(message, type = 'info') {
     }
 }
 
-// ── Silent Automatic Classroom Geofencing (50m / 100m / 200m cap) ───────────
+// ── Silent Automatic Classroom Geofencing ───────────────────────────────────
 const TEACHER_PRECISE_ACCURACY_METERS = 50;
-const TEACHER_MEDIUM_ACCURACY_METERS = 75;
 const TEACHER_MAX_INDOOR_ACCURACY_METERS = 250;
 const TEACHER_FRESH_REUSE_WINDOW_MS = 10000;
 
-function computeIndoorRadiusForAccuracy(accuracyMeters) {
-    const acc = Number(accuracyMeters);
-    if (!Number.isFinite(acc) || acc <= TEACHER_PRECISE_ACCURACY_METERS) {
-        return DEFAULT_GPS_RADIUS;
-    }
-    if (acc <= TEACHER_MEDIUM_ACCURACY_METERS) {
-        return Math.max(DEFAULT_GPS_RADIUS, 100);
-    }
-    return Math.max(DEFAULT_GPS_RADIUS, 200);
+// Every session uses the same radius, so only an exact enough location can be its center.
+function isPreciseTeacherFix(fix) {
+    return Boolean(fix) && Number.isFinite(fix.accuracy) && fix.accuracy <= TEACHER_PRECISE_ACCURACY_METERS;
 }
 
 // Shows whether students must be in the room, and lets the teacher switch the check on mid-session.
@@ -1541,11 +1534,14 @@ document.getElementById('locationCheckOff')?.addEventListener('click', async () 
     text.textContent = 'Getting your location...';
     try {
         const fix = await captureTeacherLocation();
-        const useCampus = CAMPUS_GPS_ANCHOR && !(fix && fix.accuracy <= TEACHER_PRECISE_ACCURACY_METERS);
-        if (!fix && !useCampus) {
+        const precise = isPreciseTeacherFix(fix);
+        const useCampus = CAMPUS_GPS_ANCHOR && !precise;
+        if (!precise && !useCampus) {
             showTeacherToast(teacherLocationIssue === 'permission_denied'
                 ? 'Location is blocked. Allow location for this site in your browser, then try again.'
-                : 'Your location could not be found. Move near a window or use your phone, then try again.', 'error');
+                : (fix
+                    ? `Your location is only exact to ${Math.round(fix.accuracy)} m. Move near a window or use your phone, then try again.`
+                    : 'Your location could not be found. Move near a window or use your phone, then try again.'), 'error');
             return;
         }
         const response = await fetch('{{ route("teacher.qr.update-location") }}', {
@@ -1560,7 +1556,7 @@ document.getElementById('locationCheckOff')?.addEventListener('click', async () 
                     classroom_lng: fix.longitude,
                     teacher_accuracy: fix.accuracy,
                     teacher_location_timestamp_ms: fix.timestamp,
-                    radius_meters: computeIndoorRadiusForAccuracy(fix.accuracy),
+                    radius_meters: DEFAULT_GPS_RADIUS,
                 })
         });
         const data = await response.json().catch(() => ({}));
@@ -1715,8 +1711,8 @@ async function resolveSessionGeofence({ forceFresh = false } = {}) {
         fix = await captureTeacherLocation();
     }
 
-    // Tier 1: Precise device GPS (<= 50m) -> exact default classroom radius (50m)
-    if (fix && fix.accuracy <= TEACHER_PRECISE_ACCURACY_METERS) {
+    // Tier 1: Precise device location
+    if (isPreciseTeacherFix(fix)) {
         selectedLocationSource = 'device';
         selectedRadius = DEFAULT_GPS_RADIUS;
         return {
@@ -1729,7 +1725,7 @@ async function resolveSessionGeofence({ forceFresh = false } = {}) {
         };
     }
 
-    // Tier 2: Verified Admin Campus Anchor -> exact default classroom radius (50m)
+    // Tier 2: Verified Admin Campus Anchor
     if (CAMPUS_GPS_ANCHOR) {
         selectedLocationSource = 'campus_anchor';
         selectedRadius = DEFAULT_GPS_RADIUS;
@@ -1743,22 +1739,8 @@ async function resolveSessionGeofence({ forceFresh = false } = {}) {
         };
     }
 
-    // Tier 3: Indoor laptop Wi-Fi (51m..250m) -> capped to 100m / 200m presets (never 300m)
-    if (fix && fix.accuracy <= TEACHER_MAX_INDOOR_ACCURACY_METERS) {
-        const indoorRadius = computeIndoorRadiusForAccuracy(fix.accuracy);
-        selectedLocationSource = 'device';
-        selectedRadius = indoorRadius;
-        return {
-            source: 'device',
-            radius: indoorRadius,
-            lat: fix.latitude,
-            lng: fix.longitude,
-            accuracy: fix.accuracy,
-            timestamp: fix.timestamp,
-        };
-    }
-
-    // Tier 4: Geolocation blocked/unavailable and no campus anchor -> graceful pause
+    // Tier 3: no exact location and no campus anchor. The session starts with the check off, and the
+    // page says so. A wider area is never used in its place.
     selectedLocationSource = 'device';
     selectedRadius = 0;
     return { source: 'device', radius: 0, lat: null, lng: null, accuracy: null, timestamp: null };

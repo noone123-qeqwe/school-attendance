@@ -31,7 +31,7 @@
         <div id="presenceDetails" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(207, 164, 111, 0.15); font-size: 0.75rem; color: #b39b82;">
             <div class="d-flex justify-content-between align-items-center mb-1">
                 <span>Allowed Radius:</span>
-                <span id="presenceRadiusVal" style="color: #f3e7cd; font-weight: 700;">50m</span>
+                <span id="presenceRadiusVal" style="color: #f3e7cd; font-weight: 700;">{{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }}m</span>
             </div>
             <div class="d-flex justify-content-between align-items-center mb-1">
                 <span>Current Distance:</span>

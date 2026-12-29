@@ -209,7 +209,7 @@
             <div class="outside-range-divider"></div>
             <div class="outside-range-metric-col allowed">
                 <div class="metric-label"><i class="bi bi-broadcast me-1"></i> Allowed Radius</div>
-                <div class="metric-val" id="outsideRangeAllowedRadius">50m</div>
+                <div class="metric-val" id="outsideRangeAllowedRadius">{{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }}m</div>
                 <div class="metric-sub text-warning">Maximum Limit</div>
             </div>
         </div>
@@ -242,7 +242,7 @@
         'csrfToken' => csrf_token(),
         'classroomLat' => (isset($classroomLat) && $classroomLat !== null) ? (float) $classroomLat : null,
         'classroomLng' => (isset($classroomLng) && $classroomLng !== null) ? (float) $classroomLng : null,
-        'radiusMeters' => (isset($radiusMeters) && $radiusMeters !== null) ? (int) $radiusMeters : (int) \App\Models\Setting::get('gps_radius', 50),
+        'radiusMeters' => (isset($radiusMeters) && $radiusMeters !== null) ? (int) $radiusMeters : (int) \App\Models\Setting::get('gps_radius', \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS),
         'gpsVerificationEnabled' => app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification'),
         'faceAdditionalFactor' => $faceAdditionalFactor ?? 'none',
         'hasFaceMethod' => !empty($hasFaceMethod),

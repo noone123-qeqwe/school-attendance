@@ -91,7 +91,7 @@
                 </div>
                 <div class="saas-form-group">
                     <label class="saas-label">GPS Radius (Meters)</label>
-                    <input type="number" name="gps_radius" id="setting_gps_radius" min="10" max="1000" class="saas-input" value="{{ \App\Models\Setting::get('gps_radius', 50) }}">
+                    <input type="number" name="gps_radius" id="setting_gps_radius" min="10" max="1000" class="saas-input" value="{{ \App\Models\Setting::get('gps_radius', \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS) }}">
                     <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Maximum allowed distance from the classroom coordinates.</p>
                 </div>
                 <div class="saas-form-group">
@@ -165,7 +165,7 @@
 
             <script @cspNonce>
                 function resetAttendanceRules() {
-                    document.getElementById('setting_gps_radius').value = 50;
+                    document.getElementById('setting_gps_radius').value = @json(\App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS);
                     document.getElementById('setting_require_biometric').checked = true;
                     document.getElementById('setting_auto_holiday').checked = true;
                     document.getElementById('setting_enforce_device_binding').checked = true;

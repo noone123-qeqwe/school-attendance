@@ -4,7 +4,7 @@ var QR_TOKEN = String(__QR_CFG__.qrToken || '');
 var CSRF = document.querySelector('meta[name="csrf-token"]')?.content || String(__QR_CFG__.csrfToken || '');
 var CLASSROOM_LAT = __QR_CFG__.classroomLat ?? null;
 var CLASSROOM_LNG = __QR_CFG__.classroomLng ?? null;
-var RADIUS_METERS = Number(__QR_CFG__.radiusMeters ?? 50);
+var RADIUS_METERS = Number(__QR_CFG__.radiusMeters ?? 25);
 var GPS_VERIFICATION_ENABLED = Boolean(__QR_CFG__.gpsVerificationEnabled);
 var FACE_ADDITIONAL_FACTOR = __QR_CFG__.faceAdditionalFactor || 'none';
 
@@ -1423,7 +1423,7 @@ function showOutsideRangePopup(data) {
                       ((data.limit !== undefined && data.limit !== null) ? Number(data.limit) : 50);
 
     const dist = (rawDist !== null && !isNaN(rawDist)) ? Math.round(rawDist) : null;
-    const radius = !isNaN(rawRadius) ? Math.round(rawRadius) : 50;
+    const radius = !isNaN(rawRadius) ? Math.round(rawRadius) : 25;
 
     const distEl = document.getElementById('outsideRangeDetectedDist');
     const radEl = document.getElementById('outsideRangeAllowedRadius');

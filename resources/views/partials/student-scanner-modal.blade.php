@@ -235,7 +235,7 @@
                 </div>
                 <div class="sf-info-tile">
                     <small>Allowed Radius</small>
-                    <strong id="outsideRangeAllowedRadius" class="sf-mono" style="color:var(--sf-amber-text);">50m</strong>
+                    <strong id="outsideRangeAllowedRadius" class="sf-mono" style="color:var(--sf-amber-text);">{{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }}m</strong>
                     <span>Maximum limit</span>
                 </div>
             </div>
@@ -1326,9 +1326,9 @@ function showOutsideRangePopup(data) {
     const modal = document.getElementById('outsideRangePopupModal');
     if (!modal) return;
     const rawDist = data.distance ?? data.dist ?? null;
-    const rawRadius = data.radius ?? data.limit ?? 50;
+    const rawRadius = data.radius ?? data.limit ?? 25;
     const dist = rawDist !== null && !isNaN(Number(rawDist)) ? Math.round(Number(rawDist)) : null;
-    const radius = !isNaN(Number(rawRadius)) ? Math.round(Number(rawRadius)) : 50;
+    const radius = !isNaN(Number(rawRadius)) ? Math.round(Number(rawRadius)) : 25;
     document.getElementById('outsideRangeDetectedDist').textContent = dist !== null ? (dist.toLocaleString() + 'm') : 'Out of range';
     document.getElementById('outsideRangeAllowedRadius').textContent = radius + 'm';
     if (data.message) document.getElementById('outsideRangeMessage').textContent = data.message;

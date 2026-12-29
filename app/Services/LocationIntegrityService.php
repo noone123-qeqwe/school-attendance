@@ -12,6 +12,7 @@ class LocationIntegrityService
     public const MAX_TEACHER_LARGE_RADIUS_ACCURACY_METERS = 250.0;
     public const MAX_CLIENT_FIX_AGE_MS = 20000;
     public const MAX_CLIENT_CLOCK_LEAD_MS = 10000;
+    public const DEFAULT_SESSION_RADIUS_METERS = 25;
     public const MIN_SESSION_RADIUS_METERS = 10;
     public const MAX_SESSION_RADIUS_METERS = 1000;
     public const MAX_STORED_METRIC_METERS = 999999.99;
@@ -105,9 +106,9 @@ class LocationIntegrityService
 
     public static function defaultCampusRadius(): int
     {
-        $raw = Setting::get('gps_radius', 50);
+        $raw = Setting::get('gps_radius', self::DEFAULT_SESSION_RADIUS_METERS);
         if ($raw === null || $raw === '' || !is_numeric($raw)) {
-            return 50;
+            return self::DEFAULT_SESSION_RADIUS_METERS;
         }
 
         $configured = (int) $raw;

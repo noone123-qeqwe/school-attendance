@@ -651,7 +651,7 @@ class GpsGeofencingHardeningTest extends TestCase
             Setting::set('gps_lng', '');
             Setting::set('gps_radius', '');
             Setting::flushCache();
-            $this->assertSame(50, LocationIntegrityService::defaultCampusRadius());
+            $this->assertSame(25, LocationIntegrityService::defaultCampusRadius());
 
             $this->actingAs($superAdmin)
                 ->withoutMiddleware(AdminTwoFactor::class)
@@ -1365,7 +1365,7 @@ class GpsGeofencingHardeningTest extends TestCase
                 'radius_meters' => 200,
             ])->assertOk()->assertJsonPath('radius_meters', 200);
 
-            // 6. Teacher QR page omits both the 300m Auto top-bar badge and the manual #locationStatus card, using silent 200m-capped geofencing
+            // 6. Teacher QR page omits both the 300m Auto top-bar badge and the manual #locationStatus card, and never widens the 25m area
             $qrHtml = $this->actingAs($teacher)->get(route('teacher.qr', $subject->code))
                 ->assertOk()
                 ->getContent();
@@ -1375,7 +1375,8 @@ class GpsGeofencingHardeningTest extends TestCase
             $this->assertStringNotContainsString('Disable Geofence', $qrHtml);
             $this->assertStringNotContainsString('computeAutoRadiusForAccuracy', $qrHtml);
             $this->assertStringContainsString('resolveSessionGeofence', $qrHtml);
-            $this->assertStringContainsString('computeIndoorRadiusForAccuracy', $qrHtml);
+            $this->assertStringNotContainsString('computeIndoorRadiusForAccuracy', $qrHtml);
+            $this->assertStringContainsString('const DEFAULT_GPS_RADIUS = 25;', $qrHtml);
         } finally {
             Carbon::setTestNow();
         }

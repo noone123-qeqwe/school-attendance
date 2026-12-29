@@ -567,7 +567,7 @@ class QrAttendanceController extends Controller
                 ? (int) $request->radius_meters
                 : $previousRadius;
             if ($hasLocation && !$hasCampusAnchor) {
-                $targetRadiusForAcc = $effectiveRadiusForAccuracy > 0 ? $effectiveRadiusForAccuracy : 50;
+                $targetRadiusForAcc = $effectiveRadiusForAccuracy > 0 ? $effectiveRadiusForAccuracy : LocationIntegrityService::defaultCampusRadius();
                 $maxTeacherAcc = LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius($targetRadiusForAcc);
                 if ((float) $request->teacher_accuracy > $maxTeacherAcc) {
                     return response()->json([
