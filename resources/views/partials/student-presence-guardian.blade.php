@@ -7,8 +7,8 @@
             <div class="d-flex align-items-center gap-2" style="min-width: 0;">
                 <span id="presencePulseDot" style="width: 10px; height: 10px; border-radius: 50%; background: #4ade80; display: inline-block; box-shadow: 0 0 10px #4ade80; flex-shrink: 0; animation: presencePulse 2s infinite;"></span>
                 <div style="min-width: 0;">
-                    <div class="d-flex align-items-center gap-2">
-                        <span id="presenceTitle" style="font-size: 0.82rem; font-weight: 800; letter-spacing: 0.3px; color: var(--sf-text, #F8F4F5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Classroom Presence Active</span>
+                    <div class="d-flex align-items-center flex-wrap" style="gap: 2px 8px;">
+                        <span id="presenceTitle" style="font-size: 0.82rem; font-weight: 800; letter-spacing: 0.3px; line-height: 1.3; color: var(--sf-text, #F8F4F5);">Classroom Presence Active</span>
                         <span id="presenceSubjectBadge" class="badge" style="background: rgba(207,164,111,0.2); color: #e2bd89; font-size: 0.75rem; border: 1px solid rgba(207,164,111,0.3); font-weight: 700;">Class</span>
                     </div>
                     <div id="presenceSubtitle" style="font-size: 0.75rem; color: var(--sf-text-secondary, #B8AAAE); margin-top: 1px;">Verifying physical attendance...</div>
@@ -20,6 +20,9 @@
                 </button>
                 <button type="button" id="presenceToggleBtn" onclick="window.studentPresenceGuardian && window.studentPresenceGuardian.toggleCollapse()" class="btn btn-sm presence-action-btn" style="background: rgba(255,255,255,0.04); color: var(--sf-text-soft, #DCD0D3); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;" aria-label="Toggle presence details" aria-expanded="false" aria-controls="presenceDetails">
                     <i id="presenceToggleIcon" class="bi bi-chevron-down" aria-hidden="true"></i>
+                </button>
+                <button type="button" id="presenceCloseBtn" onclick="window.studentPresenceGuardian && window.studentPresenceGuardian.close()" class="btn btn-sm presence-action-btn" style="background: rgba(255,255,255,0.04); color: var(--sf-text-soft, #DCD0D3); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;" title="Close" aria-label="Close">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
@@ -89,6 +92,7 @@
             this.isChecking = false;
             this.isCollapsed = true;
             this.noneCacheKey = 'sf_presence_none_until';
+            this.closedKey = 'sf_presence_closed';
 
             this.init();
         }
@@ -200,7 +204,6 @@
             if (this.endHideTimer) { clearTimeout(this.endHideTimer); this.endHideTimer = null; }
             this.activeSession = sessionData;
             this.consecutiveLocalGpsFailures = 0;
-            if (this.container) this.container.style.display = 'block';
 
             if (this.badgeEl) this.badgeEl.textContent = sessionData.subject_code || 'Class';
             if (this.radiusVal) {
@@ -243,6 +246,43 @@
             if (this.endHideTimer) { clearTimeout(this.endHideTimer); this.endHideTimer = null; }
             this.activeSession = null;
             if (this.container) this.container.style.display = 'none';
+        }
+
+        // How much the student needs to see the panel. Closing it hides this level and the calmer
+        // ones for this class; the location checks go on, and anything more serious opens it again.
+        noticeLevel() {
+            const session = this.activeSession || {};
+            const status = String(session.monitoring_status || '');
+            if (session.status === 'Escaped' || status === 'escaped') return 4;
+            if (status === 'warning') return 3;
+            if (this.locationBlocked) return 2;
+            return status === 'disabled' || Number(session.radius) === 0 ? 0 : 1;
+        }
+
+        readClosed() {
+            try { return JSON.parse(sessionStorage.getItem(this.closedKey) || 'null'); } catch (e) { return null; }
+        }
+
+        writeClosed(level) {
+            this.closed = { session: this.activeSession?.session_id, level };
+            try { sessionStorage.setItem(this.closedKey, JSON.stringify(this.closed)); } catch (e) {}
+        }
+
+        close() {
+            if (!this.activeSession) return;
+            this.writeClosed(this.noticeLevel());
+            this.refreshVisibility();
+        }
+
+        refreshVisibility() {
+            if (!this.activeSession || !this.container) return;
+            this.closed = this.closed || this.readClosed();
+            const level = this.noticeLevel();
+            const hidden = !!this.closed && this.closed.session === this.activeSession.session_id && level <= this.closed.level;
+            // Back to normal after a closed warning: the next warning must show again.
+            if (hidden && level < this.closed.level) this.writeClosed(level);
+            this.container.style.display = hidden ? 'none' : 'block';
+            if (this.pingBtn) this.pingBtn.style.display = level === 0 ? 'none' : 'inline-flex';
         }
 
         toggleCollapse() {
@@ -487,6 +527,8 @@
             if (this.distanceVal) {
                 this.distanceVal.textContent = isDenied ? 'Permission Denied' : 'GPS Unavailable';
             }
+            this.locationBlocked = true;
+            this.refreshVisibility();
         }
 
         handleSessionEnded(data) {
@@ -549,6 +591,9 @@
                 }
             }
 
+            this.locationBlocked = false;
+            this.refreshVisibility();
+
             if (data.status === 'Escaped' || data.monitoring_status === 'escaped') {
                 // ESCAPED STATE
                 if (this.timer) { clearInterval(this.timer); this.timer = null; }
@@ -584,11 +629,11 @@
                     this.pulseDot.style.animation = 'none';
                 }
                 if (this.titleEl) {
-                    this.titleEl.textContent = 'Geofence Disabled for Session';
+                    this.titleEl.textContent = 'Location checks are off';
                     this.titleEl.style.color = '#93c5fd';
                 }
                 if (this.subTitleEl) {
-                    this.subTitleEl.textContent = `Status: ${data.status || 'Present'} • Continuous GPS check is off.`;
+                    this.subTitleEl.textContent = `Status: ${data.status || 'Present'}`;
                     this.subTitleEl.style.color = '#b39b82';
                 }
                 if (this.distanceVal) this.distanceVal.textContent = 'Off';

@@ -14,7 +14,7 @@ class AttendanceOpenAlert
     public const TYPE = 'attendance_open';
 
     /** A teacher who restarts a session right away does not alert everyone again. */
-    private const REPEAT_AFTER_MINUTES = 10;
+    private const REPEAT_AFTER_MINUTES = 2;
 
     /** @return int Students alerted. */
     public function send(AttendanceSession $session): int

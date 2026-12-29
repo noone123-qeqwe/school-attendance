@@ -90,11 +90,11 @@ class AttendanceOpenAlertTest extends TestCase
     public function test_a_quick_restart_does_not_alert_twice_but_a_later_one_does(): void
     {
         $this->start()->assertOk();
-        Carbon::setTestNow(now()->addMinutes(3));
+        Carbon::setTestNow(now()->addMinute());
         $this->start()->assertOk();
         $this->assertSame(3, Notification::where('type', AttendanceOpenAlert::TYPE)->count());
 
-        Carbon::setTestNow(now()->addMinutes(20));
+        Carbon::setTestNow(now()->addMinutes(3));
         $this->start()->assertOk();
         $this->assertSame(6, Notification::where('type', AttendanceOpenAlert::TYPE)->count());
     }

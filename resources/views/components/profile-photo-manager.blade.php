@@ -78,7 +78,7 @@
                 class="btn ppm-btn-remove" 
                 id="ppmRemoveBtn" 
                 title="Remove photo and restore default initials avatar">
-            <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Remove Photo
+            <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Remove photo
         </button>
     </div>
 

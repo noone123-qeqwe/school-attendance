@@ -5207,12 +5207,16 @@ button.is-navigating {
 }
 @media (max-width: 959.98px) {
     .sf-profile-layout { grid-template-columns: minmax(0, 1fr); }
-    .sf-profile-side .sf-profile-hero--card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding: 18px 16px; }
-    .sf-profile-side .sf-profile-action-btn { grid-column: 1 / -1; }
+    /* Photo and name share the first line; the two photo buttons share the second. */
+    .sf-profile-side .sf-profile-hero--card { flex-flow: row wrap; align-items: center; gap: 16px; padding: 18px 16px; }
+    .sf-profile-side .sf-profile-identity { flex: 1 1 calc(100% - 120px); width: auto; }
+    .sf-profile-side .sf-profile-action-btn,
+    .sf-profile-side .ppm-action-buttons { flex: 1 1 calc(50% - 8px); width: auto; min-width: max-content; }
+    .sf-profile-side :is(.sf-profile-action-btn, .ppm-btn-remove) { min-height: 44px; height: 44px; font-size: 0.8125rem; }
 }
 @media (max-width: 420px) {
     .sf-profile-main .sf-stat-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .sf-profile-id-pill { min-height: 32px; }
-.sf-profile-edit { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; margin: -8px -10px -8px 0; }
+.sf-profile-edit { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 44px; text-align: right; min-height: 36px; margin: -8px 0; }

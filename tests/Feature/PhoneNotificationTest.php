@@ -371,4 +371,24 @@ class PhoneNotificationTest extends TestCase
             $this->actingAs($user)->get(route('phone-notifications.open'))->assertRedirect(route($page));
         }
     }
+
+    public function test_opening_attendance_reaches_the_phones_of_the_class(): void
+    {
+        $this->fakeFirebase();
+        $teacher = $this->makeUser('teacher');
+        $subject = \App\Models\Subject::forceCreate(['code' => 'IT112', 'name' => 'Computer Programming 1', 'instructor_id' => $teacher->id, 'year_level' => 1, 'semester' => 1, 'course' => 'BSIT', 'section' => '1-B']);
+        $student = $this->makeUser('student');
+        $subject->enrolledStudents()->attach($student->id);
+        $this->phone($student);
+        \App\Models\Setting::set('feature.gps_verification', '0');
+        \App\Models\Setting::flushCache();
+
+        $this->actingAs($teacher)->postJson(route('teacher.qr.start'), ['subject_code' => 'IT112'])->assertOk();
+
+        Queue::assertPushed(SendNewPhoneAlerts::class);
+        $this->assertSame(1, $this->sendPending());
+        $push = $this->pushes()[0]['notification'];
+        $this->assertSame('Attendance is open', $push['title']);
+        $this->assertStringContainsString('Attendance is open for Computer Programming 1.', $push['body']);
+    }
 }
