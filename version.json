@@ -1,35 +1,33 @@
 {
-    "version": "9.1.306",
-    "installed_version": "9.1.306",
-    "release_id": "20261229.005",
-    "build": "20261229.005",
-    "commit": "982fd2a",
+    "version": "9.1.307",
+    "installed_version": "9.1.307",
+    "release_id": "20261229.006",
+    "build": "20261229.006",
+    "commit": "eca01cf",
     "release_date": "2026-12-29",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.306",
+        "version": "9.1.307",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Phone alerts when you leave the class area (new Android app)",
-            "Teachers can mark attendance without internet again",
-            "Safer check-in and clearer absence warnings"
+            "Take attendance only during scheduled class time"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.306",
-            "build": "20261229.005",
+            "version": "9.1.307",
+            "build": "20261229.006",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.306",
-            "build": "20261229.005",
-            "sw_version": "v20261229005",
+            "version": "9.1.307",
+            "build": "20261229.006",
+            "sw_version": "v20261229006",
             "min_supported_version": null
         },
         "android": {
