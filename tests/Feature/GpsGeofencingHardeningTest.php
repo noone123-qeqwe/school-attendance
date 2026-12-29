@@ -990,38 +990,7 @@ class GpsGeofencingHardeningTest extends TestCase
                 'location_timestamp_ms' => now()->getTimestampMs(),
             ])->assertStatus(422)->assertJsonPath('error_type', 'unreliable_gps');
 
-            // 2. AttendanceController::store rejects Null Island (0, 0)
-            $this->actingAs($student)->postJson(route('attendance.store'), [
-                'subject_code' => $subjA->code,
-                'latitude' => 0.0,
-                'longitude' => 0.0,
-                'accuracy' => 10,
-                'location_timestamp_ms' => now()->getTimestampMs(),
-            ])->assertStatus(422);
-
-            // 3. AttendanceController::store blocks impossible recent jump from another session
-            Attendance::create([
-                'user_id' => $student->id,
-                'subject_id' => $subjB->id,
-                'subject_code' => $subjB->code,
-                'session_id' => null,
-                'date' => $now->toDateString(),
-                'status' => 'Present',
-                'last_latitude' => self::CLASSROOM_LAT + 0.06, // ~6.6 km away
-                'last_longitude' => self::CLASSROOM_LNG,
-                'last_accuracy' => 10.0,
-                'last_location_check_at' => $now->copy()->subSeconds(3),
-            ]);
-
-            $this->actingAs($student)->postJson(route('attendance.store'), [
-                'subject_code' => $subjA->code,
-                'latitude' => self::CLASSROOM_LAT,
-                'longitude' => self::CLASSROOM_LNG,
-                'accuracy' => 10,
-                'location_timestamp_ms' => now()->getTimestampMs(),
-            ])->assertStatus(422);
-
-            // 4. Disabled-geofence session (radius_meters = 0) allows direct check-in without GPS even when feature flag is ON
+            // 2. Disabled-geofence session (radius_meters = 0) allows direct check-in without GPS even when feature flag is ON
             $sessionA->update(['radius_meters' => 0]);
             $this->actingAs($student)->postJson(route('qr.scan.direct'), [
                 'token' => $sessionA->token,

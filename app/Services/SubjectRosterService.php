@@ -99,7 +99,7 @@ final class SubjectRosterService
      * returning both the unique student total across all subjects and each subject's individual count.
      *
      * @param Collection<int, Subject> $subjects
-     * @return array{unique_total: int, by_subject_id: array<int, int>, unique_student_ids: array<int, int>}
+     * @return array{unique_total: int, by_subject_id: array<int, int>, unique_student_ids: array<int, int>, student_ids_by_subject_id: array<int, list<int>>}
      */
     public static function rosterSummary(Collection $subjects): array
     {
@@ -108,6 +108,7 @@ final class SubjectRosterService
                 'unique_total' => 0,
                 'by_subject_id' => [],
                 'unique_student_ids' => [],
+                'student_ids_by_subject_id' => [],
             ];
         }
 
@@ -210,6 +211,7 @@ final class SubjectRosterService
             'unique_total' => count($uniqueStudentIds),
             'by_subject_id' => $bySubjectId,
             'unique_student_ids' => $uniqueStudentIds,
+            'student_ids_by_subject_id' => array_map(static fn (array $idSet): array => array_keys($idSet), $setsBySubject),
         ];
     }
 

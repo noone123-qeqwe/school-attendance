@@ -299,7 +299,8 @@ class PolicyService
 
     <h4>H. Geolocation & Technical Information</h4>
     <ul>
-        <li><strong>GPS Coordinates:</strong> When scanning a classroom QR code, the system requests browser location permissions to verify physical presence within the designated campus/classroom perimeter (geofence radius). The system records latitude, longitude, and accuracy radius strictly at the instant of scan. <em>The system does NOT track your continuous or background location.</em></li>
+        <li><strong>GPS Coordinates:</strong> When scanning a classroom QR code, the system requests browser location permissions to verify physical presence within the designated campus/classroom perimeter (geofence radius). The system records latitude, longitude, and accuracy radius at the time of the scan.</li>
+        <li><strong>Location Checks During Class:</strong> If the instructor sets a classroom area, the system checks your location about every 45 seconds from your check-in until the class session ends. In the installed Android app, these checks continue while the app is in the background or the phone is locked, and a notification stays visible for as long as they run. Only your latest position is kept, not a history of your movements. If you leave the area, you are alerted, and your attendance may be marked <em>Escaped</em> if you do not return in time. <em>Your location is NOT checked before check-in, after the class session ends, or after you sign out.</em></li>
         <li><strong>Device Binding Data:</strong> To prevent proxy attendance from unauthorized devices, the system records a cryptographic device hash, device name, operating system / user-agent string, and IP address.</li>
     </ul>
 
@@ -475,7 +476,7 @@ HTML;
     <ul>
         <li><strong>Physical Classroom Presence:</strong> Students must be physically present inside the designated classroom or lecture hall during the scanning window.</li>
         <li><strong>Active Session Window:</strong> Scans must be completed while the instructor's dynamic attendance session is actively broadcasting. Expired tokens cannot be redeemed.</li>
-        <li><strong>Location Verification:</strong> Users must permit temporary browser GPS access when prompted so the system can verify campus proximity.</li>
+        <li><strong>Location Verification:</strong> Users must permit GPS access when prompted so the system can verify campus proximity at check-in and, when the instructor sets a classroom area, until the class session ends.</li>
         <li><strong>Tardiness Rules:</strong> Arrivals recorded after the instructor's configured grace period (e.g., 15 minutes past start time) will automatically be categorized as <em>Late</em> in accordance with course syllabi.</li>
         <li><strong>Device Binding:</strong> Each student account is bound to their verified personal mobile device. To register a new device due to replacement or loss, students must submit a device reset request to their instructor or the IT department.</li>
     </ul>

@@ -182,9 +182,8 @@ class OtpApiController extends Controller
                     return response()->json([
                         'status'           => 'success',
                         'success'          => true,
-                        'message'          => in_array($purpose, ['forgot_password', 'reset'], true)
-                            ? 'If the account is registered, an OTP has been sent.'
-                            : 'OTP sent successfully.',
+                        // The same words as for an unknown account, so this cannot be used to look up who has one.
+                        'message'          => 'If the account is registered, an OTP has been sent.',
                         'cooldown_seconds' => Otp::COOLDOWN_SECONDS,
                     ])->header('Cache-Control', 'private, no-store');
                 });

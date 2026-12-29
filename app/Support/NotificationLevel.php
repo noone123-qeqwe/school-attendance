@@ -11,6 +11,7 @@ enum NotificationLevel: string
 
     private const URGENT = [
         'warning_3', 'warning_consecutive_3', 'system_absence_threshold', 'chronic_absenteeism', 'security', 'security_alert',
+        'geofence_left', 'geofence_unconfirmed', 'geofence_escaped',
     ];
 
     private const IMPORTANT = [

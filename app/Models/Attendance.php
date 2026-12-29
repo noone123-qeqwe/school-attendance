@@ -161,6 +161,9 @@ class Attendance extends Model
             }
         });
 
+        static::updated(fn (self $attendance) => app(\App\Services\LeftClassroomAlert::class)->afterUpdate($attendance));
+        static::saved(fn (self $attendance) => app(\App\Services\ConsecutiveAbsences::class)->afterSave($attendance));
+
         static::saved(function ($attendance) {
             $isNewAbsentRecord = $attendance->wasRecentlyCreated;
             $statusChangedToAbsent = $attendance->wasChanged('status');

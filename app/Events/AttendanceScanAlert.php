@@ -4,9 +4,10 @@ namespace App\Events;
 
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldRescue;
 use Illuminate\Foundation\Events\Dispatchable;
 
-class AttendanceScanAlert implements ShouldBroadcastNow
+class AttendanceScanAlert implements ShouldBroadcastNow, ShouldRescue
 {
     use Dispatchable;
 

@@ -38,7 +38,7 @@ use Tests\TestCase;
  *   3. Teacher markAllPresent preserves existing verified QR check-ins and filters students only.
  *   4. Bulk excuse approve/reject, single excuse reject, double-review 409 lock, and Student general excuses.
  *   5. Signed Assistant QR lifecycle (generate, rotate, replace) + Teacher emergency QR + Assistant replace/revoke.
- *   6. Teacher live session location update + Student manual GPS check-in (/attendance/store) + holiday block + window lockout.
+ *   6. Teacher live session location update + holiday block + window lockout.
  *   7. Student & Teacher profile, settings, preferences, materials delete, subject CRUD + code-change lock, faculty excuse.
  *   8. All Student & Teacher PDF, Excel (XLSX), and preview exports + dashboard calendar JSON + Student meeting creation.
  *   9. Cross-teacher isolation (Teacher B cannot tamper with Teacher A's class, QR, excuses, corrections, notes, or materials).
@@ -157,7 +157,6 @@ class StudentTeacherDeepSimulationTest extends TestCase
         Setting::set('anti_proxy_device_check', '1');
         Setting::set('gps_radius', '50');
         Setting::set('late_threshold', '10');
-        Setting::set('absent_threshold', '45');
         Setting::set('presence_grace_minutes', '5');
         Setting::set('require_biometric', '0');
         Setting::flushCache();
@@ -556,26 +555,6 @@ class StudentTeacherDeepSimulationTest extends TestCase
             $this->asActor($teacherA)->delete(route('teacher.classroom.assistants.destroy', [$subjectA->code, $s2Assignment->id]))->assertRedirect();
             $this->asActor($s2)->get(route('student-assistant.sessions.show', $sessionId))->assertStatus(403);
 
-            // Student s3 checks in via /attendance/store (manual GPS flow when require_biometric = 0)
-            $s3Dev = 'dev-s3-' . bin2hex(random_bytes(6));
-            $this->asActor($s3)->withHeaders(['X-Device-Key' => $s3Dev])->postJson(route('device.bind'), ['password' => 'StudentPass#2026', 'device_key' => $s3Dev])->assertOk();
-            $this->asActor($s3)->withHeaders(['X-Device-Key' => $s3Dev])->postJson(route('attendance.store'), [
-                'subject_code' => $subjectA->code,
-                'latitude' => self::CLASSROOM_LAT,
-                'longitude' => self::CLASSROOM_LNG,
-                'accuracy' => 11,
-                'location_timestamp_ms' => now()->getTimestampMs(),
-            ])->assertOk()->assertJsonPath('status', 'Present');
-
-            // Duplicate check-in via /attendance/store returns 409 Conflict
-            $this->asActor($s3)->withHeaders(['X-Device-Key' => $s3Dev])->postJson(route('attendance.store'), [
-                'subject_code' => $subjectA->code,
-                'latitude' => self::CLASSROOM_LAT,
-                'longitude' => self::CLASSROOM_LNG,
-                'accuracy' => 11,
-                'location_timestamp_ms' => now()->getTimestampMs(),
-            ])->assertStatus(409);
-
             // Stop session
             $this->asActor($teacherA)->postJson(route('teacher.qr.stop'), ['session_id' => $sessionId])->assertOk();
         } finally {
@@ -964,26 +943,6 @@ class StudentTeacherDeepSimulationTest extends TestCase
             $s3->forceFill(['is_active' => true, 'student_registration_pending' => true])->save();
             $this->asActor($s3)->get(route('home'))->assertRedirect(route('student.pending-approval'));
             $s3->forceFill(['student_registration_pending' => false])->save();
-
-            // 3. Declared school holiday blocks /attendance/store when auto_holiday = 1
-            Setting::set('auto_holiday', '1');
-            Setting::flushCache();
-            Holiday::create([
-                'date' => $todayDate,
-                'name' => 'Simulated Campus Holiday',
-                'type' => 'school',
-                'is_active' => true,
-                'created_by' => $teacherA->id,
-            ]);
-
-            $this->asActor($s2)->withHeaders(['X-Device-Key' => $s2Dev])->postJson(route('attendance.store'), [
-                'subject_code' => $subjectA->code,
-                'latitude' => self::CLASSROOM_LAT,
-                'longitude' => self::CLASSROOM_LNG,
-                'accuracy' => 9,
-                'location_timestamp_ms' => now()->getTimestampMs(),
-            ])->assertStatus(422)->assertJsonPath('success', false);
-            Holiday::where('name', 'Simulated Campus Holiday')->delete();
 
             // 4. Deleting a subject mid-session immediately closes its active QR session & tokens
             $auxSubject = Subject::create([

@@ -13,6 +13,9 @@ use Closure;
 
 class AttendanceQrTokenService
 {
+    /** A scan sent just before the code changed still counts, as for the teacher's own code. */
+    private const LATE_ARRIVAL_SECONDS = 5;
+
     public function recordWhileValid(?string $rawToken, AttendanceSession $session, Closure $record, bool $admittedScan = false): mixed
     {
         if ($rawToken === null) {
@@ -70,12 +73,15 @@ class AttendanceQrTokenService
             }
 
             if ($current) {
-                activity('attendance-qr')->causedBy($operator)->performedOn($session)
-                    ->withProperties([
-                        'attendance_session_id' => $session->id,
-                        'qr_token_id' => $current->id,
-                        'replacement_requested_by' => $operator->id,
-                    ])->log($current->expires_at->isPast() ? 'qr_expired' : 'qr_invalidated');
+                // Codes change every few seconds; each one is kept in attendance_qr_tokens, so only early replacements are logged.
+                if ($current->expires_at->isFuture()) {
+                    activity('attendance-qr')->causedBy($operator)->performedOn($session)
+                        ->withProperties([
+                            'attendance_session_id' => $session->id,
+                            'qr_token_id' => $current->id,
+                            'replacement_requested_by' => $operator->id,
+                        ])->log('qr_invalidated');
+                }
                 $current->update(['active_session_id' => null, 'invalidated_at' => now()]);
             }
 
@@ -97,19 +103,21 @@ class AttendanceQrTokenService
                 'generator_type' => $operator->isStudent() ? 'student_assistant' : 'teacher',
                 'rotation_type' => $mode,
                 'issued_at' => $now,
-                'expires_at' => $now->copy()->addSeconds((int) config('student_assistants.qr_token_ttl', 60))
+                'expires_at' => $now->copy()->addSeconds((int) config('student_assistants.qr_token_ttl', 15))
                     ->min($session->session_ends_at),
             ]);
 
-            activity('attendance-qr')->causedBy($operator)->performedOn($session)
-                ->withProperties([
-                    'attendance_session_id' => $session->id,
-                    'subject_code' => $session->subject_code,
-                    'qr_token_id' => $token->id,
-                    'generator_type' => $token->generator_type,
-                    'rotation_type' => $mode,
-                    'replaced_token_id' => $current?->id,
-                ])->log($current ? 'qr_replaced' : 'qr_generated');
+            if (!$current || !in_array($mode, ['show', 'auto'], true)) {
+                activity('attendance-qr')->causedBy($operator)->performedOn($session)
+                    ->withProperties([
+                        'attendance_session_id' => $session->id,
+                        'subject_code' => $session->subject_code,
+                        'qr_token_id' => $token->id,
+                        'generator_type' => $token->generator_type,
+                        'rotation_type' => $mode,
+                        'replaced_token_id' => $current?->id,
+                    ])->log($current ? 'qr_replaced' : 'qr_generated');
+            }
 
             if ($mode === 'emergency') {
                 activity('attendance-qr')->causedBy($operator)->performedOn($session)
@@ -126,6 +134,11 @@ class AttendanceQrTokenService
         if ($issued->wasRecentlyCreated) {
             try {
                 $ownerId = (int) ($issued->session?->subject?->instructor_id ?: $issued->session?->created_by);
+                $changeType = match (true) {
+                    in_array($issued->rotation_type, ['manual', 'emergency'], true) => 'replaced',
+                    AttendanceQrToken::where('attendance_session_id', $issued->attendance_session_id)->where('id', '<', $issued->id)->exists() => 'rotated',
+                    default => 'generated',
+                };
                 AttendanceQrChanged::dispatch(
                     $issued->attendance_session_id,
                     $ownerId,
@@ -133,7 +146,7 @@ class AttendanceQrTokenService
                     $issued->id,
                     $operator->name,
                     $operator->id,
-                    $issued->rotation_type === 'show' ? 'generated' : 'replaced',
+                    $changeType,
                     $issued->expires_at->timestamp,
                 );
             } catch (\Throwable $exception) {
@@ -177,6 +190,8 @@ class AttendanceQrTokenService
         if (!$token->session?->isSessionActive()) {
             return ['status' => 'closed', 'token' => $token];
         }
+        $admittedScan = $admittedScan
+            || ($token->expires_at->isPast() && $token->expires_at->copy()->addSeconds(self::LATE_ARRIVAL_SECONDS)->isFuture());
         $replaced = $token->invalidated_at || (int) $token->active_session_id !== (int) $token->attendance_session_id;
         $revokedDuringScan = $admittedScan && AttendanceQrToken::where('attendance_session_id', $token->attendance_session_id)
             ->where('id', '>', $token->id)->whereIn('rotation_type', ['manual', 'emergency'])->exists();

@@ -932,7 +932,7 @@
     <div class="premium-drawer" id="globalDrawer">
         <div class="premium-drawer-header">
             <h3 class="premium-drawer-title" id="globalDrawerTitle">Drawer</h3>
-            <button class="premium-drawer-close" onclick="closeDrawer()"><i class="bi bi-x-lg"></i></button>
+            <button type="button" class="premium-drawer-close" aria-label="Close" onclick="closeDrawer()"><i class="bi bi-x-lg"></i></button>
         </div>
         <div class="premium-drawer-body" id="globalDrawerBody"></div>
         <div class="premium-drawer-footer" id="globalDrawerFooter">
@@ -1252,30 +1252,6 @@
         });
     </script>
 
-
-    @if(Auth::check() && Auth::user()->isTeacher())
-    <script src="/js/offline-attendance.js?v={{ filemtime(public_path('js/offline-attendance.js')) }}"></script>
-    <script @cspNonce>
-        document.addEventListener('DOMContentLoaded', function() {
-            if (window.OfflineAttendance) {
-                OfflineAttendance.init({
-                    csrfToken: document.querySelector('meta[name="csrf-token"]')?.content || '',
-                    teacherId: {{ Auth::id() }},
-                });
-            }
-            // Listen for Background Sync messages from the Service Worker
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.addEventListener('message', function(event) {
-                    if (event.data && event.data.type === 'OFFLINE_ATTENDANCE_SYNC') {
-                        if (window.OfflineAttendance) {
-                            OfflineAttendance.syncNow();
-                        }
-                    }
-                });
-            }
-        });
-    </script>
-    @endif
 
     @stack('scripts')
     @if(Auth::user()?->isAdmin() && !request()->routeIs('admin.*.pdf'))

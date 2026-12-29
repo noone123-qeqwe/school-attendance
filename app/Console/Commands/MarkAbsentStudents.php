@@ -11,10 +11,8 @@ use App\Models\User;
 use App\Models\Subject;
 use App\Models\Attendance;
 use App\Models\Warning;
-use App\Models\Notification;
 use App\Models\Holiday;
 use App\Events\NotificationSent;
-use App\View\Composers\SidebarComposer;
 use Carbon\Carbon;
 
 class MarkAbsentStudents extends Command
@@ -52,7 +50,8 @@ class MarkAbsentStudents extends Command
             ->map(static fn ($cnt): int => (int) $cnt);
 
         $absentCount = 0;
-        $osasWarningsCount = 0;
+        $osasWarnings = fn (): int => Warning::where('type', \App\Services\ConsecutiveAbsences::TYPE)->count();
+        $osasWarningsBefore = $osasWarnings();
         $notificationsSentCount = 0;
 
         foreach ($candidateDates as [$slotDate, $evalMoment, $overnightOrLateOnly]) {
@@ -144,12 +143,6 @@ class MarkAbsentStudents extends Command
                     // Send individual absence notification
                     $this->sendAbsenceNotification($student, $subject, $slotDate);
                     $notificationsSentCount++;
-
-                    // Check for 3 consecutive absences and send OSAS warning
-                    if ($this->checkConsecutiveAbsences($student->id, $subject->code)) {
-                        $osasWarningsCount++;
-                        $this->info("OSAS warning sent to {$student->name} for {$subject->code}");
-                    }
                 }
             }
         }
@@ -161,7 +154,7 @@ class MarkAbsentStudents extends Command
         $this->info("Absent marking completed for {$displayDate}");
         $this->info("Total absences marked: {$absentCount}");
         $this->info("Absence notifications sent: {$notificationsSentCount}");
-        $this->info("OSAS warnings sent: {$osasWarningsCount}");
+        $this->info("OSAS warnings sent: " . ($osasWarnings() - $osasWarningsBefore));
     }
 
     private function isHolidayDate(string $dateStr): bool
@@ -286,133 +279,5 @@ class MarkAbsentStudents extends Command
         } catch (\Exception $e) {
             // Broadcasting failed, continue silently
         }
-    }
-
-    private function checkConsecutiveAbsences($studentId, $subjectCode)
-    {
-        // Get the last 3 attendance records for this student in this subject
-        $recentAttendance = Attendance::where('user_id', $studentId)
-            ->where('subject_code', $subjectCode)
-            ->orderBy('date', 'desc')
-            ->take(3)
-            ->get();
-
-        // Check if all 3 are unexcused absences/escapes and consecutive
-        if ($recentAttendance->count() >= 3 &&
-            $recentAttendance->every(fn ($record) => in_array($record->status, ['Absent', 'Escaped'], true) && !$record->excused)) {
-
-            // Check if dates are consecutive (allowing for weekends/holidays)
-            $dates = $recentAttendance->pluck('date')->map(function ($date) {
-                return $date instanceof \Carbon\Carbon ? $date : \Carbon\Carbon::parse($date);
-            })->sort()->values();
-            $isConsecutive = true;
-
-            for ($i = 1; $i < $dates->count(); $i++) {
-                // Carbon 3 diffInDays is signed; always take absolute day delta
-                $daysDiff = abs($dates[$i]->diffInDays($dates[$i - 1]));
-                // Allow up to 7 days difference (accounting for weekends)
-                if ($daysDiff > 7) {
-                    $isConsecutive = false;
-                    break;
-                }
-            }
-
-            if ($isConsecutive) {
-                // Check if OSAS warning already sent
-                $osasWarningExists = Warning::where('user_id', $studentId)
-                    ->where('subject_code', $subjectCode)
-                    ->where('type', 'warning_consecutive_3')
-                    ->exists();
-
-                if (!$osasWarningExists) {
-                    return $this->sendAutomaticOsasWarning($studentId, $subjectCode);
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private function sendAutomaticOsasWarning($studentId, $subjectCode): bool
-    {
-        $student = User::find($studentId);
-        if (!$student || !$student->isActive()) {
-            return false;
-        }
-        $subject = Subject::where('code', $subjectCode)->first();
-        $subjectName = $subject ? $subject->name : $subjectCode;
-
-        $message = "🚨 URGENT: You have been absent for 3 CONSECUTIVE sessions in {$subjectName}. YOU HAVE TO GO TO THE OSAS TO GET THE READMISSION TO ENTER MY CLASS.";
-
-        // Save warning record atomically (sent by system - use admin ID or null)
-        $adminUser = User::where('role', 'admin')->first();
-
-        $created = DB::transaction(function () use ($studentId, $subjectCode, $message, $adminUser): bool {
-            User::whereKey($studentId)->lockForUpdate()->first();
-
-            $exists = Warning::where('user_id', $studentId)
-                ->where('subject_code', $subjectCode)
-                ->where('type', 'warning_consecutive_3')
-                ->lockForUpdate()
-                ->exists();
-
-            if ($exists) {
-                return false;
-            }
-
-            Warning::create([
-                'user_id' => $studentId,
-                'subject_code' => $subjectCode,
-                'type' => 'warning_consecutive_3',
-                'message' => $message,
-                'sent_by' => $adminUser ? $adminUser->id : null,
-            ]);
-
-            return true;
-        }, 3);
-
-        if (!$created) {
-            return false;
-        }
-
-        // Create notification for student
-        Notification::create([
-            'user_id' => $studentId,
-            'sent_by' => $adminUser ? $adminUser->id : null,
-            'type' => 'warning_consecutive_3',
-            'subject_code' => $subjectCode,
-            'message' => $message,
-            'is_read' => false,
-        ]);
-        SidebarComposer::forgetStudentCache((int) $studentId);
-
-        // Notify active linked parents honoring in-app preferences
-        foreach ($student->parents()->get() as $parent) {
-            if (!$parent->isActive() || !\App\Support\ParentNavigation::allowsInAppNotifications($parent)) {
-                continue;
-            }
-            Notification::create([
-                'user_id' => $parent->id,
-                'related_user_id' => $studentId,
-                'sent_by' => $adminUser ? $adminUser->id : null,
-                'type' => 'warning_consecutive_3',
-                'subject_code' => $subjectCode,
-                'message' => "OSAS Warning for {$student->name} ({$subjectName}): {$message}",
-                'is_read' => false,
-            ]);
-            SidebarComposer::forgetParentCache((int) $parent->id);
-        }
-
-        try {
-            broadcast(new NotificationSent(
-                userId: $studentId,
-                message: $message,
-                type: 'warning_consecutive_3'
-            ));
-        } catch (\Exception $e) {
-            // Broadcasting failed, continue silently
-        }
-
-        return true;
     }
 }

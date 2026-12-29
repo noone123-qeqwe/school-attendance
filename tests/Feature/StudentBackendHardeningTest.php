@@ -196,124 +196,17 @@ class StudentBackendHardeningTest extends TestCase
         $this->assertSame('escaped', $escapedRecord->monitoring_status);
     }
 
-    public function test_attendance_store_enforces_biometric_active_session_holiday_and_never_overwrites_escaped(): void
+    public function test_a_student_cannot_check_in_without_the_code_or_qr(): void
     {
-        $teacher = $this->createTeacher();
         $student = $this->createStudent();
-        $rawKey = 'device-key-manual-store-01';
-        $this->bindDeviceFor($student, $rawKey);
+        $this->bindDeviceFor($student, 'no-code-phone');
+        Setting::set('require_biometric', '0');
+        Setting::set('feature.gps_verification', '0');
 
-        $ay = AcademicYear::create([
-            'name' => '2026-2027',
-            'semester' => 1,
-            'start_date' => now()->subMonths(2)->toDateString(),
-            'end_date' => now()->addMonths(4)->toDateString(),
-            'is_current' => true,
-        ]);
-
-        $subject = Subject::create([
-            'code' => 'CS303',
-            'name' => 'Networks',
-            'course' => 'BSCS',
-            'year_level' => 2,
-            'semester' => 1,
-            'section' => 'A',
-            'instructor_id' => $teacher->id,
-        ]);
-        $student->enrolledSubjects()->attach($subject->id);
-
-        $now = Carbon::today('Asia/Manila')->setTime(10, 10, 0);
-        Carbon::setTestNow($now);
-
-        try {
-            Schedule::create([
-                'subject_id' => $subject->id,
-                'day' => $now->format('l'),
-                'start_time' => $now->copy()->subMinutes(3)->format('H:i:s'),
-                'end_time' => $now->copy()->addMinutes(55)->format('H:i:s'),
-                'room' => 'Lab 1',
-            ]);
-
-            Setting::set('feature.gps_verification', '0');
-
-            // 1. Blocked when require_biometric = 1
-            Setting::set('require_biometric', '1');
-            $this->actingAs($student)
-                ->withHeader('X-Device-Key', $rawKey)
-                ->postJson(route('attendance.store'), ['subject_code' => $subject->code])
-                ->assertStatus(422);
-
-            // 2. Blocked when no active session exists (even with GPS off and biometric off)
-            Setting::set('require_biometric', '0');
-            $this->actingAs($student)
-                ->withHeader('X-Device-Key', $rawKey)
-                ->postJson(route('attendance.store'), ['subject_code' => $subject->code])
-                ->assertStatus(422)
-                ->assertJsonPath('success', false);
-
-            // 3. Blocked on declared holidays
-            $holiday = Holiday::create([
-                'date' => $now->toDateString(),
-                'name' => 'Campus Foundation Day',
-                'type' => 'school',
-                'created_by' => $teacher->id,
-            ]);
-            $session = AttendanceSession::create([
-                'subject_code' => $subject->code,
-                'created_by' => $teacher->id,
-                'token' => bin2hex(random_bytes(16)),
-                'session_code' => '777888',
-                'expires_at' => now()->addMinutes(5),
-                'session_ends_at' => now()->addMinutes(40),
-                'active' => true,
-                'radius_meters' => 0,
-            ]);
-
-            $this->actingAs($student)
-                ->withHeader('X-Device-Key', $rawKey)
-                ->postJson(route('attendance.store'), ['subject_code' => $subject->code])
-                ->assertStatus(422);
-
-            $holiday->delete();
-
-            // 4. Blocks overwriting an Escaped record
-            $escaped = Attendance::create([
-                'user_id' => $student->id,
-                'subject_id' => $subject->id,
-                'subject_code' => $subject->code,
-                'session_id' => $session->id,
-                'date' => $now->toDateString(),
-                'status' => 'Escaped',
-                'escaped_at' => now(),
-                'monitoring_status' => 'escaped',
-            ]);
-
-            $this->actingAs($student)
-                ->withHeader('X-Device-Key', $rawKey)
-                ->postJson(route('attendance.store'), ['subject_code' => $subject->code])
-                ->assertStatus(409);
-            $this->assertSame('Escaped', $escaped->fresh()->status);
-
-            // 5. Succeeds cleanly when no finalized row exists and records session_id + academic_year_id
-            $escaped->forceDelete();
-
-            $this->actingAs($student)
-                ->withHeader('X-Device-Key', $rawKey)
-                ->post(route('attendance.store'), ['subject_code' => $subject->code])
-                ->assertRedirect();
-
-            $created = Attendance::where('user_id', $student->id)
-                ->where('subject_code', $subject->code)
-                ->where('date', $now->toDateString())
-                ->first();
-
-            $this->assertNotNull($created);
-            $this->assertSame('Present', $created->status);
-            $this->assertSame($session->id, $created->session_id);
-            $this->assertSame($ay->id, $created->academic_year_id);
-        } finally {
-            Carbon::setTestNow();
-        }
+        $this->actingAs($student)->withHeader('X-Device-Key', 'no-code-phone')
+            ->postJson('/attendance/store', ['subject_code' => 'CS303'])
+            ->assertNotFound();
+        $this->assertFalse(Attendance::where('user_id', $student->id)->exists());
     }
 
     public function test_device_binding_blocks_unbind_while_locked_and_blocks_self_unlock_of_admin_lock(): void

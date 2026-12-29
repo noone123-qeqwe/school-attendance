@@ -1390,132 +1390,6 @@ class TeacherController extends Controller
         return back()->with('success', "Warning sent to {$student->name}.");
     }
 
-    // ─────────────────────────────────────────
-    // AUTOMATIC CONSECUTIVE ABSENCE DETECTION
-    // ─────────────────────────────────────────
-    public function checkConsecutiveAbsences($studentId, $subjectCode)
-    {
-        // Get the last 3 attendance records for this student in this subject
-        $recentAttendance = Attendance::where('user_id', $studentId)
-            ->where('subject_code', $subjectCode)
-            ->orderBy('date', 'desc')
-            ->take(3)
-            ->get();
-
-        // Check if all 3 are unexcused absences/escapes and consecutive
-        if ($recentAttendance->count() >= 3 &&
-            $recentAttendance->every(fn ($record) => in_array($record->status, ['Absent', 'Escaped'], true) && !$record->excused)) {
-
-            // Check if dates are consecutive (allowing for weekends/holidays)
-            $dates = $recentAttendance->pluck('date')->map(
-                fn ($date) => $date instanceof \Carbon\Carbon ? $date : \Carbon\Carbon::parse($date)
-            )->sort()->values();
-            $isConsecutive = true;
-
-            for ($i = 1; $i < $dates->count(); $i++) {
-                // Carbon 3 diffInDays is signed; always take absolute day delta
-                $daysDiff = abs($dates[$i]->diffInDays($dates[$i - 1]));
-                // Allow up to 7 days difference (accounting for weekends)
-                if ($daysDiff > 7) {
-                    $isConsecutive = false;
-                    break;
-                }
-            }
-
-            if ($isConsecutive) {
-                // Check if OSAS warning already sent
-                $osasWarningExists = Warning::where('user_id', $studentId)
-                    ->where('subject_code', $subjectCode)
-                    ->where('type', 'warning_consecutive_3')
-                    ->exists();
-
-                if (!$osasWarningExists) {
-                    $this->sendAutomaticOsasWarning($studentId, $subjectCode);
-                }
-            }
-        }
-    }
-
-    private function sendAutomaticOsasWarning($studentId, $subjectCode)
-    {
-        $teacher = Auth::user();
-        $student = User::find($studentId);
-        $subject = Subject::where('code', $subjectCode)->first();
-        $subjectName = $subject ? $subject->name : $subjectCode;
-
-        $message = "🚨 URGENT: You have been absent for 3 CONSECUTIVE sessions in {$subjectName}. YOU HAVE TO GO TO THE OSAS TO GET THE READMISSION TO ENTER MY CLASS.";
-
-        // Atomically insert OSAS warning without overwriting unrelated warning types or duplicating notifications
-        $created = DB::transaction(function () use ($studentId, $subjectCode, $message, $teacher): bool {
-            User::whereKey($studentId)->lockForUpdate()->first();
-
-            $exists = Warning::where('user_id', $studentId)
-                ->where('subject_code', $subjectCode)
-                ->where('type', 'warning_consecutive_3')
-                ->lockForUpdate()
-                ->exists();
-
-            if ($exists) {
-                return false;
-            }
-
-            Warning::create([
-                'user_id' => $studentId,
-                'subject_code' => $subjectCode,
-                'type' => 'warning_consecutive_3',
-                'message' => $message,
-                'sent_by' => $teacher?->id,
-            ]);
-
-            return true;
-        }, 3);
-
-        if (!$created) {
-            return;
-        }
-
-        // Create notification
-        Notification::create([
-            'user_id' => $studentId,
-            'sent_by' => $teacher?->id,
-            'type' => 'warning_consecutive_3',
-            'subject_code' => $subjectCode,
-            'message' => $message
-        ]);
-
-        if ($student) {
-            $student->loadMissing('parents:users.id,users.is_active,users.deleted_at,users.notification_preferences');
-            foreach ($student->parents as $parent) {
-                if (!$parent->isActive()) {
-                    continue;
-                }
-                $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
-                if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) === false) {
-                    continue;
-                }
-                Notification::create([
-                    'user_id' => $parent->id,
-                    'related_user_id' => $student->id,
-                    'sent_by' => $teacher?->id,
-                    'type' => 'warning_consecutive_3',
-                    'subject_code' => $subjectCode,
-                    'message' => "OSAS Warning for {$student->name}: {$message}",
-                ]);
-                SidebarComposer::forgetParentCache((int) $parent->id);
-            }
-        }
-
-        SidebarComposer::forgetStudentCache((int) $studentId);
-
-        try {
-            broadcast(new NotificationSent(
-                userId: $studentId,
-                message: $message,
-                type: 'warning_consecutive_3'
-            ));
-        } catch (\Exception $e) {}
-    }
-
     public function absenceSummary(User $student)
     {
         $teacher = Auth::user();
@@ -2479,7 +2353,7 @@ class TeacherController extends Controller
         // Email updates must go through the OTP + password verification flow (otp.email.change)
         $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
+            'phone' => ['nullable', 'string', 'max:20', new \App\Rules\AccountPhone($teacher)],
             'department' => 'nullable|string|max:255',
             'position' => 'nullable|string|max:255',
             'specialization' => 'nullable|string|max:500',
@@ -2833,6 +2707,7 @@ class TeacherController extends Controller
 
         $overallTotalLogs = 0;
         $overallAttendedLogs = 0;
+        $roster = SubjectRosterService::rosterSummary($subjects);
 
         foreach ($subjects as $subject) {
             $stat = $statsByCode->get($subject->code);
@@ -2845,7 +2720,7 @@ class TeacherController extends Controller
 
             $subject->is_live_session = $activeSessionCodes->has($subject->code);
             $subject->is_scheduled_today = $subject->schedules->contains(fn ($sc) => strcasecmp((string) $sc->day, $todayName) === 0);
-            $subject->roster_count = SubjectRosterService::countForSubject($subject);
+            $subject->roster_count = $roster['by_subject_id'][(int) $subject->id] ?? 0;
             $subject->overall_rate = $totalLogs > 0 ? (int) round(($attendedLogs / $totalLogs) * 100) : null;
             $subject->today_checked_in = $todayAttended;
         }
@@ -2876,7 +2751,7 @@ class TeacherController extends Controller
             'total_classes' => $subjects->count(),
             'today_classes' => $subjects->where('is_scheduled_today', true)->count(),
             'live_sessions' => $subjects->where('is_live_session', true)->count(),
-            'unique_students' => $subjects->isNotEmpty() ? count(SubjectRosterService::studentIds($subjects)) : 0,
+            'unique_students' => $roster['unique_total'],
             'overall_rate' => $overallTotalLogs > 0 ? (int) round(($overallAttendedLogs / $overallTotalLogs) * 100) : null,
             'today_name' => $todayName,
             'years' => $subjects->pluck('year_level')->filter()->unique()->sort()->values()->all(),

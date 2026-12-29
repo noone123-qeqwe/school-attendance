@@ -568,6 +568,7 @@
         });
     </script>
 
+    @include('partials.offline-attendance')
     @yield('scripts')
     @stack('scripts')
     @include('partials.navigation-controls')

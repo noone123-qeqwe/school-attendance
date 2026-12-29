@@ -27,6 +27,14 @@ The app gets its Firebase settings from the website, so changing the project nee
 - Quiet types are listed in `config/phone_notifications.php`. People who switched alerts off get none.
 - A phone belongs to one sign-in. Signing out, removing the device or signing in as someone else stops the alerts.
 
+## Location check during class
+
+- `ClassLocationService` in the app checks every 45 seconds while the app is in the background or the phone is
+  locked. While the app is on screen, the page does it (`student-presence-guardian.blade.php`).
+- It starts from the page after check-in, only when the session has a radius, and never without location and
+  notification permission. It stops when the session ends, the student is marked Escaped or signs out.
+- Leaving the area vibrates the phone, also on silent, and `LeftClassroomAlert` saves the alert that is pushed.
+
 ## Building the app
 
 Sign releases with the same key as the published app, or phones refuse the update. Raise `versionCode`, build

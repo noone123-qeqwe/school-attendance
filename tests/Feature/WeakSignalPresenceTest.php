@@ -215,4 +215,58 @@ class WeakSignalPresenceTest extends TestCase
         $this->at(945 + 301);
         $this->ping(['error_code' => 'permission_denied'])->assertJsonPath('status', 'Escaped');
     }
+
+    /** @return array<int, string> */
+    private function alerts(): array
+    {
+        return \App\Models\Notification::where('user_id', $this->student->id)->orderBy('id')->pluck('type')->all();
+    }
+
+    public function test_leaving_the_area_alerts_the_student_once_and_again_when_marked_escaped(): void
+    {
+        $this->at(45);
+        $this->ping($this->reading(10, 10));
+        $this->assertSame([], $this->alerts());
+
+        foreach ([90, 135, 180] as $second) {
+            $this->at($second);
+            $this->ping($this->reading(200, 10))->assertJsonPath('monitoring_status', 'warning');
+        }
+        $this->assertSame(['geofence_left'], $this->alerts());
+        $this->assertSame('You left the classroom area of Weak Signal. Go back within 5 minutes or you will be marked Escaped.',
+            \App\Models\Notification::sole()->message);
+
+        // The app was closed while outside: the teacher's list marks it, and the student still hears about it.
+        $this->at(600);
+        $this->roster()->assertJsonPath('clockins.0.status', 'Escaped');
+        $this->assertSame(['geofence_left', 'geofence_escaped'], $this->alerts());
+        $this->flushSession();
+        $this->actingAs($this->student)->get(route('notifications'))->assertOk()->assertSee('Classroom area');
+    }
+
+    public function test_walking_along_the_edge_does_not_flood_the_phone_but_a_later_exit_alerts_again(): void
+    {
+        foreach ([45 => 200, 60 => 5, 75 => 200, 90 => 5, 400 => 200] as $second => $metres) {
+            $this->at($second);
+            $this->ping($this->reading($metres, 10));
+        }
+        $this->assertSame(['geofence_left', 'geofence_left'], $this->alerts());
+    }
+
+    public function test_blocked_location_is_not_described_as_leaving_and_weak_signal_alerts_nobody(): void
+    {
+        $this->at(45);
+        $this->ping(['error_code' => 'weak_signal']);
+        $this->assertSame([], $this->alerts());
+
+        $this->at(90);
+        $this->ping(['error_code' => 'permission_denied']);
+        $this->assertSame(['geofence_unconfirmed'], $this->alerts());
+    }
+
+    public function test_a_mark_set_by_the_teacher_sends_no_location_alert(): void
+    {
+        $this->attendance->update(['method' => 'manual', 'status' => 'Escaped', 'monitoring_status' => 'escaped']);
+        $this->assertSame([], $this->alerts());
+    }
 }

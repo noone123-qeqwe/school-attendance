@@ -26,6 +26,9 @@
         if ($type === 'class_added') {
             return ['pill' => 'is-emerald', 'label' => 'New class'];
         }
+        if (str_starts_with($type, 'geofence_')) {
+            return ['pill' => 'is-danger', 'label' => 'Classroom area'];
+        }
         if ($type === \App\Services\AttendanceOpenAlert::TYPE) {
             return ['pill' => 'is-emerald', 'label' => 'Attendance open'];
         }

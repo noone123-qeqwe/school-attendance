@@ -868,14 +868,11 @@ class FullBackendAuditRegressionTest extends TestCase
             ->assertOk()
             ->assertJson(['success' => true]);
 
-        // Student 2 trying manual POST /attendance/store from the same physical device must be blocked
+        // Student 2 trying to check in from the same physical device must be blocked
         $this->flushSession();
         $this->actingAs($student2)
             ->withHeader('X-Device-Key', $sharedKey)
-            ->postJson(route('attendance.store'), [
-                'subject' => $subject->code,
-                'status' => 'Present',
-            ])
+            ->postJson(route('qr.scan.direct'), ['token' => $sessionToken])
             ->assertStatus(422);
         $this->assertFalse(Attendance::where('user_id', $student2->id)->where('subject_code', 'PXY501')->exists());
 

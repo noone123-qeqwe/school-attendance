@@ -1809,18 +1809,12 @@ class AdminController extends Controller
 
         $request->validate([
             'school_name'               => 'nullable|string|max:255',
-            'school_short_name'         => 'nullable|string|max:50',
-            'school_subtitle'           => 'nullable|string|max:255',
-            'academic_year'             => 'nullable|string|max:20',
-            'current_semester'          => 'nullable|string|max:20',
             'late_threshold'            => 'nullable|integer|min:1|max:240',
-            'absent_threshold'          => 'nullable|integer|min:1|max:480',
             'warning_threshold'         => 'nullable|integer|min:1|max:10',
             'attendance_rate_threshold' => 'nullable|integer|min:1|max:100',
             'gps_lat'                   => ['nullable', ValidCoordinate::latitude()],
             'gps_lng'                   => ['nullable', ValidCoordinate::longitude()],
             'gps_radius'                => 'nullable|integer|min:10|max:1000',
-            'qr_expiry'                 => 'nullable|integer|min:5|max:300',
             'require_biometric'         => 'nullable|in:0,1',
             'auto_holiday'              => 'nullable|in:0,1',
             'enforce_device_binding'    => 'nullable|in:0,1',
@@ -1833,17 +1827,6 @@ class AdminController extends Controller
             'features'                  => 'sometimes|array',
             'features.*'                => 'sometimes|boolean',
         ]);
-
-        // Ensure absent_threshold stays greater than late_threshold when both are configured
-        $lateVal = $request->filled('late_threshold') ? (int) $request->input('late_threshold') : (int) \App\Models\Setting::get('late_threshold', 15);
-        $absentVal = $request->filled('absent_threshold') ? (int) $request->input('absent_threshold') : (int) \App\Models\Setting::get('absent_threshold', 30);
-        if ($request->filled('late_threshold') || $request->filled('absent_threshold')) {
-            if ($absentVal <= $lateVal) {
-                throw ValidationException::withMessages([
-                    'absent_threshold' => 'Absent threshold must be greater than late threshold.',
-                ]);
-            }
-        }
 
         // Validate Campus GPS coordinates pair (reject half-pairs and Null Island 0,0)
         if ($request->has('gps_lat') || $request->has('gps_lng')) {
@@ -1891,9 +1874,8 @@ class AdminController extends Controller
         }
 
         $settingsToUpdate = [
-            'school_name', 'school_short_name', 'school_subtitle', 'academic_year',
-            'current_semester', 'late_threshold', 'absent_threshold', 'warning_threshold',
-            'attendance_rate_threshold', 'gps_lat', 'gps_lng', 'gps_radius', 'qr_expiry', 'admin_ip_whitelist',
+            'school_name', 'late_threshold', 'warning_threshold',
+            'attendance_rate_threshold', 'gps_lat', 'gps_lng', 'gps_radius', 'admin_ip_whitelist',
             'face_lockout_minutes', 'face_verification_additional_factor',
         ];
 

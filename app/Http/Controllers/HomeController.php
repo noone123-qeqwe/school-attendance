@@ -662,7 +662,7 @@ class HomeController extends Controller
         $user = Auth::user();
 
         $request->validate([
-            'phone' => 'nullable|string|max:20|regex:/^[0-9+\-\s]+$/',
+            'phone' => ['nullable', 'string', 'max:20', new \App\Rules\AccountPhone($user)],
         ]);
 
         $user->phone = $request->phone;

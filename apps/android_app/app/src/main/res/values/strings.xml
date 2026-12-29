@@ -4,4 +4,12 @@
     <string name="launch_error_message">Check your connection, then try again.</string>
     <string name="launch_error_retry">Try again</string>
     <string name="notification_channel">Attendance alerts</string>
+    <string name="class_location_channel">Class location check</string>
+    <string name="class_location_on">Location check is on until %1$s. Stay in the classroom area.</string>
+    <string name="class_location_left">You left the classroom area. Go back within %1$s or you will be marked Escaped.</string>
+    <string name="class_location_blocked">Your location cannot be checked. Turn on location within %1$s or you will be marked Escaped.</string>
+    <plurals name="class_location_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
 </resources>

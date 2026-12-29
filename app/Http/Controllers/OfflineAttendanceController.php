@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Attendance;
 use App\Models\Subject;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -292,11 +293,14 @@ class OfflineAttendanceController extends Controller
 
         $subjects = Subject::where('instructor_id', $teacher->id)
             ->inCurrentTerm()
-            ->with('schedules')
-            ->get()
-            ->toBase()
-            ->map(function ($subject) {
-                $students = $subject->getAllStudents()->toBase()->map(function ($s) {
+            ->get();
+        $roster = \App\Services\SubjectRosterService::rosterSummary($subjects);
+        $people = User::whereIn('id', $roster['unique_student_ids'])->orderBy('id')
+            ->get(['id', 'name', 'student_number', 'section', 'year_level', 'course']);
+
+        $subjects = $subjects->toBase()
+            ->map(function ($subject) use ($roster, $people) {
+                $students = $people->only($roster['student_ids_by_subject_id'][(int) $subject->id] ?? [])->toBase()->map(function ($s) {
                     return [
                         'id'             => $s->id,
                         'name'           => $s->name,

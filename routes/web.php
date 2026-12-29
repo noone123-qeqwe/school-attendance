@@ -566,7 +566,6 @@ Route::middleware(['auth', 'student'])->group(function () {
     Route::post('/student-assistant/sessions/{session}/qr/rotate', [App\Http\Controllers\AttendanceQrTokenController::class, 'rotate'])->middleware(['feature:student_assistant_qr', 'throttle:12,1,assistant-qr-rotate'])->name('student-assistant.qr.rotate');
     Route::post('/student-assistant/sessions/{session}/qr/replace', [App\Http\Controllers\AttendanceQrTokenController::class, 'replace'])->middleware(['feature:student_assistant_qr', 'throttle:6,1,assistant-qr-replace'])->name('student-assistant.qr.replace');
     Route::get('/profile', [PTController::class, 'profile'])->name('profile');
-    Route::post('/attendance/store', [AttendanceController::class, 'store'])->name('attendance.store')->middleware(['throttle:30,1,attendance-store', 'device.bound']);
     Route::get('/attendance/records', [AttendanceController::class, 'index'])->name('attendance.records');
     Route::get('/attendance/history-data', [AttendanceController::class, 'historyData'])->name('attendance.history.data');
     Route::get('/attendance/history', [AttendanceController::class, 'index'])->name('attendance.history');

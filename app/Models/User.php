@@ -491,6 +491,11 @@ class User extends Authenticatable
                     $q->orWhereIn('phone', $phoneVariants);
                 }
             })
+            ->limit(10)
+            ->get()
+            // Somebody's own ID or email always wins over the same digits saved as another person's phone.
+            ->sortBy(fn (self $user): int => in_array(strtolower($raw), [strtolower((string) $user->email), strtolower((string) $user->employee_id), strtolower((string) $user->student_number)], true)
+                || in_array($normalizedRaw, [$user->student_number, $user->employee_id], true) ? 0 : 1)
             ->first();
 
         if ($fastUser) {

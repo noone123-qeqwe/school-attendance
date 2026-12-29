@@ -99,7 +99,7 @@ import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String APP_URL = "https://" + BuildConfig.ATTENDANCE_HOST;
+    static final String APP_URL = "https://" + BuildConfig.ATTENDANCE_HOST;
     private static final boolean TUNNEL_BUILD = BuildConfig.ATTENDANCE_HOST.endsWith(".ngrok-free.dev");
     private static final Uri APP_ORIGIN = Uri.parse(APP_URL);
     private static final String SIGN_IN_URL = APP_URL + "/login";
@@ -475,6 +475,7 @@ public class MainActivity extends AppCompatActivity {
                 if (isAttendanceLoginUrl(url)) {
                     // Signed-in people are sent on from this page, so nobody is signed in.
                     PhoneNotifications.disable(MainActivity.this);
+                    ClassLocationService.stop(MainActivity.this);
                 }
                 if (updateManager != null && isAttendanceOriginUrl(url)) {
                     pushUpdateStateToWebView(updateManager.getStateJson());
@@ -674,6 +675,18 @@ public class MainActivity extends AppCompatActivity {
         } else {
             super.onActivityResult(requestCode, resultCode, data);
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        ClassLocationService.appVisible = true;
+    }
+
+    @Override
+    protected void onStop() {
+        ClassLocationService.appVisible = false;
+        super.onStop();
     }
 
     @Override
@@ -1521,6 +1534,30 @@ public class MainActivity extends AppCompatActivity {
                             + JSONObject.quote(token) + ");", null);
                 }
             }));
+        }
+
+        /** Goes on with the location check while the phone is locked, until the class session ends. */
+        @android.webkit.JavascriptInterface
+        public void startClassLocation(String details) {
+            runOnUiThread(() -> {
+                if (onAttendanceOrigin && ClassLocationService.appVisible && webView != null) {
+                    ClassLocationService.start(getApplicationContext(), details, webView.getSettings().getUserAgentString());
+                }
+            });
+        }
+
+        @android.webkit.JavascriptInterface
+        public void stopClassLocation() {
+            if (onAttendanceOrigin) {
+                ClassLocationService.stop(getApplicationContext());
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        public void vibrateAlert() {
+            if (onAttendanceOrigin && activityResumed) {
+                ClassLocationService.vibrate(getApplicationContext());
+            }
         }
 
         @android.webkit.JavascriptInterface

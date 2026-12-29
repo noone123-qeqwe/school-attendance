@@ -30,7 +30,7 @@
             @csrf
 
             <details class="admin-settings-section" open>
-                <summary id="settings-institution"><i class="bi bi-building" aria-hidden="true"></i><span><strong>School details</strong><small>Name, short name and tagline</small></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+                <summary id="settings-institution"><i class="bi bi-building" aria-hidden="true"></i><span><strong>School details</strong><small>Name shown in the admin area</small></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
                 <div class="admin-settings-section-body">
 
             <div class="admin-settings-fields" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
@@ -38,56 +38,33 @@
                     <label class="saas-label">School / Institution Name</label>
                     <input type="text" name="school_name" class="saas-input" value="{{ \App\Models\Setting::get('school_name', config('app.name', 'Smart Classroom System')) }}">
                 </div>
-                <div class="saas-form-group">
-                    <label class="saas-label">Abbreviation / Short Name</label>
-                    <input type="text" name="school_short_name" class="saas-input" value="{{ \App\Models\Setting::get('school_short_name', 'SCS') }}">
-                </div>
-            </div>
-
-            <div class="saas-form-group" style="margin-bottom:32px;">
-                <label class="saas-label">System Subtitle / Tagline</label>
-                <input type="text" name="school_subtitle" class="saas-input" value="{{ \App\Models\Setting::get('school_subtitle', config('app.subtitle', 'QR, GPS & Biometric Attendance')) }}">
             </div>
 
                 </div>
             </details>
             <details class="admin-settings-section" @if($errors->any()) open @endif>
-                <summary id="settings-attendance"><i class="bi bi-clock-history" aria-hidden="true"></i><span><strong>Academic term & attendance</strong><small>Semester, late arrivals and absence thresholds</small></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+                <summary id="settings-attendance"><i class="bi bi-clock-history" aria-hidden="true"></i><span><strong>Academic term & attendance</strong><small>Current term, late arrivals and absence warnings</small></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
                 <div class="admin-settings-section-body">
 
             <div class="admin-settings-fields" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                 <div class="saas-form-group">
-                    <label class="saas-label">Current Academic Year</label>
-                    <select name="academic_year" class="saas-input saas-select">
-                        <option value="2025-2026" {{ \App\Models\Setting::get('academic_year', '2025-2026') == '2025-2026' ? 'selected' : '' }}>2025-2026</option>
-                        <option value="2026-2027" {{ \App\Models\Setting::get('academic_year') == '2026-2027' ? 'selected' : '' }}>2026-2027</option>
-                    </select>
-                </div>
-                <div class="saas-form-group">
-                    <label class="saas-label">Current Semester</label>
-                    <select name="current_semester" class="saas-input saas-select">
-                        <option value="1" {{ \App\Models\Setting::get('current_semester') == '1' ? 'selected' : '' }}>1st Semester</option>
-                        <option value="2" {{ \App\Models\Setting::get('current_semester', '2') == '2' ? 'selected' : '' }}>2nd Semester</option>
-                        <option value="summer" {{ \App\Models\Setting::get('current_semester') == 'summer' ? 'selected' : '' }}>Summer</option>
-                    </select>
+                    <span class="saas-label">Current Term</span>
+                    @php $currentTerm = \App\Models\AcademicYear::current(); @endphp
+                    <p class="saas-input" style="margin:0;">{{ $currentTerm ? $currentTerm->name . ', ' . $currentTerm->semester_label : 'No current term yet' }}</p>
+                    <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;"><a href="{{ route('admin.academic-years.index') }}">Change it on the Academic Years page</a></p>
                 </div>
             </div>
 
-            <div class="admin-settings-fields admin-settings-fields-three" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:16px;">
+            <div class="admin-settings-fields" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                 <div class="saas-form-group">
                     <label class="saas-label">Late Threshold (Minutes)</label>
                     <input type="number" name="late_threshold" class="saas-input" value="{{ \App\Models\Setting::get('late_threshold', 15) }}">
                     <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Students arriving after this time are marked Late.</p>
                 </div>
                 <div class="saas-form-group">
-                    <label class="saas-label">Absent Threshold (Minutes)</label>
-                    <input type="number" name="absent_threshold" class="saas-input" value="{{ \App\Models\Setting::get('absent_threshold', 45) }}">
-                    <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Students arriving after this time are marked Absent.</p>
-                </div>
-                <div class="saas-form-group">
                     <label class="saas-label">Warning Threshold (Absences)</label>
                     <input type="number" name="warning_threshold" class="saas-input" value="{{ \App\Models\Setting::get('warning_threshold', 3) }}">
-                    <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Number of absences before OSAS warning.</p>
+                    <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Total unexcused absences before a warning. Three in a row in one subject always sends the student to OSAS.</p>
                 </div>
             </div>
 
@@ -108,9 +85,9 @@
 
             <div class="admin-settings-fields" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:20px;">
                 <div class="saas-form-group">
-                    <label class="saas-label">QR Token Expiry (Seconds)</label>
-                    <input type="number" name="qr_expiry" id="setting_qr_expiry" class="saas-input" value="{{ \App\Models\Setting::get('qr_expiry', 20) }}">
-                    <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">How long each QR code is valid before refreshing.</p>
+                    <span class="saas-label">QR and Attendance Code</span>
+                    <p class="saas-input" style="margin:0;">New code every {{ \App\Http\Controllers\QrAttendanceController::QR_TTL_SECONDS }} seconds</p>
+                    <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Fixed for every class, so an old photo of a code cannot be used.</p>
                 </div>
                 <div class="saas-form-group">
                     <label class="saas-label">GPS Radius (Meters)</label>
@@ -188,7 +165,6 @@
 
             <script @cspNonce>
                 function resetAttendanceRules() {
-                    document.getElementById('setting_qr_expiry').value = 20;
                     document.getElementById('setting_gps_radius').value = 50;
                     document.getElementById('setting_require_biometric').checked = true;
                     document.getElementById('setting_auto_holiday').checked = true;

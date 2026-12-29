@@ -164,13 +164,15 @@ class AdminBackendHardeningTest extends TestCase
             ])
             ->assertSessionHasErrors('admin_ip_whitelist');
 
-        // Rejects absent_threshold <= late_threshold.
-        $this->actingAs($super)
-            ->post(route('admin.settings.update'), [
-                'late_threshold' => 20,
-                'absent_threshold' => 15,
-            ])
-            ->assertSessionHasErrors('absent_threshold');
+        // The page only offers settings that change something, and shows the real current term.
+        \App\Models\AcademicYear::create([
+            'name' => '2031-2032', 'semester' => 2, 'start_date' => '2031-11-01', 'end_date' => '2032-03-31', 'is_current' => true,
+        ]);
+        $page = $this->actingAs($super)->withSession(['admin_2fa_verified' => true])->get(route('admin.settings'))->assertOk();
+        $page->assertSee('2031-2032')->assertSee('New code every 15 seconds');
+        foreach (['qr_expiry', 'absent_threshold', 'academic_year', 'current_semester', 'school_short_name', 'school_subtitle'] as $unused) {
+            $page->assertDontSee('name="' . $unused . '"', false);
+        }
 
         // Explicit toggle off persists '0' when security_toggles_present=1.
         Setting::set('require_biometric', '1');

@@ -854,6 +854,11 @@
                 return;
             }
 
+            // Like the online form: only today's marks get a time, because nobody knows when a student arrived on an earlier day.
+            var now = new Date();
+            var today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+            var time = date === today ? now.toTimeString().substring(0, 8) : null;
+
             var promises = [];
             Object.keys(attendance).forEach(function(userId) {
                 // Try to get student name from the form
@@ -869,7 +874,7 @@
                     student_number: studentNumber,
                     status: attendance[userId],
                     date: date,
-                    time: new Date().toTimeString().substring(0, 8),
+                    time: time,
                 }));
             });
 

@@ -1286,7 +1286,7 @@ class ParentController extends Controller
         // Password and email updates must go through the OTP-verified endpoints (otp.change / otp.email.change)
         $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
+            'phone' => ['nullable', 'string', 'max:20', new \App\Rules\AccountPhone($user)],
             'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:5120|dimensions:min_width=50,min_height=50,max_width=5000,max_height=5000',
         ], [
             'profile_image.image' => 'The selected file must be a valid image.',

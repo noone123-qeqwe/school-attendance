@@ -103,13 +103,15 @@
                 if (!document.hidden) {
                     this.syncActiveSession(false);
                 }
-            }, 1200);
+                // In the app, start before the student locks the phone again.
+            }, typeof window.AndroidDeviceBridge?.startClassLocation === 'function' ? 0 : 1200);
 
             // Set up lifecycle listeners (app reopen, visibility change, online) with cooldown
             this.lastPingAt = 0;
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') {
                     if (this.activeSession) {
+                        this.syncAppCheck();
                         if (!this.shouldRunGpsHeartbeats(this.activeSession)) {
                             if (this.activeSession.monitoring_status === 'disabled' && Date.now() - this.lastPingAt >= 15000) {
                                 this.lastPingAt = Date.now();
@@ -212,6 +214,7 @@
             }
 
             this.updateUiState(sessionData);
+            this.syncAppCheck();
 
             if (this.timer) {
                 clearInterval(this.timer);
@@ -245,6 +248,7 @@
             if (this.resyncTimer) { clearTimeout(this.resyncTimer); this.resyncTimer = null; }
             if (this.endHideTimer) { clearTimeout(this.endHideTimer); this.endHideTimer = null; }
             this.activeSession = null;
+            this.syncAppCheck();
             if (this.container) this.container.style.display = 'none';
         }
 
@@ -283,6 +287,46 @@
             if (hidden && level < this.closed.level) this.writeClosed(level);
             this.container.style.display = hidden ? 'none' : 'block';
             if (this.pingBtn) this.pingBtn.style.display = level === 0 ? 'none' : 'inline-flex';
+        }
+
+        // The installed app goes on checking while the phone is locked, until the session ends.
+        syncAppCheck() {
+            const app = window.AndroidDeviceBridge;
+            if (typeof app?.startClassLocation !== 'function') return;
+            const session = this.activeSession;
+            try {
+                if (!this.shouldRunGpsHeartbeats(session) || !Number(session.session_ends_at)) {
+                    app.stopClassLocation();
+                    return;
+                }
+                const key = (typeof window.getOrCreateDeviceKey === 'function')
+                    ? window.getOrCreateDeviceKey()
+                    : (localStorage.getItem('student_device_key') || localStorage.getItem('attendance_device_uuid') || '');
+                app.startClassLocation(JSON.stringify({
+                    session_id: Number(session.session_id),
+                    ends_at: Number(session.session_ends_at),
+                    subject: session.subject_name || session.subject_code || '',
+                    csrf: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+                    device_key: key,
+                }));
+            } catch (e) {}
+        }
+
+        // Vibrates at every check while the student is outside, until they return or close the warning.
+        vibrateIfOutside() {
+            const level = this.noticeLevel();
+            const before = this.lastLevel || 0;
+            this.lastLevel = level;
+            const escapedNow = level === 4 && before === 3;
+            if (!escapedNow && (level !== 3 || this.container?.style.display === 'none')) return;
+            if (!escapedNow && Date.now() - (this.lastVibratedAt || 0) < 20000) return;
+            this.lastVibratedAt = Date.now();
+            try {
+                // The app can also vibrate a phone that is set to silent.
+                const app = window.AndroidDeviceBridge;
+                if (typeof app?.vibrateAlert === 'function') app.vibrateAlert();
+                else navigator.vibrate?.([500, 200, 500, 200, 800]);
+            } catch (e) {}
         }
 
         toggleCollapse() {
@@ -539,6 +583,7 @@
             if (this.activeSession) {
                 this.activeSession.monitoring_status = 'completed';
             }
+            this.syncAppCheck();
             if (this.pulseDot) {
                 this.pulseDot.style.background = '#94a3b8';
                 this.pulseDot.style.boxShadow = 'none';
@@ -593,9 +638,11 @@
 
             this.locationBlocked = false;
             this.refreshVisibility();
+            this.vibrateIfOutside();
 
             if (data.status === 'Escaped' || data.monitoring_status === 'escaped') {
                 // ESCAPED STATE
+                this.syncAppCheck();
                 if (this.timer) { clearInterval(this.timer); this.timer = null; }
                 if (this.card) this.card.style.border = '1px solid rgba(239, 68, 68, 0.6)';
                 if (this.pulseDot) {

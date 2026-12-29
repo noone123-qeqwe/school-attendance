@@ -906,8 +906,8 @@ class AllRolesBackendSecurityAuditTest extends TestCase
             'type' => 'warning_consecutive_3',
         ]);
 
-        // TeacherController::checkConsecutiveAbsences must also reject absences 45 days apart (Carbon 3 abs diff)
-        app(\App\Http\Controllers\TeacherController::class)->checkConsecutiveAbsences($student->id, $subject->code);
+        // ConsecutiveAbsences must also reject absences 45 days apart (Carbon 3 abs diff)
+        app(\App\Services\ConsecutiveAbsences::class)->check($student->id, $subject->code);
         $this->assertDatabaseMissing('warnings', [
             'user_id' => $student->id,
             'subject_code' => $subject->code,
