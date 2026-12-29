@@ -1,33 +1,33 @@
 {
-    "version": "9.1.308",
-    "installed_version": "9.1.308",
-    "release_id": "20261229.007",
-    "build": "20261229.007",
-    "commit": "aa85334",
+    "version": "9.1.309",
+    "installed_version": "9.1.309",
+    "release_id": "20261229.008",
+    "build": "20261229.008",
+    "commit": "b73446e",
     "release_date": "2026-12-29",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.308",
+        "version": "9.1.309",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Set the classroom location check to 25 meters"
+            "Speed up school-wide pages and make long PDF reports in the background"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.308",
-            "build": "20261229.007",
+            "version": "9.1.309",
+            "build": "20261229.008",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.308",
-            "build": "20261229.007",
-            "sw_version": "v20261229007",
+            "version": "9.1.309",
+            "build": "20261229.008",
+            "sw_version": "v20261229008",
             "min_supported_version": null
         },
         "android": {
