@@ -206,6 +206,25 @@ class PhoneNotificationTest extends TestCase
             $this->pushes()[0]['notification']);
     }
 
+    /** Starting a program is most of the work of a small server, so an empty minute must cost nothing. */
+    public function test_the_scheduled_run_only_starts_when_an_alert_is_waiting(): void
+    {
+        $this->fakeFirebase();
+        $starts = fn (): bool => collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())
+            ->firstOrFail(fn ($event) => str_contains((string) $event->command, 'notifications:send-to-phones'))
+            ->filtersPass($this->app);
+        $student = $this->makeUser('student');
+        $this->alert($this->makeUser('student'));
+        $this->phone($student);
+        $this->assertFalse($starts(), 'An alert of someone without the app does not start it.');
+
+        $this->alert($student);
+        $this->assertTrue($starts());
+
+        $this->sendPending();
+        $this->assertFalse($starts());
+    }
+
     public function test_the_same_announcement_twice_is_shown_once_and_long_text_is_shortened(): void
     {
         $this->fakeFirebase();

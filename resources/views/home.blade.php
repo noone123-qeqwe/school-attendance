@@ -11,17 +11,9 @@
 @php
     $user = Auth::user();
     $shell = $studentShellData ?? ['initials' => 'ST', 'shortName' => $user->name];
-    $hasCustomAvatar = !empty($user->profile_image);
-    $avatarUrl = $hasCustomAvatar ? $user->profile_photo_url_with_version : null;
 
     $hourNow = now()->hour;
     $greetingText = $hourNow < 12 ? 'Good Morning' : ($hourNow < 18 ? 'Good Afternoon' : 'Good Evening');
-    $courseMeta = collect([
-        $user->course,
-        $user->year_level ? 'Year ' . $user->year_level : null,
-        $user->section ? 'Sec ' . $user->section : null,
-        $user->semester ? 'Sem ' . $user->semester : null,
-    ])->filter()->implode(' · ');
 
     $atRiskSubjects = $attendanceStanding['at_risk_subjects'] ?? [];
     $attentionCount = ($deviceLocked ? 1 : 0) + $activeWarnings->count() + $unresolvedAbsencesCount + count($atRiskSubjects);
@@ -72,30 +64,7 @@
     @endif
 
     <header class="sf-identity-strip">
-        <div class="sf-identity-left">
-            <span class="sf-avatar is-square is-lg" aria-hidden="true">
-                @if($hasCustomAvatar)
-                    <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="">
-                @else
-                    {{ $shell['initials'] }}
-                @endif
-            </span>
-            <div>
-                <h1 class="sf-identity-name">{{ $greetingText }}, {{ $user->name }}</h1>
-                <div class="sf-identity-meta">
-                    @if($user->student_number)
-                        <span>ID {{ $user->student_number }}</span>
-                    @endif
-                    @if($courseMeta !== '')
-                        <span>{{ $courseMeta }}</span>
-                    @endif
-                </div>
-            </div>
-        </div>
-        <div class="sf-local-time">
-            <time id="studentDate">{{ now()->format('D, M j, Y') }}</time>
-            <span id="studentClock">{{ now()->format('g:i:s A') }}</span>
-        </div>
+        <h1 class="sf-identity-name"><span id="studentGreeting">{{ $greetingText }}</span>, {{ $user->name }}</h1>
     </header>
 
     <div class="sf-dash-grid">
@@ -534,13 +503,14 @@
         toggle.addEventListener('click', () => setExpanded(toggle.getAttribute('aria-expanded') !== 'true'));
     }
 
-    const date = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-    const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    const greeting = document.getElementById('studentGreeting');
+    const manilaHour = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', hourCycle: 'h23' });
     function tickLiveTimers() {
         if (document.hidden) return;
-        const now = new Date();
-        document.getElementById('studentDate').textContent = date.format(now);
-        document.getElementById('studentClock').textContent = clock.format(now);
+        // The page can stay open past noon or 6 PM. Same hours as $greetingText above.
+        const hour = Number(manilaHour.format(new Date()));
+        const text = hour < 12 ? 'Good Morning' : (hour < 18 ? 'Good Afternoon' : 'Good Evening');
+        if (greeting.textContent !== text) greeting.textContent = text;
 
         const el = document.getElementById('sfHeroCountdown');
         if (!el) return;

@@ -13,9 +13,11 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\AttendanceAutoCloseService;
 use Carbon\Carbon;
+use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Queue;
 use Tests\Concerns\BuildsClasses;
 use Tests\TestCase;
 
@@ -35,6 +37,11 @@ class AbsenceRulesTest extends TestCase
     private function absences(User $student): int
     {
         return Attendance::where('user_id', $student->id)->where('status', 'Absent')->count();
+    }
+
+    private function record(User $student, string $status, Subject $subject): Attendance
+    {
+        return Attendance::forceCreate(['user_id' => $student->id, 'subject_id' => $subject->id, 'subject_code' => $subject->code, 'date' => '2026-09-07', 'status' => $status, 'excused' => false]);
     }
 
     private function closeSessionFor(Subject $subject): void
@@ -92,6 +99,47 @@ class AbsenceRulesTest extends TestCase
         $this->artisan('attendance:mark-absent')->assertSuccessful();
 
         $this->assertSame(0, $this->absences($student));
+    }
+
+    /** It runs every half hour over all classes of the day, so students who are done must not be asked about again. */
+    public function test_a_later_sweep_does_not_ask_the_database_about_every_student_again(): void
+    {
+        $subject = $this->makeClass('BIG-1');
+        $students = collect(range(1, 12))->map(fn () => $this->makeUser('student'));
+        $came = $students->shift();
+        $this->record($came, 'Present', $subject);
+        $removed = $students->shift();
+        $this->record($removed, 'Late', $subject)->delete();
+
+        $this->artisan('attendance:mark-absent')->assertSuccessful();
+        $this->assertSame(10, Attendance::where('status', 'Absent')->count());
+        $this->assertSame([0, 0], [$this->absences($came), $this->absences($removed)]);
+
+        DB::enableQueryLog();
+        $this->artisan('attendance:mark-absent')->assertSuccessful();
+        $perStudent = collect(DB::getQueryLog())->filter(fn (array $q) => preg_match('/attendances.*user_id. = \?/s', $q['query']))->count();
+        DB::disableQueryLog();
+
+        $this->assertSame(0, $perStudent);
+        $this->assertSame(10, Attendance::where('status', 'Absent')->count());
+    }
+
+    /** Without a live connection nobody can receive these, and every one would still be a job for the server. */
+    public function test_live_updates_are_only_queued_when_there_is_a_live_connection(): void
+    {
+        $this->makeClass('LIVE-1');
+        $this->makeUser('student');
+        $sent = fn (): int => Queue::pushed(BroadcastEvent::class)->count();
+        Queue::fake();
+
+        $this->artisan('attendance:mark-absent')->assertSuccessful();
+        $this->assertSame(1, Attendance::where('status', 'Absent')->count());
+        $this->assertSame(0, $sent());
+
+        config(['broadcasting.default' => 'reverb']);
+        Attendance::query()->forceDelete();
+        $this->artisan('attendance:mark-absent')->assertSuccessful();
+        $this->assertSame(1, $sent());
     }
 
     public function test_a_class_was_not_missed_before_it_was_added(): void

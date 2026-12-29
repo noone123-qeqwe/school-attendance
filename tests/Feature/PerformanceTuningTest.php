@@ -8,10 +8,12 @@ use App\Support\SlowWorkLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\BuildsClasses;
 use Tests\TestCase;
 
 class PerformanceTuningTest extends TestCase
 {
+    use BuildsClasses;
     use RefreshDatabase;
 
     private function user(string $role): User
@@ -64,6 +66,30 @@ class PerformanceTuningTest extends TestCase
     public function test_the_school_wide_list_has_its_index(): void
     {
         $this->assertContains('perf_att_date_subj_cover_idx', array_column(Schema::getIndexes('attendances'), 'name'));
+    }
+
+    public function test_the_newest_records_are_read_from_an_index_instead_of_sorting_them_all(): void
+    {
+        $plan = collect(DB::select('explain query plan ' . Attendance::orderByDesc('date')->orderByDesc('time_in')->orderByDesc('id')->limit(30)->toRawSql()))->pluck('detail')->join(' ');
+
+        $this->assertStringContainsString('perf_att_newest_idx', $plan);
+        $this->assertStringNotContainsString('TEMP B-TREE', $plan);
+    }
+
+    public function test_downloads_hold_only_the_letters_they_use(): void
+    {
+        $student = $this->makeUser('student');
+        $parent = $this->makeUser('parent');
+        $parent->children()->attach($student->id);
+
+        $schedule = $this->actingAs($student)->get(route('student.classes.pdf'))->assertOk()->getContent();
+        $this->flushSession();
+        $report = $this->actingAs($parent)->get(route('parent.child.report', $student))->assertOk()->getContent();
+
+        foreach ([$schedule, $report, app(\App\Services\PdfReport::class)->build('<p style="font-family: DejaVu Sans">Ñ Attendance</p>')] as $pdf) {
+            $this->assertStringStartsWith('%PDF', $pdf);
+            $this->assertLessThan(200_000, strlen($pdf));
+        }
     }
 
     public function test_slow_query_notes_never_hold_values(): void

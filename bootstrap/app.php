@@ -88,6 +88,21 @@ return Application::configure(basePath: dirname(__DIR__))
             ], $e->httpStatus());
         });
 
+        // Two people saved the same thing in the same moment. Both passed the check, and the database kept the first.
+        $exceptions->render(function (\Illuminate\Database\UniqueConstraintViolationException $e, Request $request) {
+            $message = 'This was already saved a moment ago. Refresh the page to see it.';
+            if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
+                return response()->json(['success' => false, 'message' => $message], 409);
+            }
+            if ($request->isMethodSafe() || !$request->hasSession()) {
+                return null;
+            }
+
+            return back()
+                ->withInput($request->except('_token', 'password', 'password_confirmation', 'current_password', 'live_frame', 'live_frames', 'frames_by_index', 'face_images', 'face_image', 'frames', 'face_challenge', 'face_descriptor', 'credential'))
+                ->with('error', $message);
+        });
+
         $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, Request $request) {
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([

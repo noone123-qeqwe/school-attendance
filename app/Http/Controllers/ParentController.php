@@ -1077,6 +1077,7 @@ class ParentController extends Controller
             'isRemoteEnabled' => false,
             'dpi' => 150,
             'isHtml5ParserEnabled' => true,
+            'isFontSubsettingEnabled' => true,
         ])->loadView('parent.report-pdf', compact(
             'child', 'attendances', 'warnings', 'total', 'present', 'late', 'absent', 'excused', 'rate'
         ));

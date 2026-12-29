@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Events\Concerns\NeedsLiveConnection;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -11,7 +12,7 @@ use Illuminate\Queue\SerializesModels;
 
 class NotificationSent implements ShouldBroadcast, ShouldRescue
 {
-    use Dispatchable, InteractsWithSockets, SerializesModels;
+    use Dispatchable, InteractsWithSockets, NeedsLiveConnection, SerializesModels;
 
     public function __construct(
         public int    $userId,

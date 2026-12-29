@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Events\Concerns\NeedsLiveConnection;
 use App\Models\Attendance;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Broadcasting\InteractsWithSockets;
@@ -12,7 +13,7 @@ use Illuminate\Queue\SerializesModels;
 
 class AttendanceClockedIn implements ShouldBroadcast, ShouldRescue
 {
-    use Dispatchable, InteractsWithSockets, SerializesModels;
+    use Dispatchable, InteractsWithSockets, NeedsLiveConnection, SerializesModels;
 
     public function __construct(
         public string $studentName,

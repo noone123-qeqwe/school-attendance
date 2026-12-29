@@ -19,8 +19,11 @@ Schedule::call(function () {
 Schedule::call(fn () => app(\App\Services\MisImport\MisClassLists::class)->addRegistered())
     ->everyTenMinutes()->name('mis-class-lists')->onOneServer()->withoutOverlapping();
 
-// Auto-close expired QR sessions and mark absent students (every minute)
-Schedule::command('attendance:auto-close')->everyMinute()->onOneServer()->withoutOverlapping();
+// Auto-close expired QR sessions and mark absent students (every minute).
+// Each command here starts a program of its own, which is a tenth of a small server's minute: only start it for a class that is running.
+Schedule::command('attendance:auto-close')->everyMinute()
+    ->when(fn () => \App\Models\AttendanceSession::where('active', true)->exists())
+    ->onOneServer()->withoutOverlapping();
 
 // Mark absent students every 30 minutes for reliable coverage, plus a 00:05 Manila sweep for late-night classes
 Schedule::command('attendance:mark-absent')->everyThirtyMinutes()->onOneServer()->withoutOverlapping();
@@ -46,7 +49,9 @@ Schedule::call(function () {
 })->everyMinute()->name('announcement-notifications')->onOneServer()->withoutOverlapping();
 
 // Send new alerts to phones with the Android app. In the background, so a slow reply from Firebase cannot delay the tasks above.
-Schedule::command('notifications:send-to-phones')->everyMinute()->onOneServer()->withoutOverlapping(5)->runInBackground();
+Schedule::command('notifications:send-to-phones')->everyMinute()
+    ->when(fn () => app(\App\Services\PhoneNotifications\PhoneNotificationService::class)->hasPending())
+    ->onOneServer()->withoutOverlapping(5)->runInBackground();
 
 // Make long PDF reports. In the background and on their own queue, so attendance alerts and the tasks here never wait for them.
 Schedule::command('queue:work', ['--queue' => \App\Jobs\BuildReportFile::QUEUE, '--stop-when-empty' => true, '--timeout' => 900, '--max-time' => 600, '--memory' => 224])

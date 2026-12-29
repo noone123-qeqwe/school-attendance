@@ -280,15 +280,20 @@ while [ ! -e /var/run/php-fpm.sock ] && [ $RETRY_FPM -lt 10 ]; do
 done
 chmod 666 /var/run/php-fpm.sock 2>/dev/null || true
 
+# Compiled code for the background programs. Emptied on every start, so it never holds code of an older release.
+rm -rf /tmp/php-worker-cache
+mkdir -m 700 /tmp/php-worker-cache
+chown www-data:www-data /tmp/php-worker-cache 2>/dev/null || true
+
 # The legacy all-in-one mode remains available for a single container. Scaled
 # deployments should use separate web, worker, and scheduler process roles.
 if [ "$APP_PROCESS_ROLE" = "all" ]; then
     echo "⏱️ Starting Laravel Scheduler Worker..."
-    run_as_www_data sh -c 'umask 0002; while true; do php artisan schedule:work >> /var/www/html/storage/logs/scheduler.log 2>&1 || true; sleep 5; done' &
+    run_as_www_data sh -c 'umask 0002; export PHP_INI_SCAN_DIR=:/usr/local/etc/php/worker.d; while true; do php artisan schedule:work >> /var/www/html/storage/logs/scheduler.log 2>&1 || true; sleep 5; done' &
 
     if [ "${QUEUE_CONNECTION:-sync}" != "sync" ]; then
         echo "📨 Starting Laravel Queue Worker..."
-        run_as_www_data sh -c 'umask 0002; while true; do php artisan queue:work --sleep="$1" --tries="$2" --backoff="$3" --timeout="$4" --max-jobs="$5" --max-time="$6" --memory="$7" >> /var/www/html/storage/logs/queue.log 2>&1 || true; sleep 2; done' \
+        run_as_www_data sh -c 'umask 0002; export PHP_INI_SCAN_DIR=:/usr/local/etc/php/worker.d; while true; do php artisan queue:work --sleep="$1" --tries="$2" --backoff="$3" --timeout="$4" --max-jobs="$5" --max-time="$6" --memory="$7" >> /var/www/html/storage/logs/queue.log 2>&1 || true; sleep 2; done' \
             sh "${QUEUE_SLEEP:-3}" "${QUEUE_TRIES:-3}" "${QUEUE_BACKOFF:-5}" "${QUEUE_TIMEOUT:-90}" "${QUEUE_MAX_JOBS:-1000}" "${QUEUE_MAX_TIME:-3600}" "${QUEUE_MEMORY:-192}" &
     else
         echo "⏭️ Queue worker disabled because QUEUE_CONNECTION=sync."

@@ -6,6 +6,7 @@ use App\Jobs\SendNewPhoneAlerts;
 use App\Models\AuthorizedLoginDevice;
 use App\Models\PhoneNotificationDevice;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -103,14 +104,15 @@ class PhoneNotificationService
         return $alerts->whereIn('id', $ids->all());
     }
 
-    /** @return int People notified. */
-    public function sendPending(int $limit = 200): int
+    /** So the scheduled run does not start a program of its own when there is nothing to send. */
+    public function hasPending(): bool
     {
-        if (!$this->settings->ready()) {
-            return 0;
-        }
+        return $this->settings->ready() && $this->waiting()->exists();
+    }
 
-        $rows = DB::table('notifications')
+    private function waiting(): Builder
+    {
+        return DB::table('notifications')
             ->join('users', 'users.id', '=', 'notifications.user_id')
             ->whereNull('notifications.pushed_at')
             ->where('notifications.created_at', '>=', now()->subMinutes((int) config('phone_notifications.max_age_minutes')))
@@ -120,7 +122,17 @@ class PhoneNotificationService
             ->whereNull('users.deleted_at')
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('phone_notification_devices as phone')
                 ->whereColumn('phone.user_id', 'notifications.user_id')
-                ->whereColumn('phone.created_at', '<=', 'notifications.created_at'))
+                ->whereColumn('phone.created_at', '<=', 'notifications.created_at'));
+    }
+
+    /** @return int People notified. */
+    public function sendPending(int $limit = 200): int
+    {
+        if (!$this->settings->ready()) {
+            return 0;
+        }
+
+        $rows = $this->waiting()
             ->orderBy('notifications.created_at')
             ->limit($limit * 5)
             ->get(['notifications.id', 'notifications.user_id', 'notifications.type', 'notifications.message', 'users.notification_preferences']);

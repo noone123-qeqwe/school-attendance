@@ -90,6 +90,7 @@ COPY nginx.conf /etc/nginx/http.d/default.conf
 RUN nginx -t
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-docker.conf
 COPY docker/php-production.ini /usr/local/etc/php/conf.d/zz-production.ini
+COPY docker/php-worker.ini /usr/local/etc/php/worker.d/cache.ini
 COPY docker/start.sh /usr/local/bin/start.sh
 RUN chmod +x /usr/local/bin/start.sh
 

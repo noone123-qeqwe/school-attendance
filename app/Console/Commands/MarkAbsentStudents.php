@@ -99,10 +99,17 @@ class MarkAbsentStudents extends Command
                     })->values();
                 }
 
+                // This runs every half hour over all classes of the day: most students are already done.
+                $recorded = $students->isEmpty() ? collect() : Attendance::withTrashed()
+                    ->whereIn('user_id', $students->modelKeys())
+                    ->where('date', $slotDateStr)
+                    ->where(fn ($query) => $query->where('subject_id', $subject->id)->orWhere('subject_code', $subject->code))
+                    ->pluck('user_id')->flip();
+
                 $sectionLabel = $classSchedule?->section?->name ?: ($subject->section ?: null);
 
                 foreach ($students as $student) {
-                    if (!$student->isActive() || $student->student_registration_pending) {
+                    if ($recorded->has($student->id) || !$student->isActive() || $student->student_registration_pending) {
                         continue;
                     }
 

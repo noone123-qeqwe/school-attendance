@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Events\Concerns\NeedsLiveConnection;
 use App\Models\ExcuseSubmission;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -13,7 +14,7 @@ use Illuminate\Queue\SerializesModels;
 
 class ExcuseSubmitted implements ShouldBroadcast, ShouldRescue
 {
-    use Dispatchable, InteractsWithSockets, SerializesModels;
+    use Dispatchable, InteractsWithSockets, NeedsLiveConnection, SerializesModels;
 
     public function __construct(
         public ExcuseSubmission $excuseSubmission,

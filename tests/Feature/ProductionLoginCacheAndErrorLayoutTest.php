@@ -25,6 +25,24 @@ class ProductionLoginCacheAndErrorLayoutTest extends TestCase
         parent::tearDown();
     }
 
+    /** Compiling the whole app for every scheduled task took most of the processor time of a small server. */
+    public function test_background_programs_use_compiled_code_that_never_outlives_a_release(): void
+    {
+        $start = (string) file_get_contents(base_path('docker/start.sh'));
+        $ini = parse_ini_file(base_path('docker/php-worker.ini'));
+        $folder = $ini['opcache.file_cache'];
+
+        $this->assertSame('1', $ini['opcache.enable_cli']);
+        $this->assertStringContainsString('COPY docker/php-worker.ini /usr/local/etc/php/worker.d/', (string) file_get_contents(base_path('Dockerfile')));
+        foreach (['schedule:work', 'queue:work'] as $program) {
+            $this->assertMatchesRegularExpression('#export PHP_INI_SCAN_DIR=:/usr/local/etc/php/worker\.d; while true; do php artisan '.$program.'#', $start);
+        }
+
+        // Code does not change while the server runs, so an old copy would never be noticed.
+        $this->assertStringContainsString("rm -rf {$folder}\nmkdir -m 700 {$folder}\n", $start);
+        $this->assertLessThan(strpos($start, 'export PHP_INI_SCAN_DIR'), strpos($start, "rm -rf {$folder}"));
+    }
+
     public function test_docker_entrypoint_drops_all_artisan_processes_to_www_data_and_uses_lf_endings(): void
     {
         $dockerfile = file_get_contents(base_path('Dockerfile'));

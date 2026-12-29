@@ -602,6 +602,19 @@ class StudentDashboardAndSidebarTest extends TestCase
             ->assertDontSee('id="daySummaryModal"', false);
     }
 
+    public function test_the_top_of_the_home_page_is_only_a_greeting_with_the_name(): void
+    {
+        $student = $this->createStudent();
+
+        foreach (['11:59' => 'Good Morning', '12:00' => 'Good Afternoon', '17:59' => 'Good Afternoon', '18:00' => 'Good Evening'] as $time => $greeting) {
+            $this->travelTo(\Carbon\Carbon::parse("2026-12-29 {$time}", 'Asia/Manila'));
+            $this->flushSession();   // hours pass, and an idle session is signed out
+            $page = $this->actingAs($student)->get(route('home'))->assertOk()->getContent();
+            $this->assertSame(1, preg_match('/<header class="sf-identity-strip">(.*?)<\/header>/s', $page, $top));
+            $this->assertSame("{$greeting}, Mark Santos", trim(strip_tags($top[1])), $time);
+        }
+    }
+
     public function test_mobile_home_redirects_to_actionable_student_dashboard(): void
     {
         $admin = $this->createStudent([
