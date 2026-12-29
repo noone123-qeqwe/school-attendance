@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="pf-stack">
-    <div>
+    <div class="d-none d-md-block">
         <x-back-link :href="route('parent.dashboard')" label="Back to Family Overview" variant="plain" class="d-none d-md-inline-flex" />
     </div>
 

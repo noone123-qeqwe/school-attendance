@@ -1,7 +1,7 @@
 <section class="pf-stack" id="attendance-records" aria-labelledby="attendanceRecordsTitle" tabindex="-1">
     {{-- Quick Status Filter Pills --}}
     <div class="pf-filter-row">
-        <div class="pf-filter-pills" role="group" aria-label="Filter attendance records by status">
+        <div class="pf-filter-pills is-fit" role="group" aria-label="Filter attendance records by status">
             @php $activeStatus = $filters['status'] ?? ''; @endphp
             @foreach(['' => 'All', 'Present' => 'Present', 'Late' => 'Late', 'Absent' => 'Absent', 'Excused' => 'Excused'] as $val => $lbl)
                 @php
@@ -94,11 +94,12 @@
                         $recordDate = \Carbon\Carbon::parse($record->date);
                         $teacherName = $record->subject?->instructor;
                     @endphp
-                    @if($lastDay !== $recordDate->toDateString())
-                        @php $lastDay = $recordDate->toDateString(); @endphp
-                        @include('partials.calendar-day-heading', ['date' => $recordDate])
-                    @endif
-                    <div class="ac-row is-{{ $slug }}">
+                    @php
+                        $firstOfDay = $lastDay !== $recordDate->toDateString();
+                        $lastDay = $recordDate->toDateString();
+                    @endphp
+                    <div @class(['ac-row', 'pf-record-row', 'is-' . $slug, 'is-same-day' => !$firstOfDay])>
+                        <time class="pf-record-date" datetime="{{ $lastDay }}"><b>{{ $recordDate->format('M j') }}</b> <span>{{ $recordDate->isSameDay(now('Asia/Manila')) ? 'Today' : $recordDate->format('D') }}@if($recordDate->year !== now('Asia/Manila')->year), {{ $recordDate->year }}@endif</span></time>
                         <span class="ac-row-time">{{ $timeIn }}</span>
                         <div class="ac-row-name">
                             <span>{{ $record->subject->name ?? $record->subject_code }}</span>
@@ -111,9 +112,9 @@
                                     $recExSt = strtolower((string) $record->excuseSubmission->status);
                                     $recExLbl = $recExSt === 'rejected' ? 'Declined' : ucfirst($recExSt);
                                 @endphp
-                                <a href="{{ route('parent.excuse.show', $record->excuseSubmission->id) }}" class="pf-link" style="font-size:0.75rem;">Excuse: {{ $recExLbl }}</a>
+                                <a href="{{ route('parent.excuse.show', $record->excuseSubmission->id) }}" class="pf-link">Excuse {{ strtolower($recExLbl) }}</a>
                             @elseif(in_array($record->status, ['Absent', 'Late'], true) && !$record->excused)
-                                <a href="{{ route('parent.child.excuse', [$child, $record]) }}" class="pf-btn pf-btn-ghost is-sm">Excuse</a>
+                                <a href="{{ route('parent.child.excuse', [$child, $record]) }}" class="pf-btn pf-btn-ghost is-sm" aria-label="Submit excuse for {{ $record->subject->name ?? $record->subject_code }} on {{ $recordDate->format('M j, Y') }}">Submit excuse</a>
                             @endif
                             <span class="pf-pill ac-status {{ $pillCls }}">{{ $statusText }}</span>
                         </div>

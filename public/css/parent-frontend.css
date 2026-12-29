@@ -1317,6 +1317,7 @@ body.pf-sidebar-collapsed .pf-main-wrap {
     color: var(--pf-text);
     border-color: var(--pf-border-strong);
 }
+.pf-pill-count { font-variant-numeric: tabular-nums; opacity: .8; }
 .pf-filter-pill.active {
     background: var(--pf-brand);
     border-color: rgba(216, 190, 196, 0.35);
@@ -1982,7 +1983,6 @@ a.pf-kpi-card:hover {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    min-height: 320px;
 }
 
 .pf-inspector-head {
@@ -2241,20 +2241,28 @@ a.pf-kpi-card:hover {
 /* ── Weekly Schedule View ────────────────────────────────────────────────── */
 .pf-schedule-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-}
-.pf-day-card {
-    background: var(--pf-surface);
+    grid-template-columns: repeat(var(--pf-days, 5), minmax(0, 1fr));
+    align-items: stretch;
     border: 1px solid var(--pf-border);
-    border-radius: 14px;
+    border-radius: 16px;
+    background: var(--pf-surface);
+    overflow: hidden;
+}
+.pf-schedule-sum { margin: 0; font-size: 0.8125rem; color: var(--pf-text-secondary); }
+.pf-schedule-sum strong { color: var(--pf-text); }
+.pf-content .pf-day-card {
+    min-width: 0;
     padding: 14px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
 }
-.pf-day-card.is-today {
-    border-color: rgba(216, 190, 196, 0.38);
-}
+.pf-content .pf-day-card + .pf-day-card { border-inline-start: 1px solid var(--pf-border); }
+.pf-content .pf-day-card.is-today { background: var(--pf-brand-pill-bg); }
+.pf-content .pf-day-card.is-free .pf-day-title { color: var(--pf-text-secondary); }
 .pf-day-card-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
@@ -2298,60 +2306,71 @@ a.pf-kpi-card:hover {
     gap: 6px;
     flex-wrap: wrap;
 }
-.pf-day-slot-top {
+.pf-day-slot-time {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-.pf-day-slot-name {
+    gap: 4px 8px;
     font-size: 0.8125rem;
     font-weight: 600;
+    color: var(--pf-text-soft);
+}
+.pf-day-slot-name {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
     color: var(--pf-text);
-    margin: 3px 0 4px;
+    margin: 4px 0;
 }
-.pf-day-slot-meta {
-    font-size: 0.75rem;
-    color: var(--pf-text-secondary);
-}
+.pf-day-slot-meta { font-size: 0.75rem; line-height: 1.5; color: var(--pf-text-secondary); }
+.pf-day-slot-meta > span { display: block; }
 
-/* ── Excuse Cards, Forms & Thread ────────────────────────────────────────── */
-.pf-excuse-card {
-    display: block;
-    background: var(--pf-surface);
-    border: 1px solid var(--pf-border);
-    border-radius: 14px;
-    padding: 15px 16px;
-    transition: border-color 150ms ease, background-color 150ms ease;
+/* ── Lists: rows with hairlines inside one card ──────────────────────────── */
+.pf-row-list > * + * { border-top: 1px solid var(--pf-border); }
+.pf-excuse-row {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto 14px;
+    align-items: center;
+    gap: 4px 20px;
+    padding: 13px 18px;
+    color: inherit;
 }
-.pf-excuse-card:hover {
-    border-color: var(--pf-border-strong);
-    background: var(--pf-surface-2);
-}
-.pf-excuse-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-}
-.pf-excuse-note {
-    margin: 8px 0 0;
-    font-size: 0.78125rem;
-    color: var(--pf-text-secondary);
-    line-height: 1.5;
-}
-.pf-excuse-foot {
-    margin-top: 10px;
-    padding-top: 9px;
-    border-top: 1px solid var(--pf-border);
+.pf-excuse-row:hover { background: var(--pf-hover); }
+.pf-excuse-row small { display: block; margin-top: 2px; font-size: 0.75rem; line-height: 1.45; color: var(--pf-text-secondary); }
+.pf-excuse-row strong { font-size: 0.875rem; font-weight: 600; line-height: 1.35; color: var(--pf-text); }
+.pf-excuse-reason { font-size: 0.8125rem; line-height: 1.45; color: var(--pf-text-soft); overflow-wrap: anywhere; }
+.pf-excuse-row > .bi { font-size: 0.75rem; color: var(--pf-text-muted); }
+
+#parentNotificationFeedback:empty { margin-top: calc(-1 * var(--dc-gap, 14px)); }
+.pf-form-page { width: 100%; max-width: 760px; margin-inline: auto; }
+.pf-form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
+
+/* The child a phone page is about. It opens the list of children. */
+.pf-child-bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    font-size: 0.75rem;
-    color: var(--pf-text-muted);
-    flex-wrap: wrap;
+    gap: 11px;
+    width: 100%;
+    min-height: 54px;
+    padding: 8px 12px 8px 9px;
+    border: 1px solid var(--pf-border);
+    border-radius: 14px;
+    background: var(--pf-surface);
+    color: var(--pf-text);
+    text-align: left;
 }
+.pf-child-bar-copy { flex: 1; min-width: 0; }
+.pf-child-bar-copy strong { display: block; font-size: 0.875rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.pf-child-bar-copy small { display: block; font-size: 0.75rem; color: var(--pf-text-secondary); }
+.pf-child-bar-switch { flex: none; font-size: 0.8125rem; font-weight: 600; color: var(--pf-rose); }
+
+/* Attendance records: the date leads the row, so a day needs no bar of its own. */
+.pf-content .pf-record-row { grid-template-columns: 62px 88px minmax(0, 1.6fr) minmax(0, 1fr) minmax(190px, auto); }
+.pf-record-date { font-size: 0.75rem; line-height: 1.4; color: var(--pf-text-secondary); }
+.pf-record-date b { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--pf-text); }
+.pf-record-row.is-same-day .pf-record-date { visibility: hidden; }
+
+/* ── Excuse Cards, Forms & Thread ────────────────────────────────────────── */
 
 .pf-dropzone {
     display: flex;
@@ -2477,21 +2496,8 @@ a.pf-kpi-card:hover {
 }
 
 /* ── Alerts View ─────────────────────────────────────────────────────────── */
-.pf-alert-card {
-    background: var(--pf-surface);
-    border: 1px solid var(--pf-border);
-    border-radius: 14px;
-    padding: 14px 16px;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    transition: border-color 150ms ease, background-color 150ms ease;
-}
-.pf-alert-card[data-parent-alert-unread="true"] {
-    border-color: rgba(216, 190, 196, 0.38);
-    background: linear-gradient(90deg, rgba(78, 28, 40, 0.14), var(--pf-surface) 55%);
-}
+.pf-content .pf-alert-card { padding: 13px 18px; border-radius: 0; transition: background-color 150ms ease; }
+.pf-alert-card[data-parent-alert-unread="true"] { background: linear-gradient(90deg, rgba(78, 28, 40, 0.14), var(--pf-surface) 55%); }
 .pf-alert-icon {
     width: 36px;
     height: 36px;
@@ -2511,20 +2517,17 @@ a.pf-kpi-card:hover {
 .pf-alert-icon.is-excuse-no { color: var(--pf-danger); }
 .pf-alert-icon.is-checkin { color: var(--pf-emerald); }
 .pf-alert-icon.is-info { color: var(--pf-rose); }
-.pf-alert-right {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 6px;
-    flex-shrink: 0;
-}
-.pf-alert-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 7px;
-    flex-wrap: wrap;
-}
+.pf-alert-body { display: flex; align-items: flex-start; gap: 13px; }
+.pf-alert-copy { flex: 1; min-width: 0; }
+.pf-alert-title { display: flex; align-items: baseline; gap: 8px; }
+.pf-alert-title strong { font-size: 0.875rem; font-weight: 600; line-height: 1.35; color: var(--pf-text); }
+.pf-alert-title time { flex: none; margin-inline-start: auto; font-size: 0.75rem; color: var(--pf-text-muted); }
+.pf-alert-new { flex: none; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--pf-rose); }
+.pf-alert-new[hidden] { display: none; }
+.pf-alert-copy > p { max-width: 80ch; margin: 3px 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--pf-text-secondary); }
+.pf-alert-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 26px; margin-top: 5px; font-size: 0.75rem; }
+.pf-alert-foot .pf-alert-mark-btn { margin-inline-start: auto; }
+.pf-alert-student { font-weight: 500; color: var(--pf-rose); }
 .pf-alert-mark-btn {
     border: 1px solid var(--pf-border);
     background: var(--pf-surface-2);
@@ -2969,10 +2972,9 @@ body.pf-body .ppm-btn-remove {
 }
 .pf-hub-sub {
     font-size: 0.75rem;
+    line-height: 1.45;
     color: var(--pf-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
 }
 
 /* ── Modals, Command Palette & Toasts ────────────────────────────────────── */
@@ -3523,6 +3525,26 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     margin: 0;
 }
 
+/* A day needs room for its class names. With less, the days go under each other. */
+@media (max-width: 1099.98px) {
+    .pf-schedule-grid { grid-template-columns: minmax(0, 1fr); }
+    .pf-content .pf-day-card { padding: 12px 16px; }
+    .pf-content .pf-day-card + .pf-day-card { border-inline-start: 0; border-top: 1px solid var(--pf-border); }
+    .pf-content .pf-day-card.is-free .pf-day-card-head { margin: 0; }
+}
+@media (min-width: 1100px) {
+    .pf-schedule-grid { min-height: 340px; }
+    .pf-content .pf-filter-row > .pf-day-jump-pills { display: none; }
+}
+@media (min-width: 768px) and (max-width: 1239.98px) {
+    .pf-content .pf-record-row { grid-template-columns: 62px 84px minmax(0, 1fr) auto; }
+    .pf-content .pf-record-row > .ac-row-name { grid-area: 1 / 3; }
+    .pf-content .pf-record-row > .ac-row-time { grid-area: 1 / 2 / span 2; }
+    .pf-content .pf-record-row > .pf-record-date { grid-area: 1 / 1 / span 2; }
+    .pf-content .pf-record-row > .ac-row-meta { grid-area: 2 / 3; }
+    .pf-content .pf-record-row > .ac-row-actions { grid-area: 1 / 4 / span 2; }
+}
+
 /* ── Responsive Breakpoints ──────────────────────────────────────────────── */
 @media (max-width: 1240px) {
     .pf-cmd-trigger {
@@ -3554,9 +3576,6 @@ body.pf-body.pf-gate-route .pf-main-wrap {
 }
 
 @media (max-width: 1024px) {
-    .pf-schedule-grid {
-        grid-template-columns: 1fr;
-    }
     .pf-child-switcher-label {
         display: none;
     }
@@ -3732,12 +3751,32 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     body.pf-body .ppm-toast {
         bottom: calc(104px + var(--sab, env(safe-area-inset-bottom, 0px)));
     }
-    .pf-schedule-grid {
-        grid-template-columns: 1fr;
-    }
     .pf-records-filter-grid {
         grid-template-columns: 1fr;
     }
+    /* Choices share the row evenly, so none is left alone on a second line. */
+    .pf-content .pf-filter-pills:is(.is-fit, .is-thirds), .pf-content .pf-day-jump-pills { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 6px; width: 100%; }
+    .pf-content .pf-filter-pills.is-thirds { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pf-content :is(.pf-filter-pills:is(.is-fit, .is-thirds), .pf-day-jump-pills) > .pf-filter-pill { justify-content: center; min-width: 0; padding-inline: 4px; }
+    .pf-content .pf-filter-row:has(> .pf-report-btn) { flex-wrap: nowrap; }
+    .pf-content .pf-filter-row:has(> .pf-report-btn) > .pf-seg-tabs { flex: 1; width: auto; min-width: 0; }
+    .pf-content .pf-seg-tab { white-space: nowrap; }
+    .pf-content .pf-report-btn { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+    .pf-content .pf-report-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .pf-content .pf-excuse-row { grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; padding: 13px 14px; }
+    .pf-excuse-row > .pf-excuse-reason { grid-area: 2 / 1 / auto / span 2; }
+    .pf-excuse-row > .pf-pill { grid-area: 1 / 2; align-self: start; }
+    .pf-excuse-row > .bi { display: none; }
+    .pf-content .pf-alert-card { padding: 13px 14px; }
+    .pf-content .pf-alert-foot { min-height: 0; }
+    .pf-content .pf-form-actions > * { flex: 1; }
+    .pf-content .pf-record-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; }
+    .pf-content .pf-record-row > .ac-row-name { grid-area: 1 / 1 / auto / span 2; }
+    .pf-content .pf-record-row > .ac-row-time { grid-area: 2 / 2; white-space: nowrap; }
+    .pf-content .pf-record-row > .ac-row-meta { display: none; }
+    .pf-content .pf-record-row > .pf-record-date { grid-area: 2 / 1; visibility: visible; font-size: 0.78125rem; }
+    .pf-content .pf-record-row > .pf-record-date b { display: inline; }
+    .pf-content .pf-record-row > .ac-row-actions { grid-area: 1 / 3; align-self: start; }
     .pf-child-hero {
         flex-direction: column;
         align-items: stretch;
@@ -3771,29 +3810,6 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         padding: 0 6px;
         font-size: 0.75rem;
     }
-    .pf-child-row-card {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 12px;
-    }
-    .pf-child-row-info {
-        flex: 0 0 auto;
-        width: 100%;
-    }
-    .pf-child-row-actions {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-        gap: 8px;
-        width: 100%;
-        padding-top: 10px;
-        border-top: 1px solid var(--pf-border);
-    }
-    .pf-alert-right {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-        width: 100%;
-    }
     .pf-pw-checks {
         grid-template-columns: 1fr;
     }
@@ -3805,13 +3821,6 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     }
     .pf-cal-foot {
         padding: 9px 12px;
-    }
-    .pf-alert-card {
-        flex-direction: column;
-        gap: 8px;
-    }
-    .pf-alert-card > .pf-card-sub {
-        align-self: flex-end;
     }
     .pf-otp-row {
         gap: 6px;
@@ -3962,5 +3971,5 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     .pf-content .pf-filter-select { width: 100%; min-width: 0; }
 }
 @media (min-width: 768px) and (max-width: 1099.98px) {
-    .pf-child-switcher-select { max-width: 120px; }
+    .pf-child-switcher-select { max-width: 168px; }
 }

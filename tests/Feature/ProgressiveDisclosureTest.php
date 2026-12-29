@@ -61,8 +61,7 @@ class ProgressiveDisclosureTest extends TestCase
     public function test_short_lists_keep_rows_that_need_action(): void
     {
         $dashboard = File::get(resource_path('views/parent/dashboard.blade.php'));
-        $this->assertStringContainsString('data-show-first="3" data-show-always=".can-submit"', $dashboard);
-        $this->assertStringContainsString('data-show-always=":has(.is-amber, .is-rose)"', $dashboard);
+        $this->assertStringContainsString('data-show-first="3" data-show-always=":has(.is-amber, .is-danger)"', $dashboard);
         $script = File::get(public_path('js/compact-ui.js'));
         $this->assertStringContainsString("addEventListener('invalid'", $script);
         $this->assertStringContainsString('row.matches(always)', $script);

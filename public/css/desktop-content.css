@@ -51,7 +51,7 @@
     /* ── Cards ───────────────────────────────────────────────────────────── */
     .sf-content .sf-card,
     .tf-content :is(.tf-card, .tch-card, .ts-card, .ts-profile-hero, .tc-header, .tf-mc-card, .tf-mc-kpi, .tch-stat),
-    .pf-content :is(.pf-card, .pf-day-card, .pf-excuse-card, .pf-alert-card, .pf-cal-pulse-card),
+    .pf-content :is(.pf-card, .pf-cal-pulse-card),
     .af-content :is(.af-card, .saas-card, .adm-card, .ann-card, .par-card, .audit-panel, .audit-kpi-card, .ann-stat-card, .par-stat-card, .af-kpi-card, .af-cal-stat, .adm-info-card, .adm-profile-header, .policy-admin-card, .admin-report-picker, .admin-settings-section, .maintenance-tabs-nav, .telemetry-card, .readiness-bar-card, .update-hero-header),
     :is(.sf-content, .tf-content, .pf-content, .af-content) .device-usage-settings {
         border-radius: var(--dc-radius);
@@ -178,7 +178,7 @@
     .tf-content :is(.tf-mc-shell, .tf-mc-kpi-strip, .tf-mc-grid, .tf-cal-page, .tf-cal-layout, .tf-cal-side),
     .pf-content > .pf-stack,
     .pf-content .pf-family > .pf-stack,
-    .pf-content :is(.pf-bento-grid, .pf-bento-col, .pf-children-grid, .pf-schedule-grid, .pf-settings-grid, .pf-settings-grid > .pf-stack),
+    .pf-content :is(.pf-bento-grid, .pf-bento-col, .pf-children-grid, .pf-settings-grid, .pf-settings-grid > .pf-stack),
     .af-content > .af-stack,
     .af-content :is(.af-workspace, .af-work-main, .af-work-side, .af-kpi-grid, .af-bento-grid, .af-cal-overview, .af-cal-content, .ann-stats-grid, .par-stats-grid, .audit-kpi-grid) { gap: var(--dc-gap); }
 
@@ -210,9 +210,6 @@
     body.tf-body .tf-content .tch-stat :is(.tch-stat-val, .tch-stat-lbl) { margin: 0; }
 
     /* ── Parent ──────────────────────────────────────────────────────────── */
-    .pf-content .pf-excuse-card,
-    .pf-content .pf-alert-card { padding: 18px 20px; }
-    .pf-content .pf-day-card { padding: 18px; }
 
     /* ── Admin ───────────────────────────────────────────────────────────── */
     .af-content :is(.ann-header-bar, .par-header-bar, .audit-page-header) { margin-bottom: 20px; }
@@ -244,14 +241,6 @@
     .sf-content .sf-card:is([aria-label^="Absences awaiting"], [aria-label^="Excuse submission"]) :is(.sf-record-item, .sf-excuse-card-row):only-child { grid-column: 1 / -1; }
 
     /* ── Parent ──────────────────────────────────────────────────────────── */
-    .pf-content .pf-family .pf-subject-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .pf-content .pf-family .pf-subject-title-wrap { flex-direction: column; align-items: flex-start; gap: 2px; }
-    .pf-content .pf-stack:has(> .pf-excuse-card) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--dc-gap); }
-    .pf-content .pf-stack:has(> .pf-excuse-card) > :not(.pf-excuse-card),
-    .pf-content .pf-excuse-card:only-child { grid-column: 1 / -1; }
-    .pf-content .pf-excuse-card { display: flex; flex-direction: column; }
-    .pf-content .pf-excuse-foot { margin-top: auto; }
-    .pf-content .pf-schedule-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 
     /* ── Admin ───────────────────────────────────────────────────────────── */
     /* Some admin roles see one card on the right. The faculty requests join it
@@ -272,7 +261,6 @@
     /* Room for the row actions on one line without squeezing the reason. */
     .tf-content #excuses-tab td:is([data-label="Absent Date"], [data-label="Actions"]) { white-space: nowrap; }
     .tf-content #excuses-tab td .action-group { flex-wrap: nowrap; }
-    .pf-content .pf-schedule-grid { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
 }
 
 /* ==========================================================================

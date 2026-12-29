@@ -1,12 +1,16 @@
-/* Family overview. Use the available panel width as the sidebar opens and closes. */
+/* Family overview. Every part follows the width of the page, not of the screen,
+   so it also fits beside the open sidebar. */
 .pf-family {
-    --family-padding: clamp(14px, 2vw, 22px);
+    --family-padding: clamp(14px, 2cqi, 20px);
 }
 .pf-family [data-parent-child-panel][hidden] { display: none; }
 .pf-family .pf-card { padding: var(--family-padding); }
-.pf-family .pf-card-head { flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; }
+.pf-family :is(ul, h3, h4, p) { margin: 0; }
+.pf-family :is(ul, li) { padding: 0; list-style: none; }
+.pf-family .pf-card-head { flex-wrap: wrap; gap: 0 12px; margin-bottom: 8px; }
 .pf-family .pf-card-title { font-size: 1rem; letter-spacing: -.02em; }
 .pf-family .pf-card-title-group { gap: 3px 10px; }
+.pf-family .pf-record-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
 .pf-family :is(.pf-link, .pf-btn) {
     display: inline-flex;
     align-items: center;
@@ -14,146 +18,116 @@
     white-space: normal;
     font-size: 0.8125rem;
 }
-.pf-family :is(.pf-card-sub, .pf-list-row-meta, .pf-child-hero-meta, .pf-subject-foot, .pf-sched-mini-meta, .pf-standing-good-text, .pf-announce-meta) {
-    font-size: 0.75rem;
-    color: var(--pf-text-secondary);
-}
-.pf-family :is(.pf-subject-code, .pf-id-chip, .pf-pill) { font-size: 0.75rem; max-width: 100%; }
-.pf-family :is(.pf-subject-name, .pf-list-row-title, .pf-warning-subj, .pf-announce-title) { font-size: 0.875rem; }
-.pf-family :is(.pf-list-row-title span, .pf-subject-name) {
-    overflow: visible;
-    white-space: normal;
-}
-.pf-family :is(.pf-list-row-title, .pf-subject-title-wrap, .pf-sched-mini-top, .pf-warning-top) {
-    flex-wrap: wrap;
-    gap: 3px 9px;
-}
+/* A finger-sized link that does not push the heading down. */
+.pf-family :is(.pf-card-head, .pf-log-status) .pf-link { margin-block: -9px; }
+.pf-family small { font-size: 0.75rem; line-height: 1.4; color: var(--pf-text-secondary); }
+.pf-family :is(.pf-card-sub, .pf-child-hero-meta, .pf-standing-good-text, .pf-announce-meta) { font-size: 0.75rem; color: var(--pf-text-secondary); }
+.pf-family :is(.pf-id-chip, .pf-pill) { max-width: 100%; font-size: 0.75rem; }
+.pf-family :is(.pf-warning-subj, .pf-announce-title) { font-size: 0.875rem; }
 
-/* Child identity, attendance and requests */
-.pf-family .pf-family-summary {
-    background: var(--pf-hero-glow);
-    border-color: var(--pf-border-accent);
-}
+/* Who, today and the rate */
+.pf-family .pf-family-summary { background: var(--pf-hero-glow); border-color: var(--pf-border-accent); }
 .pf-family .pf-student-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) fit-content(38%) auto;
-    align-items: center;
-    gap: 10px 20px;
-    border-bottom: 1px solid var(--pf-border);
-    padding-bottom: 16px;
-}
-.pf-family .pf-child-hero-name { font-size: clamp(1.0625rem, 2cqi, 1.375rem); }
-.pf-family .pf-child-hero-name-row { gap: 4px 10px; }
-.pf-family .pf-child-hero-meta { margin-top: 3px; }
-.pf-family .pf-presence-line {
-    margin: 0;
-    border: 0;
-    padding: 0;
-    font-size: 0.8125rem;
-}
-.pf-family .pf-presence-line:not(.is-active) { color: var(--pf-text-secondary); }
-.pf-family .pf-switch-student { border-color: var(--pf-border-strong); }
-.pf-family .pf-summary-grid {
-    display: grid;
-    grid-template-columns: minmax(270px, 1.1fr) 1fr minmax(225px, .75fr);
-    gap: var(--family-padding);
-    align-items: center;
-    padding-top: 16px;
-}
-.pf-family .pf-attendance-link { display: grid; gap: 11px; color: inherit; }
-.pf-family .pf-rate-line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--pf-border);
 }
-.pf-family .pf-summary-grid h3 {
-    margin: 0;
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    font-weight: 550;
-    color: var(--pf-text-soft);
-}
-.pf-family .pf-attendance-link:hover h3 { text-decoration: underline; }
-.pf-family .pf-rate-line strong { font-size: 1.6875rem; }
-.pf-family .pf-family-metrics {
+.pf-family .pf-child-hero-name { font-size: clamp(1.0625rem, 2cqi, 1.25rem); }
+.pf-family .pf-child-hero-name-row { gap: 4px 10px; }
+.pf-family .pf-child-hero-meta { margin-top: 3px; }
+.pf-family .pf-summary-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: baseline;
-    gap: 12px;
-    border-inline-start: 1px solid var(--pf-border);
-    padding-inline-start: var(--family-padding);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 0 var(--family-padding);
+    padding-top: 16px;
 }
-.pf-family .pf-family-metrics strong { display: block; margin: 5px 0; font-size: 1.375rem; }
-.pf-family .pf-family-metrics small { display: block; color: var(--pf-text-secondary); font-size: 0.75rem; }
-.pf-family .pf-family-actions {
+.pf-family .pf-rate { padding-inline-start: var(--family-padding); border-inline-start: 1px solid var(--pf-border); }
+.pf-family .pf-summary-grid h3 { font-size: 1rem; font-weight: 600; line-height: 1.35; letter-spacing: -.02em; color: var(--pf-text); }
+.pf-family .pf-today-head { display: flex; align-items: baseline; gap: 10px; min-height: 32px; }
+.pf-family .pf-today-head span { font-size: 0.8125rem; color: var(--pf-text-secondary); }
+.pf-family .pf-today-list > li {
     display: grid;
-    border: 1px solid var(--pf-border);
-    border-radius: 12px;
-    background: var(--pf-surface-2);
-}
-.pf-family .pf-family-actions a {
-    display: flex;
+    grid-template-columns: 82px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 9px;
-    min-height: 44px;
-    padding: 6px 13px;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--pf-text-soft);
+    gap: 4px 14px;
+    padding-block: 10px;
 }
-.pf-family .pf-family-actions a + a { border-top: 1px solid var(--pf-border); }
-.pf-family .pf-family-actions a:hover { background: var(--pf-hover); }
-.pf-family .pf-family-actions i { color: var(--pf-rose); }
-.pf-family .pf-family-actions :last-child:is(b, i) { margin-inline-start: auto; }
-.pf-family .pf-family-actions b {
-    padding: 2px 7px;
-    background: var(--pf-brand-pill-bg);
-    color: var(--pf-rose);
-    border-radius: 6px;
-}
+.pf-family .pf-today-list > li + li { border-top: 1px solid var(--pf-border); }
+.pf-family .pf-today-time { font-size: 0.8125rem; font-weight: 600; color: var(--pf-text-soft); }
+.pf-family .pf-today-time small { display: block; font-weight: 400; }
+.pf-family .pf-today-class strong { display: block; font-size: 0.875rem; font-weight: 600; line-height: 1.35; color: var(--pf-text); }
+.pf-family .pf-today-list .is-now .pf-today-time { color: var(--pf-rose); }
+.pf-family .pf-today-plain { font-size: 0.8125rem; color: var(--pf-text-secondary); }
+.pf-family .pf-today-none { padding-top: 6px; font-size: 0.875rem; font-weight: 600; color: var(--pf-text); }
+.pf-family .pf-today-next { margin-top: 4px; font-size: 0.8125rem; line-height: 1.5; color: var(--pf-text-secondary); }
+.pf-family .pf-attendance-link { display: grid; gap: 11px; color: inherit; }
+.pf-family .pf-attendance-link:hover h3 { text-decoration: underline; }
+.pf-family .pf-rate-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.pf-family .pf-rate-line strong { font-size: 1.6875rem; line-height: 1; }
+.pf-family .pf-rate-note { margin-top: 12px; font-size: 0.75rem; line-height: 1.5; color: var(--pf-text-secondary); }
 
-/* Attendance history and follow-up */
+/* What the parent can act on now */
+.pf-family .pf-attention { padding-bottom: 6px; }
+.pf-family .pf-attention li { display: flex; align-items: center; gap: 12px; padding-block: 9px; }
+.pf-family .pf-attention li + li { border-top: 1px solid var(--pf-border); }
+.pf-family .pf-attention-mark { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--pf-text-secondary); }
+.pf-family .pf-attention-mark.is-absent { background: var(--pf-danger); }
+.pf-family .pf-attention-mark:is(.is-late, .is-pending) { background: var(--pf-amber); }
+.pf-family .pf-attention-mark.is-news { background: var(--pf-rose); }
+.pf-family .pf-attention-copy { flex: 1; min-width: 0; }
+.pf-family .pf-attention-copy strong { display: block; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--pf-text); }
+.pf-family .pf-attention li > :is(.pf-btn, .pf-link) { flex: none; }
+.pf-family .pf-attention li > .pf-btn-ghost { border-color: var(--pf-border-strong); }
+.pf-family .pf-all-clear { display: flex; align-items: center; gap: 9px; padding-inline: 4px; font-size: 0.8125rem; color: var(--pf-text-secondary); }
+.pf-family .pf-all-clear i { color: var(--pf-emerald); }
+
+/* Recent records, subjects and next classes: rows with hairlines */
 .pf-family .pf-bento-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
-.pf-family .pf-record-links { display: flex; align-items: center; gap: 0 18px; flex-wrap: wrap; }
-.pf-family .pf-card-footer-row { padding-top: 3px; }
-.pf-family .pf-card-footer-row .pf-record-links { flex: 1; justify-content: space-between; }
-.pf-family .pf-excuse-filter { display: none; }
-@supports selector(:has(*)) {
-    .pf-family .pf-excuse-filter {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        cursor: pointer;
-        font-size: 0.8125rem;
-        color: var(--pf-text-soft);
-        background: var(--pf-hover);
-        min-height: 44px;
-        padding: 9px 12px;
-        margin-bottom: 8px;
-        border-radius: 9px;
-    }
-    .pf-family .pf-excuse-filter input { width: 17px; height: 17px; flex: none; accent-color: var(--pf-rose); }
-    .pf-family .pf-excuse-filter:has(input:checked) + .pf-list-divide .pf-list-row:not(.can-submit) { display: none; }
-}
-.pf-family .pf-list-row { padding-block: 10px; flex-wrap: wrap; gap: 6px 12px; }
-.pf-family .pf-list-row-copy {
+.pf-family .pf-log-row {
     display: grid;
-    align-content: center;
-    min-height: 44px;
-    flex: 1 1 165px;
+    grid-template-columns: 82px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 14px;
+    padding-block: 5px;
+    border-top: 1px solid var(--pf-border);
 }
-.pf-family .pf-list-row-copy:hover .pf-list-row-title { text-decoration: underline; }
-.pf-family .pf-list-row-actions { flex-wrap: wrap; max-width: 100%; margin-inline-start: auto; }
-.pf-family .pf-list-row-actions .pf-btn { border-color: var(--pf-border-strong); }
-.pf-family .pf-subject-rate { font-size: 0.875rem; }
-.pf-family .pf-subject-foot { margin-top: 9px; }
-.pf-family .pf-subject-item { padding: 14px; }
+.pf-family :is(.pf-log-row, .pf-next-item):first-child { border-top: 0; }
+.pf-family .pf-log-date { font-size: 0.75rem; color: var(--pf-text-secondary); }
+.pf-family .pf-log-date b { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--pf-text-soft); }
+.pf-family .pf-log-copy { display: grid; align-content: center; gap: 2px; min-height: 44px; color: inherit; }
+.pf-family .pf-log-copy:hover .pf-log-name { text-decoration: underline; }
+.pf-family :is(.pf-log-name, .pf-subject-name) { overflow: visible; font-size: 0.875rem; font-weight: 600; line-height: 1.35; white-space: normal; color: var(--pf-text); }
+.pf-family :is(.pf-log-meta, .pf-subject-foot) { display: block; margin: 0; font-size: 0.75rem; line-height: 1.4; color: var(--pf-text-secondary); }
+.pf-family .pf-log-status { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.pf-family .pf-subject-item.pf-subject-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(70px, 28%) 46px;
+    align-items: center;
+    gap: 14px;
+    min-height: 54px;
+}
+.pf-family .pf-subject-title-wrap { display: grid; gap: 2px; }
+.pf-family .pf-progress-track { display: block; height: 5px; margin: 0; background: var(--pf-hover); }
+.pf-family .pf-progress-fill { display: block; }
+.pf-family .pf-subject-rate { font-size: 0.875rem; text-align: right; }
+.pf-family .pf-progress-fill.is-danger { background: var(--pf-danger); }
+.pf-family .pf-subject-rate.is-danger { color: var(--pf-danger); }
+.pf-family .pf-next-list h4 { padding-block: 10px 2px; font-size: 0.8125rem; font-weight: 600; color: var(--pf-rose); }
+.pf-family .pf-next-list h4:not(:first-child) { margin-top: 6px; border-top: 1px solid var(--pf-border); }
+.pf-family .pf-next-list h4:first-child { padding-top: 0; }
+.pf-family .pf-next-item { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 10px; padding-block: 6px; }
+.pf-family .pf-next-time { font-size: 0.8125rem; line-height: 1.45; color: var(--pf-text-soft); }
+.pf-family .pf-next-copy strong { display: block; font-size: 0.875rem; font-weight: 600; line-height: 1.35; color: var(--pf-text); }
 .pf-family .pf-active-warnings { border-color: var(--pf-amber-border); }
+.pf-family .pf-warning-top { flex-wrap: wrap; gap: 3px 9px; }
 .pf-family :is(.pf-warning-msg, .pf-announce-body) { font-size: 0.8125rem; line-height: 1.6; white-space: pre-line; }
 .pf-family .pf-warning-msg { color: var(--pf-text-soft); }
-.pf-family .pf-sched-mini-list h4 { margin: 4px 0; color: var(--pf-rose); font-size: 0.8125rem; }
-.pf-family .pf-sched-mini-meta { margin-top: 5px; }
+
+/* Announcements */
 .pf-family #parentAnnouncementsSection { scroll-margin-top: 95px; }
 .pf-family .pf-announce-list { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); align-items: start; }
 .pf-family .pf-announce-item { padding-block: 5px; }
@@ -162,54 +136,28 @@
 .pf-family .pf-announce-item .pf-pill { margin-inline-start: 6px; }
 .pf-family .pf-announce-meta { margin-bottom: 8px; }
 
-/* The shell already exposes the child selector on larger screens. */
-@media (min-width: 768px) {
-    .pf-family [data-open-child-picker] { display: none; }
-    .pf-family .pf-student-head:has([data-open-child-picker]) { grid-template-columns: 1fr fit-content(42%); }
-}
-@container (max-width: 920px) {
-    .pf-family .pf-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .pf-family .pf-family-actions { grid-column: 1 / -1; grid-auto-flow: column; grid-auto-columns: 1fr; }
-    .pf-family .pf-family-actions a + a { border-top: 0; border-inline-start: 1px solid var(--pf-border); }
-    .pf-family .pf-family-actions a { gap: 6px; padding-inline: 10px; }
-}
 @container (max-width: 830px) {
     .pf-family .pf-bento-grid { grid-template-columns: minmax(0, 1fr); }
     .pf-family .pf-bento-col { display: contents; }
     .pf-family .pf-active-warnings { order: -1; }
-    .pf-family .pf-student-head { grid-template-columns: 1fr auto; }
-    .pf-family .pf-presence-line { grid-column: 1 / -1; grid-row: 2; }
-    .pf-family .pf-switch-student { grid-column: 2; grid-row: 1; }
 }
-@container (max-width: 620px) {
+@container (max-width: 680px) {
     .pf-family .pf-summary-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-top: 12px; }
-    .pf-family .pf-family-summary .pf-family-actions { grid-auto-flow: row; }
-    .pf-family .pf-family-actions a + a { border-top: 1px solid var(--pf-border); border-inline-start: 0; }
-    .pf-family .pf-family-metrics { border-inline-start: 0; padding: 12px 0 0; border-top: 1px solid var(--pf-border); }
-    .pf-family .pf-family-metrics strong { margin: 2px 0; font-size: 1.1875rem; }
-    .pf-family .pf-attendance-link { gap: 7px; }
-    .pf-family .pf-student-head { gap: 8px; padding-bottom: 10px; }
-    .pf-family .pf-card-head { margin-bottom: 8px; }
-    .pf-family .pf-switch-student { padding-inline: 10px; font-size: 0.75rem; }
+    .pf-family .pf-rate { padding: 12px 0 0; border-inline-start: 0; border-top: 1px solid var(--pf-border); }
+    .pf-family .pf-student-head { padding-bottom: 12px; }
 }
-@container (min-width: 345px) and (max-width: 620px) {
-    .pf-family .pf-family-actions { grid-template-columns: 1.15fr 1fr; }
-    .pf-family .pf-family-actions a:nth-child(2) { border-top: 0; border-inline-start: 1px solid var(--pf-border); }
-    .pf-family .pf-family-actions a:nth-child(3) { grid-column: 1 / -1; }
-}
-@container (max-width: 445px) {
-    .pf-family .pf-child-hero-main { grid-column: 1 / -1; }
-    .pf-family .pf-switch-student { grid-row: 2; }
-    .pf-family .pf-presence-line { grid-column: 1; font-size: 0.75rem; }
-    .pf-family .pf-record-links { flex: 1 1 100%; justify-content: space-between; }
-    .pf-family .pf-list-row-actions:has(a) { width: 100%; justify-content: space-between; }
-    .pf-family .pf-subject-item { padding: 12px; }
-}
-@container (max-width: 315px) {
-    .pf-family .overview-counts { font-size: 0.75rem; }
-    .pf-family .pf-family-metrics { gap: 8px; }
-    .pf-family .pf-family-metrics h3 { font-size: 0.75rem; }
-    .pf-family .pf-switch-student i { display: none; }
+@container (max-width: 460px) {
+    /* The status goes under the class, so its name keeps the whole line. */
+    .pf-family .pf-today-list > li { grid-template-columns: 68px minmax(0, 1fr); column-gap: 10px; }
+    .pf-family .pf-today-list > li > :last-child { grid-column: 2; justify-self: start; }
+    .pf-family .pf-log-row { grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: 10px; }
+    .pf-family .pf-log-row:has(.pf-log-status a) .pf-log-status { display: contents; }
+    .pf-family .pf-log-row:has(.pf-log-status a) .pf-link { grid-area: 2 / 2 / auto / span 2; justify-self: start; margin-block: -8px -2px; }
+    .pf-family .pf-subject-item.pf-subject-item { grid-template-columns: minmax(0, 1fr) 46px; gap: 7px 12px; }
+    .pf-family .pf-subject-item .pf-progress-track { grid-area: 2 / 1 / auto / span 2; }
+    .pf-family .pf-attention li { gap: 10px; }
+    .pf-family .pf-attention li:has(> .pf-btn) { flex-wrap: wrap; }
+    .pf-family .pf-attention li > .pf-btn { padding-inline: 12px; }
 }
 
 /* A short summary of every child. Choosing one shows the details below. */
@@ -225,3 +173,9 @@
 .pf-child-tab-note { grid-row: 2; font-size: 0.78125rem; color: var(--pf-text-secondary); }
 .pf-child-tab-note .is-warn { color: var(--pf-amber-text); }
 .pf-child-tab .pf-child-tab-rate { grid-area: 1 / 2 / span 2; font-size: 1.25rem; }
+
+/* On a phone the name needs the room. The words stay for screen readers. */
+@media (max-width: 575.98px) {
+    .pf-content .pf-link-student { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+    .pf-content .pf-link-student > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

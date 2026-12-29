@@ -2,8 +2,8 @@
 @section('page-title', 'Submit Excuse Letter')
 
 @section('content')
-<div class="pf-stack" style="max-width:760px;margin:0 auto;">
-    <div>
+<div class="pf-stack pf-form-page">
+    <div class="d-none d-md-block">
         <x-back-link :href="route('parent.excuses')" label="Back to Excuse Requests" variant="plain" class="d-none d-md-inline-flex" />
     </div>
 
@@ -21,7 +21,7 @@
     <section class="pf-card">
         <div class="pf-card-head">
             <div>
-                <p class="pf-card-sub" style="margin:2px 0 0;">Send an absence explanation and optional medical or family document directly to the instructor.</p>
+                <p class="pf-card-sub" style="margin:2px 0 0;">The teacher reads this and answers here. Attach a document if you have one.</p>
             </div>
         </div>
 
@@ -120,7 +120,7 @@
                 </div>
             </div>
 
-            <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:4px;">
+            <div class="pf-form-actions">
                 <a href="{{ route('parent.excuses') }}" class="pf-btn pf-btn-ghost">Cancel</a>
                 <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit Excuse Letter</button>
             </div>
@@ -167,7 +167,8 @@ function updateAttendanceOptions(preferred = '') {
         option.textContent = att.date + ' — ' + att.subject + ' (' + att.status + ')';
         attendanceSelect.appendChild(option);
     });
-    attendanceSelect.value = String(preferred || '');
+    // With one absence there is nothing to choose.
+    attendanceSelect.value = String(preferred || (attendances.length === 1 ? attendances[0].id : ''));
     if (submitBtn) submitBtn.disabled = false;
 }
 

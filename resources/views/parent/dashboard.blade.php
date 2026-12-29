@@ -21,7 +21,7 @@
                     data-parent-child-tab="{{ $summary->child->id }}" aria-controls="childView_{{ $summary->child->id }}"
                     aria-selected="{{ $summarySelected ? 'true' : 'false' }}" tabindex="{{ $summarySelected ? '0' : '-1' }}">
                 <span class="pf-child-tab-name">{{ $summary->child->name }}</span>
-                <span class="pf-child-tab-note"><span class="{{ $summary->warningsTotal > 0 ? 'is-warn' : '' }}">{{ $summary->warningsTotal > 0 ? $summary->warningsTotal . ' ' . Str::plural('warning', $summary->warningsTotal) : 'No warnings' }}</span> · {{ $summary->presenceLabel }}</span>
+                <span class="pf-child-tab-note">@if($summary->warningsTotal > 0)<span class="is-warn">{{ $summary->warningsTotal }} {{ Str::plural('warning', $summary->warningsTotal) }}</span> · @endif{{ $summary->classDay->summary }}</span>
                 <span class="pf-child-tab-rate pf-kpi-val {{ $summaryTone }}"><span class="visually-hidden">Attendance rate </span>{{ $summary->total === 0 ? '—' : $summaryRate . '%' }}</span>
             </button>
             @endforeach
@@ -51,14 +51,14 @@
             $rateVal = (int) $data->rate;
             $rateTone = $data->total === 0 ? '' : ($rateVal >= 90 ? 'is-emerald' : ($rateVal >= 75 ? 'is-amber' : 'is-danger'));
             $counts = ['present' => $data->present, 'late' => $data->late, 'excused' => $data->excused, 'absent' => $data->absent];
-            $recordedAbsent = (int) ($data->recordedAbsent ?? $data->absent);
             $missedSessions = (int) ($data->missedSessions ?? 0);
             $subjectStats = $data->subjectStats ?? collect();
-            $upcomingSchedule = $data->upcomingSchedule ?? collect();
+            $classDay = $data->classDay;
             $subjectNames = $subjectStats->pluck('name', 'code');
             $recentRecords = $child->attendances->take(5);
-            $eligible = $recentRecords->filter(fn ($record) => in_array($record->status, ['Absent', 'Late'], true)
+            $eligible = $child->attendances->filter(fn ($record) => in_array($record->status, ['Absent', 'Late'], true)
                 && !$record->excused && !$record->excuseSubmission && $record->date->lte(today('Asia/Manila')));
+            $needsAction = $eligible->isNotEmpty() || $data->pendingExcuses > 0 || $announcements->isNotEmpty();
         @endphp
 
         <div class="pf-stack"
@@ -89,60 +89,122 @@
                             <div class="pf-child-hero-meta">{{ $termMeta }}</div>
                         </div>
                     </div>
-                    <div class="pf-presence-line {{ $data->presenceActive ? 'is-active' : '' }}">
-                        <span class="pf-presence-dot" aria-hidden="true"></span>
-                        <span>{{ $data->presenceLabel }}</span>
-                    </div>
-                    @if($childrenData->count() > 1)
-                        <button type="button" class="pf-btn pf-btn-ghost pf-switch-student" data-open-child-picker
-                                aria-haspopup="dialog" aria-controls="pfChildPickerModal" aria-label="Switch child ({{ $child->name }})">
-                            <i class="bi bi-people" aria-hidden="true"></i> Switch child
-                        </button>
-                    @else
-                        <a href="{{ route('parent.link.form') }}" class="pf-btn pf-btn-ghost pf-switch-student">
-                            <i class="bi bi-person-plus" aria-hidden="true"></i> Link student
+                    @if($childrenData->count() === 1)
+                        <a href="{{ route('parent.link.form') }}" class="pf-btn pf-btn-ghost is-sm pf-link-student">
+                            <i class="bi bi-person-plus" aria-hidden="true"></i> <span>Link another child</span>
                         </a>
                     @endif
                 </div>
 
                 <div class="pf-summary-grid">
-                    <a class="pf-attendance-link" href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records">
-                        <div class="pf-rate-line">
-                            <h3>Attendance rate</h3>
-                            <strong class="pf-kpi-val {{ $rateTone }}">{{ $data->total === 0 ? '—' : $rateVal . '%' }}</strong>
+                    <div class="pf-today">
+                        <div class="pf-today-head">
+                            <h3>Today</h3>
+                            <span>{{ $classDay->date->format('l, M j') }}</span>
                         </div>
-                        <x-attendance-distribution :counts="$counts" />
-                    </a>
-                    <div class="pf-family-metrics">
-                        <div>
-                            <h3>Attendance streak</h3>
-                            <strong>{{ $data->streak }} {{ Str::plural('day', $data->streak) }}</strong>
-                            <small>Excused days included</small>
-                        </div>
-                        <div>
-                            <h3>Absences</h3>
-                            <strong>{{ $data->absent }}</strong>
-                            <small>{{ $recordedAbsent }} logged · {{ $missedSessions }} unlogged</small>
-                        </div>
+                        @if($classDay->today->isNotEmpty())
+                            <ul class="pf-today-list">
+                                @foreach($classDay->today as $class)
+                                    @php
+                                        $classTone = [
+                                            'present' => 'pf-pill-emerald', 'late' => 'pf-pill-amber', 'absent' => 'pf-pill-rose',
+                                            'excused' => 'pf-pill-sky', 'now' => 'pf-pill-brand',
+                                        ][$class->state] ?? null;
+                                    @endphp
+                                    <li @class(['is-now' => $class->state === 'now'])>
+                                        <span class="pf-today-time">
+                                            @if($class->start)
+                                                {{ $class->start->format('g:i A') }}
+                                                @if($class->end)<small>to {{ $class->end->format('g:i A') }}</small>@endif
+                                            @else
+                                                —
+                                            @endif
+                                        </span>
+                                        <span class="pf-today-class">
+                                            <strong>{{ $class->name }}</strong>
+                                            <small>{{ $class->code }}@if($class->room) · {{ $class->room }}@endif</small>
+                                        </span>
+                                        <span class="{{ $classTone ? 'pf-pill ' . $classTone : 'pf-today-plain' }}">{{ $class->label }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @else
+                            <p class="pf-today-none">{{ $classDay->closedFor ? 'No classes today: ' . $classDay->closedFor . '.' : 'No classes today.' }}</p>
+                            @if($nextDay = $classDay->upcoming->first())
+                                <p class="pf-today-next">Next class: {{ $nextDay->label }}@if($nextDay->classes->first()->start) at {{ $nextDay->classes->first()->start->format('g:i A') }}@endif, {{ $nextDay->classes->first()->name }}</p>
+                            @endif
+                        @endif
                     </div>
-                    <div class="pf-family-actions">
-                        <a href="{{ route('parent.excuses', ['child_id' => $child->id, 'status' => 'pending']) }}">
-                            <i class="bi bi-hourglass-split" aria-hidden="true"></i> Pending excuses
-                            <b>{{ $data->pendingExcuses }}</b>
+
+                    <div class="pf-rate">
+                        <a class="pf-attendance-link" href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records">
+                            <div class="pf-rate-line">
+                                <h3>Attendance rate</h3>
+                                <strong class="pf-kpi-val {{ $rateTone }}">{{ $data->total === 0 ? '—' : $rateVal . '%' }}</strong>
+                            </div>
+                            <x-attendance-distribution :counts="$counts" />
                         </a>
-                        <a href="{{ route('parent.excuses', ['child_id' => $child->id]) }}">
-                            <i class="bi bi-file-earmark-text" aria-hidden="true"></i> All requests
-                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                        </a>
-                        @if($announcements->isNotEmpty())
-                            <a href="#parentAnnouncementsSection">
-                                <i class="bi bi-megaphone" aria-hidden="true"></i> Family announcements
-                                <b>{{ $announcements->count() }}</b>
-                            </a>
+                        @if($data->streak > 0 || $missedSessions > 0)
+                            <p class="pf-rate-note">
+                                @if($data->streak > 0){{ $data->streak }} {{ Str::plural('day', $data->streak) }} in a row without an absence.@endif
+                                @if($missedSessions > 0){{ $missedSessions }} of the absences {{ $missedSessions === 1 ? 'is a class' : 'are classes' }} with no check-in.@endif
+                            </p>
                         @endif
                     </div>
                 </div>
             </section>
+
+            @if($needsAction)
+                <section class="pf-card is-tight pf-attention" aria-labelledby="attentionTitle_{{ $child->id }}">
+                    <h3 class="pf-card-title" id="attentionTitle_{{ $child->id }}">{{ $eligible->isNotEmpty() || $data->pendingExcuses > 0 ? 'Needs your attention' : 'For you' }}</h3>
+                    <ul>
+                        @foreach($eligible->take(3) as $att)
+                            @php
+                                $code = $att->subject_code ?: $att->subject?->code;
+                                $name = $att->subject?->name ?? $subjectNames->get($code) ?? $att->subject_name ?? $code;
+                            @endphp
+                            <li>
+                                <span class="pf-attention-mark {{ $att->status === 'Late' ? 'is-late' : 'is-absent' }}" aria-hidden="true"></span>
+                                <span class="pf-attention-copy">
+                                    <strong>{{ $att->status === 'Late' ? 'Late for' : 'Absent from' }} {{ $name }}</strong>
+                                    <small>{{ $att->date->format('l, M j') }} · No excuse sent</small>
+                                </span>
+                                <a href="{{ route('parent.child.excuse', [$child, $att]) }}" class="pf-btn {{ $loop->first ? 'pf-btn-primary' : 'pf-btn-ghost' }} is-sm"
+                                   aria-label="Submit excuse for {{ $code }} on {{ $att->date->format('M j, Y') }}">Submit excuse</a>
+                            </li>
+                        @endforeach
+                        @if($eligible->count() > 3)
+                            <li>
+                                <span class="pf-attention-mark" aria-hidden="true"></span>
+                                <span class="pf-attention-copy"><strong>{{ $eligible->count() - 3 }} more without an excuse</strong></span>
+                                <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-link">See records</a>
+                            </li>
+                        @endif
+                        @if($data->pendingExcuses > 0)
+                            <li>
+                                <span class="pf-attention-mark is-pending" aria-hidden="true"></span>
+                                <span class="pf-attention-copy">
+                                    <strong>{{ $data->pendingExcuses }} excuse {{ Str::plural('request', $data->pendingExcuses) }} pending</strong>
+                                    <small>Waiting for the teacher's answer</small>
+                                </span>
+                                <a href="{{ route('parent.excuses', ['child_id' => $child->id, 'status' => 'pending']) }}" class="pf-link">View {{ Str::plural('request', $data->pendingExcuses) }}</a>
+                            </li>
+                        @endif
+                        @if($announcements->isNotEmpty())
+                            <li>
+                                <span class="pf-attention-mark is-news" aria-hidden="true"></span>
+                                <span class="pf-attention-copy">
+                                    <strong>{{ $announcements->count() }} school {{ Str::plural('announcement', $announcements->count()) }}</strong>
+                                    <small>{{ Str::limit($announcements->first()->title, 60) }}</small>
+                                </span>
+                                <a href="#parentAnnouncementsSection" class="pf-link">Read</a>
+                            </li>
+                        @endif
+                    </ul>
+                </section>
+            @elseif($data->warnings->isEmpty() && $data->total > 0)
+                <p class="pf-all-clear"><i class="bi bi-check-circle" aria-hidden="true"></i> Nothing needs your action right now.</p>
+            @endif
 
             <div class="pf-bento-grid">
                 <div class="pf-bento-col">
@@ -153,18 +215,12 @@
                             </div>
                             <div class="pf-record-links">
                                 <a href="{{ route('parent.child.report', $child) }}" class="pf-link" download>PDF Report</a>
-                                <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-link">View full log</a>
+                                <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-link">All records</a>
                             </div>
                         </div>
 
                         @if($recentRecords->isNotEmpty())
-                            @if($eligible->isNotEmpty() && $eligible->count() < $recentRecords->count())
-                                <label class="pf-excuse-filter">
-                                    <input type="checkbox" aria-controls="familyRecords_{{ $child->id }}">
-                                    Eligible for an excuse request ({{ $eligible->count() }} of {{ $recentRecords->count() }})
-                                </label>
-                            @endif
-                            <div id="familyRecords_{{ $child->id }}" class="pf-list-divide" data-show-first="3" data-show-always=".can-submit">
+                            <div class="pf-log">
                                 @foreach($recentRecords as $att)
                                     @php
                                         $status = $att->excused ? 'Excused' : ucfirst(strtolower((string) $att->status));
@@ -176,7 +232,6 @@
                                         };
                                         $code = $att->subject_code ?: $att->subject?->code;
                                         $name = $att->subject?->name ?? $subjectNames->get($code) ?? $att->subject_name;
-                                        $canSubmit = $eligible->contains($att);
                                         $exSt = strtolower((string) $att->excuseSubmission?->status);
                                         $recordDate = $att->date->toDateString();
                                         $recordUrl = route('parent.calendar', [
@@ -184,32 +239,18 @@
                                             'date_from' => $recordDate, 'date_to' => $recordDate,
                                         ]) . '#attendance-records';
                                     @endphp
-                                    <div @class(['pf-list-row', 'can-submit' => $canSubmit])>
-                                        <a href="{{ $recordUrl }}" class="pf-list-row-copy">
-                                            <div class="pf-list-row-title">
-                                                <span class="pf-subject-code">{{ $code }}</span>
-                                                @if($name && $name !== $code)
-                                                    <span>{{ $name }}</span>
-                                                @endif
-                                            </div>
-                                            <div class="pf-list-row-meta">
-                                                {{ $att->date->format('M j, Y') }}
-                                                @if($att->time_in)
-                                                    · {{ \Carbon\Carbon::parse($att->time_in)->format('g:i A') }}
-                                                @endif
-                                            </div>
+                                    <div class="pf-log-row">
+                                        <span class="pf-log-date"><b>{{ $att->date->format('M j') }}</b> {{ $att->date->format('D') }}</span>
+                                        <a href="{{ $recordUrl }}" class="pf-log-copy">
+                                            <span class="pf-log-name">{{ $name ?: $code }}</span>
+                                            <span class="pf-log-meta">{{ $code }}@if($att->time_in) · {{ \Carbon\Carbon::parse($att->time_in)->format('g:i A') }}@endif</span>
                                         </a>
-                                        <div class="pf-list-row-actions">
-                                            <span class="pf-pill {{ $pillCls }}">{{ $status }}</span>
+                                        <span class="pf-log-status">
                                             @if($att->excuseSubmission)
-                                                <a href="{{ route('parent.excuse.show', $att->excuseSubmission->id) }}" class="pf-link">
-                                                    Excuse · {{ $exSt === 'rejected' ? 'Declined' : ucfirst($exSt) }} &rarr;
-                                                </a>
-                                            @elseif($canSubmit)
-                                                <a href="{{ route('parent.child.excuse', [$child, $att]) }}" class="pf-btn pf-btn-ghost is-sm"
-                                                   aria-label="Submit excuse for {{ $code }} on {{ $att->date->format('M j, Y') }}">Submit excuse</a>
+                                                <a href="{{ route('parent.excuse.show', $att->excuseSubmission->id) }}" class="pf-link">Excuse {{ $exSt === 'rejected' ? 'declined' : $exSt }}</a>
                                             @endif
-                                        </div>
+                                            <span class="pf-pill {{ $pillCls }}">{{ $status }}</span>
+                                        </span>
                                     </div>
                                 @endforeach
                             </div>
@@ -225,38 +266,28 @@
                         <div class="pf-card-head">
                             <div class="pf-card-title-group">
                                 <h3 class="pf-card-title">Attendance by subject</h3>
-                                <span class="pf-card-sub">{{ $subjectStats->count() }} {{ Str::plural('subject', $subjectStats->count()) }} · logged records only</span>
+                                <span class="pf-card-sub">Recorded classes only</span>
                             </div>
-                            <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}" class="pf-link">Open calendar</a>
                         </div>
 
                         @if($subjectStats->isNotEmpty())
-                            <div class="pf-subject-list" data-show-first="3" data-show-always=":has(.is-amber, .is-rose)">
+                            <div class="pf-subject-list" data-show-first="3" data-show-always=":has(.is-amber, .is-danger)">
                                 @foreach($subjectStats as $sub)
                                     @php
                                         $hasLogs = (int) ($sub->total ?? 0) > 0 && $sub->rate !== null;
-                                        $barTone = !$hasLogs ? '' : ($sub->rate >= 95 ? 'is-emerald' : ($sub->rate >= 85 ? 'is-rose' : 'is-amber'));
+                                        $barTone = !$hasLogs ? '' : ($sub->rate >= 90 ? 'is-emerald' : ($sub->rate >= 75 ? 'is-amber' : 'is-danger'));
                                         $barWidth = $hasLogs ? max(0, min(100, (int) $sub->rate)) : 0;
-                                        $subCounts = $sub->present . ' Present · ' . $sub->late . ' Late · ' . $sub->absent . ' Absent'
-                                            . ((int) ($sub->excused ?? 0) > 0 ? ' · ' . (int) $sub->excused . ' Excused' : '');
+                                        $subCounts = collect(['present', 'late', 'absent', 'excused'])
+                                            ->filter(fn ($key) => (int) $sub->{$key} > 0)
+                                            ->map(fn ($key) => (int) $sub->{$key} . ' ' . $key)->implode(', ');
                                     @endphp
                                     <a href="{{ route('parent.calendar', ['child_id' => $child->id, 'subject' => $sub->code]) }}#attendance-records" class="pf-subject-item">
-                                        <div class="pf-subject-top">
-                                            <div class="pf-subject-title-wrap">
-                                                <span class="pf-subject-code">{{ $sub->code }}</span>
-                                                @if($sub->name && $sub->name !== $sub->code)
-                                                    <span class="pf-subject-name">{{ $sub->name }}</span>
-                                                @endif
-                                            </div>
-                                            <span class="pf-subject-rate {{ $barTone }}">{{ $hasLogs ? $sub->rate . '%' : '—' }}</span>
-                                        </div>
-                                        <div class="pf-progress-track">
-                                            <div class="pf-progress-fill {{ $barTone }}" style="width: {{ $barWidth }}%;"></div>
-                                        </div>
-                                        <div class="pf-subject-foot">
-                                            <span>{{ $hasLogs ? $subCounts : 'No recorded sessions yet' }}</span>
-                                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                                        </div>
+                                        <span class="pf-subject-title-wrap">
+                                            <span class="pf-subject-name">{{ $sub->name ?: $sub->code }}</span>
+                                            <span class="pf-subject-foot">{{ $sub->code }} · {{ $hasLogs ? $subCounts : 'No recorded sessions yet' }}</span>
+                                        </span>
+                                        <span class="pf-progress-track"><span class="pf-progress-fill {{ $barTone }}" style="width: {{ $barWidth }}%;"></span></span>
+                                        <span class="pf-subject-rate {{ $barTone }}">{{ $hasLogs ? $sub->rate . '%' : '—' }}</span>
                                     </a>
                                 @endforeach
                             </div>
@@ -274,7 +305,12 @@
                     <section class="pf-card is-tight {{ $data->warnings->isNotEmpty() ? 'pf-active-warnings' : '' }}">
                         <div class="pf-card-head">
                             <h3 class="pf-card-title">Warnings &amp; notices</h3>
-                            <span class="pf-card-sub">{{ $data->warningsTotal }} total</span>
+                            <div class="pf-record-links">
+                                @if($data->warnings->isNotEmpty())
+                                    <a href="{{ route('parent.child.warnings', $child) }}" class="pf-link">All warnings ({{ $data->warningsTotal }})</a>
+                                @endif
+                                <a href="{{ route('parent.notifications', ['child_id' => $child->id]) }}" class="pf-link">Alerts</a>
+                            </div>
                         </div>
 
                         @if($data->warnings->isEmpty())
@@ -300,44 +336,33 @@
                             </div>
                         @endif
 
-                        <div class="pf-card-footer-row">
-                            <div class="pf-record-links">
-                                @if($data->warnings->isNotEmpty())
-                                    <a href="{{ route('parent.child.warnings', $child) }}" class="pf-link">All warnings</a>
-                                @endif
-                                <a href="{{ route('parent.notifications', ['child_id' => $child->id]) }}" class="pf-link">View alerts &rarr;</a>
-                            </div>
-                        </div>
                     </section>
 
                     <section class="pf-card is-tight">
                         <div class="pf-card-head">
-                            <h3 class="pf-card-title">Class schedule</h3>
+                            <h3 class="pf-card-title">Next classes</h3>
                             <a href="{{ route('parent.schedule', ['child_id' => $child->id]) }}" class="pf-link">Full week</a>
                         </div>
 
-                        @if($upcomingSchedule->isNotEmpty())
-                            <div class="pf-sched-mini-list">
-                                @foreach($upcomingSchedule->take(4)->groupBy('day') as $day => $classes)
-                                    @if($loop->iteration === 2)<details class="more"><summary><span class="more-label">Next days</span></summary><div class="more-body">@endif
-                                    <h4>{{ $day }}</h4>
-                                    @foreach($classes as $cls)
-                                        <div class="pf-sched-mini-item">
-                                            <div class="pf-sched-mini-top">
-                                                <span class="pf-subject-code">{{ $cls->code }}</span>
-                                                <span class="pf-subject-name">{{ $cls->name }}</span>
-                                            </div>
-                                            <div class="pf-sched-mini-meta">{{ $cls->time }} · {{ $cls->room }}</div>
-                                            <div class="pf-sched-mini-meta">{{ $cls->instructor }}</div>
+                        @if($classDay->upcoming->isNotEmpty())
+                            <div class="pf-next-list">
+                                @foreach($classDay->upcoming as $day)
+                                    <h4>{{ $day->label }}</h4>
+                                    @foreach($day->classes as $class)
+                                        <div class="pf-next-item">
+                                            <span class="pf-next-time">{{ $class->start?->format('g:i A') ?? 'TBA' }}</span>
+                                            <span class="pf-next-copy">
+                                                <strong>{{ $class->name }}</strong>
+                                                <small>{{ $class->room }} · {{ $class->instructor }}</small>
+                                            </span>
                                         </div>
                                     @endforeach
-                                    @if($loop->last && $loop->count > 1)</div></details>@endif
                                 @endforeach
                             </div>
                         @else
                             <div class="pf-empty" style="padding:22px 12px;">
-                                <p class="pf-empty-title" style="font-size:0.8125rem;">No scheduled classes</p>
-                                <p class="pf-empty-text">Weekly class slots will appear here once assigned to {{ $child->name }}.</p>
+                                <p class="pf-empty-title" style="font-size:0.8125rem;">No upcoming classes</p>
+                                <p class="pf-empty-text">Classes will appear here once they are on {{ $child->name }}'s schedule.</p>
                             </div>
                         @endif
                     </section>

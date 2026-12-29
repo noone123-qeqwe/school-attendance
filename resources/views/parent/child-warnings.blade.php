@@ -9,13 +9,15 @@
 @endphp
 
 <div class="pf-stack">
-    <div>
+    <div class="d-none d-md-block">
         <x-back-link :href="route('parent.calendar', ['child_id' => $child->id])" label="Back to Calendar & Records" variant="plain" class="d-none d-md-inline-flex" />
     </div>
 
-    <section class="pf-child-hero">
+    @include('parent.partials.child-bar', ['children' => $children ?? collect([$child])])
+
+    <section class="pf-child-hero d-none d-md-flex">
         <div class="pf-child-hero-main">
-            <div class="pf-child-avatar-sq">{{ trim($cInitials) ?: 'ST' }}</div>
+            <div class="pf-child-avatar-sq" aria-hidden="true">{{ trim($cInitials) ?: 'ST' }}</div>
             <div class="pf-child-hero-copy">
                 <div class="pf-child-hero-name-row">
                     <h2 class="pf-child-hero-name">{{ $child->name }}</h2>
@@ -23,20 +25,14 @@
                         <span class="pf-id-chip">{{ $child->student_number }}</span>
                     @endif
                 </div>
-                <div class="pf-child-hero-meta" style="margin-top:2px;">Official attendance warnings &amp; notices ({{ $warnings->count() }} total)</div>
+                <div class="pf-child-hero-meta" style="margin-top:2px;">{{ trim(($child->course ?: 'Student') . ' ' . ($child->section ?: '')) }}</div>
             </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            @if(isset($children) && $children->count() > 1)
-                <button type="button" class="pf-btn pf-btn-ghost is-sm d-md-none" data-open-child-picker>Switch Child</button>
-            @endif
-            <a href="{{ route('parent.excuses.create_general', ['child_id' => $child->id]) }}" class="pf-btn pf-btn-primary is-sm d-md-none">Submit Excuse</a>
         </div>
     </section>
 
     <section class="pf-card">
         <div class="pf-card-head">
-            <h3 class="pf-card-title">All Warnings &amp; Advisories</h3>
+            <h3 class="pf-card-title">Warnings and advisories</h3>
             <span class="pf-card-sub">{{ $warnings->count() }} {{ \Illuminate\Support\Str::plural('notice', $warnings->count()) }}</span>
         </div>
 

@@ -22,7 +22,9 @@ use Carbon\Carbon;
 use App\Services\ParentService;
 use Exception;
 use App\Models\Subject;
+use App\Support\ChildClassDay;
 use App\Support\ParentNavigation;
+use Carbon\CarbonImmutable;
 
 class ParentController extends Controller
 {
@@ -89,14 +91,12 @@ class ParentController extends Controller
         // Fetch related data in bulk for all children to prevent N+1 queries
         $childIds = $children->pluck('id');
 
-        $now = now('Asia/Manila');
-        $todayDate = $now->toDateString();
-        $currentDayName = $now->format('l');
+        $now = CarbonImmutable::now('Asia/Manila');
 
         $allStreakRecords = $childIds->isNotEmpty()
             ? Attendance::whereIn('user_id', $childIds)
-                ->where('date', '>=', $now->copy()->subDays(60)->toDateString())
-                ->select('user_id', 'date', 'status', 'excused')
+                ->where('date', '>=', $now->subDays(60)->toDateString())
+                ->select('id', 'user_id', 'subject_code', 'date', 'time_in', 'status', 'excused')
                 ->orderBy('date', 'desc')
                 ->get()
                 ->groupBy('user_id')
@@ -135,13 +135,17 @@ class ParentController extends Controller
             : collect();
 
         $scheduleService = app(\App\Services\StudentScheduleService::class);
-        $dayOrder = ['Monday' => 1, 'Tuesday' => 2, 'Wednesday' => 3, 'Thursday' => 4, 'Friday' => 5, 'Saturday' => 6, 'Sunday' => 7];
 
         // Resolve each child's enrolled subjects once and share with batched missed-attendance calculation
         $subjectsByChildId = [];
         foreach ($children as $child) {
             $subjectsByChildId[(int) $child->id] = $scheduleService->subjectsFor($child);
         }
+        (new \Illuminate\Database\Eloquent\Collection(collect($subjectsByChildId)->flatMap->all()->all()))->loadMissing('academicYear');
+        $closedDays = \App\Models\Holiday::closedBetween(
+            $now->startOfDay(),
+            $now->startOfDay()->addDays(ChildClassDay::LOOK_AHEAD_DAYS)
+        );
 
         $missedByChildId = $childIds->isNotEmpty()
             ? app(\App\Actions\Attendance\CalculateMissedAttendanceAction::class)->executeBatchForStudents($children, $subjectsByChildId)
@@ -171,9 +175,8 @@ class ParentController extends Controller
             $subjectsByChildId,
             $missedByChildId,
             $fallbackSubjectLookup,
-            $dayOrder,
-            $todayDate,
-            $currentDayName
+            $closedDays,
+            $now
         ) {
             $childAttRows = collect($allSubjectAttendanceRows->get($child->id, []));
             $present = (int) $childAttRows->sum('present_cnt');
@@ -257,49 +260,14 @@ class ParentController extends Controller
                 })->values();
             }
 
-            $upcomingSchedule = collect();
-            foreach ($enrolledSubjects as $subj) {
-                foreach ($subj->schedules ?? [] as $slot) {
-                    $dayName = (string) ($slot->day ?? '');
-                    if (!isset($dayOrder[$dayName])) {
-                        continue;
-                    }
-                    $startFmt = !empty($slot->start_time) ? Carbon::parse($slot->start_time)->format('g:i A') : 'TBA';
-                    $endFmt = !empty($slot->end_time) ? Carbon::parse($slot->end_time)->format('g:i A') : '';
-                    $upcomingSchedule->push((object) [
-                        'day' => $dayName,
-                        'day_order' => $dayOrder[$dayName],
-                        'start_sort' => (string) ($slot->start_time ?? '23:59:59'),
-                        'code' => (string) $subj->code,
-                        'name' => (string) $subj->name,
-                        'time' => $endFmt ? "{$startFmt} – {$endFmt}" : $startFmt,
-                        'room' => trim((string) ($slot->room ?? $subj->room ?? '')) ?: 'Room TBA',
-                        'instructor' => (string) ($subj->instructorUser?->name ?? $subj->instructor ?? 'Faculty TBA'),
-                    ]);
-                }
-            }
-            $todayOrder = $dayOrder[$currentDayName] ?? 1;
-            $upcomingSchedule = $upcomingSchedule
-                ->sortBy(fn ($item) => sprintf('%d_%s', ($item->day_order - $todayOrder + 7) % 7, $item->start_sort))
-                ->values();
-
-            // Live presence summary
-            $todayCheckin = $child->attendances->first(fn ($att) => Carbon::parse($att->date)->toDateString() === $todayDate && in_array(strtolower((string) $att->status), ['present', 'late'], true));
-            $presenceActive = $todayCheckin !== null;
-            if ($todayCheckin) {
-                $subjCode = $todayCheckin->subject->code ?? $todayCheckin->subject_code;
-                $timeStr = $todayCheckin->time_in ? Carbon::parse($todayCheckin->time_in)->format('g:i A') : 'Today';
-                $presenceLabel = "Checked in · {$subjCode} ({$timeStr})";
-            } elseif ($upcomingSchedule->isNotEmpty()) {
-                // The weekly schedule can include classes that finished earlier today.
-                $slot = $upcomingSchedule->first();
-                $shortDay = substr($slot->day, 0, 3);
-                $presenceLabel = "Scheduled · {$slot->code} ({$shortDay} · {$slot->time})";
-            } else {
-                $presenceLabel = $child->attendances->isNotEmpty()
-                    ? 'Last attendance record · ' . Carbon::parse($child->attendances->first()->date)->format('M d, Y')
-                    : 'No attendance records yet';
-            }
+            $classDay = ChildClassDay::build(
+                $enrolledSubjects,
+                collect($allStreakRecords->get($child->id, []))
+                    ->filter(fn ($record) => Carbon::parse($record->date)->toDateString() === $now->toDateString())
+                    ->sortBy('id')->values(),
+                $now,
+                $closedDays
+            );
 
             return (object) [
                 'child'            => $child,
@@ -317,9 +285,7 @@ class ParentController extends Controller
                 'warningsTotal'    => $warningsTotal,
                 'pendingExcuses'   => $pendingExcuses,
                 'subjectStats'     => $subjectStats,
-                'upcomingSchedule' => $upcomingSchedule,
-                'presenceLabel'    => $presenceLabel,
-                'presenceActive'   => $presenceActive,
+                'classDay'         => $classDay,
             ];
         });
 
@@ -1212,7 +1178,9 @@ class ParentController extends Controller
             $weeklySchedule[$day] = $weeklySchedule[$day]->sortBy('start_time')->values();
         }
 
-        return view('parent.schedule', compact('children', 'selectedChild', 'weeklySchedule', 'days'));
+        $closedToday = \App\Models\Holiday::closedOn(now('Asia/Manila'));
+
+        return view('parent.schedule', compact('children', 'selectedChild', 'weeklySchedule', 'days', 'closedToday'));
     }
 
     public function attendanceCalendar(Request $request)

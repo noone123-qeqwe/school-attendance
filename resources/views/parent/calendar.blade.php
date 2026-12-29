@@ -30,6 +30,9 @@
             </div>
         </section>
     @else
+        @if($selectedChild)
+            @include('parent.partials.child-bar', ['child' => $selectedChild])
+        @endif
         {{-- Segmented 3-Tab Sub-Switcher: Calendar | Records | Warnings --}}
         <div class="pf-filter-row">
             <div class="pf-seg-tabs" role="tablist" aria-label="Attendance views">
@@ -51,17 +54,10 @@
             </div>
 
             @if($selectedChild)
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    @if($children->count() > 1)
-                        <button type="button" class="pf-btn pf-btn-ghost is-sm d-md-none" data-open-child-picker>
-                            Switch Child
-                        </button>
-                    @endif
-                    <a href="{{ route('parent.child.report', $selectedChild) }}" class="pf-btn pf-btn-ghost is-sm" download>
-                        <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    <a href="{{ route('parent.child.report', $selectedChild) }}" class="pf-btn pf-btn-ghost is-sm pf-report-btn" download>
+                        <i class="bi bi-download" aria-hidden="true"></i>
                         <span>Download PDF</span>
                     </a>
-                </div>
             @endif
         </div>
 

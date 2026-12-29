@@ -3,7 +3,7 @@
 
 @section('content')
 <div class="pf-stack">
-    <div>
+    <div class="d-none d-md-block">
         <x-back-link :href="route('parent.calendar', ['child_id' => $child->id]) . '#attendance-records'" :label="'Back to ' . $child->name . '\'s Records'" variant="plain" class="d-none d-md-inline-flex" />
     </div>
 
@@ -97,7 +97,7 @@
                     </div>
                 </div>
 
-                <div style="display:flex;justify-content:flex-end;gap:10px;">
+                <div class="pf-form-actions">
                     <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-btn pf-btn-ghost">Cancel</a>
                     <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit Excuse Letter</button>
                 </div>

@@ -234,6 +234,12 @@
             badge.hidden = count <= 0;
             badge.textContent = count > 99 ? '99+' : String(count);
         });
+        // The alerts page says the same number in its header and on its filter.
+        document.querySelectorAll('[data-unread-label]').forEach((label) => {
+            label.textContent = label.dataset.unreadLabel === 'filter'
+                ? (count > 0 ? `Unread ${count}` : 'Unread')
+                : `${count} Unread`;
+        });
         const markBtn = document.getElementById('pfNotifMarkAllBtn');
         if (markBtn) markBtn.hidden = count <= 0;
     }

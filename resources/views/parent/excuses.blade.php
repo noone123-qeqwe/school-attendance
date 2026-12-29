@@ -10,7 +10,7 @@
 
 <div class="pf-stack">
     <div class="pf-filter-row">
-        <div class="pf-filter-pills" role="group" aria-label="Filter excuse requests by status">
+        <div class="pf-filter-pills is-fit" role="group" aria-label="Filter excuse requests by status">
             @foreach(['' => ['All', $counts['all'] ?? null], 'pending' => ['Pending', $counts['pending'] ?? null], 'approved' => ['Approved', $counts['approved'] ?? null], 'rejected' => ['Declined', $counts['rejected'] ?? null]] as $val => [$lbl, $cnt])
                 @php
                     $params = array_filter([
@@ -22,7 +22,7 @@
                    class="pf-filter-pill {{ $activeStatus === $val ? 'active' : '' }}">
                     <span>{{ $lbl }}</span>
                     @if($cnt !== null)
-                        <span class="pf-mono" style="font-size:0.75rem;opacity:0.8;">({{ $cnt }})</span>
+                        <span class="pf-pill-count">{{ $cnt }}</span>
                     @endif
                 </a>
             @endforeach
@@ -46,7 +46,7 @@
     </div>
 
     @if($excuses->count() > 0)
-        <div class="pf-stack" style="gap:10px;">
+        <div class="pf-card is-flush pf-row-list">
             @foreach($excuses as $excuse)
                 @php
                     $status = strtolower((string) $excuse->status);
@@ -56,31 +56,17 @@
                     $subjectName = $excuse->attendance->subject->name ?? $excuse->attendance->subject_code ?? 'Subject';
                     $dateStr = $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M d, Y') : $excuse->created_at->format('M d, Y');
                 @endphp
-                <a href="{{ route('parent.excuse.show', $excuse->id) }}" class="pf-excuse-card">
-                    <div class="pf-excuse-top">
-                        <div style="min-width:0;flex:1;">
-                            <div class="pf-list-row-title">
-                                <span class="pf-subject-code">{{ $subjectCode }}</span>
-                                <span style="font-weight:600;">{{ $subjectName }}</span>
-                            </div>
-                            <div class="pf-list-row-meta">
-                                {{ $excuse->user->name ?? 'Student' }} · {{ $dateStr }}
-                            </div>
-                        </div>
-                        <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
-                    </div>
-
-                    <p class="pf-excuse-note">{{ \Illuminate\Support\Str::limit($excuse->reason, 160) }}</p>
-
-                    <div class="pf-excuse-foot">
-                        <span>Submitted {{ $excuse->created_at->diffForHumans() }}</span>
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            @if(!empty($excuse->attachments) && count($excuse->attachments) > 0)
-                                <span class="pf-pill pf-pill-brand">Attachment included</span>
-                            @endif
-                            <span style="color:var(--pf-rose);font-weight:500;">View details &rarr;</span>
-                        </div>
-                    </div>
+                <a href="{{ route('parent.excuse.show', $excuse->id) }}" class="pf-excuse-row">
+                    <span class="pf-excuse-copy">
+                        <strong>{{ $subjectName }}</strong>
+                        <small>{{ $excuse->user->name ?? 'Student' }} · {{ $subjectCode }} · {{ $dateStr }}</small>
+                    </span>
+                    <span class="pf-excuse-reason">
+                        {{ \Illuminate\Support\Str::limit($excuse->reason, 160) }}
+                        <small>Sent {{ $excuse->created_at->diffForHumans() }}@if(!empty($excuse->attachments) && count($excuse->attachments) > 0) · <i class="bi bi-paperclip" aria-hidden="true"></i> <span>File attached</span>@endif</small>
+                    </span>
+                    <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 </a>
             @endforeach
         </div>

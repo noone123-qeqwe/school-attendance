@@ -11,10 +11,10 @@
 
 <div class="pf-stack">
     <div class="pf-filter-row">
-        <div class="pf-filter-pills" role="group" aria-label="Filter alerts by type">
+        <div class="pf-filter-pills is-thirds" role="group" aria-label="Filter alerts by type">
             @foreach([
-                ['label' => 'All Alerts', 'type' => '', 'unread' => false],
-                ['label' => 'Unread' . ($unreadCountDisplay > 0 ? ' (' . $unreadCountDisplay . ')' : ''), 'type' => '', 'unread' => true],
+                ['label' => 'All', 'type' => '', 'unread' => false],
+                ['label' => 'Unread' . ($unreadCountDisplay > 0 ? ' ' . $unreadCountDisplay : ''), 'type' => '', 'unread' => true],
                 ['label' => 'Warnings', 'type' => 'warning', 'unread' => false],
                 ['label' => 'Absences', 'type' => 'absence', 'unread' => false],
                 ['label' => 'Excuses', 'type' => 'excuse', 'unread' => false],
@@ -31,6 +31,7 @@
                     ]);
                 @endphp
                 <a href="{{ route('parent.notifications', $params) }}"
+                   @if($pill['unread']) data-unread-label="filter" @endif
                    class="pf-filter-pill {{ $isPillActive ? 'active' : '' }}">{{ $pill['label'] }}</a>
             @endforeach
         </div>
@@ -67,7 +68,7 @@
     <div id="parentNotificationFeedback" role="status" aria-live="polite" class="pf-card-sub" style="min-height:0;"></div>
 
     @if($notifications->count() > 0)
-        <div class="pf-stack" style="gap:10px;">
+        <div class="pf-card is-flush pf-row-list">
             @foreach($notifications as $notif)
                 @php
                     $t = strtolower((string) ($notif->type ?? 'info'));
@@ -130,7 +131,7 @@
                     }
                 @endphp
                 <article class="pf-alert-card" data-parent-alert-unread="{{ $notif->is_read ? 'false' : 'true' }}">
-                    <div style="display:flex;align-items:flex-start;gap:12px;min-width:0;flex:1;">
+                    <div class="pf-alert-body">
                         <div class="pf-alert-icon {{ $iconTone }}">
                             @if($isWarning)
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
@@ -149,33 +150,28 @@
                             @endif
                         </div>
 
-                        <div style="min-width:0;flex:1;">
-                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                <x-notification-level :type="$notif->type" />
-                                <strong style="font-size:0.8125rem;color:var(--pf-text);">{{ $titleLabel }}</strong>
+                        <div class="pf-alert-copy">
+                            <div class="pf-alert-title">
+                                <strong>{{ $titleLabel }}</strong>
                                 @if(!$notif->is_read)
-                                    <span data-parent-alert-new style="width:7px;height:7px;border-radius:50%;background:var(--pf-rose);display:inline-block;" title="Unread"></span>
+                                    <span data-parent-alert-new class="pf-alert-new" title="Unread"></span>
+                                @endif
+                                <time datetime="{{ $notif->created_at->toIso8601String() }}">{{ $notif->created_at->diffForHumans() }}</time>
+                            </div>
+                            <p>{{ $displayMessage }}</p>
+                            <div class="pf-alert-foot">
+                                <x-notification-level :type="$notif->type" />
+                                @if($studentName)
+                                    <span class="pf-alert-student">{{ $studentName }}</span>
+                                @endif
+                                @if($actionHref)
+                                    <a href="{{ $actionHref }}" class="pf-link">{{ $actionLabel }}</a>
+                                @endif
+                                @if(!$notif->is_read)
+                                    <button type="button" class="pf-alert-mark-btn" data-mark-alert-read="{{ $notif->id }}">Mark read</button>
                                 @endif
                             </div>
-                            @if($studentName)
-                                <div style="font-size:0.75rem;color:var(--pf-rose);font-weight:500;margin-top:2px;">{{ $studentName }}</div>
-                            @endif
-                            <p style="margin:4px 0 0;font-size:0.78125rem;color:var(--pf-text-secondary);line-height:1.5;">{{ $displayMessage }}</p>
-                            @if($actionHref || !$notif->is_read)
-                                <div class="pf-alert-actions">
-                                    @if($actionHref)
-                                        <a href="{{ $actionHref }}" class="pf-link">{{ $actionLabel }} &rarr;</a>
-                                    @endif
-                                    @if(!$notif->is_read)
-                                        <button type="button" class="pf-alert-mark-btn" data-mark-alert-read="{{ $notif->id }}">Mark read</button>
-                                    @endif
-                                </div>
-                            @endif
                         </div>
-                    </div>
-
-                    <div class="pf-alert-right">
-                        <span class="pf-card-sub" style="white-space:nowrap;">{{ $notif->created_at->diffForHumans() }}</span>
                     </div>
                 </article>
             @endforeach

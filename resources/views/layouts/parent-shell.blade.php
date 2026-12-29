@@ -239,7 +239,7 @@
                     @endif
                     <div class="pf-topbar-brand-copy">
                         <h1 class="pf-topbar-title" id="pfTopbarTitle">{{ $resolvedPageTitle }}</h1>
-                        <div class="pf-topbar-mobile-sub" id="pfTopbarMobileSub">{{ $mobileSubTitle }}</div>
+                        <div class="pf-topbar-mobile-sub" id="pfTopbarMobileSub" @if(request()->routeIs('parent.notifications*')) data-unread-label="header" @endif>{{ $mobileSubTitle }}</div>
                     </div>
                 </div>
 
@@ -266,9 +266,7 @@
                             <label for="globalChildSelect" class="pf-child-switcher-label">Child:</label>
                             <select id="globalChildSelect" class="pf-child-switcher-select" aria-label="Select child">
                                 @foreach($childrenList as $childOpt)
-                                    <option value="{{ $childOpt['id'] }}" @selected((int) $selectedChildId === (int) $childOpt['id'])>
-                                        {{ $childOpt['name'] }} ({{ $childOpt['section_label'] }})
-                                    </option>
+                                    <option value="{{ $childOpt['id'] }}" @selected((int) $selectedChildId === (int) $childOpt['id'])>{{ $childOpt['name'] }}</option>
                                 @endforeach
                             </select>
                         </div>

@@ -1072,7 +1072,9 @@ class ParentBackendHardeningTest extends TestCase
             ->assertViewHas('selectedChild', fn (User $selected) => $selected->is($child))
             ->assertSee('data-parent-child-panel="'.$sibling->id.'"', false)
             ->assertDontSee($other->name)
-            ->assertSee('Eligible for an excuse request (1 of 3)')
+            ->assertSee('Needs your attention')
+            ->assertSee('Late for '.$subject->name)
+            ->assertSee('1 excuse request pending')
             ->assertSee($calendar.'#attendance-records')
             ->assertSee(route('parent.excuses', ['child_id' => $child->id, 'status' => 'pending']))
             ->assertSee(route('parent.excuse.show', $request))
@@ -1084,6 +1086,30 @@ class ParentBackendHardeningTest extends TestCase
         $this->get($calendar)->assertOk()
             ->assertViewHas('records', fn ($records) => $records->total() === 1 && $records->first()->is($eligible));
         $this->get(route('parent.child.excuse', [$sibling, $eligible]))->assertForbidden();
+    }
+
+    public function test_phone_pages_of_one_child_name_the_child_and_offer_a_switch_only_when_there_is_one(): void
+    {
+        $parent = $this->createParent();
+        $child = $this->createStudent();
+        $parent->children()->attach($child->id);
+        $pages = [
+            route('parent.calendar', ['child_id' => $child->id]),
+            route('parent.schedule', ['child_id' => $child->id]),
+            route('parent.child.warnings', $child),
+        ];
+        foreach ($pages as $page) {
+            $this->actingAs($parent)->get($page)->assertOk()
+                ->assertSee('<div class="pf-child-bar d-md-none"', false)
+                ->assertDontSee('pf-child-bar-switch', false);
+        }
+
+        $parent->children()->attach($this->createStudent()->id);
+        foreach ($pages as $page) {
+            $this->get($page)->assertOk()
+                ->assertSee('<button class="pf-child-bar d-md-none"', false)
+                ->assertSee('pf-child-bar-switch', false);
+        }
     }
 
     public function test_guardian_audit_fixes_cover_blade_leak_excused_view_data_profile_scopes_closed_thread_and_alerts(): void

@@ -39,16 +39,7 @@
             </div>
         </section>
     @elseif($totalWeeklySessions === 0)
-        <div class="pf-filter-row">
-            <p class="pf-card-sub" style="margin:0;font-size:0.78125rem;">
-                Weekly timetable for <strong style="color:var(--pf-text);">{{ $selectedChild->name }}</strong> ({{ $sectionLabel }}).
-            </p>
-            @if($children->count() > 1)
-                <button type="button" class="pf-btn pf-btn-ghost is-sm d-md-none" data-open-child-picker>
-                    Switch Child
-                </button>
-            @endif
-        </div>
+        @include('parent.partials.child-bar', ['child' => $selectedChild])
         <section class="pf-card">
             <div class="pf-empty">
                 <div class="pf-empty-icon">
@@ -59,40 +50,31 @@
             </div>
         </section>
     @else
+        @include('parent.partials.child-bar', ['child' => $selectedChild])
+        @if($closedToday)
+            <p class="pf-note-box" role="note"><i class="bi bi-calendar-x" aria-hidden="true"></i> <span>No classes today: {{ $closedToday->name }}.</span></p>
+        @endif
+
         <div class="pf-filter-row">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <p class="pf-card-sub" style="margin:0;font-size:0.78125rem;">
-                    Weekly timetable for <strong style="color:var(--pf-text);">{{ $selectedChild->name }}</strong> ({{ $sectionLabel }})
-                </p>
-                <span class="pf-pill pf-pill-brand pf-tabular">{{ count($uniqueSubjectCodes) }} {{ \Illuminate\Support\Str::plural('subject', count($uniqueSubjectCodes)) }} · {{ $totalWeeklySessions }} {{ \Illuminate\Support\Str::plural('session', $totalWeeklySessions) }}</span>
+            <p class="pf-schedule-sum">
+                <span class="d-none d-md-inline"><strong>{{ $selectedChild->name }}</strong> · {{ $sectionLabel }} · </span>{{ count($uniqueSubjectCodes) }} {{ \Illuminate\Support\Str::plural('subject', count($uniqueSubjectCodes)) }}, {{ $totalWeeklySessions }} {{ \Illuminate\Support\Str::plural('class', $totalWeeklySessions) }} a week
+            </p>
+            <div class="pf-day-jump-pills" role="group" aria-label="Filter schedule by day">
+                <button type="button" class="pf-filter-pill active" data-sched-day="all" aria-pressed="true">All</button>
+                @foreach($visibleDays as $d)
+                    <button type="button" class="pf-filter-pill" data-sched-day="{{ $d }}" aria-pressed="false" aria-label="{{ $d }}{{ $d === $todayName ? ', today' : '' }}">{{ substr($d, 0, 3) }}</button>
+                @endforeach
             </div>
-            @if($children->count() > 1)
-                <button type="button" class="pf-btn pf-btn-ghost is-sm d-md-none" data-open-child-picker>
-                    Switch Child
-                </button>
-            @endif
         </div>
 
-        <div class="pf-day-jump-pills" role="group" aria-label="Filter schedule by day">
-            <button type="button" class="pf-filter-pill active" data-sched-day="all">All Days</button>
-            @if($todayInVisible)
-                <button type="button" class="pf-filter-pill" data-sched-day="{{ $todayName }}">Today ({{ substr($todayName, 0, 3) }})</button>
-            @endif
-            @foreach($visibleDays as $d)
-                @if(!$todayInVisible || $d !== $todayName)
-                    <button type="button" class="pf-filter-pill" data-sched-day="{{ $d }}">{{ substr($d, 0, 3) }}</button>
-                @endif
-            @endforeach
-        </div>
-
-        <div class="pf-schedule-grid" id="pfScheduleGrid">
+        <div class="pf-schedule-grid" id="pfScheduleGrid" style="--pf-days: {{ count($visibleDays) }};">
             @foreach($visibleDays as $day)
                 @php
                     $items = $weeklySchedule[$day] ?? collect();
                     $isToday = strcasecmp($day, $todayName) === 0;
                     $nextMarked = false;
                 @endphp
-                <section class="pf-day-card {{ $isToday ? 'is-today' : '' }}" data-sched-card="{{ $day }}">
+                <section class="pf-day-card {{ $isToday ? 'is-today' : '' }} {{ $items->isEmpty() ? 'is-free' : '' }}" data-sched-card="{{ $day }}">
                     <div class="pf-day-card-head">
                         <div class="pf-day-title-wrap">
                             <h3 class="pf-day-title">{{ $day }}</h3>
@@ -100,12 +82,10 @@
                                 <span class="pf-pill pf-pill-brand">Today</span>
                             @endif
                         </div>
-                        <span class="pf-card-sub">{{ $items->count() }} {{ \Illuminate\Support\Str::plural('class', $items->count()) }}</span>
+                        <span class="pf-card-sub">{{ $items->isEmpty() ? 'No classes' : $items->count() . ' ' . \Illuminate\Support\Str::plural('class', $items->count()) }}</span>
                     </div>
 
-                    @if($items->isEmpty())
-                        <p class="pf-card-sub" style="margin:0;">No scheduled classes.</p>
-                    @else
+                    @if($items->isNotEmpty())
                         <div class="pf-day-slot-list">
                             @foreach($items as $slot)
                                 @php
@@ -119,7 +99,7 @@
                                     $instructor = $subj?->instructorUser?->name ?? $subj?->instructor ?? 'Faculty TBA';
 
                                     $slotState = '';
-                                    if ($isToday && $startCarbon && $endCarbon) {
+                                    if ($isToday && !$closedToday && $startCarbon && $endCarbon) {
                                         $sMin = ($startCarbon->hour * 60) + $startCarbon->minute;
                                         $eMin = ($endCarbon->hour * 60) + $endCarbon->minute;
                                         if ($nowMinutes >= $sMin && $nowMinutes <= $eMin) {
@@ -131,19 +111,16 @@
                                     }
                                 @endphp
                                 <div class="pf-day-slot {{ $slotState === 'live' ? 'is-live' : ($slotState === 'next' ? 'is-next' : '') }}">
-                                    <div class="pf-day-slot-top">
-                                        <div style="display:flex;align-items:center;gap:6px;">
-                                            <span class="pf-subject-code">{{ $subj?->code ?? 'SUBJ' }}</span>
-                                            @if($slotState === 'live')
-                                                <span class="pf-pill pf-pill-emerald" style="padding:1px 7px;font-size:0.75rem;">In progress</span>
-                                            @elseif($slotState === 'next')
-                                                <span class="pf-pill pf-pill-brand" style="padding:1px 7px;font-size:0.75rem;">Up next</span>
-                                            @endif
-                                        </div>
-                                        <span class="pf-card-sub">{{ $roomLabel }}</span>
+                                    <div class="pf-day-slot-time">
+                                        <span>{{ $timeLabel }}</span>
+                                        @if($slotState === 'live')
+                                            <span class="pf-pill pf-pill-emerald">In progress</span>
+                                        @elseif($slotState === 'next')
+                                            <span class="pf-pill pf-pill-brand">Up next</span>
+                                        @endif
                                     </div>
                                     <div class="pf-day-slot-name">{{ $subj?->name ?? 'Assigned Subject' }}</div>
-                                    <div class="pf-day-slot-meta">{{ $timeLabel }} · {{ $instructor }}</div>
+                                    <div class="pf-day-slot-meta"><span>{{ $subj?->code ?? 'SUBJ' }} · {{ $roomLabel }}</span> <span>{{ $instructor }}</span></div>
                                 </div>
                             @endforeach
                         </div>
@@ -161,7 +138,10 @@ document.addEventListener('DOMContentLoaded', () => {
     pills.forEach(btn => {
         btn.addEventListener('click', () => {
             const target = btn.dataset.schedDay;
-            pills.forEach(p => p.classList.toggle('active', p === btn));
+            pills.forEach(p => {
+                p.classList.toggle('active', p === btn);
+                p.setAttribute('aria-pressed', String(p === btn));
+            });
             cards.forEach(c => {
                 c.hidden = target !== 'all' && c.dataset.schedCard !== target;
             });

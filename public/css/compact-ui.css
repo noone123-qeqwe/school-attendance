@@ -62,7 +62,7 @@
 #topHeader :is(.sf-topbar-title, .tf-topbar-title, .pf-topbar-title, .af-topbar-title) { font-size: 1rem; font-weight: 650; letter-spacing: -.015em; }
 
 /* ── Flat cards ── */
-:is(.sf-content, .tf-content, .pf-content, .af-content) :is(.sf-card, .tf-card, .tch-card, .ts-card, .tc-header, .tf-mc-card, .tf-mc-kpi, .tch-stat, .tc-stat, .ts-profile-hero, .pf-card, .pf-day-card, .pf-excuse-card, .pf-alert-card, .pf-cal-pulse-card, .af-card, .af-kpi-card, .saas-card, .adm-card, .adm-info-card, .adm-profile-header, .ann-card, .par-card, .audit-panel, .policy-admin-card, .admin-settings-section, .maintenance-tabs-nav, .telemetry-card, .operation-card, .update-hero-header, .device-usage-settings) { box-shadow: none; }
+:is(.sf-content, .tf-content, .pf-content, .af-content) :is(.sf-card, .tf-card, .tch-card, .ts-card, .tc-header, .tf-mc-card, .tf-mc-kpi, .tch-stat, .tc-stat, .ts-profile-hero, .pf-card, .pf-cal-pulse-card, .af-card, .af-kpi-card, .saas-card, .adm-card, .adm-info-card, .adm-profile-header, .ann-card, .par-card, .audit-panel, .policy-admin-card, .admin-settings-section, .maintenance-tabs-nav, .telemetry-card, .operation-card, .update-hero-header, .device-usage-settings) { box-shadow: none; }
 
 /* ── Table headings read as words, not shouting ── */
 :root body :is(.sf-content, .tf-content, .pf-content, .af-content) :is(table thead th, .tc-stat-label, .tch-stat-lbl, .tf-label, .saas-label, .adm-form-label) { text-transform: none; letter-spacing: 0; }
@@ -361,7 +361,6 @@ body.af-body .admin-inbox-actions :is(.saas-btn, a) { min-height: 32px; padding-
     .tf-content .excuse-actions > *, .tf-content .excuse-actions form, .tf-content .excuse-actions :is(button, a) { min-width: 0; width: 100%; }
     .tf-content .tf-mc-kpi-label { white-space: normal; }
     #topHeader .tf-topbar-date-sub { display: block; }
-    .pf-content .pf-child-row-actions { grid-template-columns: minmax(0, 1fr) auto; }
     .sf-content .sf-filter-pills.sf-filter-pills { flex-wrap: wrap; gap: 6px; overflow: visible; margin-inline: 0; padding-inline: 0; mask-image: none; -webkit-mask-image: none; }
     .sf-content .sf-filter-pills > .sf-filter-pill { padding-inline: 11px; }
     /* A notice's menu sits in its corner. */
