@@ -30,6 +30,7 @@ class TeacherNavigation
     /**
      * Streamlined desktop sidebar items (mirrors the clean single-line Student sidebar).
      * Notifications, Profile/Settings, and Take Attendance live in the header/dashboard CTAs and mobile bottom nav.
+     * Attendance Reports opens from the dashboard.
      */
     public static function sidebarSections(): array
     {
@@ -37,7 +38,7 @@ class TeacherNavigation
 
         return array_map(
             fn (array $keys) => array_map(fn (string $key) => $items[$key], $keys),
-            [['home', 'classes', 'calendar'], ['requests', 'reports']],
+            [['home', 'classes', 'calendar'], ['requests']],
         );
     }
 

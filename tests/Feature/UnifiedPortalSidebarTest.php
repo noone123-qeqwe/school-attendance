@@ -87,8 +87,8 @@ class UnifiedPortalSidebarTest extends TestCase
                 'roleCss' => 'css/teacher-frontend.css',
                 'popoverId' => 'tfAccountPopover',
                 'triggerId' => 'tfSidebarAccountBtn',
-                'expectedLinks' => ['Dashboard', 'My Classes', 'School Calendar', 'Excuses & Corrections', 'Attendance Reports'],
-                'forbiddenLinks' => ['School Operations', 'Excuse Submissions', 'Family Overview'],
+                'expectedLinks' => ['Dashboard', 'My Classes', 'School Calendar', 'Excuses & Corrections'],
+                'forbiddenLinks' => ['School Operations', 'Excuse Submissions', 'Family Overview', 'Attendance Reports'],
             ],
             [
                 'role' => 'parent',
