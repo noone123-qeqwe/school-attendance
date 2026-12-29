@@ -11,9 +11,10 @@
             @if($subject->room)<span class="tf-pill tf-pill-muted">{{ $subject->room }}</span>@endif
         </div>
         <h1 data-same-title>{{ $subject->name }}</h1>
+        {{ app(\App\Services\AttendanceWindow::class)->reason($subject->code) }}
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a href="{{ route('teacher.qr', $subject->code) }}" class="tf-btn tf-btn-primary">
+        <a {{ app(\App\Services\AttendanceWindow::class)->link($subject->code, route('teacher.qr', $subject->code)) }} class="tf-btn tf-btn-primary">
             <i class="bi bi-qr-code" aria-hidden="true"></i> Take Attendance
         </a>
     </div>

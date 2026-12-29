@@ -243,15 +243,6 @@
     .sf-content section.sf-card:has(> .sf-excuse-card-row) > :not(.sf-excuse-card-row),
     .sf-content .sf-card:is([aria-label^="Absences awaiting"], [aria-label^="Excuse submission"]) :is(.sf-record-item, .sf-excuse-card-row):only-child { grid-column: 1 / -1; }
 
-    /* ── Teacher ─────────────────────────────────────────────────────────── */
-    /* The tall review queue keeps its own column; the shorter cards fill the
-       space beside it, under the schedule. */
-    .tf-content .tf-dash-exec-grid:has(> .tf-dash-rail.has-reviews) { grid-template-rows: auto auto 1fr; align-items: start; }
-    .tf-content .tf-dash-exec-grid:has(> .tf-dash-rail.has-reviews) > .tf-dash-main { grid-area: 1 / 1; }
-    .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews { display: contents; }
-    .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews > * { grid-column: 1; min-width: 0; }
-    .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews > #pendingReviewsCard { grid-area: 1 / 2 / span 8; }
-
     /* ── Parent ──────────────────────────────────────────────────────────── */
     .pf-content .pf-family .pf-subject-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .pf-content .pf-family .pf-subject-title-wrap { flex-direction: column; align-items: flex-start; gap: 2px; }

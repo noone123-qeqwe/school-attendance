@@ -308,6 +308,7 @@
                         </div>
                     </div>
 
+                    <div class="tf-mc-aw">{{ app(\App\Services\AttendanceWindow::class)->reason($subject->code) }}</div>
                     <div class="tf-mc-foot">
                         @if($recordsMode)
                             <a href="{{ route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records']) }}"
@@ -316,13 +317,13 @@
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
                                 <span>Open Records</span>
                             </a>
-                            <a href="{{ route('teacher.qr', $subject->code) }}"
+                            <a {{ app(\App\Services\AttendanceWindow::class)->link($subject->code, route('teacher.qr', $subject->code)) }}
                                class="tf-mc-btn tf-mc-btn-ghost"
                                aria-label="Take attendance for {{ $subject->name }}">
                                 <span>Take Attendance</span>
                             </a>
                         @else
-                            <a href="{{ route('teacher.qr', $subject->code) }}"
+                            <a {{ app(\App\Services\AttendanceWindow::class)->link($subject->code, route('teacher.qr', $subject->code)) }}
                                class="tf-mc-btn {{ $item->isLive ? 'tf-mc-btn-live' : 'tf-mc-btn-claret' }}"
                                aria-label="Take attendance for {{ $subject->name }}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
@@ -387,6 +388,7 @@
                                 <td>
                                     <span class="tf-mono tf-mc-row-sched">{{ $item->daysText }} &middot; {{ $item->timeDisplay }}</span>
                                     <span class="tf-mc-row-sub">{{ $item->roomDisplay }}</span>
+                                    {{ app(\App\Services\AttendanceWindow::class)->reason($subject->code) }}
                                 </td>
                                 <td>
                                     <div class="tf-mc-row-roster">
@@ -403,7 +405,7 @@
                                 </td>
                                 <td>
                                     <div class="tf-mc-row-actions">
-                                        <a href="{{ route('teacher.qr', $subject->code) }}"
+                                        <a {{ app(\App\Services\AttendanceWindow::class)->link($subject->code, route('teacher.qr', $subject->code)) }}
                                            class="tf-mc-btn tf-mc-btn-sm {{ $item->isLive ? 'tf-mc-btn-live' : 'tf-mc-btn-claret' }}">
                                             <span>{{ $item->isLive ? 'Resume Live QR' : 'Take Attendance' }}</span>
                                         </a>

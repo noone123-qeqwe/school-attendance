@@ -349,6 +349,10 @@
                             @endif
                         </div>
 
+                        @if($focusCode && in_array($focusMode, ['live', 'now', 'next_today'], true))
+                            {{ app(\App\Services\AttendanceWindow::class)->reason($focusCode) }}
+                        @endif
+
                         @if($focusMode === 'live' && $focusSession)
                             <div class="tf-focus-live-meter">
                                 <div class="tf-focus-live-bar">
@@ -364,7 +368,7 @@
 
                 <div class="tf-focus-foot">
                     @if($focusMode === 'live' && $focusSession)
-                        <a href="{{ route('teacher.qr', $focusSession->subject_code) }}" aria-label="Open Live QR ({{ $focusSession->subject_code }})" class="tf-btn tf-btn-emerald tf-btn-sm"><i class="bi bi-qr-code" aria-hidden="true"></i>Open Live QR &rarr;</a>
+                        <a {{ app(\App\Services\AttendanceWindow::class)->link($focusSession->subject_code, route('teacher.qr', $focusSession->subject_code)) }} aria-label="Open Live QR ({{ $focusSession->subject_code }})" class="tf-btn tf-btn-emerald tf-btn-sm"><i class="bi bi-qr-code" aria-hidden="true"></i>Open Live QR &rarr;</a>
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $focusSession->subject_code, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
                     @elseif($focusMode === 'holiday')
                         <a href="{{ route('teacher.calendar') }}" class="tf-btn tf-btn-ghost tf-btn-sm">View Calendar</a>
@@ -381,7 +385,7 @@
                            class="tf-btn tf-btn-primary tf-btn-sm">Enter Attendance</a>
                     @elseif($focusCode)
                         @if(in_array($focusMode, ['now', 'next_today'], true))
-                            <a href="{{ route('teacher.qr', $focusCode) }}" class="tf-btn tf-btn-primary tf-btn-sm">Take Attendance</a>
+                            <a {{ app(\App\Services\AttendanceWindow::class)->link($focusCode, route('teacher.qr', $focusCode)) }} class="tf-btn tf-btn-primary tf-btn-sm">Take Attendance</a>
                         @else
                             <a href="{{ route('teacher.classroom.show', $focusCode) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Open Class</a>
                         @endif
@@ -576,7 +580,7 @@
                     </div>
                     <div class="tf-dash-live-actions">
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $liveSess->subject_code, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
-                        <a href="{{ route('teacher.qr', $liveSess->subject_code) }}" class="tf-btn tf-btn-emerald tf-btn-sm">Open Live QR &rarr;</a>
+                        <a {{ app(\App\Services\AttendanceWindow::class)->link($liveSess->subject_code, route('teacher.qr', $liveSess->subject_code)) }} class="tf-btn tf-btn-emerald tf-btn-sm">Open Live QR &rarr;</a>
                     </div>
                 </div>
             @endforeach
@@ -746,6 +750,7 @@
                                             <span class="tf-sched-extra-slots">+{{ $row->extraTodaySlots }} more today</span>
                                         @endif
                                     </div>
+                                    {{ app(\App\Services\AttendanceWindow::class)->reason($cls->code) }}
                                 </div>
 
                                 <div class="tf-schedule-actions" role="group" aria-label="{{ $cls->code }} attendance actions">
@@ -754,7 +759,7 @@
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
                                         <span>Records</span>
                                     </a>
-                                    <a href="{{ route('teacher.qr', $cls->code) }}"
+                                    <a {{ app(\App\Services\AttendanceWindow::class)->link($cls->code, route('teacher.qr', $cls->code)) }}
                                        class="tf-btn {{ $row->stateKey === 'qr_live' ? 'tf-btn-emerald' : ($row->stateKey === 'needs_attendance_now' ? 'tf-btn-primary' : 'tf-btn-ghost') }} tf-btn-sm">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
                                         <span>{{ $row->stateKey === 'qr_live' ? 'Open Live QR' : 'Take Attendance' }}</span>

@@ -5,7 +5,7 @@ namespace App\Policies;
 use App\Models\AttendanceSession;
 use App\Models\ClassStudentAssistant;
 use App\Models\User;
-use Carbon\Carbon;
+use App\Services\AttendanceWindow;
 
 class AttendanceSessionPolicy
 {
@@ -46,45 +46,9 @@ class AttendanceSessionPolicy
 
     private function withinAssistantSessionWindow(AttendanceSession $session): bool
     {
-        if (!$session->isSessionActive()) {
-            return false;
-        }
-
-        $now = now('Asia/Manila');
-        if (!$session->created_at) {
-            return false;
-        }
-        $sessionStart = $session->created_at->copy()->timezone('Asia/Manila');
-        $hoursElapsed = $sessionStart->diffInHours($now, false);
-        $isSameOrOvernightSession = $sessionStart->isSameDay($now) || ($hoursElapsed >= 0 && $hoursElapsed <= 18);
-        if (!$isSameOrOvernightSession) {
-            return false;
-        }
-
-        $anchor = $sessionStart->isSameDay($now) ? $now : $sessionStart;
-        $anchorDate = $anchor->toDateString();
-        $anchorDay = $anchor->format('l');
-
-        $subject = $session->subject;
-        // The teacher may explicitly start an ad-hoc class. When a schedule
-        // exists on the session's anchored day, assistants must wait until its window opens.
-        $todaySchedules = $subject->schedules->filter(
-            fn ($schedule) => strcasecmp(trim((string) ($schedule->day ?? '')), $anchorDay) === 0
-        );
-        if ($todaySchedules->isEmpty()) {
-            return true;
-        }
-
-        $grace = max(0, (int) config('student_assistants.attendance_start_grace_minutes', 10));
-        return $todaySchedules->contains(function ($schedule) use ($now, $anchorDate, $grace) {
-            $startsAt = Carbon::parse($anchorDate . ' ' . $schedule->start_time, 'Asia/Manila');
-            $endsAt = Carbon::parse($anchorDate . ' ' . $schedule->end_time, 'Asia/Manila');
-            if ($endsAt->lte($startsAt)) {
-                $endsAt->addDay();
-            }
-
-            return $now->betweenIncluded($startsAt->copy()->subMinutes($grace), $endsAt);
-        });
+        return $session->isSessionActive()
+            && $session->subject !== null
+            && app(AttendanceWindow::class)->forSubject($session->subject)->isOpen();
     }
 
     public function viewAssistantClass(User $user, AttendanceSession $session): bool

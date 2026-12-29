@@ -30,11 +30,12 @@ class AssistantQrTimingTest extends TestCase
             'name' => 'Teacher', 'email' => 'teacher.timing@example.test', 'role' => 'teacher', 'employee_id' => 'T-TIME-1',
             'password' => 'unused-in-this-test', 'is_active' => true, 'must_change_password' => false,
         ]);
-        Subject::create(['code' => 'TIME101', 'name' => 'Timing', 'instructor_id' => $teacher->id, 'course' => 'BSCS', 'year_level' => '2', 'semester' => '1', 'section' => 'A']);
+        $class = Subject::create(['code' => 'TIME101', 'name' => 'Timing', 'instructor_id' => $teacher->id, 'course' => 'BSCS', 'year_level' => '2', 'semester' => '1', 'section' => 'A']);
         $session = AttendanceSession::create([
             'subject_code' => 'TIME101', 'created_by' => $teacher->id, 'token' => bin2hex(random_bytes(16)), 'session_code' => '112233',
             'expires_at' => now()->addSeconds(15), 'session_ends_at' => now()->addHour(), 'active' => true, 'radius_meters' => 0,
         ]);
+        $this->scheduleClassNow($class);
         $codes = app(AttendanceQrTokenService::class);
 
         $first = $codes->issue($session, $teacher);
@@ -64,11 +65,12 @@ class AssistantQrTimingTest extends TestCase
             'name' => 'Teacher', 'email' => 'teacher.early@example.test', 'role' => 'teacher', 'employee_id' => 'T-TIME-2',
             'password' => 'unused-in-this-test', 'is_active' => true, 'must_change_password' => false,
         ]);
-        Subject::create(['code' => 'TIME102', 'name' => 'Timing', 'instructor_id' => $teacher->id, 'course' => 'BSCS', 'year_level' => '2', 'semester' => '1', 'section' => 'A']);
+        $class = Subject::create(['code' => 'TIME102', 'name' => 'Timing', 'instructor_id' => $teacher->id, 'course' => 'BSCS', 'year_level' => '2', 'semester' => '1', 'section' => 'A']);
         $session = AttendanceSession::create([
             'subject_code' => 'TIME102', 'created_by' => $teacher->id, 'token' => bin2hex(random_bytes(16)), 'session_code' => '445566',
             'expires_at' => now()->addSeconds(15), 'session_ends_at' => now()->addHour(), 'active' => true, 'radius_meters' => 0,
         ]);
+        $this->scheduleClassNow($class);
         $codes = app(AttendanceQrTokenService::class);
         $raw = $codes->tokenFor($codes->issue($session, $teacher));
 

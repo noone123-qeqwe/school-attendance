@@ -6,7 +6,7 @@
                 <p class="tc-panel-sub">Review QR sessions launched for {{ $subject->code }} or open session-filtered logs.</p>
             </div>
             <div class="tc-actions-bar">
-                <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary">
+                <a {{ app(\App\Services\AttendanceWindow::class)->link($subject->code, route('teacher.qr', $subject->code)) }} class="ent-btn ent-btn-primary">
                     <i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Take Attendance' }}
                 </a>
                 <a href="{{ route('teacher.classroom.assistant-attendance.index', $subject->code) }}" class="ent-btn ent-btn-secondary">
@@ -71,7 +71,11 @@
 
         <div class="tc-panel-body">
             <div id="oaOfflineBannerSlot"></div>
-            <form data-guard-unsaved method="POST" action="{{ route('teacher.classroom.attendance.store', $subject->code) }}" id="manualAttendanceForm">
+            @php
+                $rollCallPeriod = app(\App\Services\AttendanceWindow::class)->forSubject($subject);
+                $rollCallOpen = app(\App\Services\AttendanceWindow::class)->canRecordFor($subject, now()->toDateString());
+            @endphp
+            <form data-guard-unsaved data-roll-call-open="{{ $rollCallOpen ? 1 : 0 }}" data-opens-in="{{ $rollCallPeriod->status === 'not_yet' ? $rollCallPeriod->changesIn() : '' }}" method="POST" action="{{ route('teacher.classroom.attendance.store', $subject->code) }}" id="manualAttendanceForm">
                 @csrf
                 <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-3">
                     <div class="ds-form-group mb-0" style="min-width: 210px;">
@@ -82,11 +86,13 @@
                         <button type="button" id="markAllPresentBtn" class="ent-btn ent-btn-secondary">
                             <i class="bi bi-check-all" aria-hidden="true"></i> Mark All Present
                         </button>
-                        <button type="submit" class="ent-btn ent-btn-primary">
+                        <button type="submit" id="saveRollCallBtn" class="ent-btn ent-btn-primary" aria-describedby="rollCallReason" @disabled(!$rollCallOpen)>
                             <i class="bi bi-save" aria-hidden="true"></i> Save Attendance
                         </button>
                     </div>
                 </div>
+
+                <p class="aw-reason mb-3" id="rollCallReason" role="status" @if($rollCallOpen) hidden @endif>Roll call for today can be saved once the class begins. {{ $rollCallPeriod->fullMessage() }} You can still choose an earlier date.</p>
 
                 @if($students->isEmpty())
                     <div class="empty-state tc-empty-state">

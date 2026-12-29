@@ -184,15 +184,16 @@
                         <strong>{{ $heroSlot->is_checked_in ? 'Other check-ins' : 'Record attendance' }}</strong>
                     </div>
                     <div class="sf-hero-cta-row">
-                        <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary">
+                        <a {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_scanner' => 1])) }} class="sf-btn sf-btn-primary">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
                             <span>Scan QR</span>
                         </a>
-                        <a href="{{ route('mobile.scan', ['open_code' => 1]) }}" class="sf-btn sf-btn-secondary">
+                        <a {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_code' => 1])) }} class="sf-btn sf-btn-secondary">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
                             <span>Enter PIN</span>
                         </a>
                     </div>
+                    {{ app(\App\Services\AttendanceWindow::class)->reason('*') }}
                     @if($peerAvailable)
                         <a href="{{ route('peer-snap.index') }}" class="sf-btn sf-btn-ghost sf-btn-sm" style="margin-top:9px;width:100%;">
                             Need phone backup? Use Peer Snap →
@@ -205,7 +206,7 @@
                 <div class="sf-other-sessions">
                     <strong>Also open for attendance</strong>
                     @foreach($openUncheckedSessions->skip(1) as $session)
-                        <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}">
+                        <a {{ app(\App\Services\AttendanceWindow::class)->link($session->subject_code, route('mobile.scan', ['open_scanner' => 1])) }}>
                             {{ $session->subject_code }} · {{ $session->subject_name }}
                             <span>Until {{ $session->ends_at->format('g:i A') }} →</span>
                         </a>
@@ -265,7 +266,7 @@
                                         </div>
                                     </div>
                                     @if($slot->active_session && !$slot->active_session->checked_in && !$slotAttendance && $slot->active_session->slot === $slot)
-                                        <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary sf-btn-sm">Check in</a>
+                                        <a {{ app(\App\Services\AttendanceWindow::class)->link($slot->subject->code, route('mobile.scan', ['open_scanner' => 1])) }} class="sf-btn sf-btn-primary sf-btn-sm">Check in</a>
                                     @else
                                         <span class="sf-pill {{ $slotStatusClass }}">{{ $slotStatus }}{{ $slotAttendance && $slot->has_multiple_slots ? ' · day record' : '' }}</span>
                                     @endif
@@ -353,7 +354,7 @@
                                     <p>Your first class check-in will appear here.</p>
                                 </div>
                             </div>
-                            <a href="{{ route('mobile.scan') }}" class="sf-btn sf-btn-secondary sf-btn-sm sf-desktop-only">Try check-in</a>
+                            <a {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan')) }} class="sf-btn sf-btn-secondary sf-btn-sm sf-desktop-only">Try check-in</a>
                         </div>
                     @endif
                 </section>

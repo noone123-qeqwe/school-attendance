@@ -424,6 +424,7 @@ class AttendancePrivacyConsentAndFeaturesTest extends TestCase
 
             $host->enrolledSubjects()->attach($subject->id);
             $peer->enrolledSubjects()->attach($subject->id);
+            $this->scheduleClassNow($subject);
 
             $session = AttendanceSession::create([
                 'subject_code' => $subject->code,

@@ -131,7 +131,7 @@
                     @if(!empty($activeRecordFilters))
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records']) }}" class="ent-btn ent-btn-secondary">Clear Filters</a>
                     @else
-                        <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Start Live QR' }}</a>
+                        <a {{ app(\App\Services\AttendanceWindow::class)->link($subject->code, route('teacher.qr', $subject->code)) }} class="ent-btn ent-btn-primary"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Start Live QR' }}</a>
                         <button type="button" class="ent-btn ent-btn-secondary" data-switch-tab="sessions">Record Manually</button>
                     @endif
                 </div>

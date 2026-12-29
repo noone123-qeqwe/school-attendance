@@ -47,6 +47,12 @@ class AttendanceQrTokenService
             if (!$session->isSessionActive()) {
                 throw ValidationException::withMessages(['session' => 'Attendance session has ended.']);
             }
+            if ($session->subject) {
+                $period = app(AttendanceWindow::class)->forSubject($session->subject);
+                if (!$period->isOpen()) {
+                    throw ValidationException::withMessages(['session' => $period->fullMessage()]);
+                }
+            }
             if ($operator->isTeacher() || $operator->isAdmin()) {
                 $elevated = $operator->isAdmin();
                 abort_unless($operator->isActive() && ($elevated || (int) $session->subject?->instructor_id === (int) $operator->id), 403);

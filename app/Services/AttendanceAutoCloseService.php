@@ -17,6 +17,10 @@ class AttendanceAutoCloseService
     {
         $now = now('Asia/Manila');
 
+        // A class moved to another time ends its running session; nobody missed it.
+        AttendanceSession::with('subject')->where('active', true)->where('session_ends_at', '>', $now)->get()
+            ->each(fn (AttendanceSession $session) => app(QrSessionService::class)->followSchedule($session));
+
         // Find all sessions that have ended but are still marked active (eager-load subject)
         $expiredSessions = AttendanceSession::with('subject')
             ->where('active', true)

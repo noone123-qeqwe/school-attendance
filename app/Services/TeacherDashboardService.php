@@ -682,7 +682,7 @@ class TeacherDashboardService
                 });
 
                 if ($isViewingToday) {
-                    $ongoing = $parsedTodaySlots->first(fn ($s) => $s->hasTimes && $nowManila->between($s->start, $s->end));
+                    $ongoing = $parsedTodaySlots->first(fn ($s) => $s->hasTimes && $nowManila->gte($s->start) && $nowManila->lt($s->end));
                     $upcoming = $parsedTodaySlots->first(fn ($s) => $s->hasTimes && $nowManila->lt($s->start));
                     $chosen = $ongoing ?? $upcoming ?? $parsedTodaySlots->last();
                     $activeTodaySlot = $chosen->schedule;
@@ -691,7 +691,7 @@ class TeacherDashboardService
                     if ($chosen->hasTimes) {
                         $isScheduledNow = $ongoing !== null;
                         $isUpcomingToday = !$isScheduledNow && $upcoming !== null;
-                        $isEndedToday = !$isScheduledNow && !$isUpcomingToday && $nowManila->gt($chosen->end);
+                        $isEndedToday = !$isScheduledNow && !$isUpcomingToday && $nowManila->gte($chosen->end);
                     }
                 } else {
                     $chosen = $parsedTodaySlots->first();

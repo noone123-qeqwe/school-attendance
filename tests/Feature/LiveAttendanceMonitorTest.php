@@ -289,6 +289,8 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->enrollFaceProfile($student1);
             $this->enrollFaceProfile($student2);
 
+            $subject->schedules()->create(['day' => $manilaNow->format('l'), 'start_time' => '09:00:00', 'end_time' => '10:30:00']);
+
             // Appoint authorized Student Assistant for this subject via Teacher's real assignment endpoint
             $this->asActor($teacher)->post(route('teacher.classroom.assistants.store', $subject->code), [
                 'student_id' => $assistant->id,

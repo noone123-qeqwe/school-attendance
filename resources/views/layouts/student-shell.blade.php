@@ -177,6 +177,7 @@
     @include('partials.loading-rows-assets')
     <link rel="stylesheet" href="{{ asset('css/student-frontend.css') }}?v={{ filemtime(public_path('css/student-frontend.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/attendance-window.css') }}?v={{ filemtime(public_path('css/attendance-window.css')) }}">
     @if(request()->routeIs('settings', 'profile'))
         <link rel="stylesheet" href="{{ asset('css/settings-content-ux.css') }}?v={{ filemtime(public_path('css/settings-content-ux.css')) }}">
     @endif
@@ -373,7 +374,7 @@
         </a>
 
         <div class="sf-bn-fab-slot">
-            <a href="{{ route('mobile.scan') }}" class="sf-bn-fab" aria-label="Scan QR Code for Attendance">
+            <a {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan')) }} class="sf-bn-fab" aria-label="Scan QR Code for Attendance">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>
             </a>
             <span class="sf-bn-fab-label">Scan</span>
@@ -594,6 +595,9 @@
 
     @yield('scripts')
     @stack('scripts')
+    @unless($isGateRoute)
+        @include('partials.attendance-window')
+    @endunless
     @include('partials.navigation-controls')
     @include('partials.pwa-body')
 </body>

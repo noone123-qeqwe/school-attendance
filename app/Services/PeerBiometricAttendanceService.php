@@ -100,6 +100,7 @@ class PeerBiometricAttendanceService
                 ->where('subject_code', $session->subject_code)->whereDate('date', $sessionDate)
                 ->first() : null;
             $eligible = $isClassMember
+                && app(AttendanceWindow::class)->forStudent($session->subject, $subject)->isOpen()
                 && $enrollment && (!$existing || $existing->trashed() || ($existing->status === 'Absent' && !$existing->excused));
 
             $nonce = bin2hex(random_bytes(32));
@@ -214,6 +215,7 @@ class PeerBiometricAttendanceService
                     || !$subject || !$subject->isActive()
                     || ($attempt->challenge === 'front' && !app(FaceAttendanceConsent::class)->approved($subject))
                     || !$session->subject || !$this->policy->isClassMember($subject, $session->subject)
+                    || !app(AttendanceWindow::class)->forStudent($session->subject, $subject)->isOpen()
                     || $this->locked($host->id, $subject->id)
                     || !PeerFaceEnrollment::where('user_id', $subject->id)
                         ->where('verifier_subject_ref', $enrollment->verifier_subject_ref)
@@ -241,7 +243,7 @@ class PeerBiometricAttendanceService
                 $previousStatus = $attendance?->status;
                 $session->subject->loadMissing('schedules');
                 $resolvedStatus = app(\App\Actions\Attendance\RecordQrAttendanceAction::class)
-                    ->resolveStatus($session->subject, $nowManila, true, $session);
+                    ->resolveStatus($session->subject, $nowManila, true, $session, $subject);
                 $data = [
                     'user_id' => $subject->id, 'subject_id' => $session->subject->id,
                     'subject_code' => $session->subject_code, 'subject_name' => $session->subject->name,

@@ -114,6 +114,7 @@ class ManualAttendanceTimeTest extends TestCase
         $this->actingAs($this->teacher);
         $store = route('teacher.classroom.attendance.store', 'CS101');
         $all = route('teacher.classroom.markAllPresent', 'CS101');
+        $this->scheduleClassNow($this->subject);
 
         $this->post($store, ['date' => '2026-12-07', 'attendance' => [$this->student->id => 'Present']]);
         $this->post($all, ['date' => '2026-12-08']);

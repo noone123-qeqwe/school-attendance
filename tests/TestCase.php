@@ -15,6 +15,17 @@ abstract class TestCase extends BaseTestCase
         return $this->getJson(route('webauthn.register.options'));
     }
 
+    /** Attendance needs a class that is running: began five minutes ago and has five hours left. */
+    protected function scheduleClassNow(\App\Models\Subject $subject): void
+    {
+        $start = now('Asia/Manila')->subMinutes(5);
+        $subject->schedules()->create([
+            'day' => $start->format('l'),
+            'start_time' => $start->format('H:i:s'),
+            'end_time' => $start->copy()->addHours(5)->format('H:i:s'),
+        ]);
+    }
+
     /** Confirm one sensitive action and keep the test client's session cookie like a browser does. */
     protected function confirmBiometricAction(string $scope, string $password): string
     {

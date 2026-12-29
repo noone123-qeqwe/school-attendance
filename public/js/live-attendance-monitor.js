@@ -220,7 +220,6 @@
                         self.openManualModal();
                     }
                     if (action === 'projector' && typeof self.opts.onProjector === 'function') self.opts.onProjector();
-                    if (action === 'extend' && typeof self.opts.onExtend === 'function') self.opts.onExtend();
                     if (action === 'release-checked-in' && typeof self.opts.onRelease === 'function') {
                         self.opts.onRelease();
                     }

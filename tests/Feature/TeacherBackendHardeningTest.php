@@ -785,6 +785,7 @@ class TeacherBackendHardeningTest extends TestCase
     {
         $teacher = $this->createTeacher();
         $subject = $this->createSubject($teacher);
+        $this->scheduleClassNow($subject);
 
         $session = AttendanceSession::create([
             'subject_code' => $subject->code,

@@ -131,6 +131,7 @@ class StudentBackendHardeningTest extends TestCase
             'instructor_id' => $teacher->id,
         ]);
         $student->enrolledSubjects()->attach($subject->id);
+        $this->scheduleClassNow($subject);
 
         $session = AttendanceSession::create([
             'subject_code' => $subject->code,
@@ -594,6 +595,7 @@ class StudentBackendHardeningTest extends TestCase
         ]);
         $studentA->enrolledSubjects()->attach($subject->id);
         $studentB->enrolledSubjects()->attach($subject->id);
+        $this->scheduleClassNow($subject);
 
         $session = AttendanceSession::create([
             'subject_code' => $subject->code,

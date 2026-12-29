@@ -49,7 +49,7 @@
                 {{ match ($status) {
                     'outside_classroom' => 'Outside Classroom Range',
                     'expired' => 'QR Code Expired',
-                    'closed' => 'Session Closed',
+                    'closed' => 'Attendance Closed',
                     default => 'Attendance Notice',
                 } }}
             </h1>

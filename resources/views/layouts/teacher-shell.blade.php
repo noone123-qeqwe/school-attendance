@@ -200,6 +200,7 @@
     @include('partials.loading-rows-assets')
     <link rel="stylesheet" href="{{ asset('css/teacher-frontend.css') }}?v={{ filemtime(public_path('css/teacher-frontend.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/portal-sidebar.css') }}?v={{ filemtime(public_path('css/portal-sidebar.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/attendance-window.css') }}?v={{ filemtime(public_path('css/attendance-window.css')) }}">
 
     @if(request()->routeIs('teacher.qr*'))
         <script @cspNonce src="{{ asset('js/gps-sampler.js') }}?v={{ filemtime(public_path('js/gps-sampler.js')) }}" defer></script>
@@ -571,6 +572,7 @@
     @include('partials.offline-attendance')
     @yield('scripts')
     @stack('scripts')
+    @include('partials.attendance-window')
     @include('partials.navigation-controls')
     @include('partials.pwa-body')
 </body>

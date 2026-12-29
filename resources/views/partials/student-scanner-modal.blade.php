@@ -1,5 +1,6 @@
 <!-- Student QR & 6-Digit PIN Attendance Scanner -->
 @php($scannerPage = request()->routeIs('mobile.scan'))
+@php($checkIn = app(\App\Services\AttendanceWindow::class)->payload(Auth::user()))
 <div id="studentScannerModal"
      class="sf-scanner-screen {{ $scannerPage ? 'scanner-page-screen' : '' }}"
      style="display:none;{{ $scannerPage ? '' : 'position:fixed;inset:0;z-index:1300;' }}"
@@ -42,6 +43,16 @@
         @if($scannerPage)
             <h1 id="scannerPageTitle" class="sf-sr-only">Attendance check-in</h1>
         @endif
+
+        {{-- Shown in place of the scanner while no class of this student is running --}}
+        <div id="scannerClosedView" style="display:none;width:100%;">
+            <div class="sf-card" style="padding:24px 20px;text-align:center;">
+                <h2 style="margin:0 0 6px;font-size:1.125rem;font-weight:700;color:var(--sf-text);">Attendance is closed</h2>
+                <p class="aw-reason" data-aw-reason="*" role="status" style="font-size:0.875rem;">{{ $checkIn['message'] }}</p>
+                <p style="margin:10px 0 18px;font-size:0.8125rem;line-height:1.5;color:var(--sf-text-muted);">You can check in only during class time. This page opens the scanner by itself when your class begins.</p>
+                <a href="{{ route('student.classes') }}" class="sf-btn sf-btn-primary sf-btn-block">See my schedule</a>
+            </div>
+        </div>
 
         {{-- Mode 1: Camera QR Scanner --}}
         <div id="scannerActiveView" style="width:100%;display:flex;flex-direction:column;align-items:center;">
@@ -645,6 +656,37 @@ function submitDirectCode() {
     onQrScanSuccess(tokenVal || codeVal, 'code');
 }
 
+function isCheckInOpen() {
+    return window.AttendanceWindow ? window.AttendanceWindow.get('*').open : @json($checkIn['open']);
+}
+
+let isScannerClosed = false;
+
+function showScannerClosed(closed) {
+    isScannerClosed = closed;
+    document.getElementById('scannerClosedView').style.display = closed ? 'block' : 'none';
+    document.getElementById('mobileModeSwitcher').style.display = closed ? 'none' : '';
+    if (!closed) return;
+    document.getElementById('sfScannerPillLabel').textContent = 'CHECK-IN CLOSED';
+    ['scannerActiveView', 'scannerCodeView', 'scannerResultView', 'torchCameraBtn', 'flipCameraBtn'].forEach((id) => {
+        document.getElementById(id).style.display = 'none';
+    });
+    stopContinuousLocationWatch();
+    safeStopScanner();
+}
+
+// Follow the class schedule while the page is open. A check-in that is being sent, or its result, stays on screen.
+function followClassSchedule() {
+    if (!isDedicatedStudentScannerPage || document.getElementById('studentScannerModal').style.display === 'none') return;
+    const open = isCheckInOpen();
+    if (open === !isScannerClosed) return;
+    if (open) {
+        openStudentScanner(currentScannerMode);
+    } else if (!isScanInFlight && document.getElementById('scannerResultView').style.display === 'none') {
+        showScannerClosed(true);
+    }
+}
+
 function openStudentScanner(initialMode = 'scan', autoPaste = false) {
     if (!isDedicatedStudentScannerPage) {
         const scanUrl = new URL(studentScannerPageUrl, window.location.origin);
@@ -655,6 +697,13 @@ function openStudentScanner(initialMode = 'scan', autoPaste = false) {
     }
     const modal = document.getElementById('studentScannerModal');
     if (!modal) return;
+    currentScannerMode = initialMode;
+    if (!isCheckInOpen()) {
+        modal.style.display = 'flex';
+        showScannerClosed(true);
+        return;
+    }
+    showScannerClosed(false);
     if (scannerGpsVerificationEnabled) {
         startContinuousLocationWatch();
         refreshStudentLocation(true);
@@ -664,7 +713,6 @@ function openStudentScanner(initialMode = 'scan', autoPaste = false) {
     } else {
         updateScannerGpsStatus('disabled', 'GPS check disabled');
     }
-    currentScannerMode = initialMode;
     modal.style.display = 'flex';
     resetScannerView();
     switchScannerMode(initialMode);
@@ -729,7 +777,7 @@ async function waitForHtml5Qrcode(maxWaitMs = 3000) {
 }
 
 async function startHtml5Scanner() {
-    if (currentScannerMode !== 'scan') return;
+    if (currentScannerMode !== 'scan' || isScannerClosed) return;
     if (isScannerStarting) return;
     if (isScannerRunning) {
         const activeVideo = document.querySelector('#reader video');
@@ -1263,12 +1311,14 @@ function renderScanError(data) {
         teacher_location_unavailable: 'Classroom Location Not Set',
         attendance_finalized: 'Attendance Finalized',
         outside_classroom: 'Outside Classroom Range',
+        outside_schedule: 'Attendance Closed',
     };
     title.textContent = titleMap[errDetail] || titleMap[errType] || 'Unable to Record Attendance';
     subtitle.textContent = data.message || 'Please check with your instructor and try again.';
     document.getElementById('resultDetailsBox').style.display = 'none';
     if (retryBtn) retryBtn.style.display = 'inline-flex';
     if (errType === 'outside_classroom') showOutsideRangePopup(data);
+    if (errType === 'outside_schedule') window.AttendanceWindow?.refresh();
     window.triggerHaptic?.('error');
 }
 
@@ -1298,6 +1348,11 @@ function closeOutsideRangePopup() {
 
 function retryCurrentScanMode() {
     lastStudentGpsError = null;
+    if (!isCheckInOpen()) {
+        resetScannerView();
+        showScannerClosed(true);
+        return;
+    }
     if (scannerGpsVerificationEnabled) {
         refreshStudentLocation(true);
     }
@@ -1366,6 +1421,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isDedicatedStudentScannerPage) {
         const mode = urlParams.get('open_code') === '1' ? 'code' : 'scan';
         openStudentScanner(mode, urlParams.get('paste') === '1');
+        document.addEventListener('attendance-window', followClassSchedule);
+        if (isScannerClosed) window.AttendanceWindow?.refresh();
     }
 
     function handleModalAction(e) {
@@ -1415,7 +1472,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const modal = document.getElementById('studentScannerModal');
         const resultView = document.getElementById('scannerResultView');
         const showingResult = resultView && resultView.style.display !== 'none';
-        if (modal && modal.style.display !== 'none' && !showingResult) {
+        if (modal && modal.style.display !== 'none' && !showingResult && !isScannerClosed) {
             if (scannerGpsVerificationEnabled) {
                 stopContinuousLocationWatch();
                 startContinuousLocationWatch();

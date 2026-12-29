@@ -156,7 +156,7 @@
                 </span>
                 <h3>{{ $records->total() ? 'No records on this page' : 'No attendance records yet' }}</h3>
                 <p>Use Check in to scan a classroom QR code or enter your instructor's 6-digit PIN.</p>
-                <a href="{{ route('mobile.scan') }}" class="sf-btn sf-btn-secondary sf-btn-sm" style="margin-top:6px;">Open Scanner</a>
+                <a {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan')) }} class="sf-btn sf-btn-secondary sf-btn-sm" style="margin-top:6px;">Open Scanner</a>
             </div>
         @endforelse
     </div>

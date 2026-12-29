@@ -1,0 +1,51 @@
+/* Attendance buttons outside the class schedule, and the line that says why. */
+[data-aw][aria-disabled="true"],
+#saveRollCallBtn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+[data-aw][aria-disabled="true"]:not(.sf-bn-fab):is(:hover, :active) { transform: none; }
+
+.aw-reason {
+    margin: 0;
+    font-size: .75rem;
+    line-height: 1.45;
+    color: var(--tf-text-secondary, var(--sf-text-secondary));
+}
+
+/* The dashboard hides other small print in this box on phones. */
+.sf-hero-checkin .aw-reason {
+    display: block;
+    margin: 10px 0 0;
+}
+
+.aw-reason.is-open { color: var(--tf-emerald, var(--sf-emerald)); }
+
+.aw-note {
+    position: fixed;
+    left: 50%;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    z-index: 1500;
+    width: max-content;
+    max-width: min(420px, calc(100vw - 32px));
+    padding: 12px 16px;
+    border: 1px solid var(--tf-border, var(--sf-border));
+    border-radius: 12px;
+    background: var(--tf-surface, var(--sf-surface));
+    color: var(--tf-text, var(--sf-text));
+    font-size: .875rem;
+    line-height: 1.45;
+    text-align: center;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, 8px);
+    transition: opacity .18s ease, transform .18s ease, visibility .18s;
+}
+
+.aw-note.is-shown { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+    .aw-note { transition: none; }
+}

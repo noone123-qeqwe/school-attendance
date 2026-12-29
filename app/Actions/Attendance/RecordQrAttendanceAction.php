@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\AttendanceQrTokenService;
+use App\Services\AttendanceWindow;
 use App\Services\FeatureFlagService;
 use App\Services\LocationIntegrityService;
 use App\Services\SubjectRosterService;
@@ -30,8 +31,14 @@ class RecordQrAttendanceAction
     /**
      * Resolve whether check-in is Present or Late based on the session's anchored subject schedule.
      */
-    public function resolveStatus(Subject $subject, Carbon $now, bool $matchWindowSlot = false, ?AttendanceSession $session = null): string
+    public function resolveStatus(Subject $subject, Carbon $now, bool $matchWindowSlot = false, ?AttendanceSession $session = null, ?User $student = null): string
     {
+        // With several classes in a day, lateness counts from the one that is running for this student.
+        $period = $student ? app(AttendanceWindow::class)->forStudent($subject, $student, $now) : null;
+        if ($period?->isOpen()) {
+            return $now->lte($period->start->addMinutes((int) Setting::get('late_threshold', 15))) ? 'Present' : 'Late';
+        }
+
         $tz = $now->getTimezone();
         $anchor = $now->copy();
         if ($session && $session->created_at) {
@@ -67,7 +74,7 @@ class RecordQrAttendanceAction
             }
         }
 
-        // Ad-hoc/makeup sessions on unscheduled days do not borrow an unrelated weekday's start_time.
+        // Days without a class do not borrow an unrelated weekday's start_time.
         if (!$startTime) {
             return 'Present';
         }
@@ -158,6 +165,12 @@ class RecordQrAttendanceAction
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'qr' => 'This QR was replaced. Please scan the current QR.',
                 ]);
+            }
+
+            // Last check before the record is written, by the server's clock and the current schedule.
+            $period = app(AttendanceWindow::class)->forStudent($subject, $user);
+            if (!$period->isOpen()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['qr' => $period->fullMessage()]);
             }
 
             if ($beforeWrite !== null) {

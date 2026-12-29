@@ -386,6 +386,7 @@ class FullBackendAuditRegressionTest extends TestCase
         $student1 = $this->makeUser('student', ['year_level' => '2', 'semester' => 'Summer', 'course' => 'BSCS', 'section' => 'A']);
         $student2 = $this->makeUser('student', ['year_level' => '2', 'semester' => 'Summer', 'course' => 'BSCS', 'section' => 'A']);
 
+        $this->scheduleClassNow($subject);
         $sessionToken = Str::random(40);
         $manilaNow = now('Asia/Manila');
         $session = AttendanceSession::create([
@@ -844,6 +845,7 @@ class FullBackendAuditRegressionTest extends TestCase
 
         $teacher = $this->makeUser('teacher');
         $subject = $this->makeSubject($teacher, ['code' => 'PXY501']);
+        $this->scheduleClassNow($subject);
         $student1 = $this->makeUser('student');
         $student2 = $this->makeUser('student');
 

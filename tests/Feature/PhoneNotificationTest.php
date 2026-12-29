@@ -383,6 +383,7 @@ class PhoneNotificationTest extends TestCase
         \App\Models\Setting::set('feature.gps_verification', '0');
         \App\Models\Setting::flushCache();
 
+        $this->scheduleClassNow($subject);
         $this->actingAs($teacher)->postJson(route('teacher.qr.start'), ['subject_code' => 'IT112'])->assertOk();
 
         Queue::assertPushed(SendNewPhoneAlerts::class);

@@ -3,54 +3,39 @@
 namespace App\Services;
 
 use App\Exceptions\QrSessionException;
+use App\Models\AttendanceQrToken;
 use App\Models\AttendanceSession;
+use App\Support\AttendancePeriod;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 
 class QrSessionService
 {
+    public function __construct(private readonly AttendanceWindow $window) {}
+
     /**
      * Start a new QR attendance session.
      */
     public function startSession($teacherId, $subjectCode, $lat = null, $lng = null, $radiusMeters = null, $gracePeriodMinutes = null)
     {
-        $subject = \App\Models\Subject::with('schedules')->where('code', $subjectCode)->first();
+        $subject = \App\Models\Subject::where('code', $subjectCode)->first();
         if (!$subject) {
             throw QrSessionException::subjectNotFound((string) $subjectCode);
         }
-        if (!$subject->isInCurrentTerm()) {
-            throw QrSessionException::classNotInCurrentTerm($subject->code);
-        }
 
         $now = now('Asia/Manila');
-        if ($holiday = \App\Models\Holiday::closedOn($now)) {
-            throw QrSessionException::noClassesToday($holiday->name);
+        $period = $this->window->forSubject($subject, $now);
+        if (!$period->isOpen()) {
+            throw match (true) {
+                !$subject->isInCurrentTerm() => QrSessionException::classNotInCurrentTerm($subject->code),
+                $period->status === AttendancePeriod::NO_CLASSES
+                    => QrSessionException::noClassesToday(\App\Models\Holiday::closedOn($now)->name ?? 'School holiday'),
+                default => QrSessionException::outsideSchedule($period),
+            };
         }
-        $todayName = $now->format('l');
-
-        $todaySchedule = $subject->schedules->first(function ($schedule) use ($todayName) {
-            return strcasecmp(trim($schedule->day ?? ''), $todayName) === 0;
-        });
-
-        $todayDate = $now->toDateString();
-
-        if (!$todaySchedule) {
-            // Allow ad-hoc / makeup class attendance session (20 minutes duration)
-            $sessionEnd = $now->copy()->addMinutes(20);
-        } else {
-            $startTime = Carbon::parse($todayDate . ' ' . $todaySchedule->start_time, 'Asia/Manila');
-            $endTime = Carbon::parse($todayDate . ' ' . $todaySchedule->end_time, 'Asia/Manila');
-            if ($endTime->lte($startTime)) {
-                $endTime->addDay();
-            }
-            $sessionEnd = $endTime;
-
-            // If start time is far in future or class ended, ensure a viable 30-minute attendance window
-            if ($sessionEnd->lt($now->copy()->addMinutes(10)) || $now->lt($startTime->copy()->subMinutes(15))) {
-                $sessionEnd = $now->copy()->addMinutes(30);
-            }
-        }
+        // The session never outlasts the scheduled class.
+        $sessionEnd = Carbon::instance($period->end);
 
         return DB::transaction(function () use ($teacherId, $subjectCode, $lat, $lng, $radiusMeters, $gracePeriodMinutes, $now, $sessionEnd) {
             // Serialize concurrent session starts per subject by locking the Subject row first
@@ -115,6 +100,41 @@ class QrSessionService
         });
     }
     
+    /**
+     * Keep a running session in step with a schedule that was changed meanwhile. It gets the new end
+     * time, or it is closed when the class was moved away. Nobody is marked absent then: the class
+     * did not take place at that time.
+     *
+     * @return AttendancePeriod|null the reason it was closed, or null when the session goes on
+     */
+    public function followSchedule(AttendanceSession $session): ?AttendancePeriod
+    {
+        if (!$session->subject || !$session->isSessionActive()) {
+            return null;
+        }
+        $period = $this->window->forSubject($session->subject);
+        if ($period->isOpen()) {
+            if (!$session->session_ends_at->equalTo($period->end)) {
+                $session->update(['session_ends_at' => $period->end]);
+            }
+
+            return null;
+        }
+
+        DB::transaction(function () use ($session): void {
+            $closed = AttendanceSession::whereKey($session->id)->where('active', true)
+                ->where('session_ends_at', '>', now())
+                ->update(['active' => false, 'expires_at' => now(), 'webauthn_challenge' => null]);
+            if ($closed) {
+                AttendanceQrToken::where('attendance_session_id', $session->id)->whereNull('invalidated_at')
+                    ->update(['active_session_id' => null, 'invalidated_at' => now()]);
+            }
+        });
+        $session->refresh();
+
+        return $period;
+    }
+
     /**
      * Refresh the QR token and attendance code for an active session (15-second rotation).
      */

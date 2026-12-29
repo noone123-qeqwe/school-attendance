@@ -116,6 +116,18 @@ class OfflineAttendanceController extends Controller
                 continue;
             }
 
+            // The date was already checked not to be in the future; today also needs a class that has begun.
+            $recordable[$subjectCode . $date] ??= app(\App\Services\AttendanceWindow::class)->canRecordFor($subjectModel, $date);
+            if (!$recordable[$subjectCode . $date]) {
+                $failed[] = [
+                    'index' => $index,
+                    'local_id' => $record['local_id'] ?? null,
+                    'reason' => app(\App\Services\AttendanceWindow::class)->forSubject($subjectModel)->fullMessage(),
+                    'retryable' => false,
+                ];
+                continue;
+            }
+
             // Never overwrite verified check-ins (QR, code, peer, manual, null/legacy), Escaped,
             // Excused, or soft-deleted records. Perform read + write atomically under a row lock.
             $overwritableMethods = ['offline_sync', Attendance::METHOD_AUTOMATIC_ABSENCE];

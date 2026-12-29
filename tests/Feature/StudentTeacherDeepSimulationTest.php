@@ -956,6 +956,7 @@ class StudentTeacherDeepSimulationTest extends TestCase
                 'instructor_id' => $teacherA->id,
                 'section' => 'BSIT-4A',
             ]);
+            $this->scheduleClassNow($auxSubject);
             $auxStart = $this->asActor($teacherA)->postJson(route('teacher.qr.start'), [
                 'subject_code' => $auxSubject->code,
                 'classroom_lat' => self::CLASSROOM_LAT,

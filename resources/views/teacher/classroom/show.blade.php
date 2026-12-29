@@ -39,9 +39,10 @@
                     @endif
                 </div>
                 <h1 data-same-title class="tc-title">{{ $subject->name }}</h1>
+                {{ app(\App\Services\AttendanceWindow::class)->reason($subject->code) }}
             </div>
             <div class="tc-actions-bar">
-                <a href="{{ route('teacher.qr', $subject->code) }}" class="ent-btn ent-btn-primary">
+                <a {{ app(\App\Services\AttendanceWindow::class)->link($subject->code, route('teacher.qr', $subject->code)) }} class="ent-btn ent-btn-primary">
                     <i class="bi bi-qr-code-scan" aria-hidden="true"></i> {{ $hasLiveSession ? 'Resume Live QR' : 'Take Attendance' }}
                 </a>
                 @unless($subject->isFromMis())
@@ -447,6 +448,26 @@
             });
             showRecordsFeedback('All listed students set to Present. Click Save Attendance to apply.', 'info');
         });
+    }
+
+    // Roll call for today waits until the class begins. Earlier dates are corrections and stay open.
+    const rollCallForm = document.getElementById('manualAttendanceForm');
+    if (rollCallForm) {
+        const date = document.getElementById('manualAttendanceDate');
+        let classBegan = rollCallForm.dataset.rollCallOpen === '1';
+        const updateRollCall = () => {
+            classBegan = classBegan || Boolean(window.AttendanceWindow?.get(@json($subject->code))?.open);
+            const blocked = date.value === date.max && !classBegan;
+            document.getElementById('saveRollCallBtn').disabled = blocked;
+            document.getElementById('rollCallReason').hidden = !blocked;
+        };
+        date.addEventListener('change', updateRollCall);
+        document.addEventListener('attendance-window', updateRollCall);
+        // Counted from the server's answer, so roll call also opens on time without internet.
+        if (rollCallForm.dataset.opensIn) {
+            setTimeout(() => { classBegan = true; updateRollCall(); }, Number(rollCallForm.dataset.opensIn) * 1000);
+        }
+        updateRollCall();
     }
 
     if (window.OfflineAttendance) {

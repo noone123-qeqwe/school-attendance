@@ -110,16 +110,19 @@ class SchoolBreakTest extends TestCase
 
     public function test_a_break_added_during_a_session_marks_nobody_absent(): void
     {
+        Carbon::setTestNow(Carbon::parse('2026-12-14 10:30:00', 'Asia/Manila'));
         $this->start()->assertOk();
         $this->saveBreak()->assertOk();
 
         Carbon::setTestNow(Carbon::parse('2026-12-14 18:00:00', 'Asia/Manila'));
-        $this->assertSame(1, app(AttendanceAutoCloseService::class)->closeExpiredSessions());
+        app(AttendanceAutoCloseService::class)->closeExpiredSessions();
+        $this->assertSame(0, AttendanceSession::where('active', true)->count());
         $this->assertSame(0, Attendance::count());
     }
 
     public function test_sessions_stay_open_when_holidays_do_not_stop_attendance(): void
     {
+        Carbon::setTestNow(Carbon::parse('2026-12-14 10:30:00', 'Asia/Manila'));
         $this->saveBreak()->assertOk();
         Setting::set('auto_holiday', '0');
         Setting::flushCache();

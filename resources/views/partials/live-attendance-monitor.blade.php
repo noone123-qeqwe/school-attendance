@@ -182,14 +182,7 @@
                 <span class="lam-kpi-num lam-mono" data-lam-remaining>--:--</span>
             </div>
             <div class="lam-kpi-foot">
-                @if($monitorCanControl)
-                    <button type="button" class="lam-kpi-extend-btn" data-lam-action="extend" title="Extend session by 10 minutes">
-                        <i class="bi bi-plus-circle" aria-hidden="true"></i>
-                        <span>+10 min</span>
-                    </button>
-                @else
-                    <span class="lam-kpi-sub">Session timer</span>
-                @endif
+                <span class="lam-kpi-sub">Ends with the class</span>
             </div>
         </div>
     </div>

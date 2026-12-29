@@ -19,6 +19,7 @@
 - `reset` also removes everything done with the test accounts: check-ins, sessions, excuses, notes and alerts.
 - The activity log keeps its lines about what the test accounts did. Nothing else is left.
 - Classes are put in free hours of the chosen teacher.
+- Attendance can be started, and students can check in, only while the class is scheduled. To test at another hour, change the time of the class first.
 - If the current term is already over, the past attendance covers its last weeks.
 
 ## What it makes

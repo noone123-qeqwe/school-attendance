@@ -28,6 +28,7 @@ use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Warning;
 use App\Services\AnalyticsService;
+use App\Services\AttendanceWindow;
 use App\Services\SubjectScheduleService;
 use App\Services\AttendanceReportService;
 use App\Services\ClassScheduleLock;
@@ -2899,6 +2900,7 @@ class TeacherController extends Controller
         }
 
         $date = Carbon::parse($request->date)->toDateString();
+        $this->ensureClassHasStarted($subject, $date);
         $academicYearId = AcademicYear::currentId();
 
         $count = 0;
@@ -2986,6 +2988,16 @@ class TeacherController extends Controller
             ->with('success', "Attendance saved for {$count} student(s) on " . Carbon::parse($date)->format('M d, Y') . ".");
     }
 
+    /** Roll call for today waits until class begins. Earlier dates stay open for corrections. */
+    private function ensureClassHasStarted(Subject $subject, string $date): void
+    {
+        if (!app(AttendanceWindow::class)->canRecordFor($subject, $date)) {
+            throw ValidationException::withMessages([
+                'date' => app(AttendanceWindow::class)->forSubject($subject)->fullMessage(),
+            ]);
+        }
+    }
+
     public function markAllPresent(Request $request, $subjectCode)
     {
         $teacher = Auth::user();
@@ -2999,6 +3011,7 @@ class TeacherController extends Controller
 
         $students = $subject->getAllStudents()->where('role', 'student')->values();
         $date = Carbon::parse($request->date)->toDateString();
+        $this->ensureClassHasStarted($subject, $date);
         $academicYearId = AcademicYear::currentId();
 
         $count = 0;

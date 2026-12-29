@@ -6,6 +6,7 @@ use App\Events\AttendanceSessionChanged;
 use App\Http\Requests\ExtendAttendanceSessionRequest;
 use App\Models\Attendance;
 use App\Models\AttendanceSession;
+use App\Services\AttendanceWindow;
 use App\Services\FeatureFlagService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -105,6 +106,17 @@ class AttendanceSessionControlController extends Controller
                     'minutes' => 'A session cannot be extended more than 4 hours past its start time.',
                 ]);
             }
+
+            // Extra time is only there when the class itself was given a later end time.
+            $period = $locked->subject ? app(AttendanceWindow::class)->forSubject($locked->subject) : null;
+            if (!$period?->isOpen() || $locked->session_ends_at->gte($period->end)) {
+                throw ValidationException::withMessages([
+                    'minutes' => $period?->isOpen()
+                        ? 'Attendance ends with the class at ' . $period->end->format('g:i A') . '.'
+                        : ($period?->fullMessage() ?? 'Class subject not found.'),
+                ]);
+            }
+            $newEnd = $newEnd->min($period->end);
 
             $locked->update([
                 'session_ends_at' => $newEnd,

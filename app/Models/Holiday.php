@@ -80,6 +80,21 @@ class Holiday extends Model
         return filter_var(Setting::get('auto_holiday', 1), FILTER_VALIDATE_BOOLEAN) ? self::getHoliday($date) : null;
     }
 
+    /** @return array<string, self> every date in the range on which classes stop, by date */
+    public static function closedBetween($from, $to): array
+    {
+        if (!filter_var(Setting::get('auto_holiday', 1), FILTER_VALIDATE_BOOLEAN)) {
+            return [];
+        }
+
+        $days = [];
+        foreach (self::getUpcoming($from, $to) as $holiday) {
+            $days[$holiday->date->format('Y-m-d')] ??= $holiday;
+        }
+
+        return $days;
+    }
+
     /** Every day saved together with this one, such as one Christmas break. */
     public function scopeSameBreak($query, self $holiday)
     {

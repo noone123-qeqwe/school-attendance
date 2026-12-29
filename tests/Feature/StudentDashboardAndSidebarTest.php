@@ -82,6 +82,7 @@ class StudentDashboardAndSidebarTest extends TestCase
             'starts_at' => now()->subDay(),
             'expires_at' => now()->addDay(),
         ]);
+        $this->scheduleClassNow($subject);
 
         $response = $this->actingAs($student)->get(route('student.classes'))->assertOk();
         $dom = new \DOMDocument();

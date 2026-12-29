@@ -161,6 +161,7 @@ class ConsecutiveAbsencesTest extends TestCase
             'subject_id' => $this->subject->id, 'student_id' => $this->student->id, 'assigned_by_teacher_id' => $this->teacher->id,
             'active_slot' => 1, 'starts_at' => now()->subDay(), 'expires_at' => now()->addMonth(),
         ]);
+        $this->scheduleClassNow($this->subject);
         $session = $this->openClass();
         $tokens = app(AttendanceQrTokenService::class);
 

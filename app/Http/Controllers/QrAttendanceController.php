@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\WebauthnService;
 use App\Services\LocationIntegrityService;
 use App\Services\AttendanceQrTokenService;
+use App\Services\AttendanceWindow;
 use App\Services\FaceAttendanceChallenge;
 use App\Services\FaceAttendanceConsent;
 use App\Services\FaceVerificationAttemptLimiter;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use App\Services\QrSessionService;
+use App\Services\StudentScheduleService;
 use App\Rules\ValidCoordinate;
 
 class QrAttendanceController extends Controller
@@ -203,62 +205,22 @@ class QrAttendanceController extends Controller
                 return response()->json(['error' => 'Unauthorized.'], 403);
             }
 
-            $now = now('Asia/Manila');
-            $todayName = $now->format('l');
+            $period = app(AttendanceWindow::class)->forSubject($subject);
 
-            if ($holiday = \App\Models\Holiday::closedOn($now)) {
-                return response()->json([
-                    'has_schedule' => false,
-                    'status' => 'no_classes',
-                    'message' => \App\Exceptions\QrSessionException::noClassesToday($holiday->name)->getMessage(),
-                    'can_start' => false,
-                ]);
-            }
+            return response()->json($period->toArray() + [
+                'can_start' => $period->isOpen(),
+                'has_schedule' => $period->isOpen(),
+            ])->header('Cache-Control', 'private, no-store, max-age=0');
+    }
 
-            $todaySchedule = $subject->schedules->first(function ($schedule) use ($todayName) {
-                return strcasecmp(trim($schedule->day ?? ''), $todayName) === 0;
-            });
+    /** Switches the attendance buttons on every page. The clock is the server's, never the device's. */
+    public function availability(Request $request, AttendanceWindow $window)
+    {
+        // A class that was just moved shows at once, not when the saved timetable expires.
+        StudentScheduleService::forget($request->user());
 
-            if (!$todaySchedule) {
-                return response()->json([
-                    'has_schedule' => false,
-                    'status' => 'ad_hoc',
-                    'message' => 'No regular schedule for today (' . $todayName . '). You can start a special / makeup attendance session.',
-                    'can_start' => true,
-                    'schedule' => [
-                        'class_start' => 'Ad-hoc / Special',
-                        'class_end' => '20 min session',
-                        'session_opens' => 'Now',
-                        'session_closes' => '20 mins',
-                        'current_time' => $now->format('h:i A'),
-                        'day' => $todayName
-                    ]
-                ]);
-            }
-            $todayDate = $now->toDateString();
-            $startTime = Carbon::parse($todayDate . ' ' . $todaySchedule->start_time, 'Asia/Manila');
-            $endTime = Carbon::parse($todayDate . ' ' . $todaySchedule->end_time, 'Asia/Manila');
-            if ($endTime->lte($startTime)) {
-                $endTime->addDay();
-            }
-            $sessionOpenTime = $startTime->copy()->subMinutes(15);
-            $sessionEndTime = $endTime;
-
-            return response()->json([
-                'has_schedule' => true,
-                'status' => 'ready',
-                'message' => 'Ready to start attendance session',
-                'can_start' => true,
-                'schedule' => [
-                    'class_start' => $startTime->format('h:i A'),
-                    'class_end' => $endTime->format('h:i A'),
-                    'session_opens' => $sessionOpenTime->format('h:i A'),
-                    'session_closes' => $sessionEndTime->format('h:i A'),
-                    'current_time' => $now->format('h:i A'),
-                    'day' => $todayName
-                ]
-            ]);
-
+        return response()->json($window->payload($request->user()))
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     // ─────────────────────────────────────────
@@ -278,6 +240,10 @@ class QrAttendanceController extends Controller
             ->where('session_ends_at', '>', now())
             ->latest('id')
             ->first();
+        if ($activeSession && $this->qrSessionService->followSchedule($activeSession)) {
+            $activeSession = null;
+        }
+        $attendancePeriod = app(AttendanceWindow::class)->forSubject($subject);
 
         $gpsVerificationEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
         $activeSessionPayload = null;
@@ -343,7 +309,7 @@ class QrAttendanceController extends Controller
             ->where('starts_at', '<=', now())->where('expires_at', '>=', now())
             ->get()->filter(fn ($assignment) => $assignment->isActive());
 
-        return view('teacher.qr', compact('subject', 'activeSessionPayload', 'studentAssistants', 'gpsVerificationEnabled'));
+        return view('teacher.qr', compact('subject', 'activeSessionPayload', 'studentAssistants', 'gpsVerificationEnabled', 'attendancePeriod'));
     }
     // ─────────────────────────────────────────
     // Teacher: Start QR session
@@ -485,6 +451,7 @@ class QrAttendanceController extends Controller
                 'session_started_at'   => $session->created_at?->copy()->timezone('Asia/Manila')->format('h:i A'),
                 'session_started_at_ts'=> $session->created_at?->timestamp,
                 'session_end'          => $session->session_ends_at->timestamp,
+                'server_time'          => now()->timestamp,
                 'classroom_lat'        => $session->classroom_lat,
                 'classroom_lng'        => $session->classroom_lng,
                 'location_source'      => $locationSource === 'campus_anchor' && $radius > 0 ? 'campus_anchor' : 'device',
@@ -495,6 +462,7 @@ class QrAttendanceController extends Controller
         } catch (\App\Exceptions\QrSessionException $e) {
             return response()->json([
                 'success' => false,
+                'error_type' => strtolower($e->errorCode()),
                 'message' => $e->getMessage(),
             ], 422);
         } catch (\Throwable $e) {
@@ -746,6 +714,15 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
+        if ($offSchedule = $this->qrSessionService->followSchedule($session)) {
+            return response()->json([
+                'success' => false,
+                'session_expired' => true,
+                'error_type' => 'outside_schedule',
+                'message' => $offSchedule->fullMessage(),
+            ], 422)->header('Cache-Control', 'private, no-store, max-age=0');
+        }
+
         if ($session->qrTokens()->exists()) {
             if (!$session->isSessionActive()) {
                 return response()->json([
@@ -767,6 +744,7 @@ class QrAttendanceController extends Controller
                 'expires_at' => $signedToken->expires_at->timestamp,
                 'ttl' => (int) config('student_assistants.qr_token_ttl', 15),
                 'session_end' => $session->session_ends_at->timestamp,
+                'server_time' => now()->timestamp,
                 'signed_qr' => true,
                 'generated_by' => $signedToken->generator?->name,
             ])->header('Cache-Control', 'private, no-store, max-age=0');
@@ -783,6 +761,8 @@ class QrAttendanceController extends Controller
                 'scan_url'       => $this->buildScanUrl($session->token, $session->session_ends_at),
                 'expires_at'     => $session->expires_at->timestamp,
                 'ttl'            => self::QR_TTL_SECONDS,
+                'session_end'    => $session->session_ends_at->timestamp,
+                'server_time'    => now()->timestamp,
             ])->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\App\Exceptions\QrSessionException $e) {
             return response()->json([
@@ -2513,6 +2493,10 @@ class QrAttendanceController extends Controller
         if (!$subject->hasStudent($user)) {
             return view('qr.result', ['status' => 'error', 'message' => 'You are not enrolled in this class.']);
         }
+        $period = app(AttendanceWindow::class)->forStudent($subject, $user, $now);
+        if (!$period->isOpen()) {
+            return view('qr.result', ['status' => 'closed', 'message' => $period->fullMessage()]);
+        }
 
         $hasCustomPhoto = $this->faceAttendanceAvailable($user);
         $hasCredentials = $this->attendanceCredentials($user)->exists();
@@ -2652,6 +2636,10 @@ class QrAttendanceController extends Controller
         }
         if ($this->scheduleMismatchReason($subject, $user) || !$subject->hasStudent($user)) {
             return response()->json(['success' => false, 'error_type' => 'not_enrolled', 'message' => 'You are not enrolled in this class.'], 422);
+        }
+        $period = app(AttendanceWindow::class)->forStudent($subject, $user);
+        if (!$period->isOpen()) {
+            return response()->json(['success' => false, 'error_type' => 'outside_schedule', 'message' => $period->fullMessage()], 422);
         }
 
         // Don't clean up expired challenges here - that was causing the issue!
@@ -2874,6 +2862,10 @@ class QrAttendanceController extends Controller
 
         if (!$subject->hasStudent($user)) {
             return response()->json(['success' => false, 'error_type' => 'not_enrolled', 'message' => 'You are not enrolled in this class.'], 422);
+        }
+        $period = app(AttendanceWindow::class)->forStudent($subject, $user);
+        if (!$period->isOpen()) {
+            return response()->json(['success' => false, 'error_type' => 'outside_schedule', 'message' => $period->fullMessage()], 422);
         }
 
         $noStore = ['Cache-Control' => 'private, no-store, max-age=0'];
@@ -3138,7 +3130,7 @@ class QrAttendanceController extends Controller
         // Determine status and persist atomically via shared QR attendance action
         $subject = $session->subject;
         $recordAction = app(RecordQrAttendanceAction::class);
-        $status = $recordAction->resolveStatus($subject, $now, true, $session);
+        $status = $recordAction->resolveStatus($subject, $now, true, $session, $user);
 
         $beforeWrite = function () use ($request, $user, $session, $isFaceMethod): void {
             if ($this->checkAntiProxyDeviceUsage($request, $user, $session) !== null) {
@@ -3868,6 +3860,16 @@ class QrAttendanceController extends Controller
             ], 422);
         }
 
+        // The class must be running now on this student's own schedule.
+        $period = app(AttendanceWindow::class)->forStudent($subject, $user, $now);
+        if (!$period->isOpen()) {
+            return response()->json([
+                'success' => false,
+                'error_type' => 'outside_schedule',
+                'message' => $period->fullMessage(),
+            ], 422, ['Cache-Control' => 'private, no-store, max-age=0']);
+        }
+
         // 2. Prevent duplicate scan
         $existing = Attendance::where('user_id', $user->id)
             ->where('date', $todayDate)
@@ -4075,7 +4077,7 @@ class QrAttendanceController extends Controller
 
         // 4. Calculate Timing (Present vs Late threshold) & persist via shared action
         $recordAction = app(RecordQrAttendanceAction::class);
-        $status = $recordAction->resolveStatus($subject, $now, true, $session);
+        $status = $recordAction->resolveStatus($subject, $now, true, $session, $user);
 
         // 5. Record Attendance in Database (never overwrite Present/Late/Escaped/Excused rows; re-check anti-proxy under session lock)
         $alreadyRecorded = false;

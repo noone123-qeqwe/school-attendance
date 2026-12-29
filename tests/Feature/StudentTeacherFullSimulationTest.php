@@ -545,6 +545,11 @@ class StudentTeacherFullSimulationTest extends TestCase
             // =========================================================================
             $this->asActor($teacher)
                 ->postJson(route('teacher.qr.extend', $session->id), ['minutes' => 10])
+                ->assertUnprocessable();
+            // The class itself is given ten more minutes; now the session can follow.
+            $subject->schedules()->update(['end_time' => '11:10:00']);
+            $this->asActor($teacher)
+                ->postJson(route('teacher.qr.extend', $session->id), ['minutes' => 10])
                 ->assertOk();
 
             $this->asActor($teacher)

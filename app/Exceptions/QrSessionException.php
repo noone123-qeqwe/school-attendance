@@ -39,6 +39,14 @@ class QrSessionException extends AppException
         );
     }
 
+    public static function outsideSchedule(\App\Support\AttendancePeriod $period): static
+    {
+        return new static($period->fullMessage(), 'OUTSIDE_SCHEDULE', [
+            'subject_code' => $period->code,
+            'status' => $period->status,
+        ]);
+    }
+
     public static function sessionExpired(): static
     {
         return new static('The QR attendance session has expired.', 'QR_SESSION_EXPIRED', [], 410);

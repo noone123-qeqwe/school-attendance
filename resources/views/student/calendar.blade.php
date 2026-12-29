@@ -29,7 +29,7 @@
             <p>Your classes, school holidays and check-ins, month by month</p>
         </div>
         <div class="sf-page-actions sf-cal-page-actions">
-            <a href="{{ route('mobile.scan') }}" class="sf-btn sf-btn-primary">
+            <a {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan')) }} class="sf-btn sf-btn-primary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
                 <span>Check in</span>
             </a>

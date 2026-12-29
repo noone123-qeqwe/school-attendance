@@ -654,34 +654,8 @@
 .lam-kpi-sub.is-amber { color: rgba(234, 179, 84, 0.88); }
 .lam-kpi-sub.is-danger { color: rgba(240, 113, 132, 0.88); }
 
-.lam-kpi-extend-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    min-height: 26px;
-    padding: 3px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.18));
-    background: var(--oc-surface-2, #211116);
-    color: var(--oc-text-soft, #DBD5D3);
-    font-size: 0.75rem;
-    font-weight: 600;
-    line-height: 1.2;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-}
 
-.lam-kpi-extend-btn:hover {
-    background: var(--oc-brand-pill-bg, rgba(78, 28, 40, 0.55));
-    border-color: var(--oc-border-accent, rgba(216, 190, 196, 0.38));
-    color: #FFFFFF;
-}
 
-.lam-kpi-extend-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
 
 .lam-progress-track {
     width: 100%;
@@ -2109,10 +2083,6 @@
         font-size: 1.375rem;
     }
 
-    .lam-kpi-extend-btn {
-        min-height: 30px;
-        padding: 4px 11px;
-    }
 
     .lam-tabs {
         flex-wrap: wrap;

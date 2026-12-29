@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\ClassSchedule;
+use App\Models\Schedule;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 final class StudentScheduleService
@@ -62,41 +64,13 @@ final class StudentScheduleService
                 : collect();
 
             $resolved = $subjects->map(function (Subject $subject) use ($student, $sectionSchedules, $explicitSubjectIds) {
-                $configuredSlots = $sectionSchedules->get($subject->id, collect());
-                $isExplicitlyEnrolled = $explicitSubjectIds->has((int) $subject->id);
-
-                if ($configuredSlots->isNotEmpty()) {
-                    // Never expose a section's timetable when the student's section
-                    // is missing or does not match the section assigned to the slot,
-                    // except for irregular/cross-section students explicitly enrolled in a single-section subject.
-                    $matchedSlots = $configuredSlots
-                        ->filter(fn (ClassSchedule $slot) => $slot->isForSectionOf($student));
-
-                    if ($matchedSlots->isEmpty() && $isExplicitlyEnrolled) {
-                        $distinctSectionIds = $configuredSlots->pluck('section_id')->filter()->unique();
-                        if ($distinctSectionIds->count() === 1) {
-                            $matchedSlots = $configuredSlots;
-                        }
-                    }
-
-                    $schedules = $matchedSlots
-                        ->map(fn (ClassSchedule $slot) => (object) [
-                            'id' => $slot->id,
-                            'subject_id' => $slot->subject_id,
-                            'day' => $slot->day_of_week,
-                            'start_time' => $slot->start_time,
-                            'end_time' => $slot->end_time,
-                            'room' => $slot->room,
-                        ])
-                        ->values();
-                } else {
-                    $subjectSection = trim((string) $subject->section);
-                    $studentSection = trim((string) $student->section);
-                    $matchesSubjectSection = $isExplicitlyEnrolled
-                        || $subjectSection === ''
-                        || ($studentSection !== '' && strcasecmp($subjectSection, $studentSection) === 0);
-                    $schedules = $matchesSubjectSection ? $subject->schedules->values() : collect();
-                }
+                $schedules = $this->slotsFor(
+                    $subject,
+                    $student,
+                    $sectionSchedules->get($subject->id, collect()),
+                    $subject->schedules,
+                    $explicitSubjectIds->has((int) $subject->id),
+                );
 
                 $studentSubject = clone $subject;
                 $studentSubject->setRelation('schedules', $schedules);
@@ -124,6 +98,79 @@ final class StudentScheduleService
         }
 
         return $result;
+    }
+
+    /**
+     * The time slots in which this student may check in, read fresh from the database.
+     *
+     * @return Collection<int, covariant Schedule|object>
+     */
+    public function attendanceSlots(Subject $subject, User $student): Collection
+    {
+        $enrolled = $subject->enrolledStudents()->whereKey($student->id)->exists();
+        $subjectSlots = $subject->schedules()->get();
+        $slots = $this->slotsFor(
+            $subject,
+            $student,
+            ClassSchedule::where('subject_id', $subject->id)->with('section.course')->orderBy('start_time')->get(),
+            $subjectSlots,
+            $enrolled,
+        );
+
+        // An irregular student enrolled in a class of several other sections may join any of them.
+        return $slots->isEmpty() && $enrolled ? $subjectSlots : $slots;
+    }
+
+    /** @return Collection<int, array{subject: Subject, slots: Collection<int, covariant Schedule|object>}> */
+    public function attendanceSlotsForAll(User $student): Collection
+    {
+        return $this->subjectsFor($student)->loadMissing('academicYear')->toBase()
+            ->map(fn (Subject $subject): array => [
+                'subject' => $subject,
+                'slots' => $subject->schedules->isEmpty() ? $this->attendanceSlots($subject, $student) : $subject->schedules->toBase(),
+            ]);
+    }
+
+    /**
+     * @param Collection<int, ClassSchedule> $configuredSlots
+     * @param Collection<int, Schedule> $subjectSlots
+     * @return Collection<int, covariant Schedule|object>
+     */
+    private function slotsFor(Subject $subject, User $student, Collection $configuredSlots, Collection $subjectSlots, bool $isExplicitlyEnrolled): Collection
+    {
+        if ($configuredSlots->isNotEmpty()) {
+            // Never expose a section's timetable when the student's section
+            // is missing or does not match the section assigned to the slot,
+            // except for irregular/cross-section students explicitly enrolled in a single-section subject.
+            $matchedSlots = $configuredSlots
+                ->filter(fn (ClassSchedule $slot) => $slot->isForSectionOf($student));
+
+            if ($matchedSlots->isEmpty() && $isExplicitlyEnrolled) {
+                $distinctSectionIds = $configuredSlots->pluck('section_id')->filter()->unique();
+                if ($distinctSectionIds->count() === 1) {
+                    $matchedSlots = $configuredSlots;
+                }
+            }
+
+            return $matchedSlots->toBase()
+                ->map(fn (ClassSchedule $slot) => (object) [
+                    'id' => $slot->id,
+                    'subject_id' => $slot->subject_id,
+                    'day' => $slot->day_of_week,
+                    'start_time' => $slot->start_time,
+                    'end_time' => $slot->end_time,
+                    'room' => $slot->room,
+                ])
+                ->values();
+        }
+
+        $subjectSection = trim((string) $subject->section);
+        $studentSection = trim((string) $student->section);
+        $matchesSubjectSection = $isExplicitlyEnrolled
+            || $subjectSection === ''
+            || ($studentSection !== '' && strcasecmp($subjectSection, $studentSection) === 0);
+
+        return $matchesSubjectSection ? $subjectSlots->values() : collect();
     }
 
     /** The next page the student opens shows a class that was just added or taken away. */

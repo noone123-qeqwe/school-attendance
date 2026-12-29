@@ -402,7 +402,7 @@ class StudentHomeService
                 }
 
                 $scheduleStatus = 'upcoming';
-                if ($now->gt($end)) {
+                if ($now->gte($end)) {
                     $scheduleStatus = 'ended';
                 } elseif ($now->gte($start)) {
                     $scheduleStatus = 'ongoing';

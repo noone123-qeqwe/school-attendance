@@ -344,15 +344,16 @@
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary">
+            <a data-course-checkin {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_scanner' => 1])) }} class="sf-btn sf-btn-primary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/></svg>
                 <span>Scan QR</span>
             </a>
-            <a href="{{ route('mobile.scan', ['open_code' => 1]) }}" class="sf-btn sf-btn-secondary">
+            <a data-course-checkin {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_code' => 1])) }} class="sf-btn sf-btn-secondary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
                 <span>Enter PIN</span>
             </a>
         </div>
+        <p class="aw-reason" data-course-checkin data-aw-reason="*"></p>
 
         <div>
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
@@ -390,9 +391,10 @@
                 </div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <a href="{{ route('mobile.scan', ['open_scanner' => 1]) }}" class="sf-btn sf-btn-primary">Scan QR</a>
-                <a href="{{ route('mobile.scan', ['open_code' => 1]) }}" class="sf-btn sf-btn-secondary">Enter PIN</a>
+                <a data-course-checkin {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_scanner' => 1])) }} class="sf-btn sf-btn-primary">Scan QR</a>
+                <a data-course-checkin {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_code' => 1])) }} class="sf-btn sf-btn-secondary">Enter PIN</a>
             </div>
+            <p class="aw-reason" data-course-checkin data-aw-reason="*"></p>
             <div style="display:flex;align-items:center;justify-content:space-between;">
                 <span style="font-size:0.75rem;font-weight:600;color:var(--sf-text-secondary);">Recent attendance</span>
                 <a href="{{ route('student.calendar') }}" id="sfMobCourseAllLogsLink" class="sf-link">View in calendar →</a>
@@ -603,6 +605,12 @@
     function openCourseDetail(code) {
         const course = byCode[code];
         if (!course) return;
+        // The check-in buttons follow the schedule of the class that is shown.
+        const checkInCode = window.AttendanceWindow?.get(course.code) ? course.code : '*';
+        document.querySelectorAll('[data-course-checkin]').forEach((el) => {
+            el.dataset[el.dataset.awReason === undefined ? 'aw' : 'awReason'] = checkInCode;
+        });
+        window.AttendanceWindow?.apply();
         const isMobile = window.matchMedia('(max-width: 767.98px)').matches;
 
         if (isMobile) {

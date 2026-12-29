@@ -263,12 +263,13 @@
                 <div style="color: var(--tf-text-secondary);">
                     <i class="bi bi-qr-code" style="font-size: 4rem; opacity: 0.45; margin-bottom: 1rem; color: var(--tf-rose); display: block;" aria-hidden="true"></i>
                     <h2 style="color: var(--tf-text); font-weight: 700; margin-bottom: 6px; font-size: 1.15rem;">No session running</h2>
-                    <p id="idleQrHint" style="color: var(--tf-text-secondary); margin: 0; font-size: 0.9rem;">Start the session to show the QR code students scan.</p>
+                    <p id="idleQrHint" style="color: var(--tf-text-secondary); margin: 0; font-size: 0.9rem;" @unless($attendancePeriod->isOpen()) hidden @endunless>Start the session to show the QR code students scan.</p>
+                    <p id="scheduleStatus" class="aw-reason @if($attendancePeriod->isOpen()) is-open @endif" style="margin-top: 6px; font-size: 0.9rem;" role="status">{{ $attendancePeriod->fullMessage() }}</p>
                 </div>
             </div>
 
             <div class="mt-4 d-flex flex-wrap justify-content-center gap-3">
-                <button type="button" id="startBtn" class="btn modern-btn btn-lg">
+                <button type="button" id="startBtn" class="btn modern-btn btn-lg" aria-describedby="scheduleStatus" @disabled(!$attendancePeriod->isOpen())>
                     <i class="bi bi-play-fill me-2" aria-hidden="true"></i> Start Session
                 </button>
             </div>
@@ -410,11 +411,21 @@ let selectedLocationSource = currentSession && (currentSession.location_source =
 window.attendanceUpdateGuard = () => {
     if (!currentSession || currentSession.active === false) return null;
     const end = Date.parse(currentSession.session_end || '');
-    return !Number.isFinite(end) || end > Date.now()
+    return !Number.isFinite(end) || end > serverNow()
         ? 'End the active attendance session before updating.'
         : null;
 };
 
+// Times come from the server. The clock of this device may be wrong, so it only counts the seconds since.
+let serverClock = { at: {{ now()->timestamp }} * 1000, since: performance.now() };
+function serverNow() {
+    return serverClock.at + (performance.now() - serverClock.since);
+}
+function setServerClock(seconds) {
+    if (seconds) serverClock = { at: seconds * 1000, since: performance.now() };
+}
+
+let schedulePeriod = @json($attendancePeriod->toArray());
 let timerInterval = null;
 let scheduleCheckInterval = null;
 let refreshCountdownInterval = null;
@@ -424,6 +435,7 @@ let locationRequestSerial = 0;
 let refreshCountdownSeconds = 15;
 let isRefreshingQr = false;
 let isEndingSession = false;
+let isStartingSession = false;
 let isReleasingStudents = false;
 
 const GPS_VERIFICATION_ENABLED = @json((bool) $gpsVerificationEnabled);
@@ -449,7 +461,6 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
         autoOpenQrOnDesktop: false,
         onShowQr: () => openProjectorMode(),
         onProjector: () => openProjectorMode(),
-        onExtend: () => extendCurrentSession(),
         onRelease: (student) => releaseStudents(student),
         onEndSession: () => stopCurrentSession({ skipConfirm: false }),
         onOverrideStatus: (studentId, newStatus, event) => overrideStatus(studentId, newStatus, event),
@@ -512,10 +523,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         enterActiveMonitorState(currentSession);
     } else {
-        checkScheduleStatus();
-        scheduleCheckInterval = setInterval(() => {
-            if (!document.hidden && !currentSession) checkScheduleStatus();
-        }, 30000);
+        watchSchedule();
     }
 
     if (!currentSession && GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0) {
@@ -527,7 +535,7 @@ document.addEventListener('DOMContentLoaded', () => {
 function cleanupTimers() {
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     if (refreshCountdownInterval) { clearInterval(refreshCountdownInterval); refreshCountdownInterval = null; }
-    if (scheduleCheckInterval) { clearInterval(scheduleCheckInterval); scheduleCheckInterval = null; }
+    if (scheduleCheckInterval) { clearTimeout(scheduleCheckInterval); scheduleCheckInterval = null; }
 }
 
 window.addEventListener('beforeunload', () => {
@@ -548,17 +556,29 @@ async function checkScheduleStatus() {
     try {
         const response = await fetch('{{ route("teacher.qr.schedule") }}?' + new URLSearchParams({
             subject_code: '{{ $subject->code }}'
-        }));
-        const scheduleData = await response.json();
-        if (scheduleData.error) {
-            showScheduleMessage('error', scheduleData.error);
-            return;
-        }
-        updateScheduleUI(scheduleData);
+        }), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const answer = await response.json();
+        if (!response.ok) throw new Error(answer.error || answer.message || 'Unable to check the class schedule.');
+        schedulePeriod = answer;
+        updateScheduleUI();
     } catch (error) {
         console.error('Error checking schedule:', error);
+        showScheduleState(false, 'The class schedule could not be checked. Attendance can start once you are connected.');
     }
 }
+
+// Ask again the moment the class begins or ends, and every 30 seconds in case the schedule was changed.
+function watchSchedule() {
+    clearTimeout(scheduleCheckInterval);
+    const wait = Math.min(30, Math.max(1, schedulePeriod?.changes_in ?? 30));
+    scheduleCheckInterval = setTimeout(async () => {
+        if (!document.hidden && !currentSession) await checkScheduleStatus();
+        if (!currentSession) watchSchedule();
+    }, wait * 1000 + 300);
+}
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !currentSession) checkScheduleStatus().then(watchSchedule);
+});
 
 function renderStatusAlert(variantClass, iconClass, iconColor, titleIconClass, titleText, bodyLines, actionLink = null) {
     const statusMessages = document.getElementById('statusMessages');
@@ -614,52 +634,18 @@ function renderStatusAlert(variantClass, iconClass, iconColor, titleIconClass, t
     statusMessages.replaceChildren(alertBox);
 }
 
-function updateScheduleUI(scheduleData) {
-    switch (scheduleData.status) {
-        case 'too_early':
-            startBtn.disabled = true;
-            startBtn.className = 'btn modern-btn warning btn-lg';
-            startBtn.innerHTML = '<i class="bi bi-clock me-2" aria-hidden="true"></i> Too Early';
-            renderStatusAlert(
-                'qr-alert-warning',
-                'bi-clock-fill',
-                '#f59e0b',
-                'bi-clock',
-                `Session Opens in ${scheduleData.schedule.session_opens}`,
-                [
-                    { label: 'Class Time', value: `${scheduleData.schedule.class_start} - ${scheduleData.schedule.class_end}` },
-                    { label: 'Current Time', value: scheduleData.schedule.current_time },
-                    { label: 'Wait Time', value: scheduleData.message },
-                ]
-            );
-            break;
-
-        case 'no_classes':
-            startBtn.disabled = true;
-            startBtn.className = 'btn modern-btn btn-lg';
-            startBtn.innerHTML = '<i class="bi bi-calendar-x me-2" aria-hidden="true"></i> No classes today';
-            renderStatusAlert('qr-alert-warning', 'bi-calendar-x', '#f59e0b', 'bi-info-circle', 'Attendance is closed', [scheduleData.message]);
-            break;
-
-        case 'ad_hoc':
-        case 'ready':
-        default:
-            startBtn.disabled = false;
-            startBtn.className = 'btn modern-btn btn-lg';
-            startBtn.innerHTML = '<i class="bi bi-play-fill me-2" aria-hidden="true"></i> Start Session';
-            // Ready needs no message of its own. A class with no schedule today says so.
-            document.getElementById('statusMessages')?.replaceChildren();
-            if (scheduleData.status === 'ad_hoc') document.getElementById('idleQrHint').textContent = scheduleData.message;
-            break;
-    }
+function updateScheduleUI() {
+    showScheduleState(schedulePeriod.open, schedulePeriod.message);
 }
 
-function showScheduleMessage(type, message) {
-    if (type === 'no-schedule') {
-        renderStatusAlert('qr-alert-warning', 'bi-exclamation-triangle-fill', '#f59e0b', 'bi-info-circle', 'Cannot Start Session', [message]);
-    } else if (type === 'error') {
-        renderStatusAlert('qr-alert-danger', 'bi-exclamation-triangle-fill', '#ef4444', 'bi-x-circle', 'Schedule Error', [message]);
-    }
+function showScheduleState(open, message) {
+    const status = document.getElementById('scheduleStatus');
+    if (status.textContent !== message) status.textContent = message;
+    status.classList.toggle('is-open', open);
+    document.getElementById('idleQrHint').hidden = !open;
+    if (isStartingSession) return;
+    startBtn.disabled = !open;
+    startBtn.innerHTML = '<i class="bi bi-play-fill me-2" aria-hidden="true"></i> Start Session';
 }
 
 function enterActiveMonitorState(sessionData) {
@@ -725,7 +711,9 @@ function updateQrDockControls() {
 
 // Start session (silent automatic geofence resolution capped to 50m / 100m / 200m)
 startBtn.addEventListener('click', async () => {
+    if (isStartingSession) return;
     try {
+        isStartingSession = true;
         startBtn.disabled = true;
         startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Starting session...';
 
@@ -806,8 +794,9 @@ startBtn.addEventListener('click', async () => {
         console.error('Error:', error);
         renderStatusAlert('qr-alert-danger', 'bi-wifi-off', '#ef4444', 'bi-exclamation-octagon', 'Network Error', [error.message || 'Request failed.']);
     } finally {
-        startBtn.disabled = false;
-        startBtn.innerHTML = '<i class="bi bi-play-fill me-2" aria-hidden="true"></i> Start Session';
+        isStartingSession = false;
+        updateScheduleUI();
+        if (!currentSession) checkScheduleStatus();
     }
 });
 
@@ -1030,6 +1019,7 @@ async function performAutoRefresh(isManual = false) {
             currentSession.token = data.token;
             currentSession.scan_url = data.scan_url;
             currentSession.ttl = data.ttl || 15;
+            setServerClock(data.server_time);
             if (data.session_end && data.session_end !== currentSession.session_end) {
                 currentSession.session_end = data.session_end;
                 startSessionTimer(data.session_end);
@@ -1056,7 +1046,9 @@ async function performAutoRefresh(isManual = false) {
             if (data.session_expired || response.status === 404) {
                 returnToInactiveState({
                     title: 'Session Ended',
-                    message: 'This attendance session expired and all recorded check-ins were saved.',
+                    message: data.error_type === 'outside_schedule'
+                        ? 'The class schedule was changed. ' + errorMsg
+                        : 'This attendance session expired and all recorded check-ins were saved.',
                 });
             } else {
                 resetRefreshTimers(3);
@@ -1114,7 +1106,7 @@ emergencyQrBtn?.addEventListener('click', async () => {
         if (!response.ok || !data.success) throw new Error(data.message || 'Unable to generate emergency QR.');
         currentSession.token = data.token;
         currentSession.scan_url = data.scan_url;
-        currentSession.ttl = Math.max(1, data.expires_at - Math.floor(Date.now() / 1000));
+        currentSession.ttl = Math.max(1, data.expires_at - Math.floor(serverNow() / 1000));
         currentSession.signed_qr = true;
         currentSession.session_code = null;
         currentSession.formatted_code = null;
@@ -1130,37 +1122,6 @@ emergencyQrBtn?.addEventListener('click', async () => {
         emergencyQrBtn.disabled = false;
     }
 });
-
-async function extendCurrentSession() {
-    const sessionId = currentSession?.session_id || currentSession?.id;
-    if (!sessionId) return;
-    const extendBtn = monitorRoot?.querySelector('[data-lam-action="extend"]');
-    if (extendBtn) extendBtn.disabled = true;
-    try {
-        const template = @json(route('teacher.qr.extend', ['session' => '__SESSION__']));
-        const response = await fetch(template.replace('__SESSION__', encodeURIComponent(sessionId)), {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ minutes: 10 })
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok && !data.message) {
-            data.message = response.status === 419
-                ? 'Your session expired. Refresh the page and try again.'
-                : (response.status === 429
-                    ? 'Too many requests. Please wait a moment and try again.'
-                    : 'Server error (' + response.status + '). Please try again.');
-        }
-        if (!response.ok || !data.success) throw new Error(data.message || 'Unable to extend attendance.');
-        currentSession.session_end = data.session_end;
-        startSessionTimer(data.session_end);
-        showTeacherToast('Attendance session extended by 10 minutes.', 'success');
-    } catch (error) {
-        showTeacherToast(error.message || 'Unable to extend attendance.', 'error');
-    } finally {
-        if (extendBtn) extendBtn.disabled = false;
-    }
-}
 
 async function releaseStudents(student = null) {
     const sessionId = currentSession?.session_id || currentSession?.id;
@@ -1296,16 +1257,12 @@ function returnToInactiveState(summaryNotice = null) {
             [summaryNotice.message || 'All recorded student check-ins have been preserved.'],
             { href: CLASS_RECORDS_URL, label: 'View Class Attendance Records' }
         );
-    } else {
-        checkScheduleStatus();
     }
 
     if (GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0) {
         captureTeacherLocation();
     }
-    scheduleCheckInterval = setInterval(() => {
-        if (!document.hidden && !currentSession) checkScheduleStatus();
-    }, 30000);
+    checkScheduleStatus().then(watchSchedule);
 }
 
 function renderActiveQrCanvas(url) {
@@ -1366,7 +1323,7 @@ function startSessionTimer(endTimeStr) {
     }
 
     const tick = () => {
-        const distance = targetTime - Date.now();
+        const distance = targetTime - serverNow();
         if (distance < 0) {
             clearInterval(timerInterval);
             timerInterval = null;

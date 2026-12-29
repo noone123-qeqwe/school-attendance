@@ -5,7 +5,7 @@
 <div class="mx-auto" style="max-width: 880px;">
     <div class="d-flex flex-wrap gap-2 mb-3">
         <x-back-link :href="route('teacher.classroom.show', $subject->code)" label="Back to class" variant="teacher" />
-        <a href="{{ route('teacher.qr', $subject->code) }}" class="tch-btn tch-btn-secondary">Attendance QR</a>
+        <a {{ app(\App\Services\AttendanceWindow::class)->link($subject->code, route('teacher.qr', $subject->code)) }} class="tch-btn tch-btn-secondary">Attendance QR</a>
     </div>
 
     <h1 class="h3 mb-2">Assistant submissions</h1>

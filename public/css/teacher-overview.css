@@ -103,8 +103,20 @@
 .tf-review-reason { display: block; color: var(--tf-text); margin-block: 6px; font-size: 0.8125rem; }
 .tf-dash-stack .tf-excuse-actions { flex-wrap: wrap; }
 .tf-dash-stack .tf-concern-avatar { width: 34px; height: 34px; }
+.tf-dash-stack .tf-concern-row > .tf-mini-badge { flex: none; }
 .tf-dash-stack :is(.tf-excuse-student, .tf-concern-name, .tf-correction-name, .tf-announce-title) { font-size: 0.875rem; }
 .tf-dash-stack .tf-announce-body { white-space: pre-line; display: block; font-size: 0.8125rem; }
+@media screen {
+    @container (min-width: 880.02px) {
+        /* The tall review queue keeps its own column; the shorter cards fill the
+           space beside it, under the schedule. */
+        .tf-content .tf-dash-exec-grid:has(> .tf-dash-rail.has-reviews) { grid-template-rows: auto auto 1fr; align-items: start; }
+        .tf-content .tf-dash-exec-grid:has(> .tf-dash-rail.has-reviews) > .tf-dash-main { grid-area: 1 / 1; }
+        .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews { display: contents; }
+        .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews > * { grid-column: 1; min-width: 0; }
+        .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews > #pendingReviewsCard { grid-area: 1 / 2 / span 8; }
+    }
+}
 @container (max-width: 1060px) {
     .tf-dash-stack .tf-schedule-actions { display: grid; align-content: center; }
     .tf-dash-stack .tf-schedule-actions .tf-btn { justify-content: center; }
@@ -113,7 +125,8 @@
 @container (max-width: 880px) {
     .tf-dash-stack :is(.tf-bento-top, .tf-dash-exec-grid) { grid-template-columns: minmax(0, 1fr); }
     .tf-dash-stack .tf-kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .tf-dash-stack .tf-dash-rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tf-dash-stack .tf-dash-rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .tf-dash-stack .tf-dash-rail > :last-child:nth-child(odd) { grid-column: 1 / -1; }
     .tf-dash-stack :is(.tf-btn, .tf-stage-link, .tf-link-accent, button) { min-height: 44px; }
     .tf-dash-stack .tf-schedule-actions { display: flex; }
     .tf-dash-stack .tf-sched-search-wrap { height: 44px; }
