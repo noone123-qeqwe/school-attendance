@@ -464,6 +464,15 @@ class QrAttendanceController extends Controller
                 ]);
             }
 
+            try {
+                app(\App\Services\AttendanceOpenAlert::class)->send($session);
+            } catch (\Throwable $exception) {
+                // The class can go on without the alert.
+                Log::warning('Attendance open alert failed', [
+                    'session_id' => $session->id, 'error' => $exception->getMessage(),
+                ]);
+            }
+
             return response()->json([
                 'success'              => true,
                 'session_id'           => $session->id,

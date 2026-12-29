@@ -934,19 +934,26 @@ async function showFingerprintReady() {
     var modality = window.DevicePasskeys?.authModality?.(capability);
     var isNativeFp = modality === 'fingerprint_only';
     var isWebPasskey = modality === 'device_passkey';
-    if (!isNativeFp && !isWebPasskey) {
+    // The Android app offers this on phones that also have face unlock. Its prompt accepts only
+    // biometrics Android rates as strong, never the screen lock, so it asks for more than the browser does.
+    var isAppBiometric = modality === 'device_biometric' && capability.androidBridge === true;
+    if (!isNativeFp && !isWebPasskey && !isAppBiometric) {
         setIcon('#fef3c7', 'bi bi-exclamation-triangle', '#d97706');
         document.getElementById('vTitle').textContent = 'Fingerprint Verification Unavailable';
-        document.getElementById('vSub').textContent = window.DevicePasskeys?.fingerprintUnavailableReason?.(capability)
-            || 'Fingerprint-only verification is unavailable on this device.';
-        showMsg('err', 'Use Face Verification or ask your instructor for an approved check-in fallback.', 'bi bi-info-circle');
+        document.getElementById('vSub').textContent = (window.DevicePasskeys?.fingerprintUnavailableReason?.(capability)
+            || 'Fingerprint-only verification is unavailable on this device.').replace(/\s*Sign in with your password instead\.$/, '');
+        showMsg('err', HAS_FACE_METHOD
+            ? 'Switch to Live Face Match above or ask your teacher to mark your attendance.'
+            : 'Ask your teacher to mark your attendance.', 'bi bi-info-circle');
         btn.style.display = 'none';
         return;
     }
 
     setIcon('rgba(52, 211, 153, 0.14)', 'bi bi-fingerprint', '#34d399');
     document.getElementById('vTitle').textContent = 'Ready for Fingerprint Verification';
-    document.getElementById('vSub').textContent = capability.disclaimer
+    document.getElementById('vSub').textContent = isAppBiometric
+        ? 'Tap the button below, then follow the prompt on your phone.'
+        : capability.disclaimer
         || 'Tap the button below to verify with your registered fingerprint.';
     btn.innerHTML = '<i class="bi bi-fingerprint"></i> Verify fingerprint';
     btn.onclick = function() { doFingerprint(false); };

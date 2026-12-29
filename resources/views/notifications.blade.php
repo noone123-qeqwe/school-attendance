@@ -26,6 +26,9 @@
         if ($type === 'class_added') {
             return ['pill' => 'is-emerald', 'label' => 'New class'];
         }
+        if ($type === \App\Services\AttendanceOpenAlert::TYPE) {
+            return ['pill' => 'is-emerald', 'label' => 'Attendance open'];
+        }
         return ['pill' => 'is-rose', 'label' => 'Notice'];
     };
 @endphp

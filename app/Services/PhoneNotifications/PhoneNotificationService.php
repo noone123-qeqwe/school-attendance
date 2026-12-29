@@ -218,6 +218,7 @@ class PhoneNotificationService
             Str::is(['security_alert', 'device_binding'], $type) => 'Security alert',
             Str::is(['excuse_*', 'faculty_excuse'], $type) => 'Excuse letter update',
             Str::is('correction_*', $type) => 'Attendance correction update',
+            $type === \App\Services\AttendanceOpenAlert::TYPE => 'Attendance is open',
             Str::is(['announcement', 'school'], $type) => 'New announcement',
             Str::is(['meeting', 'holiday', 'calendar_*'], $type) => 'Calendar update',
             Str::is(['warning*', 'absence_alert', 'early_warning_flag', 'chronic_absenteeism', 'system_absence_threshold',
