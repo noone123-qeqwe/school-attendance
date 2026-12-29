@@ -9,7 +9,7 @@ const FALLBACK_IMAGE = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/20
 
 // Core essential resources to pre-cache on install (lean footprint; heavy & role-specific assets cache on demand)
 const PRECACHE_ASSETS = [
-    '/images/logo.png',
+    '/images/logo-288.webp',
     '/images/icons/icon-192x192.png',
     '/css/alert-banners.css',
     '/css/pwa-ui.css',

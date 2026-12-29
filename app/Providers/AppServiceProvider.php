@@ -31,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+        \App\Support\SlowWorkLog::watch($this->app);
         Gate::policy(AttendanceSession::class, AttendanceSessionPolicy::class);
 
         // Configure trusted proxies after configuration/env is loaded (works with both .env and config:cache)

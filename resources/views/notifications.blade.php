@@ -251,7 +251,14 @@
 
     window.markSingleNotificationRead = function (id) {
         const card = document.getElementById('notifCard_' + id);
-        setCardBusy(card, true);
+        // Shown as read at once, and put back when the server says no.
+        const marks = [document.getElementById('btnMarkRead_' + id), document.getElementById('itemUnreadBadge_' + id)].filter(Boolean);
+        const showRead = (read) => {
+            card?.classList.toggle('unread', !read);
+            marks.forEach((el) => { el.style.display = read ? 'none' : ''; });
+            setCardBusy(card, read);
+        };
+        showRead(true);
         fetch('/notifications/' + id + '/read', {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': csrfToken, 'Content-Type': 'application/json', Accept: 'application/json' }
@@ -265,23 +272,26 @@
             else adjustTabCount('tabCountUnread', -1);
             window.showToast?.('Marked as read', 'success');
         })
-        .catch(err => { setCardBusy(card, false); window.showToast?.(err.message, 'error'); });
+        .catch(err => { showRead(false); window.showToast?.(err.message, 'error'); });
     };
 
     window.markAllNotificationsRead = function () {
         const btn = document.getElementById('btnMarkAllRead');
         if (btn) btn.disabled = true;
+        const cards = document.querySelectorAll('.notif-item-card.unread');
+        cards.forEach(c => c.classList.remove('unread'));
         fetch('{{ route("notifications.read") }}', {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': csrfToken, 'Content-Type': 'application/json', Accept: 'application/json' }
         })
         .then(parseJsonResponse)
         .then(() => {
-            document.querySelectorAll('.notif-item-card.unread').forEach(c => { c.classList.remove('unread'); c.style.background = ''; });
+            cards.forEach(c => { c.style.background = ''; });
             document.querySelectorAll('[id^="btnMarkRead_"], [id^="itemUnreadBadge_"]').forEach(el => el.remove());
             updateUnreadUi(0);
         })
         .catch(err => {
+            cards.forEach(c => c.classList.add('unread'));
             if (btn) btn.disabled = false;
             window.showToast?.(err.message, 'error');
         });

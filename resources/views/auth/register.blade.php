@@ -20,7 +20,7 @@
     <header class="top-bar">
         <div class="top-bar-inner">
             <a href="{{ url('/') }}" class="brand-logo">
-                <img src="{{ asset('images/logo.png') }}" alt="Osmeña Colleges 1948" class="brand-crest">
+                <img src="{{ asset('images/logo-288.webp') }}" alt="Osmeña Colleges 1948" class="brand-crest">
                 <span class="brand-copy">
                     <span class="brand-title">Smart Classroom Attendance</span>
                     <span class="brand-sub">Osmeña Colleges</span>

@@ -27,9 +27,9 @@ class AcademicYearController extends Controller
             ->orderBy('start_date', 'desc')
             ->paginate(15);
 
-        $currentAcademicYear = AcademicYear::withCount('attendances')
-            ->where('is_current', true)
-            ->first();
+        // The current year sorts first, so it is normally on the page already.
+        $currentAcademicYear = $academicYears->getCollection()->firstWhere('is_current', true)
+            ?? AcademicYear::withCount('attendances')->where('is_current', true)->first();
 
         $classesWithoutTerm = Subject::whereNull('academic_year_id')->count();
 

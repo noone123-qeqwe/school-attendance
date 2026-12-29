@@ -277,7 +277,7 @@
 
     <!-- Animated Branding -->
     <div class="branding" data-skip-intro>
-        <img src="{{ asset('images/logo.png') }}" class="intro-logo" id="introLogo" alt="" width="96" height="96" hidden>
+        <img src="{{ asset('images/logo-288.webp') }}" class="intro-logo" id="introLogo" alt="" width="96" height="96" hidden>
         <h1>{{ config('app.name', 'Smart Classroom') }}</h1>
         <p id="introTagline">Intelligent Attendance</p>
         <p class="intro-status" id="introStatus" role="status" aria-live="polite" hidden>{{ Auth::check() ? 'Opening your dashboard…' : 'Opening sign-in…' }}</p>

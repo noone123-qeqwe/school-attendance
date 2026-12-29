@@ -25,7 +25,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
-use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\Warning;
 use App\Services\AnalyticsService;
 use App\Services\AttendanceWindow;
@@ -589,19 +588,15 @@ class TeacherController extends Controller
 
         $attendanceRecords = $query->limit(2000)->get();
 
-        $options = [
-            'isRemoteEnabled' => false,
-            'dpi' => 150,
-            'isHtml5ParserEnabled' => true,
-        ];
-
-        $pdf = Pdf::setOptions($options)
-            ->setPaper('a4', 'portrait')
-            ->loadView('teacher.attendance.pdf', compact('attendanceRecords', 'filters', 'teacher', 'teacherSubjects', 'scopedSubject'));
-
         $prefix = $scopedSubject ? strtolower($scopedSubject->code) . '-' : 'teacher-';
         $filename = $prefix . 'attendance-records-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
-        return $pdf->download($filename);
+        return app(\App\Services\PdfReport::class)->respond(
+            'teacher.attendance.pdf',
+            compact('attendanceRecords', 'filters', 'teacher', 'teacherSubjects', 'scopedSubject'),
+            $filename,
+            $attendanceRecords->count(),
+            ['dpi' => 150]
+        );
     }
 
     public function previewAttendancePdf(Request $request, AttendanceReportService $reportService)
@@ -1002,18 +997,8 @@ class TeacherController extends Controller
             'semester' => is_scalar($request->input('semester')) && trim((string) $request->input('semester')) !== '' ? trim((string) $request->input('semester')) : null,
         ];
 
-        $options = [
-            'isRemoteEnabled' => false,
-            'dpi' => 150,
-            'isHtml5ParserEnabled' => true,
-        ];
-
-        $pdf = Pdf::setOptions($options)
-            ->setPaper('a4', 'portrait')
-            ->loadView('teacher.students.pdf', compact('students', 'filters', 'teacher', 'teacherSubjects'));
-
         $filename = 'teacher-students-list-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
-        return $pdf->download($filename)->setPrivate()->header('Cache-Control', 'private, no-store, max-age=0');
+        return app(\App\Services\PdfReport::class)->respond('teacher.students.pdf', compact('students', 'filters', 'teacher', 'teacherSubjects'), $filename, $students->count(), ['dpi' => 150]);
     }
 
     public function previewStudentsPdf(Request $request)
@@ -1082,13 +1067,8 @@ class TeacherController extends Controller
 
         $report = $reportService->generate($request->all(), $subjectCodes);
 
-        $pdf = Pdf::setOptions([
-            'isRemoteEnabled' => false,
-            'dpi' => 150,
-            'isHtml5ParserEnabled' => true,
-        ])->loadView('admin.reports.pdf', $report);
         $filename = "teacher-report-{$report['type']}-" . now('Asia/Manila')->format('Y-m-d') . ".pdf";
-        return $pdf->download($filename);
+        return app(\App\Services\PdfReport::class)->respond('admin.reports.pdf', $report, $filename, count($report['data'] ?? []), ['dpi' => 150]);
     }
 
     public function exportCsv(Request $request, \App\Services\AttendanceReportService $reportService)
@@ -3143,7 +3123,7 @@ class TeacherController extends Controller
     public function exportAttendanceExcel(Request $request, AttendanceReportService $reportService)
     {
         [, $subjectCodes] = $this->authorizeAttendanceFilters($request, $request->user());
-        $records = $reportService->recordsQuery($request->query(), $subjectCodes)->lazy(1000)->take(5000);
+        $records = $reportService->recordsInOrder($reportService->recordsQuery($request->query(), $subjectCodes), 5000);
 
         $response = $reportService->downloadRecordsExcel($records);
         $response->headers->set('Cache-Control', 'private, no-store, max-age=0');

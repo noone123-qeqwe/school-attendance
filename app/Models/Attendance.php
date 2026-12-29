@@ -232,6 +232,21 @@ class Attendance extends Model
         });
     }
 
+    /**
+     * Records of students only. Naming the few accounts to leave out, instead of looking up the
+     * owner of every record, lets school-wide counts be answered from one index.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<self>  $query
+     */
+    public function scopeOfStudents(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->whereNotIn('attendances.user_id', \Illuminate\Support\Facades\DB::table('users')
+            ->select('id')
+            ->where(fn ($other) => $other->where('role', '!=', 'student')
+                ->orWhereNull('role')
+                ->orWhereNotNull('deleted_at')));
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()

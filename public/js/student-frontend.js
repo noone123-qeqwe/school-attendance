@@ -423,19 +423,44 @@
         }
     };
 
+    /** Shows every alert as read right away, and returns the way back in case the server says no. */
+    function showAllRead() {
+        const rows = Array.from(document.querySelectorAll('.sf-notif-dd-item.is-unread'));
+        const marks = ['topNavNotifDot', 'topNavNotifCount', 'sfNotifMarkAllBtn']
+            .map((id) => document.getElementById(id))
+            .filter((el) => el && !el.hidden);
+        const paint = (read) => {
+            rows.forEach((row) => {
+                row.classList.toggle('is-unread', !read);
+                const dot = row.querySelector('.sf-notif-dd-dot');
+                if (dot) dot.style.opacity = read ? '0.25' : '';
+            });
+            marks.forEach((el) => { el.hidden = read; });
+        };
+        paint(true);
+        return () => paint(false);
+    }
+
+    let markingAllRead = false;
     window.markAllRead = async function () {
         const readUrl = document.body.dataset.notifReadUrl;
         const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
-        if (!readUrl) return;
+        if (!readUrl || markingAllRead) return;
+        markingAllRead = true;
+        const undo = showAllRead();
         try {
             const res = await fetch(readUrl, {
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
             });
-            if (res.ok) {
-                window.refreshNotificationBell();
-            }
-        } catch (e) {}
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            window.refreshNotificationBell();
+        } catch (e) {
+            undo();
+            window.showToast?.('Could not mark notifications as read. Please retry.', 'error', 3400);
+        } finally {
+            markingAllRead = false;
+        }
     };
 
     /* ── 7. Linear Command Palette (Ctrl+K) ───────────────────────────────── */

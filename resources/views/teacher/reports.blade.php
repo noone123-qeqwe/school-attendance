@@ -20,7 +20,7 @@
         <a href="{{ route('teacher.reports.csv', request()->all()) }}" download>
             <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Export CSV
         </a>
-        <a href="{{ route('teacher.reports.pdf', request()->all()) }}" download>
+        <a href="{{ route('teacher.reports.pdf', request()->all()) }}">
             <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Export PDF
         </a>
         </x-action-menu>

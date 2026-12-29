@@ -138,6 +138,8 @@
 </div>
 
 @if($canMutate)
+{{-- Three boxes offer the same students. The list is sent once and copied into a box when it opens. --}}
+<template id="studentList">@foreach($students as $student)<option value="{{ $student->id }}">{{ $student->name }} ({{ $student->student_number ?? 'no ID' }}, {{ trim(($student->course ?? '') . ' ' . ($student->section ?? '')) ?: 'no section' }})</option>@endforeach</template>
 @foreach(['add' => 'Add parent', 'edit' => 'Edit parent'] as $mode => $heading)
 @php $isAdd = $mode === 'add'; $keep = fn (string $key) => $isAdd && $failed && is_scalar(old($key)) ? old($key) : ''; @endphp
 <dialog class="pg-dialog" id="{{ $mode }}ParentModal" aria-labelledby="{{ $mode }}ParentTitle" @if($isAdd && $failed) data-open-on-load @endif>
@@ -172,7 +174,7 @@
             @endunless
             <div>
                 <label class="saas-label" for="{{ $mode }}_student">{{ $isAdd ? 'Student (optional)' : 'Link another student (optional)' }}</label>
-                <select name="student_id" id="{{ $mode }}_student" class="saas-input saas-select"><option value="">Choose a student</option>@foreach($students as $student)<option value="{{ $student->id }}">{{ $student->name }} ({{ $student->student_number ?? 'no ID' }}, {{ trim(($student->course ?? '') . ' ' . ($student->section ?? '')) ?: 'no section' }})</option>@endforeach</select>
+                <select name="student_id" id="{{ $mode }}_student" class="saas-input saas-select" data-student-list><option value="">Choose a student</option></select>
             </div>
             @if($isAdd)
             <div>
@@ -199,7 +201,7 @@
             <p><strong id="linkParentName"></strong> will see the attendance, schedule and excuses of this student.</p>
             <div>
                 <label class="saas-label" for="link_student">Student</label>
-                <select name="student_id" id="link_student" class="saas-input saas-select" required><option value="">Choose a student</option>@foreach($students as $student)<option value="{{ $student->id }}">{{ $student->name }} ({{ $student->student_number ?? 'no ID' }}, {{ trim(($student->course ?? '') . ' ' . ($student->section ?? '')) ?: 'no section' }})</option>@endforeach</select>
+                <select name="student_id" id="link_student" class="saas-input saas-select" data-student-list required><option value="">Choose a student</option></select>
             </div>
         </div>
         <footer>
@@ -215,10 +217,16 @@
 @if($canMutate)
 @include('partials.admin-dialogs')
 <script @cspNonce>
+    const fillStudentList = (dialog) => dialog?.querySelectorAll('[data-student-list]').forEach((select) => {
+        if (select.options.length < 2) select.append(document.getElementById('studentList').content.cloneNode(true));
+    });
+    fillStudentList(document.querySelector('dialog[data-open-on-load]'));
     document.addEventListener('click', (event) => {
+        fillStudentList(document.getElementById(event.target.closest('[data-open-dialog]')?.dataset.openDialog));
         const edit = event.target.closest('[data-edit-parent]');
         if (edit) {
             const form = document.getElementById('editParentForm');
+            fillStudentList(form);
             form.reset();
             form.action = edit.dataset.url;
             for (const field of ['name', 'email', 'phone']) document.getElementById('edit_' + field).value = edit.dataset[field];
@@ -226,6 +234,7 @@
         }
         const link = event.target.closest('[data-link-parent]');
         if (link) {
+            fillStudentList(document.getElementById('linkStudentForm'));
             document.getElementById('linkStudentForm').action = link.dataset.url;
             document.getElementById('linkParentName').textContent = link.dataset.name;
             document.getElementById('linkStudentModal').showModal();

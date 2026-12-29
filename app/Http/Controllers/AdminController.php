@@ -125,9 +125,7 @@ class AdminController extends Controller
         $endStr = $endDate->toDateString();
 
         $rows = Attendance::query()
-            ->join('users', 'attendances.user_id', '=', 'users.id')
-            ->where('users.role', 'student')
-            ->whereNull('users.deleted_at')
+            ->ofStudents()
             ->whereNull('attendances.deleted_at')
             ->whereBetween('attendances.date', [$startStr, $endStr])
             ->selectRaw("attendances.date, CASE WHEN attendances.status = 'Excused' OR attendances.excused = TRUE THEN 'Excused' WHEN attendances.status = 'Escaped' THEN 'Absent' ELSE attendances.status END as effective_status, COUNT(*) as total")
@@ -510,11 +508,8 @@ class AdminController extends Controller
             'search'     => $searchFilter !== '' ? $searchFilter : null,
         ];
 
-        $pdf = Pdf::loadView('admin.students.pdf', compact('students', 'filters'))
-            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
-
         $filename = 'students-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
-        return $pdf->download($filename)->header('Cache-Control', 'private, no-store');
+        return app(\App\Services\PdfReport::class)->respond('admin.students.pdf', compact('students', 'filters'), $filename, $students->count());
     }
 
     public function exportStudentsCsv(Request $request)
@@ -1247,10 +1242,12 @@ class AdminController extends Controller
             'course'     => is_string($request->input('course')) ? $request->input('course') : null,
             'search'     => is_string($request->input('search')) ? $request->input('search') : null,
         ];
-        $pdf = Pdf::loadView('admin.subjects._report', ['subjects' => $subjects, 'filters' => $filters, 'forPdf' => true])
-            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
-        return $pdf->download('subjects-directory-' . now('Asia/Manila')->format('Y-m-d') . '.pdf')
-            ->header('Cache-Control', 'private, no-store');
+        return app(\App\Services\PdfReport::class)->respond(
+            'admin.subjects._report',
+            ['subjects' => $subjects, 'filters' => $filters, 'forPdf' => true],
+            'subjects-directory-' . now('Asia/Manila')->format('Y-m-d') . '.pdf',
+            $subjects->count()
+        );
     }
 
 
@@ -1481,9 +1478,7 @@ class AdminController extends Controller
 
         // Summary View by Date & Subject (students only)
         $query = Attendance::query()
-            ->join('users', 'attendances.user_id', '=', 'users.id')
-            ->where('users.role', 'student')
-            ->whereNull('users.deleted_at')
+            ->ofStudents()
             ->selectRaw("
                 attendances.date,
                 attendances.subject_code,
@@ -1494,7 +1489,9 @@ class AdminController extends Controller
                 SUM(CASE WHEN attendances.excused IS TRUE OR attendances.status = 'Excused' THEN 1 ELSE 0 END) as excused_count
             ")
             ->groupBy('attendances.date', 'attendances.subject_code')
-            ->orderBy('attendances.date', 'desc');
+            // The same direction on both columns follows the index, and keeps pages in a fixed order.
+            ->orderBy('attendances.date', 'desc')
+            ->orderBy('attendances.subject_code', 'desc');
 
         if ($request->filled('date') && is_string($request->date)) {
             try {
@@ -1625,11 +1622,8 @@ class AdminController extends Controller
         $query = $reportService->recordsQuery($filters);
         $logs = $query->limit(2000)->get();
 
-        $pdf = Pdf::loadView('admin.attendance.pdf', compact('logs', 'filters'))
-            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
-
         $filename = 'attendance-logs-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
-        return $pdf->download($filename)->header('Cache-Control', 'private, no-store');
+        return app(\App\Services\PdfReport::class)->respond('admin.attendance.pdf', compact('logs', 'filters'), $filename, $logs->count());
     }
 
     public function previewAttendancePdf(Request $request, \App\Services\AttendanceReportService $reportService)
@@ -1657,7 +1651,7 @@ class AdminController extends Controller
     public function exportAttendanceExcel(Request $request, \App\Services\AttendanceReportService $reportService)
     {
         $response = $reportService->downloadRecordsExcel(
-            $reportService->recordsQuery($request->query())->lazy(1000)->take(5000)
+            $reportService->recordsInOrder($reportService->recordsQuery($request->query()), 5000)
         );
         $response->headers->set('Cache-Control', 'private, no-store');
 
@@ -3453,10 +3447,12 @@ class AdminController extends Controller
     {
         $report = $reportService->generate($request->all());
         $safeType = preg_replace('/[^a-z0-9_-]+/i', '-', (string) ($report['type'] ?? 'report')) ?: 'report';
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.reports.pdf', $report)
-            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false]);
-        return $pdf->download('attendance-report-' . $safeType . '-' . now('Asia/Manila')->format('Y-m-d') . '.pdf')
-            ->header('Cache-Control', 'private, no-store');
+        return app(\App\Services\PdfReport::class)->respond(
+            'admin.reports.pdf',
+            $report,
+            'attendance-report-' . $safeType . '-' . now('Asia/Manila')->format('Y-m-d') . '.pdf',
+            count($report['data'] ?? [])
+        );
     }
 
     public function exportReportsCsv(Request $request, \App\Services\AttendanceReportService $reportService)

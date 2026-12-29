@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 class QrSessionService
 {
+    /** Many classes start on the hour. When two starts block each other, the database cancels one and it is tried again. */
+    private const TRANSACTION_ATTEMPTS = 5;
+
     public function __construct(private readonly AttendanceWindow $window) {}
 
     /**
@@ -97,7 +100,7 @@ class QrSessionService
                 'radius_meters'         => $resolvedRadius,
                 'grace_period_minutes'  => $gracePeriodMinutes ?? (int) \App\Models\Setting::get('presence_grace_minutes', 5),
             ]);
-        });
+        }, self::TRANSACTION_ATTEMPTS);
     }
     
     /**
@@ -188,6 +191,6 @@ class QrSessionService
         ]);
         
         return $session;
-        });
+        }, self::TRANSACTION_ATTEMPTS);
     }
 }

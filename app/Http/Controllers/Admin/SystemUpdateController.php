@@ -570,6 +570,31 @@ class SystemUpdateController extends Controller
             'message' => $failedJobs === 0 ? 'None have failed.' : "{$failedJobs} failed."
         ];
 
+        // 7. How long the oldest waiting task has waited, and when the timed tasks last ran
+        try {
+            $oldest = config('queue.default') === 'database'
+                ? DB::table((string) config('queue.connections.database.table', 'jobs'))->whereNull('reserved_at')->where('available_at', '<=', now()->timestamp)->min('available_at')
+                : null;
+            $waited = $oldest ? max(0, now()->timestamp - (int) $oldest) : 0;
+            $checks[] = [
+                'name' => 'Task queue',
+                'status' => $waited < 300 ? 'pass' : 'warn',
+                'message' => $waited < 60 ? 'No delay.' : 'The oldest task has waited ' . intdiv($waited, 60) . ' min.'
+            ];
+
+            $lastRun = \Illuminate\Support\Facades\Cache::get('scheduler_last_run');
+            if ($lastRun !== null) {
+                $ago = max(0, now()->timestamp - (int) $lastRun);
+                $checks[] = [
+                    'name' => 'Timed tasks',
+                    'status' => $ago < 300 ? 'pass' : 'warn',
+                    'message' => $ago < 120 ? 'Running every minute.' : 'Last ran ' . intdiv($ago, 60) . ' min ago.'
+                ];
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Health check task test failed', ['exception' => get_class($e)]);
+        }
+
         // Calculate score
         $passedCount = count(array_filter($checks, fn($c) => $c['status'] === 'pass'));
         $score = round(($passedCount / count($checks)) * 100);

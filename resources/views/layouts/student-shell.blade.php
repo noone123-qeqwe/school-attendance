@@ -286,7 +286,7 @@
                             <x-back-arrow />
                         </a>
                     @endif
-                    <img src="{{ asset('images/logo.png') }}" class="sf-mobile-crest" alt="School logo">
+                    <img src="{{ asset('images/logo-288.webp') }}" class="sf-mobile-crest" alt="School logo">
                     <div class="sf-topbar-title">{{ $resolvedPageTitle }}</div>
                 </div>
 

@@ -4,6 +4,10 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
+// Lets the health check see that these tasks are running.
+Schedule::call(fn () => \Illuminate\Support\Facades\Cache::put('scheduler_last_run', now()->timestamp, now()->addDay()))
+    ->everyMinute()->name('scheduler-heartbeat');
+
 // Bound verification requests become unusable at expiry even if the browser closes.
 Schedule::call(function () {
     \App\Models\PeerVouchRequest::whereIn('status', ['pending', 'processing'])
@@ -43,6 +47,18 @@ Schedule::call(function () {
 
 // Send new alerts to phones with the Android app. In the background, so a slow reply from Firebase cannot delay the tasks above.
 Schedule::command('notifications:send-to-phones')->everyMinute()->onOneServer()->withoutOverlapping(5)->runInBackground();
+
+// Make long PDF reports. In the background and on their own queue, so attendance alerts and the tasks here never wait for them.
+Schedule::command('queue:work', ['--queue' => \App\Jobs\BuildReportFile::QUEUE, '--stop-when-empty' => true, '--timeout' => 900, '--max-time' => 600, '--memory' => 224])
+    ->everyMinute()->name('report-files')
+    ->when(fn () => \App\Models\ReportFile::whereIn('status', [\App\Models\ReportFile::WAITING, \App\Models\ReportFile::WORKING])->exists())
+    // Stops taking new reports after 10 minutes, and one report has at most 15: always done before this lock ends.
+    ->onOneServer()->withoutOverlapping(30)->runInBackground();
+
+// Finished reports hold student records, so they are kept for a day only.
+Schedule::call(function () {
+    \App\Models\ReportFile::where('created_at', '<=', now()->subDay())->get()->each->deleteWithFiles();
+})->hourly()->name('report-files-prune')->onOneServer()->withoutOverlapping();
 
 // Send daily attendance digest to parents
 Schedule::command('app:send-parent-digests')->dailyAt('18:00')->onOneServer()->withoutOverlapping(); // Evening digest

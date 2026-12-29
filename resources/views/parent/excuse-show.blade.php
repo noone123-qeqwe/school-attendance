@@ -120,7 +120,7 @@
                     <div class="pf-chat-msg {{ $isMine ? 'is-mine' : '' }}">
                         <span class="pf-avatar" style="width:30px;height:30px;font-size:0.75rem;">
                             @if(!empty($comment->user?->profile_image))
-                                <img src="{{ str_starts_with($comment->user->profile_image, 'http') ? $comment->user->profile_image : public_storage_url($comment->user->profile_image) }}" alt="{{ $commentAuthor }}">
+                                <img loading="lazy" decoding="async" src="{{ str_starts_with($comment->user->profile_image, 'http') ? $comment->user->profile_image : public_storage_url($comment->user->profile_image) }}" alt="{{ $commentAuthor }}">
                             @else
                                 {{ trim($cInit) ?: 'US' }}
                             @endif

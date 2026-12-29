@@ -105,6 +105,18 @@ return [
             'processors' => [PsrLogMessageProcessor::class],
         ],
 
+        // Slow pages and queries. Its own level, because the live server hides everything below an error.
+        'slow' => [
+            'driver' => 'monolog',
+            'level' => 'warning',
+            'handler' => StreamHandler::class,
+            'handler_with' => [
+                'stream' => 'php://stderr',
+            ],
+            'slow_request_ms' => (int) env('SLOW_REQUEST_MS', 3000),
+            'slow_query_ms' => (int) env('SLOW_QUERY_MS', 1000),
+        ],
+
         'syslog' => [
             'driver' => 'syslog',
             'level' => env('LOG_LEVEL', 'debug'),

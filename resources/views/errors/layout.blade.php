@@ -99,7 +99,7 @@
     <header>
         <div>
             <a class="brand" href="{{ url('/') }}">
-                <img src="{{ asset('images/logo.png') }}" width="42" height="42" alt="">
+                <img src="{{ asset('images/logo-288.webp') }}" width="42" height="42" alt="">
                 <span>Osmeña Colleges<small>{{ config('app.name') }}</small></span>
             </a>
             @if($status === 500 && !auth()->hasUser())

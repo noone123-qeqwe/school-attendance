@@ -578,6 +578,26 @@ class AttendanceReportService
         }
     }
 
+    /**
+     * Up to `$limit` records in the order of the query. The rows are chosen once and then loaded a
+     * thousand at a time, so a large school is not sorted again for every thousand.
+     */
+    public function recordsInOrder(Builder $query, int $limit): \Illuminate\Support\LazyCollection
+    {
+        $ids = (clone $query)->withoutEagerLoads()->limit($limit)->toBase()->pluck('attendances.id');
+
+        return \Illuminate\Support\LazyCollection::make(function () use ($query, $ids) {
+            foreach ($ids->chunk(1000) as $chunk) {
+                $found = Attendance::with(array_keys($query->getEagerLoads()))->whereKey($chunk->all())->get()->keyBy('id');
+                foreach ($chunk as $id) {
+                    if ($found->has($id)) {
+                        yield $found->get($id);
+                    }
+                }
+            }
+        });
+    }
+
     public function downloadRecordsExcel(iterable $records): BinaryFileResponse
     {
         return $this->downloadExcel(['type' => 'records', 'data' => $records]);

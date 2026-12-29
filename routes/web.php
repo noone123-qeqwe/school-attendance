@@ -615,6 +615,12 @@ Route::middleware('auth')->controller(App\Http\Controllers\PhoneNotificationCont
 // Which classes are open for attendance right now, for the buttons on every page
 Route::middleware(['auth', 'throttle:60,1,attendance-availability'])->get('/attendance/availability', [App\Http\Controllers\QrAttendanceController::class, 'availability'])->name('attendance.availability');
 
+// Long PDF reports made in the background, for the person who asked for them
+Route::middleware(['auth', 'admin.ip', 'admin.2fa', 'throttle:60,1,report-files'])->controller(App\Http\Controllers\ReportFileController::class)->group(function () {
+    Route::get('/report-files/{reportFile}', 'show')->whereNumber('reportFile')->name('report-files.show');
+    Route::get('/report-files/{reportFile}/download', 'download')->whereNumber('reportFile')->name('report-files.download');
+});
+
 Route::middleware(['auth', 'admin.ip', 'admin.2fa'])->get('/notifications/poll', [App\Http\Controllers\HomeController::class, 'pollNotifications'])->name('notifications.poll');
 
 // QR Scan (student) - allow public access so guests can scan and login through the QR flow

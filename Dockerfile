@@ -81,6 +81,7 @@ RUN composer dump-autoload --optimize --no-dev \
     && cp node_modules/@mediapipe/tasks-vision/wasm/vision_wasm* public/face-guidance/v1/ \
     && for f in public/face-guidance/v1/*.wasm public/face-guidance/v1/*.js public/face-guidance/v1/*.tflite; do gzip -c -9 "$f" > "$f.gz" && touch -r "$f" "$f.gz"; done \
     && npm run build \
+    && find public/css public/js public/build/assets -type f \( -name '*.css' -o -name '*.js' \) -exec gzip -k -9 {} + \
     && npm cache clean --force \
     && rm -rf node_modules
 

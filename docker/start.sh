@@ -294,13 +294,14 @@ if [ "$APP_PROCESS_ROLE" = "all" ]; then
         echo "⏭️ Queue worker disabled because QUEUE_CONNECTION=sync."
     fi
 
-    # Keep the existing single-instance development/free-tier behavior.
+    # Render puts a free service to sleep after 15 minutes without a visit from outside, which also
+    # stops the scheduler. A visit to localhost does not count, so use the public address.
     echo "💓 Starting keep-alive pinger (every 10 minutes)..."
     (
-        APP_PING_URL="http://localhost:${PORT:-80}/up"
+        APP_PING_URL="${RENDER_EXTERNAL_URL:-http://localhost:${PORT:-80}}/up"
         while true; do
             sleep 600
-            curl -sf --max-time 10 "$APP_PING_URL" > /dev/null 2>&1 || true
+            curl -sf --max-time 30 "$APP_PING_URL" > /dev/null 2>&1 || true
         done
     ) &
 fi

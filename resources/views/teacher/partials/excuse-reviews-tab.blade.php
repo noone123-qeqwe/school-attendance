@@ -297,7 +297,7 @@
                             <div class="student-info">
                                 <span class="tf-avatar" style="width:36px;height:36px;border-radius:50%;">
                                     @if($excuse->user?->profile_image)
-                                        <img src="{{ str_starts_with($excuse->user->profile_image, 'http') ? $excuse->user->profile_image : public_storage_url($excuse->user->profile_image) }}" alt="{{ $exStuName }}">
+                                        <img loading="lazy" decoding="async" src="{{ str_starts_with($excuse->user->profile_image, 'http') ? $excuse->user->profile_image : public_storage_url($excuse->user->profile_image) }}" alt="{{ $exStuName }}">
                                     @else
                                         {{ $exStuInit }}
                                     @endif

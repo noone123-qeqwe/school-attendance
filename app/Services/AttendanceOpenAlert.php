@@ -27,7 +27,7 @@ class AttendanceOpenAlert
         $students = $subject->getAllStudents()->modelKeys();
         $done = Attendance::whereIn('user_id', $students)
             ->where('subject_id', $subject->id)
-            ->whereDate('date', now('Asia/Manila')->toDateString())
+            ->where('date', now('Asia/Manila')->toDateString())
             ->where(fn ($query) => $query->where('status', '!=', 'Absent')->orWhere('excused', true))
             ->pluck('user_id');
         $told = Notification::where('type', self::TYPE)

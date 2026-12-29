@@ -255,9 +255,7 @@ class AnalyticsService
         $today = now('Asia/Manila')->startOfDay()->toImmutable();
         $start = $today->subDays($days - 1);
         $rows = Attendance::query()
-            ->join('users', 'attendances.user_id', '=', 'users.id')
-            ->where('users.role', 'student')
-            ->whereNull('users.deleted_at')
+            ->ofStudents()
             ->whereBetween('attendances.date', [$start->toDateString(), $today->toDateString()])
             ->whereIn('attendances.status', ['Present', 'Late', 'Absent', 'Escaped', 'Excused'])
             ->selectRaw("attendances.date, CASE WHEN attendances.status = 'Excused' OR attendances.excused = TRUE THEN 'Excused' WHEN attendances.status = 'Escaped' THEN 'Absent' ELSE attendances.status END as effective_status, COUNT(*) as total")

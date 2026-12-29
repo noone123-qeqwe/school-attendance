@@ -7,7 +7,7 @@
         <div class="ac-person">
             <span class="af-avatar" style="width:38px;height:38px;font-size:0.75rem;">
                 @if($teacher->profile_image)
-                    <img src="{{ str_starts_with($teacher->profile_image, 'http') ? $teacher->profile_image : public_storage_url($teacher->profile_image) }}" alt="{{ $teacher->name }}">
+                    <img loading="lazy" decoding="async" src="{{ str_starts_with($teacher->profile_image, 'http') ? $teacher->profile_image : public_storage_url($teacher->profile_image) }}" alt="{{ $teacher->name }}">
                 @else
                     {{ mb_strtoupper(mb_substr($teacher->name, 0, 2)) }}
                 @endif

@@ -15,7 +15,7 @@
 <div class="da-shell">
     <header class="da-topbar">
         <a href="{{ $targetUrl }}" class="da-brand">
-            <img src="{{ asset('images/logo.png') }}" alt="School logo">
+            <img src="{{ asset('images/logo-288.webp') }}" alt="School logo">
             <span>{{ config('app.name') }}</span>
         </a>
     </header>

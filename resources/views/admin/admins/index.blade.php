@@ -69,7 +69,7 @@
                         <div class="ac-person">
                             <span class="af-avatar" style="width:36px;height:36px;font-size:0.75rem;">
                                 @if($admin->profile_image)
-                                    <img src="{{ str_starts_with($admin->profile_image, 'http') ? $admin->profile_image : public_storage_url($admin->profile_image) }}" alt="{{ $admin->name }}">
+                                    <img loading="lazy" decoding="async" src="{{ str_starts_with($admin->profile_image, 'http') ? $admin->profile_image : public_storage_url($admin->profile_image) }}" alt="{{ $admin->name }}">
                                 @else
                                     {{ mb_strtoupper(mb_substr($admin->name, 0, 2)) }}
                                 @endif

@@ -54,14 +54,12 @@ final class StudentScheduleService
                 ->get()
                 ->groupBy('subject_id');
 
-            $explicitSubjectIds = \Illuminate\Support\Facades\Schema::hasTable('enrollments')
-                ? \Illuminate\Support\Facades\DB::table('enrollments')
-                    ->where('user_id', $student->id)
-                    ->whereIn('subject_id', $subjects->modelKeys())
-                    ->pluck('subject_id')
-                    ->map(static fn ($id): int => (int) $id)
-                    ->flip()
-                : collect();
+            $explicitSubjectIds = \Illuminate\Support\Facades\DB::table('enrollments')
+                ->where('user_id', $student->id)
+                ->whereIn('subject_id', $subjects->modelKeys())
+                ->pluck('subject_id')
+                ->map(static fn ($id): int => (int) $id)
+                ->flip();
 
             $resolved = $subjects->map(function (Subject $subject) use ($student, $sectionSchedules, $explicitSubjectIds) {
                 $schedules = $this->slotsFor(

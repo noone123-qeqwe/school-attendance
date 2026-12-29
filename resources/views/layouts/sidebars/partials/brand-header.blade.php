@@ -14,7 +14,7 @@
 
 <div class="{{ $headClasses }}">
     <a href="{{ $homeUrl }}" class="{{ $brandClasses }}" aria-label="{{ config('app.name') }} home">
-        <img src="{{ asset('images/logo.png') }}" class="{{ $prefix }}-brand-logo" alt="School logo">
+        <img src="{{ asset('images/logo-288.webp') }}" class="{{ $prefix }}-brand-logo" alt="School logo">
         <span class="{{ $prefix }}-brand-text">
             <span class="{{ $prefix }}-brand-title">{{ config('app.name') }}</span>
             @if($subLabel !== null)

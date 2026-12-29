@@ -12,7 +12,7 @@
     <header class="legal-masthead">
         <div>
             <a href="{{ route('login') }}" class="legal-brand">
-                <img src="{{ asset('images/logo.png') }}" width="42" height="42" alt="">
+                <img src="{{ asset('images/logo-288.webp') }}" width="42" height="42" alt="">
                 <span>Osmeña Colleges<small>Smart Classroom Attendance System</small></span>
             </a>
             <a href="{{ route('login') }}" class="legal-button">Sign in</a>

@@ -35,7 +35,7 @@
 <div class="da-shell" id="deviceAuthApp" data-config='@json($deviceAuthConfig)'>
     <header class="da-topbar">
         <a href="{{ route('login') }}" class="da-brand">
-            <img src="{{ asset('images/logo.png') }}" alt="School logo">
+            <img src="{{ asset('images/logo-288.webp') }}" alt="School logo">
             <span>{{ config('app.name') }}</span>
         </a>
         <form method="POST" action="{{ route('device.auth.cancel') }}">

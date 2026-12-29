@@ -317,3 +317,49 @@ test('a silent phone is described as not responding, not as weak GPS', () => {
     assert.equal(label({ ...student, monitoring_status: 'active' }), 'Phone not responding · Last confirmed 09:12 AM');
     assert.equal(label({ ...student, monitoring_status: 'unreliable_gps' }), 'Weak GPS · Last confirmed 09:12 AM');
 });
+
+function monitorWithServer(answer) {
+    const { root } = Object.assign({ root: createMockRoot() }, {});
+    const monitor = new LiveAttendanceMonitor(root.root || root, { pollIntervalMs: 60000, endpointUrl: 'https://school.test/live', url: 'https://school.test/live' });
+    const calls = [];
+    monitor.fetchNow = async function () {
+        calls.push(Date.now());
+        this.inFlight = {};
+        this.fetchStartedAt = Date.now();
+        await answer?.(this);
+    };
+    return { monitor, calls };
+}
+
+test('a background update waits for the request that is still on its way', () => {
+    const { monitor, calls } = monitorWithServer();
+    monitor.pausedUntil = 0;
+    monitor.fetchWhenFree();
+    monitor.fetchWhenFree();
+    assert.equal(calls.length, 1);
+    assert.ok(!monitor.fetchAgain);
+
+    monitor.fetchWhenFree(true);
+    assert.equal(calls.length, 1);
+    assert.equal(monitor.fetchAgain, true, 'a change on the server is fetched right after');
+
+    monitor.fetchStartedAt = Date.now() - 16000;
+    monitor.fetchWhenFree();
+    assert.equal(calls.length, 2, 'a request that never answers does not block the list for good');
+});
+
+test('background updates pause as long as a busy server asks, and longer after each failure', () => {
+    const { monitor, calls } = monitorWithServer();
+    const pause = () => Math.round((monitor.pausedUntil - Date.now()) / 1000);
+
+    monitor.consecutiveFailures = 1;
+    monitor.pauseUpdates('12');
+    assert.equal(pause(), 12);
+    monitor.fetchWhenFree();
+    assert.equal(calls.length, 0);
+
+    monitor.pauseUpdates('9999');
+    assert.equal(pause(), 60);
+    const pauses = [1, 2, 3, 9].map((n) => { monitor.consecutiveFailures = n; monitor.pauseUpdates(null); return pause(); });
+    assert.deepEqual(pauses, [8, 16, 30, 30]);
+});

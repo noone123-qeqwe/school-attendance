@@ -115,6 +115,7 @@
                 unmarked: 0,
             };
             this.consecutiveFailures = 0;
+            this.pausedUntil = 0;
             this.pollTimer = null;
             this.debounceTimer = null;
             this.inFlight = null;
@@ -551,6 +552,7 @@
                 unmarked: 0,
             };
             this.consecutiveFailures = 0;
+            this.pausedUntil = 0;
             this.isRunning = true;
             this.root.hidden = false;
             if (this.els.sessionPill) this.els.sessionPill.classList.remove('is-ended');
@@ -573,7 +575,7 @@
             const self = this;
             this.pollTimer = window.setInterval(function () {
                 if (!document.hidden && self.isRunning && navigator.onLine) {
-                    self.fetchNow();
+                    self.fetchWhenFree();
                 }
             }, this.opts.pollIntervalMs);
 
@@ -623,8 +625,30 @@
             const self = this;
             this.debounceTimer = window.setTimeout(function () {
                 self.debounceTimer = null;
-                if (self.isRunning) self.fetchNow();
+                if (self.isRunning) self.fetchWhenFree(true);
             }, 150);
+        }
+
+        /**
+         * Background updates. Stopping a request that is still on its way would mean a busy server
+         * never gets to answer, so wait for it, and stay away while the server asks for a pause.
+         * With `again`, something changed on the server and one more request follows the current one.
+         */
+        fetchWhenFree(again) {
+            if (Date.now() < this.pausedUntil) return;
+            if (this.inFlight && Date.now() - this.fetchStartedAt < 15000) {
+                if (again) this.fetchAgain = true;
+                return;
+            }
+            this.fetchNow();
+        }
+
+        /** Seconds from Retry-After, or longer and longer pauses (8, 16, then 30 seconds). */
+        pauseUpdates(retryAfter) {
+            const seconds = Number(retryAfter) > 0
+                ? Math.min(Number(retryAfter), 60)
+                : Math.min(30, 4 * Math.pow(2, Math.max(1, this.consecutiveFailures)));
+            this.pausedUntil = Date.now() + seconds * 1000;
         }
 
         buildFetchUrl() {
@@ -652,6 +676,8 @@
             }
             const controller = typeof AbortController === 'function' ? new AbortController() : null;
             this.inFlight = controller;
+            this.fetchStartedAt = Date.now();
+            this.fetchAgain = false;
 
             try {
                 const res = await fetch(url, {
@@ -679,23 +705,31 @@
                     return;
                 }
                 if (!res.ok) {
-                    throw new Error('Sync returned HTTP ' + res.status);
+                    const failure = new Error('Sync returned HTTP ' + res.status);
+                    failure.busy = res.status === 429 || res.status === 503;
+                    failure.retryAfter = res.headers?.get?.('Retry-After');
+                    throw failure;
                 }
 
                 const payload = await res.json();
                 this.consecutiveFailures = 0;
+                this.pausedUntil = 0;
                 this.hideSyncBanner();
                 this.setConnectionState('live', 'Live Sync');
                 this.applyPayload(payload);
             } catch (err) {
                 if (err && err.name === 'AbortError') return;
                 this.consecutiveFailures++;
+                if (err?.busy || this.consecutiveFailures >= 2) this.pauseUpdates(err?.retryAfter);
                 this.setConnectionState('reconnecting', 'Reconnecting…');
                 if (this.consecutiveFailures >= 2) {
                     this.showSyncBanner('Temporary sync interruption. Retrying automatically in the background…');
                 }
             } finally {
-                if (this.inFlight === controller) this.inFlight = null;
+                if (this.inFlight === controller) {
+                    this.inFlight = null;
+                    if (this.fetchAgain && this.isRunning) this.scheduleRefresh();
+                }
             }
         }
 

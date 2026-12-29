@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Spatie\Activitylog\Models\Activity;
 use Illuminate\Http\Request;
 use App\Exports\ActivityLogExport;
@@ -29,7 +30,8 @@ class ActivityLogController extends Controller
         $todayStart = $todayManila->copy()->startOfDay()->toDateTimeString();
         $tomorrowStart = $todayManila->copy()->addDay()->startOfDay()->toDateTimeString();
 
-        $kpi = Activity::query()
+        // These five totals read the whole log, so they may be up to a minute old. The list itself is always live.
+        $countLogs = static fn () => Activity::query()
             ->toBase()
             ->selectRaw(
                 "COUNT(*) as total_logs,
@@ -40,6 +42,9 @@ class ActivityLogController extends Controller
                 [$todayStart, $tomorrowStart]
             )
             ->first();
+        $kpi = (object) (app()->runningUnitTests()
+            ? (array) $countLogs()
+            : Cache::remember('activity_log_totals:' . $todayManila->toDateString(), 60, static fn () => (array) $countLogs()));
 
         $totalLogsCount = (int) ($kpi->total_logs ?? 0);
         $todayLogsCount = (int) ($kpi->today_logs ?? 0);

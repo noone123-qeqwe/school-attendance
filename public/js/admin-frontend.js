@@ -519,6 +519,18 @@
                     const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
                     if (!url) return;
                     markAllBtn.disabled = true;
+                    // Shown as read at once, and put back when the server says no.
+                    const unreadRows = Array.from(notifList?.querySelectorAll('.af-notif-dd-item.is-unread') || []);
+                    const marks = [notifDot, notifBadge, markAllBtn].filter((el) => el && !el.hidden);
+                    const showRead = (read) => {
+                        unreadRows.forEach((row) => {
+                            row.classList.toggle('is-unread', !read);
+                            const dot = row.querySelector('.af-notif-dd-dot');
+                            if (dot) dot.hidden = read;
+                        });
+                        marks.forEach((el) => { el.hidden = read; });
+                    };
+                    showRead(true);
                     try {
                         const res = await fetch(url, {
                             method: 'POST',
@@ -530,18 +542,13 @@
                             credentials: 'same-origin',
                         });
                         if (!res.ok) throw new Error('HTTP ' + res.status);
-                        updateUnreadIndicators(0);
-                        // Keep items visible and mark them read in-place rather than wiping the list.
-                        notifList?.querySelectorAll('.af-notif-dd-item.is-unread').forEach((row) => {
-                            row.classList.remove('is-unread');
-                            row.querySelector('.af-notif-dd-dot')?.remove();
-                        });
                         // Sync Admin Notifications page if currently open
                         document.querySelectorAll('.admin-inbox li.is-unread').forEach((li) => {
                             li.classList.remove('is-unread');
                             li.querySelector('.admin-inbox-title small')?.remove();
                         });
                     } catch (e) {
+                        showRead(false);
                         showAfToast('Unable to mark notifications as read. Please try again.', 'error');
                     } finally {
                         markAllBtn.disabled = false;
@@ -549,9 +556,12 @@
                 });
             }
 
-            // Unconditional background unread-count poll while tab is visible
+            // Most alerts arrive over the live connection. While it is up, ask only every fifth minute for those sent in bulk.
+            let bellTurns = 0;
             window.setInterval(() => {
-                if (document.visibilityState === 'visible') {
+                const live = window.Echo?.connector?.pusher?.connection?.state === 'connected';
+                bellTurns += 1;
+                if (document.visibilityState === 'visible' && (!live || bellTurns % 5 === 0)) {
                     fetchNotifications({ renderList: notifDropdown.classList.contains('open') });
                 }
             }, 60000);

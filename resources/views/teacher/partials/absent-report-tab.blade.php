@@ -118,7 +118,7 @@
                                 <div class="student-info">
                                     <span class="tf-avatar" style="width:36px;height:36px;border-radius:50%;">
                                         @if($record->user->profile_image)
-                                            <img src="{{ str_starts_with($record->user->profile_image, 'http') ? $record->user->profile_image : public_storage_url($record->user->profile_image) }}" alt="{{ $record->user->name }}">
+                                            <img loading="lazy" decoding="async" src="{{ str_starts_with($record->user->profile_image, 'http') ? $record->user->profile_image : public_storage_url($record->user->profile_image) }}" alt="{{ $record->user->name }}">
                                         @else
                                             {{ $absStuInit }}
                                         @endif

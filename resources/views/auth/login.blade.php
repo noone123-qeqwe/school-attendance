@@ -57,7 +57,7 @@
 <header class="login-topbar">
     <img src="/images/815973132_28114561508245819_4078090034639789685_n.jpg" alt="" class="campus-photo" fetchpriority="high">
     <div class="login-topbar-brand">
-        <img src="{{ asset('images/logo.png') }}" alt="" class="glass-logo">
+        <img src="{{ asset('images/logo-288.webp') }}" alt="" class="glass-logo">
         <div class="login-topbar-copy">
             <div class="login-topbar-title">Smart Classroom Attendance</div>
             <div class="login-topbar-sub">Osme&ntilde;a Colleges Mobo</div>
@@ -339,7 +339,7 @@ if (document.readyState === 'loading') {
         <div class="glass-card-inner">
         <header class="login-heading" aria-live="polite">
             <div class="login-card-seal" aria-hidden="true">
-                <img src="{{ asset('images/logo.png') }}" alt="">
+                <img src="{{ asset('images/logo-288.webp') }}" alt="">
             </div>
             <h1 class="glass-title" id="loginTitle">Welcome Back</h1>
             <p class="glass-sub" id="loginIntro">Sign in with your ID number, email, or mobile</p>

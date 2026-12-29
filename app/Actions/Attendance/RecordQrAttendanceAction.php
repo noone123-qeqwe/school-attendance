@@ -155,6 +155,8 @@ class RecordQrAttendanceAction
             $allowChallengeGrace,
             &$alreadyRecorded
         ) {
+            // A cancelled first try must not leave its answer behind.
+            $alreadyRecorded = false;
             $lockedSession = AttendanceSession::whereKey($session->id)->lockForUpdate()->first();
             if (!$lockedSession || !$lockedSession->isSessionActive()) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
@@ -307,7 +309,7 @@ class RecordQrAttendanceAction
             }
 
             return $savedAttendance;
-        });
+        }, 3);
 
         return [
             'attendance' => $attendance,
