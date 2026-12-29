@@ -1,34 +1,33 @@
 {
-    "version": "9.1.301",
-    "installed_version": "9.1.301",
-    "release_id": "20261228.007",
-    "build": "20261228.007",
-    "commit": "ef12202",
-    "release_date": "2026-12-28",
+    "version": "9.1.302",
+    "installed_version": "9.1.302",
+    "release_id": "20261229.001",
+    "build": "20261229.001",
+    "commit": "17f4e8f",
+    "release_date": "2026-12-29",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.301",
+        "version": "9.1.302",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Send phone alerts within seconds and include app updates",
-            "Show alert details on phones and fix the device and face screens"
+            "Show only the app version and new version with their dates"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.301",
-            "build": "20261228.007",
+            "version": "9.1.302",
+            "build": "20261229.001",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.301",
-            "build": "20261228.007",
-            "sw_version": "v20261228007",
+            "version": "9.1.302",
+            "build": "20261229.001",
+            "sw_version": "v20261229001",
             "min_supported_version": null
         },
         "android": {
