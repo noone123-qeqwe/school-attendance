@@ -727,7 +727,7 @@
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
             if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
             if (document.body.classList.contains('sf-scanner-mode') || document.body.classList.contains('sf-gate-mode')) return;
-            if (document.querySelector('.sf-modal-backdrop.open, .sf-drawer.open, .sf-account-popover.open, .sf-notif-dropdown.open, .ppm-modal.show, .pwa-ios-modal.show, .pwa-update-banner.show')) return;
+            if (document.querySelector('.sf-modal-backdrop.open, .sf-drawer.open, .sf-account-popover.open, .sf-notif-dropdown.open, .ppm-modal.show, .pwa-update-banner.show')) return;
 
             const k = e.key.toLowerCase();
             if (k === 'q' && document.body.dataset.scanQrUrl) {

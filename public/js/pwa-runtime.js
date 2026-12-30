@@ -453,7 +453,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
     // ── 1. Unified Automatic & Non-Intrusive Update Engine ──
     let swRegistration = null;
-    let deferredPrompt = null;
     let latestDetectedVersion = null;
     let latestDetectedSwVersion = null;
     let latestDetectedBuildId = null;
@@ -1056,7 +1055,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     // ── 1.2 DOM Health: Ensure PWA Modals & Overlays live in document.body ──
     function ensurePwaModalsInBody() {
         if (!document.body) return false;
-        ['pwaIosModal', 'pwaUpdateBackdrop', 'pwaSystemUpdatePopup', 'pwaUpdatePill', 'pwaSystemUpdatedToast', 'pwaNetworkToast'].forEach(function(id) {
+        ['pwaUpdateBackdrop', 'pwaSystemUpdatePopup', 'pwaUpdatePill', 'pwaSystemUpdatedToast', 'pwaNetworkToast'].forEach(function(id) {
             const el = document.getElementById(id);
             if (el && el.parentElement !== document.body) {
                 document.body.appendChild(el);
@@ -1244,7 +1243,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             return 'Close the attendance scanner before updating.';
         }
         if (typeof document.querySelector === 'function') {
-            const openModal = document.querySelector('.modal.show, [role="dialog"][aria-modal="true"]:not(#pwaSystemUpdatePopup):not(#pwaIosModal)');
+            const openModal = document.querySelector('.modal.show, [role="dialog"][aria-modal="true"]:not(#pwaSystemUpdatePopup)');
             if (openModal && openModal.style?.display !== 'none') {
                 return 'Close the active dialog before updating.';
             }
@@ -2235,20 +2234,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         ['pwa_app_installed', 'pwa_apk_downloaded'].forEach(key => localStorage.removeItem(key));
     } catch (e) {}
 
-    async function checkIsAppInstalled() {
-        if (checkIsStandalone()) return true;
-        if ('getInstalledRelatedApps' in navigator) {
-            try {
-                const related = await navigator.getInstalledRelatedApps();
-                if (related && related.length > 0) {
-                    appInstalledNow = true;
-                    return true;
-                }
-            } catch(e) {}
-        }
-        return false;
-    }
-
     function syncPwaInstallVisibility() {
         const triggers = document.querySelectorAll('.pwa-install-trigger');
         const downloadRow = document.getElementById('smartAppDownloadRow');
@@ -2289,677 +2274,39 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     }
     window.addEventListener('load', syncPwaInstallVisibility);
 
-    // ── 4. Capture Native beforeinstallprompt Event ──
+    // ── 4. Keep the browser's own install pop-up closed ──
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
-        deferredPrompt = e;
         // The browser offers this only when its own version is not installed.
         appInstalledNow = false;
-        console.log('[PWA] Native install prompt captured and ready.');
         syncPwaInstallVisibility();
     });
 
-    // ── 5. Redesigned Guide Modal Builder & Download Handler ──
-    let isDownloadingApk = false;
-
-    function handleHeroCtaClick(btn) {
-        if (!btn) return;
-        const action = btn.getAttribute('data-action') || 'download';
-
-        // 1. If already installed: open application
-        if (action === 'open') {
-            closePwaGuideModal();
-            window.location.href = '/home';
-            return;
-        }
-
-        // 2. If desktop / browser native prompt is available
-        if (action === 'native_prompt') {
-            if (deferredPrompt) {
-                closePwaGuideModal();
-                triggerPwaInstall();
-            } else {
-                showNetworkToast('Follow the installation steps below', 'online');
-            }
-            return;
-        }
-
-        // 3. If guide action (iOS, desktop browser menu)
-        if (action === 'guide') {
-            const stepsSec = document.getElementById('pwaMiniStepsSection');
-            if (stepsSec) {
-                stepsSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-            return;
-        }
-
-        // 4. If direct APK download (Android / Default)
-        if (action === 'download') {
-            if (isDownloadingApk) return;
-            isDownloadingApk = true;
-
-            const apkUrl = btn.getAttribute('data-apk-url') || '/download/apk';
-            const labelEl = document.getElementById('pwaDlLabel');
-            const iconEl = document.getElementById('pwaDlIcon');
-            const progressEl = document.getElementById('pwaDlProgressBar');
-            const alertEl = document.getElementById('pwaDlStatusAlert');
-
-            // 1. Set DOWNLOADING state
-            if (labelEl) labelEl.textContent = 'DOWNLOADING...';
-            if (iconEl) iconEl.className = 'bi bi-arrow-repeat pwa-dl-icon pwa-spin-fast';
-            if (progressEl) {
-                progressEl.style.transition = 'width 0.75s ease-out';
-                progressEl.style.width = '70%';
-            }
-
-            if (window.triggerHaptic) {
-                window.triggerHaptic('light');
-            } else if (navigator.vibrate) {
-                navigator.vibrate(50);
-            }
-
-            // 2. Start the download at once: a phone may ignore one that starts later than the tap.
-            {
-                const tempLink = document.createElement('a');
-                tempLink.href = apkUrl;
-                tempLink.download = 'SmartAttendance.apk';
-                tempLink.style.display = 'none';
-                document.body.appendChild(tempLink);
-                tempLink.click();
-                setTimeout(() => { tempLink.remove(); }, 300);
-
-                if (progressEl) {
-                    progressEl.style.width = '100%';
-                }
-
-                // DOWNLOAD STARTED state
-                if (labelEl) labelEl.textContent = 'DOWNLOAD STARTED';
-                if (iconEl) iconEl.className = 'bi bi-check-circle-fill pwa-dl-icon';
-
-                // Reveal status banner
-                if (alertEl) {
-                    alertEl.style.display = 'flex';
-                }
-
-                // A started download may still be blocked or cancelled, so it does not count as installed.
-
-                if (window.triggerHaptic) {
-                    window.triggerHaptic('success');
-                } else if (navigator.vibrate) {
-                    navigator.vibrate([60, 40, 60]);
-                }
-
-                // After 3.5s, ready to download again if needed
-                setTimeout(() => {
-                    if (progressEl) {
-                        progressEl.style.transition = 'none';
-                        progressEl.style.width = '0%';
-                    }
-                    if (labelEl) labelEl.textContent = 'Download Again';
-                    if (iconEl) iconEl.className = 'bi bi-arrow-down-circle-fill pwa-dl-icon';
-                    isDownloadingApk = false;
-                }, 3500);
-            }
-        }
-    }
-
-    async function checkAppInstallStateAgain(btn) {
-        if (btn) {
-            btn.style.opacity = '0.7';
-            btn.disabled = true;
-        }
-
-        if ('serviceWorker' in navigator && swRegistration) {
-            try { await swRegistration.update(); } catch(e) {}
-        }
-
-        const isStandalone = checkIsStandalone();
-        const isInstalled = isStandalone || await checkIsAppInstalled();
-
-        if (btn) {
-            btn.style.opacity = '1';
-            btn.disabled = false;
-        }
-
-        if (isInstalled) {
-            showNetworkToast('✓ Smart Attendance is installed!', 'online');
-            showPwaGuideModal('already_installed');
-            return;
-        }
-
-        if (deferredPrompt) {
-            closePwaGuideModal();
-            triggerPwaInstall();
-            return;
-        }
-
-        showNetworkToast('Checking app... Open your Downloads folder and tap the APK to install.', 'online');
-    }
-
-    function showPwaGuideModal(forceMode = null) {
-        ensurePwaModalsInBody();
-        const modal = document.getElementById('pwaIosModal');
-        const titleEl = document.getElementById('pwaModalTitle');
-        const badgeEl = document.getElementById('pwaHeroBadge');
-        const verifiedEl = document.getElementById('pwaHeroVerified');
-        const heroTitleEl = document.getElementById('pwaHeroTitle');
-        const versionEl = document.getElementById('pwaHeroVersion');
-        const sizeEl = document.getElementById('pwaHeroSize');
-        const platformEl = document.getElementById('pwaHeroPlatform');
-        const taglineEl = document.getElementById('pwaHeroTagline');
-        const heroDlBtn = document.getElementById('pwaModalDownloadApkBtn');
-        const dlIcon = document.getElementById('pwaDlIcon');
-        const dlLabel = document.getElementById('pwaDlLabel');
-        const dlProgressBar = document.getElementById('pwaDlProgressBar');
-        const dlStatusAlert = document.getElementById('pwaDlStatusAlert');
-        const heroTrustText = document.getElementById('pwaHeroTrustText');
-        const stepsHeader = document.getElementById('pwaStepsHeaderTitle');
-        const stepsGrid = document.getElementById('pwaModalSteps');
-        const helpDetails = document.getElementById('pwaHelpDetails');
-        const helpContent = document.getElementById('pwaHelpContent');
-        const closeBtn = document.getElementById('pwaIosCloseBtn');
-        const checkBtn = document.getElementById('pwaResetStateBtn');
-
-        if (!modal) return;
-
-        // Reset previous download progress and banner state on each open
-        if (dlProgressBar) {
-            dlProgressBar.style.transition = 'none';
-            dlProgressBar.style.width = '0%';
-        }
-        if (dlStatusAlert) {
-            dlStatusAlert.style.display = 'none';
-        }
-        if (helpDetails) {
-            helpDetails.removeAttribute('open');
-        }
-
-        const ua = (window.navigator.userAgent || '').toLowerCase();
-        const isIos = /iphone|ipad|ipod/.test(ua);
-        const isIosSafari = isIos && !ua.includes('crios') && !ua.includes('fxios') && !ua.includes('edgios');
-        const isInApp = /fban|fbav|fb_iab|fbios|instagram|line\/|twitter|snapchat|micromessenger|tiktok|kakaotalk|threads/i.test(ua);
-        const isSamsung = ua.includes('samsungbrowser');
-        const isAndroid = /android/.test(ua);
-        const isSecure = window.isSecureContext || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-
-        // Default close behavior
-        if (closeBtn) {
-            closeBtn.textContent = 'Got It';
-            closeBtn.onclick = (e) => {
-                e.preventDefault();
-                closePwaGuideModal();
-            };
-        }
-
-        if (forceMode === 'already_installed' || checkIsStandalone()) {
-            if (titleEl) titleEl.textContent = 'App Installed';
-            if (badgeEl) {
-                badgeEl.textContent = '✓ Installed';
-                badgeEl.style.color = '#4ADE80';
-                badgeEl.style.borderColor = 'rgba(74, 222, 128, 0.35)';
-                badgeEl.style.background = 'rgba(74, 222, 128, 0.12)';
-            }
-            if (taglineEl) taglineEl.textContent = 'Smart Classroom Attendance is installed and ready to use.';
-            if (heroDlBtn) {
-                heroDlBtn.setAttribute('data-action', 'open');
-                heroDlBtn.style.background = 'linear-gradient(135deg, #22C55E 0%, #16A34A 100%)';
-            }
-            if (dlLabel) dlLabel.textContent = 'Open App';
-            if (dlIcon) dlIcon.className = 'bi bi-box-arrow-up-right pwa-dl-icon';
-            if (heroTrustText) heroTrustText.textContent = 'Official Application Ready';
-            if (stepsHeader) stepsHeader.textContent = 'QUICK ACCESS';
-            if (stepsGrid) {
-                stepsGrid.innerHTML = `
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num" style="background:#22C55E;color:#0E0609;">1</div>
-                        <div class="pwa-mini-step-label">DRAWER</div>
-                        <div class="pwa-mini-step-hint">Swipe up for icon</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num" style="background:#CFA46F;color:#0E0609;">2</div>
-                        <div class="pwa-mini-step-label">SHORTCUT</div>
-                        <div class="pwa-mini-step-hint">Long-press to Home</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num" style="background:#CFA46F;color:#0E0609;">3</div>
-                        <div class="pwa-mini-step-label">INSTANT</div>
-                        <div class="pwa-mini-step-hint">Biometrics &amp; QR</div>
-                    </div>
-                `;
-            }
-            if (helpContent) {
-                helpContent.innerHTML = `
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Can't Find App:</strong> Swipe up into your App Drawer and search for "Smart Attendance".</div>
-                    </div>
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Add Shortcut:</strong> Long-press the icon and tap "Add to Home".</div>
-                    </div>
-                `;
-            }
-            if (closeBtn) closeBtn.textContent = 'Close';
-
-        } else if (forceMode === 'insecure_context' || !isSecure) {
-            if (titleEl) titleEl.textContent = 'HTTPS Required';
-            if (badgeEl) {
-                badgeEl.textContent = 'Security Note';
-                badgeEl.style.color = '#F87171';
-                badgeEl.style.borderColor = 'rgba(239, 68, 68, 0.35)';
-                badgeEl.style.background = 'rgba(239, 68, 68, 0.12)';
-            }
-            if (taglineEl) taglineEl.textContent = 'Browsers require a secure HTTPS connection or localhost to install web apps.';
-            if (heroDlBtn) heroDlBtn.setAttribute('data-action', 'guide');
-            if (dlLabel) dlLabel.textContent = 'HTTPS Setup Needed';
-            if (dlIcon) dlIcon.className = 'bi bi-shield-exclamation pwa-dl-icon';
-            if (stepsHeader) stepsHeader.textContent = 'HOW TO ACCESS';
-            if (stepsGrid) {
-                stepsGrid.innerHTML = `
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num" style="background:#EF4444;color:#FFFFFF;">!</div>
-                        <div class="pwa-mini-step-label">HTTP</div>
-                        <div class="pwa-mini-step-hint">Unencrypted</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">1</div>
-                        <div class="pwa-mini-step-label">LOCAL</div>
-                        <div class="pwa-mini-step-hint">Use localhost</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">2</div>
-                        <div class="pwa-mini-step-label">TUNNEL</div>
-                        <div class="pwa-mini-step-hint">HTTPS tunnel</div>
-                    </div>
-                `;
-            }
-            if (helpContent) {
-                helpContent.innerHTML = `
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>On PC / Laptop:</strong> Access using <code>http://localhost:8002</code> instead of a local network IP.</div>
-                    </div>
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>On Mobile:</strong> Connect via an HTTPS tunnel (Cloudflare or ngrok).</div>
-                    </div>
-                `;
-            }
-            if (closeBtn) closeBtn.textContent = 'Close';
-
-        } else if (isInApp) {
-            if (titleEl) titleEl.textContent = 'Smart Attendance App';
-            if (badgeEl) badgeEl.textContent = 'Application';
-            if (taglineEl) taglineEl.textContent = 'Install or download the app for the best standalone experience.';
-            if (heroDlBtn) heroDlBtn.setAttribute('data-action', 'download');
-            if (dlLabel) dlLabel.textContent = 'Download APK';
-            if (dlIcon) dlIcon.className = 'bi bi-arrow-down-circle-fill pwa-dl-icon';
-            if (stepsHeader) stepsHeader.textContent = 'GET APP';
-            if (stepsGrid) {
-                stepsGrid.innerHTML = `
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">1</div>
-                        <div class="pwa-mini-step-label">DOWNLOAD</div>
-                        <div class="pwa-mini-step-hint">Tap Download APK</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">2</div>
-                        <div class="pwa-mini-step-label">INSTALL</div>
-                        <div class="pwa-mini-step-hint">Open and install</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">3</div>
-                        <div class="pwa-mini-step-label">LAUNCH</div>
-                        <div class="pwa-mini-step-hint">Launch direct app</div>
-                    </div>
-                `;
-            }
-
-        } else if (isIosSafari || isIos) {
-            if (titleEl) titleEl.textContent = 'Install on iOS';
-            if (badgeEl) {
-                badgeEl.textContent = 'iOS Web App';
-                badgeEl.style.color = '#E8C064';
-                badgeEl.style.borderColor = 'rgba(207, 164, 111, 0.3)';
-                badgeEl.style.background = 'rgba(207, 164, 111, 0.15)';
-            }
-            if (platformEl) platformEl.textContent = 'iOS';
-            if (sizeEl) sizeEl.textContent = 'PWA';
-            if (taglineEl) taglineEl.textContent = 'Add to your Home Screen for faster clock-in & biometric access.';
-            if (heroDlBtn) {
-                heroDlBtn.setAttribute('data-action', 'guide');
-                heroDlBtn.style.background = 'linear-gradient(135deg, #E8C064 0%, #CFA46F 100%)';
-            }
-            if (dlLabel) dlLabel.textContent = 'Follow Steps Below';
-            if (dlIcon) dlIcon.className = 'bi bi-phone pwa-dl-icon';
-            if (heroTrustText) heroTrustText.textContent = 'Official Web Application';
-            if (stepsHeader) stepsHeader.textContent = 'HOW TO INSTALL';
-            if (stepsGrid) {
-                stepsGrid.innerHTML = `
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">1</div>
-                        <div class="pwa-mini-step-label">SHARE</div>
-                        <div class="pwa-mini-step-hint">Tap Safari Share</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">2</div>
-                        <div class="pwa-mini-step-label">ADD</div>
-                        <div class="pwa-mini-step-hint">Add to Home Screen</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">3</div>
-                        <div class="pwa-mini-step-label">OPEN</div>
-                        <div class="pwa-mini-step-hint">Launch from Home</div>
-                    </div>
-                `;
-            }
-            if (helpContent) {
-                helpContent.innerHTML = `
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Must Use Safari:</strong> On iOS, Chrome and third-party browsers cannot directly add PWAs to the Home Screen. Open in Safari to install.</div>
-                    </div>
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Can't Find "Add to Home Screen":</strong> In Safari, tap the Share icon and scroll down in the action sheet.</div>
-                    </div>
-                `;
-            }
-
-        } else if (!isAndroid) {
-            // Desktop PC / Mac / Linux
-            if (titleEl) titleEl.textContent = 'Install on Computer';
-            if (badgeEl) {
-                badgeEl.textContent = 'Desktop Web App';
-                badgeEl.style.color = '#E8C064';
-                badgeEl.style.borderColor = 'rgba(207, 164, 111, 0.3)';
-                badgeEl.style.background = 'rgba(207, 164, 111, 0.15)';
-            }
-            if (platformEl) platformEl.textContent = 'Desktop';
-            if (sizeEl) sizeEl.textContent = 'PWA';
-            if (taglineEl) taglineEl.textContent = 'Install directly onto your computer for rapid desktop access.';
-            if (heroDlBtn) {
-                if (deferredPrompt) {
-                    heroDlBtn.setAttribute('data-action', 'native_prompt');
-                    if (dlLabel) dlLabel.textContent = 'Install App';
-                    if (dlIcon) dlIcon.className = 'bi bi-download pwa-dl-icon';
-                } else {
-                    heroDlBtn.setAttribute('data-action', 'guide');
-                    if (dlLabel) dlLabel.textContent = 'Install via Browser';
-                    if (dlIcon) dlIcon.className = 'bi bi-laptop pwa-dl-icon';
-                }
-                heroDlBtn.style.background = 'linear-gradient(135deg, #E8C064 0%, #CFA46F 100%)';
-            }
-            if (heroTrustText) heroTrustText.textContent = 'Official Web Application';
-            if (stepsHeader) stepsHeader.textContent = 'HOW TO INSTALL';
-            if (stepsGrid) {
-                stepsGrid.innerHTML = `
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">1</div>
-                        <div class="pwa-mini-step-label">BAR</div>
-                        <div class="pwa-mini-step-hint">Click ⊕ / ⬇ in URL bar</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">2</div>
-                        <div class="pwa-mini-step-label">CONFIRM</div>
-                        <div class="pwa-mini-step-hint">Click Install in popup</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">3</div>
-                        <div class="pwa-mini-step-label">LAUNCH</div>
-                        <div class="pwa-mini-step-hint">Open from Start / Apps</div>
-                    </div>
-                `;
-            }
-            if (helpContent) {
-                helpContent.innerHTML = `
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Windows Start Menu:</strong> Installed apps appear in your Start Menu. Search for "Smart Attendance".</div>
-                    </div>
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Desktop Shortcut:</strong> Open <code>chrome://apps</code> (or <code>brave://apps</code>), right-click Smart Attendance, and select <strong>Create shortcuts &gt; Desktop</strong>.</div>
-                    </div>
-                `;
-            }
-
+    // ── 5. "Get the app" ──
+    // The link downloads the app by itself; this only adds a short note. An iPhone cannot install the file, so it gets the steps.
+    function handleGetAppClick(e) {
+        const ua = navigator.userAgent || '';
+        const isIos = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+        if (isIos) {
+            e.preventDefault();
+            showNetworkToast('Add it to your Home Screen', 'online', 'In Safari, tap Share, then "Add to Home Screen".', 8000);
+        } else if (/android/i.test(ua)) {
+            showNetworkToast('Download started', 'online', 'When it finishes, open the file and tap Install.', 8000);
         } else {
-            // Android Default
-            if (titleEl) titleEl.textContent = 'Get Mobile App';
-            if (badgeEl) {
-                badgeEl.textContent = 'Official Android App';
-                badgeEl.style.color = '#E8C064';
-                badgeEl.style.borderColor = 'rgba(207, 164, 111, 0.3)';
-                badgeEl.style.background = 'rgba(207, 164, 111, 0.15)';
-            }
-            if (platformEl) platformEl.textContent = 'Android';
-            if (sizeEl) sizeEl.textContent = '~4 MB';
-            if (taglineEl) taglineEl.textContent = 'Install for faster clock-in, biometric access and instant alerts.';
-            if (heroDlBtn) {
-                heroDlBtn.setAttribute('data-action', 'download');
-                heroDlBtn.style.background = 'linear-gradient(135deg, #E8C064 0%, #CFA46F 100%)';
-            }
-            if (dlLabel) dlLabel.textContent = 'Download APK';
-            if (dlIcon) dlIcon.className = 'bi bi-arrow-down-circle-fill pwa-dl-icon';
-            if (heroTrustText) heroTrustText.textContent = 'Official Smart Classroom Attendance App';
-            if (stepsHeader) stepsHeader.textContent = 'HOW TO INSTALL';
-            if (stepsGrid) {
-                stepsGrid.innerHTML = `
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">1</div>
-                        <div class="pwa-mini-step-label">DOWNLOAD</div>
-                        <div class="pwa-mini-step-hint">Tap Download APK</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">2</div>
-                        <div class="pwa-mini-step-label">INSTALL</div>
-                        <div class="pwa-mini-step-hint">Open file &amp; tap Install</div>
-                    </div>
-                    <div class="pwa-mini-step-box">
-                        <div class="pwa-mini-step-num">3</div>
-                        <div class="pwa-mini-step-label">OPEN</div>
-                        <div class="pwa-mini-step-hint">Launch from Drawer</div>
-                    </div>
-                `;
-            }
-            if (helpContent) {
-                helpContent.innerHTML = `
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Samsung / Pixel:</strong> Open the downloaded APK and tap Install. The icon appears in your App Drawer (swipe up). Long-press to add to Home.</div>
-                    </div>
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Xiaomi / Redmi / Poco:</strong> If home screen shortcuts are blocked: Settings &gt; Apps &gt; Permissions &gt; enable "Home screen shortcuts".</div>
-                    </div>
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Browser Warning:</strong> Tap "Details" or "Download anyway" if your browser displays a standard prompt for direct APK files.</div>
-                    </div>
-                    <div class="pwa-help-item">
-                        <span class="pwa-help-bullet"></span>
-                        <div><strong>Can't Find Download:</strong> Open your phone's <strong>Files</strong> or <strong>Downloads</strong> app and tap <code>SmartAttendance.apk</code>.</div>
-                    </div>
-                `;
-            }
+            showNetworkToast('Download started', 'online', 'Open the file on an Android phone to install it.', 8000);
         }
-
-        document.body.classList.add('pwa-guide-open');
-        modal.style.display = 'flex';
-    }
-
-    function closePwaGuideModal() {
-        const modal = document.getElementById('pwaIosModal');
-        if (modal) modal.style.display = 'none';
-        document.body.classList.remove('pwa-guide-open');
-        localStorage.setItem('pwa_ios_prompt_dismissed', 'true');
-    }
-
-    function resetPwaStateAndRetry() {
-        checkAppInstallStateAgain(document.getElementById('pwaResetStateBtn'));
-    }
-
-    // ── 6. Universal Trigger Install Handler ──
-    async function triggerPwaInstall(triggerEl) {
-        if (window.__pwaActionInProgress) return;
-        const ua = (window.navigator.userAgent || '').toLowerCase();
-        const isIos = /iphone|ipad|ipod/.test(ua);
-        window.__pwaActionInProgress = true;
-        setTimeout(() => { window.__pwaActionInProgress = false; }, 1500);
-
-        // 1. Check if ALREADY open in standalone window
-        if (checkIsStandalone()) {
-            showPwaGuideModal('already_installed');
-            return;
-        }
-
-        // 2. Security / HTTPS check
-        const isSecure = window.isSecureContext || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-        if (!isSecure) {
-            showPwaGuideModal('insecure_context');
-            return;
-        }
-
-        // 3. Native prompt immediately available: ALWAYS prioritize native prompt
-        if (deferredPrompt) {
-            try {
-                if (triggerEl) triggerEl.classList.add('pwa-btn-loading');
-                const promptEvent = deferredPrompt;
-                deferredPrompt = null;
-                await promptEvent.prompt();
-                const choice = await promptEvent.userChoice;
-                if (triggerEl) triggerEl.classList.remove('pwa-btn-loading');
-                
-                if (choice && choice.outcome === 'accepted') {
-                    appInstalledNow = true;
-                    const isAndroidDevice = /android/.test(ua);
-                    if (isAndroidDevice) {
-                        showNetworkToast('Smart Attendance installed', 'online', 'Swipe up to open your App Drawer, then long-press to add it to Home.', 5500);
-                    } else if (!isIos) {
-                        showNetworkToast('Smart Attendance installed', 'online', 'Find it in Windows Start Menu or chrome://apps for a desktop shortcut.', 5500);
-                    } else {
-                        showNetworkToast('Smart Attendance installed', 'online', 'Launch it anytime from your Home screen.', 4800);
-                    }
-                    syncPwaInstallVisibility();
-                    return;
-                } else {
-                    showNetworkToast('Installation postponed', 'offline', 'You can install Smart Attendance anytime from the menu.', 4000);
-                    return;
-                }
-            } catch(err) {
-                console.warn('[PWA] Prompt error:', err);
-                if (triggerEl) triggerEl.classList.remove('pwa-btn-loading');
-            }
-        }
-
-        // 4. If deferredPrompt not yet available, wait briefly in case beforeinstallprompt is in flight
-        if (!deferredPrompt && !isIos && isSecure && !window.__pwaWaitedBeforePrompt) {
-            window.__pwaWaitedBeforePrompt = true;
-            if (triggerEl) {
-                const originalHtml = triggerEl.innerHTML;
-                triggerEl.innerHTML = '<span class="pwa-spinner"></span> Opening installer...';
-                triggerEl.classList.add('pwa-btn-loading');
-
-                const promptFired = await Promise.race([
-                    new Promise(resolve => {
-                        const handler = () => {
-                            window.removeEventListener('beforeinstallprompt', handler);
-                            resolve(true);
-                        };
-                        window.addEventListener('beforeinstallprompt', handler, { once: true });
-                    }),
-                    new Promise(resolve => setTimeout(() => resolve(false), 900))
-                ]);
-
-                triggerEl.innerHTML = originalHtml;
-                triggerEl.classList.remove('pwa-btn-loading');
-
-                if (promptFired && deferredPrompt) {
-                    try {
-                        const promptEvent = deferredPrompt;
-                        deferredPrompt = null;
-                        await promptEvent.prompt();
-                        const choice = await promptEvent.userChoice;
-                        if (choice && choice.outcome === 'accepted') {
-                            appInstalledNow = true;
-                            showNetworkToast('Smart Attendance installed', 'online', 'Check your App Drawer (swipe up) or Home screen.', 5500);
-                            syncPwaInstallVisibility();
-                            return;
-                        } else {
-                            showNetworkToast('Installation postponed', 'offline', 'You can install anytime from the browser menu.', 4000);
-                            return;
-                        }
-                    } catch(e) {}
-                }
-            }
-        }
-
-        // 5. Show browser-tailored guide modal (iOS Safari, desktop address bar, Android menu, etc.)
-        showPwaGuideModal();
     }
 
     // Expose helpers globally
-    window.triggerPwaInstall = triggerPwaInstall;
-    window.showPwaGuideModal = showPwaGuideModal;
-    window.closePwaGuideModal = closePwaGuideModal;
     window.checkIsStandalone = checkIsStandalone;
 
     // ── 7. Global Event Delegation (Guarantees ALL install buttons work anytime) ──
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closePwaGuideModal();
-        }
-    });
-
     document.addEventListener('click', (e) => {
         const target = e.target;
         if (!target) return;
 
-        // Install button clicked
-        const installTrigger = target.closest('.pwa-install-trigger') || target.closest('#pwaInstallBtn') || target.closest('#downloadAppBtn');
-        if (installTrigger) {
-            e.preventDefault();
-            e.stopPropagation();
-            // Android gets the real app (the APK), not the browser's shortcut.
-            if (/android/i.test(navigator.userAgent)) {
-                showPwaGuideModal();
-            } else {
-                triggerPwaInstall(installTrigger);
-            }
-            return;
-        }
-
-        // Download APK / Hero CTA in redesigned modal
-        const heroCtaTrigger = target.closest('#pwaModalDownloadApkBtn');
-        if (heroCtaTrigger) {
-            e.preventDefault();
-            e.stopPropagation();
-            handleHeroCtaClick(heroCtaTrigger);
-            return;
-        }
-
-        // Check Again button in modal
-        const resetTrigger = target.closest('#pwaResetStateBtn');
-        if (resetTrigger) {
-            e.preventDefault();
-            e.stopPropagation();
-            checkAppInstallStateAgain(resetTrigger);
-            return;
-        }
-
-        // Close guide modal
-        const closeTrigger = target.closest('#pwaIosCloseBtn') || target.closest('#pwaModalCloseIcon');
-        if (closeTrigger) {
-            e.preventDefault();
-            closePwaGuideModal();
-            return;
-        }
-
-        // Modal backdrop click
-        const iosModal = document.getElementById('pwaIosModal');
-        if (iosModal && target === iosModal) {
-            closePwaGuideModal();
+        if (target.closest('.pwa-install-trigger')) {
+            handleGetAppClick(e);
             return;
         }
 
@@ -2999,13 +2346,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     });
 
     window.addEventListener('appinstalled', () => {
-        deferredPrompt = null;
-        const iosModal = document.getElementById('pwaIosModal');
         const downloadRow = document.getElementById('smartAppDownloadRow');
-        if (iosModal) iosModal.style.display = 'none';
-        document.body.classList.remove('pwa-guide-open');
         if (downloadRow) downloadRow.style.display = 'none';
-        localStorage.setItem('pwa_prompt_dismissed', 'true');
         appInstalledNow = true;
         document.querySelectorAll('.pwa-install-trigger').forEach(el => {
             el.style.display = 'none';

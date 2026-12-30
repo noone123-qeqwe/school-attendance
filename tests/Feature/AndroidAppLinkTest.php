@@ -43,19 +43,19 @@ class AndroidAppLinkTest extends TestCase
     {
         foreach (['login', 'register'] as $page) {
             $html = (string) $this->withHeader('User-Agent', self::CHROME)->get(route($page))->assertOk()->getContent();
-            $this->assertMatchesRegularExpression('#<a href="/download/apk" class="pwa-install-trigger"><i class="bi bi-download" aria-hidden="true"[^>]*></i>Get the app</a>#', $html, $page);
+            $this->assertMatchesRegularExpression('#<a href="/download/apk" class="pwa-install-trigger" download><i class="bi bi-download" aria-hidden="true"[^>]*></i>Get the app</a>#', $html, $page);
 
             $app = (string) $this->withHeader('User-Agent', self::CHROME . ' SmartAttendanceApp/9.1.28 (Android Native)')->get(route($page))->assertOk()->getContent();
             $this->assertStringNotContainsString('smartAppDownloadRow', $app, $page);
         }
     }
 
-    public function test_no_download_banner_opens_by_itself(): void
+    public function test_no_download_window_is_on_the_page(): void
     {
         foreach (['intro', 'login', 'register'] as $page) {
             $html = (string) $this->withHeader('User-Agent', self::CHROME)->get(route($page))->assertOk()->getContent();
             $this->assertStringNotContainsString('pwaInstallBanner', $html, $page);
-            $this->assertStringContainsString('id="pwaIosModal"', $html, $page);
+            $this->assertStringNotContainsString('pwaIosModal', $html, $page);
         }
     }
 
