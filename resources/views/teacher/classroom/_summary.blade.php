@@ -31,7 +31,7 @@
                 </span>
             </span>
             <span class="tf-mc-kpi-val tf-mono">{{ $summary['unique_students'] }}</span>
-            <span class="tf-mc-kpi-sub">Across active student lists</span>
+            <span class="tf-mc-kpi-sub">In all your classes</span>
         </div>
 
         @if(($summary['live_sessions'] ?? 0) > 0)

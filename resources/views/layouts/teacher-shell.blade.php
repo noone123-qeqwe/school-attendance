@@ -240,7 +240,7 @@
                 'fullName' => $teacherUser->name,
                 'shortName' => $shell['shortName'],
                 'identitySub' => $shell['employeeId'] ?: $teacherUser->email,
-                'roleLabel' => $shell['department'] . (!empty($shell['employeeId']) ? ' · ' . $shell['employeeId'] : ''),
+                'roleLabel' => $shell['employeeId'] ?: $shell['department'],
                 'initials' => $shell['initials'],
                 'avatarUrl' => $avatarUrl,
                 'items' => [

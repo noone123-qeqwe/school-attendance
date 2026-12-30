@@ -741,9 +741,11 @@ class TeacherDashboardRedesignTest extends TestCase
         $this->assertStringNotContainsString('Attendance Overview', $html);
         $this->assertStringNotContainsString('Recent Attendance Activity', $html);
         $this->assertStringNotContainsString('No recent student attendance entries recorded yet.', $html);
-        $this->assertStringContainsString('No student needs a follow-up', $html);
         $this->assertStringContainsString('No events, exams or holidays in the next 30 days.', $html);
-        $this->assertStringContainsString('Nothing to review', $html);
+        // One message and one button, no cards about students who do not exist yet.
+        $this->assertStringNotContainsString('No student needs a follow-up', $html);
+        $this->assertStringNotContainsString('Nothing to review', $html);
+        $this->assertSame(1, substr_count($html, 'Add your first class'));
     }
 
     public function test_bento_focus_tile_low_class_watchlist_and_schedule_overflow_cap(): void
@@ -822,5 +824,24 @@ class TeacherDashboardRedesignTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_pages_of_a_teacher_without_classes_show_one_message_and_no_filters(): void
+    {
+        $newTeacher = $this->createUser('teacher', ['name' => 'Prof. New Instructor']);
+        $this->actingAs($newTeacher);
+
+        foreach (['teacher.classroom.index' => 'id="teacherClassSort"', 'teacher.students' => 'id="studentSearchInput"', 'teacher.reports' => 'id="teacherReportDate"',
+            'teacher.excuse.reviews' => 'id="selectAllCheckbox"', 'teacher.corrections' => 'All Statuses', 'teacher.absent' => 'Unexcused'] as $route => $filter) {
+            $html = $this->get(route($route))->assertOk()->getContent();
+            $this->assertStringContainsString('No classes yet', $html, $route);
+            $this->assertStringContainsString('Add your first class', $html, $route);
+            $this->assertStringNotContainsString($filter, $html, $route);
+        }
+        $this->get(route('teacher.notifications'))->assertOk()
+            ->assertSee('No notifications yet')->assertDontSee('id="notifStatusFilter"', false)->assertDontSee('id="pageMarkAllReadBtn"', false);
+        // A search that finds nothing is not the same as having no classes.
+        $this->get(route('teacher.classroom.index', ['search' => 'zzz']))->assertOk()
+            ->assertSee('No classes match your search')->assertDontSee('Add your first class');
     }
 }

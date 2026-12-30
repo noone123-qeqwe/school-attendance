@@ -796,7 +796,7 @@
                         @if($hasEvents)
                             <span class="af-cal-pills-stack">
                                 @foreach($dayEvents as $evt)
-                                    <span class="af-cal-tile-pill t-{{ $evt['type'] ?? 'national' }}" data-hcal-item-category="{{ $hcalCategoryFor($evt) }}" @if($loop->iteration > 2) hidden @endif>{{ $evt['name'] ?? 'Event' }}</span>
+                                    <span class="af-cal-tile-pill t-{{ $evt['type'] ?? 'national' }} {{ preg_match('/\S{10,}/u', (string) ($evt['name'] ?? '')) ? 'is-one-line' : '' }}" data-hcal-item-category="{{ $hcalCategoryFor($evt) }}" @if($loop->iteration > 2) hidden @endif>{{ $evt['name'] ?? 'Event' }}</span>
                                 @endforeach
                                 <span class="af-cal-tile-more" data-hcal-more @if(count($dayEvents) <= 2) hidden @endif>{{ count($dayEvents) > 2 ? '+' . (count($dayEvents) - 2) . ' more' : '' }}</span>
                             </span>

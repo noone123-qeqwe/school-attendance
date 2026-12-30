@@ -497,3 +497,12 @@ body.af-body .admin-inbox-actions :is(.saas-btn, a) { min-height: 32px; padding-
     .tf-review-list tr:not(.row-compact) .action-view.action-view.action-view { grid-row: 1; grid-column: 5 / -1; justify-self: end; align-self: center; width: auto; min-height: 44px; }
     .tf-review-list tr:not(.row-compact) .attachment-badge { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* A tick box with its text, and a note under the text. */
+.tick-line { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.tick-line > input[type="checkbox"].form-check-input { float: none; width: 20px !important; height: 20px !important; margin: 0; border: 1px solid var(--oc-border-strong); border-radius: 5px; background-color: var(--oc-surface-3); cursor: pointer; }
+.tick-line > input[type="checkbox"].form-check-input:checked { border-color: var(--oc-accent); background-color: var(--oc-brand); }
+.tick-line > label { display: flex; align-items: center; min-height: 44px; margin: 0; cursor: pointer; }
+.tick-line > small { grid-column: 2; color: var(--oc-text-secondary); }
+.tc-name-link { color: inherit; text-decoration: none; }
+.tc-name-link:hover { color: var(--oc-accent); text-decoration: underline; }

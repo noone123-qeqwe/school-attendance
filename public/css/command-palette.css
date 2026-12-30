@@ -136,6 +136,7 @@
     height: 40px;
     min-height: 40px !important;
     padding: 0;
+    margin-block: -8px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -194,113 +195,10 @@
     color: #F87171;
 }
 
-#cmdPaletteOverlay :is(.cmd-palette-close-btn, .cmd-palette-clear-btn, .cmd-cat-pill, .cmd-quick-chip, .cmd-palette-item):focus-visible {
+#cmdPaletteOverlay :is(.cmd-palette-close-btn, .cmd-palette-clear-btn, .cmd-palette-item):focus-visible {
     outline: 2px solid #FAF8F5 !important;
     outline-offset: 2px !important;
     box-shadow: none !important;
-}
-
-#cmdPaletteOverlay .cmd-palette-categories {
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 8px;
-    padding: 10px 18px;
-    min-height: 54px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    touch-action: pan-x;
-    scroll-padding-inline: 18px;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-    background: #1A1212;
-    flex: 0 0 auto;
-}
-
-#cmdPaletteOverlay .cmd-palette-categories::-webkit-scrollbar {
-    display: none;
-}
-
-#cmdPaletteOverlay .cmd-cat-pill {
-    padding: 6px 12px !important;
-    min-height: 36px !important;
-    height: auto !important;
-    border-radius: 8px !important;
-    font-size: 0.76rem;
-    font-weight: 700;
-    line-height: 1.25;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: #261B1B;
-    color: #D8CEC8;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-#cmdPaletteOverlay .cmd-cat-pill:hover {
-    background: #2F2222;
-    border-color: rgba(212, 175, 55, 0.4);
-    color: #FAF8F5;
-}
-
-#cmdPaletteOverlay .cmd-cat-pill.active {
-    background: #FAF8F5;
-    border-color: #FAF8F5;
-    color: #7A1A1A;
-    box-shadow: none;
-}
-
-.cmd-quick-chips-wrap {
-    padding: 4px 2px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-    margin-bottom: 12px;
-}
-
-.cmd-quick-chips-label {
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #D4AF37;
-    margin-bottom: 8px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.cmd-quick-chips-row {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.cmd-quick-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 38px;
-    padding: 7px 12px;
-    border-radius: 9px;
-    background: #261B1B;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #FAF8F5;
-    text-decoration: none;
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.cmd-quick-chip:hover {
-    background: #2F2222;
-    border-color: #D4AF37;
-    color: #FAF8F5;
 }
 
 #cmdPaletteOverlay .cmd-palette-body {
@@ -325,46 +223,17 @@
 
 .cmd-palette-group { margin-bottom: 12px; }
 
-.cmd-palette-group-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 6px;
-    padding: 0 4px;
-}
-
 .cmd-palette-group-label {
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
+    margin-bottom: 6px;
+    padding: 0 4px;
     color: #ACA099;
     display: flex;
     align-items: center;
     gap: 6px;
-}
-
-.cmd-palette-count-badge {
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: #D4AF37;
-    background: rgba(212, 175, 55, 0.12);
-    padding: 2px 6px;
-    border-radius: 5px;
-}
-
-.cmd-palette-clear-recent {
-    background: transparent;
-    border: none;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #ACA099;
-    cursor: pointer;
-    transition: color 0.15s ease;
-}
-
-.cmd-palette-clear-recent:hover {
-    color: #F87171;
 }
 
 .cmd-palette-items-list {
@@ -419,14 +288,6 @@
     min-width: 0;
 }
 
-.cmd-palette-item-label-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-    margin-bottom: 2px;
-}
-
 .cmd-palette-item-label {
     font-weight: 700;
     font-size: 0.91rem;
@@ -436,19 +297,6 @@
     overflow: visible;
     text-overflow: clip;
     overflow-wrap: anywhere;
-}
-
-.cmd-palette-item-badge {
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 5px;
-    background: #261B1B;
-    color: #D4AF37;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    flex-shrink: 0;
 }
 
 .cmd-palette-item-hint {
@@ -491,17 +339,6 @@
     text-align: center;
     padding: 32px 20px;
     color: #ACA099;
-}
-
-.cmd-empty-icon {
-    width: 44px;
-    height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #D4AF37;
-    font-size: 1.5rem;
-    margin: 0 auto 10px;
 }
 
 .cmd-empty-title {
@@ -575,14 +412,6 @@
     margin-right: 4px;
 }
 
-#cmdPaletteOverlay .cmd-palette-footer-brand {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: #ACA099;
-    font-weight: 600;
-}
-
 body.cmd-palette-open .mobile-bottom-nav,
 body.cmd-palette-open .af-bottom-nav {
     opacity: 0 !important;
@@ -652,39 +481,9 @@ body.cmd-palette-open .af-bottom-nav {
         min-height: 44px !important;
     }
 
-    #cmdPaletteOverlay .cmd-palette-categories {
-        padding: 10px 16px;
-        min-height: 58px;
-        gap: 8px;
-        flex-wrap: wrap;
-        overflow: visible;
-        touch-action: auto;
-    }
-
-    #cmdPaletteOverlay .cmd-cat-pill {
-        min-height: 40px !important;
-        padding: 8px 14px !important;
-    }
-
     #cmdPaletteOverlay .cmd-palette-body {
         padding: 12px 14px;
         scrollbar-gutter: auto;
-    }
-
-    #cmdPaletteOverlay .cmd-quick-chips-row {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-    }
-
-    #cmdPaletteOverlay .cmd-quick-chip {
-        min-width: 0;
-        min-height: 44px;
-        justify-content: flex-start;
-        white-space: normal;
-        line-height: 1.25;
-        overflow: visible;
-        text-overflow: clip;
     }
 
     #cmdPaletteOverlay .cmd-palette-item {

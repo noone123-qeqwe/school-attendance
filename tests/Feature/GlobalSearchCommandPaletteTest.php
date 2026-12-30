@@ -89,4 +89,10 @@ class GlobalSearchCommandPaletteTest extends TestCase
             ->assertSee('id="cmdPaletteGroupLabel"', false)
             ->assertSee('id="cmdEmptyActions"', false);
     }
+
+    public function test_admin_search_opens_with_the_main_pages(): void
+    {
+        $items = array_column(AdminNavigation::searchItems($this->createUser('admin')), 'id');
+        $this->assertSame(['admin.dashboard', 'admin.students', 'admin.teachers', 'admin.class-schedules.index', 'admin.attendance', 'admin.reports'], array_slice($items, 0, 6));
+    }
 }

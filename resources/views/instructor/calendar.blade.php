@@ -517,6 +517,8 @@
                     const chip = document.createElement('span');
                     chip.className = 'tf-cal-chip is-' + normalizeType(ev.type);
                     chip.textContent = ev.title || 'Event';
+                    // A word too long for the tile is cut with an ellipsis, never split in two.
+                    if (/\S{10,}/.test(chip.textContent)) chip.classList.add('is-one-line');
                     chip.title = (ev.title || 'Event') + ' · ' + formatTimeRange(ev);
                     chip.addEventListener('click', (evt) => {
                         evt.stopPropagation();

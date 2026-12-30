@@ -4,6 +4,9 @@
 @section('page-title', 'Excuses & Corrections')
 
 @section('content')
+@php
+    $hasNoClasses = $teacherSubjects->isEmpty() && $totalSubmissions + $totalCorrectionsCount + $absentRecordsCount === 0;
+@endphp
 <div class="tc-workspace" id="requestsHubWorkspace" data-active-tab="{{ $activeTab }}">
     <header class="tc-header">
         <div class="tc-header-top">
@@ -33,7 +36,7 @@
             aria-selected="{{ $activeTab === 'excuses' ? 'true' : 'false' }}">
             <i class="bi bi-file-earmark-text-fill" aria-hidden="true"></i>
             <span>Excuse Reviews</span>
-            <span class="tc-tab-count portal-mono">{{ $totalSubmissions }}</span>
+            @unless($hasNoClasses)<span class="tc-tab-count portal-mono">{{ $totalSubmissions }}</span>@endunless
             @if($pendingCount > 0)
                 <span style="background: var(--tf-amber-bg); color: var(--tf-amber-text); padding: 1px 6px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;">{{ $pendingCount }} pending</span>
             @endif
@@ -50,7 +53,7 @@
             aria-selected="{{ $activeTab === 'corrections' ? 'true' : 'false' }}">
             <i class="bi bi-pencil-square" aria-hidden="true"></i>
             <span>Correction Requests</span>
-            <span class="tc-tab-count portal-mono">{{ $totalCorrectionsCount }}</span>
+            @unless($hasNoClasses)<span class="tc-tab-count portal-mono">{{ $totalCorrectionsCount }}</span>@endunless
             @if($pendingCorrectionsTotal > 0)
                 <span style="background: var(--tf-amber-bg); color: var(--tf-amber-text); padding: 1px 6px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;">{{ $pendingCorrectionsTotal }} pending</span>
             @endif
@@ -67,7 +70,7 @@
             aria-selected="{{ $activeTab === 'absent' ? 'true' : 'false' }}">
             <i class="bi bi-person-x-fill" aria-hidden="true"></i>
             <span>Absent Report</span>
-            <span class="tc-tab-count portal-mono">{{ $absentRecordsCount }}</span>
+            @unless($hasNoClasses)<span class="tc-tab-count portal-mono">{{ $absentRecordsCount }}</span>@endunless
             @if($absentUnexcusedCount > 0)
                 <span style="background: var(--tf-danger-bg); color: var(--tf-danger); padding: 1px 6px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;">{{ $absentUnexcusedCount }} unexcused</span>
             @endif
@@ -94,7 +97,11 @@
         aria-labelledby="tab-btn-excuses"
         class="tc-tab-panel {{ $activeTab === 'excuses' ? 'active' : '' }}"
         @if($activeTab !== 'excuses') hidden @endif>
-        @include('teacher.partials.excuse-reviews-tab')
+        @if($hasNoClasses)
+            <x-no-classes text="Excuses from your students show here after you add a class." />
+        @else
+            @include('teacher.partials.excuse-reviews-tab')
+        @endif
     </section>
 
     <section
@@ -103,7 +110,11 @@
         aria-labelledby="tab-btn-corrections"
         class="tc-tab-panel {{ $activeTab === 'corrections' ? 'active' : '' }}"
         @if($activeTab !== 'corrections') hidden @endif>
-        @include('teacher.partials.correction-requests-tab')
+        @if($hasNoClasses)
+            <x-no-classes text="Correction requests from your students show here after you add a class." />
+        @else
+            @include('teacher.partials.correction-requests-tab')
+        @endif
     </section>
 
     <section
@@ -112,7 +123,11 @@
         aria-labelledby="tab-btn-absent"
         class="tc-tab-panel {{ $activeTab === 'absent' ? 'active' : '' }}"
         @if($activeTab !== 'absent') hidden @endif>
-        @include('teacher.partials.absent-report-tab')
+        @if($hasNoClasses)
+            <x-no-classes text="Absent students show here after you add a class and take attendance." />
+        @else
+            @include('teacher.partials.absent-report-tab')
+        @endif
     </section>
 
     <section

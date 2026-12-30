@@ -30,6 +30,7 @@
     $semCountLabel = count($semList) > 1
         ? count($semList) . ' semesters'
         : (!empty($semList) ? 'Semester ' . $semList[0] : 'Active term');
+    $hasNoClasses = $subjects->isEmpty() && !request()->filled('search');
 @endphp
 @section('portal-title', $pageHeading)
 @section('page-title', $pageHeading)
@@ -48,12 +49,14 @@
                         : 'Manage your assigned classes, monitor student lists, and launch live QR attendance sessions.') }}
             </p>
         </div>
+        @unless($hasNoClasses)
         <div class="tf-mc-head-actions">
             <a href="{{ route('teacher.subjects.create') }}" class="tf-btn {{ $subjects->count() > 0 ? 'tf-btn-ghost' : 'tf-btn-primary' }} tf-mc-add-btn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                 <span>Add Class</span>
             </a>
         </div>
+        @endunless
     </header>
 
     {{-- 2. Class counters. When taking attendance the classes come first. --}}
@@ -77,6 +80,7 @@
         </div>
     @endif
 
+    @unless($hasNoClasses)
     {{-- 3. Unified Command Filter, Search, Sort & Layout Bar --}}
     <div class="tf-mc-toolbar-card">
         <div class="tf-mc-toolbar-left">
@@ -139,7 +143,7 @@
             </form>
 
             <select id="teacherClassSort" class="tf-mc-select" aria-label="Sort classes">
-                <option value="smart">Sort: Smart</option>
+                <option value="smart">Sort: Today first</option>
                 <option value="code">Sort: Code (A–Z)</option>
                 <option value="year">Sort: Year Level</option>
                 <option value="students">Sort: Most Students</option>
@@ -164,18 +168,17 @@
         <span id="mcFilterSummaryText">Showing 0 of {{ $summary['total_classes'] }} classes</span>
         <button type="button" class="tf-mc-reset-link" id="mcResetFiltersBtn">Reset filters</button>
     </div>
+    @endunless
 
-    @if($subjects->isEmpty())
+    @if($hasNoClasses)
+        <x-no-classes />
+    @elseif($subjects->isEmpty())
         <div class="tf-card tf-mc-empty-card">
             <div class="empty-state">
                 <i class="bi bi-journal-x" aria-hidden="true"></i>
-                <h3>{{ request()->filled('search') ? 'No classes match your search' : 'No Classes Assigned' }}</h3>
-                <p style="font-size:0.8125rem;max-width:440px;margin:0 auto 14px;">{{ request()->filled('search') ? 'Try another class name or class code, or clear the search to see all your classes.' : 'Your assigned classes will appear here. Add a class or contact your school administrator.' }}</p>
-                @if(request()->filled('search'))
-                    <a href="{{ route('teacher.classroom.index', ($attendanceMode || $recordsMode) ? ['task' => request('task')] : []) }}" class="tf-btn tf-btn-ghost">Clear search</a>
-                @else
-                    <a href="{{ route('teacher.subjects.create') }}" class="tf-btn tf-btn-primary">Add Class</a>
-                @endif
+                <h3>No classes match your search</h3>
+                <p style="font-size:0.8125rem;max-width:440px;margin:0 auto 14px;">Try another class name or class code, or clear the search to see all your classes.</p>
+                <a href="{{ route('teacher.classroom.index', ($attendanceMode || $recordsMode) ? ['task' => request('task')] : []) }}" class="tf-btn tf-btn-ghost">Clear search</a>
             </div>
         </div>
     @else

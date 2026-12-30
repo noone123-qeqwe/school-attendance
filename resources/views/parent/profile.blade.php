@@ -258,10 +258,6 @@
                                 <span class="pf-card-sub">Campus</span>
                                 <span style="font-size:0.75rem;font-weight:500;">Osmeña Colleges</span>
                             </div>
-                            <div class="pf-list-row">
-                                <span class="pf-card-sub">Email</span>
-                                <span style="font-size:0.75rem;font-weight:500;">{{ $user->email }}</span>
-                            </div>
                         </div>
                     </div>
                 </div>

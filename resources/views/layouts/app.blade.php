@@ -1122,7 +1122,7 @@
         @endif
     @endauth
     @auth
-        <x-command-palette :parent-unread-count="0" />
+        <x-command-palette />
     @endauth
 
     @yield('scripts')

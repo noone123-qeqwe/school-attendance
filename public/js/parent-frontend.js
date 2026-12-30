@@ -331,7 +331,8 @@
             const before = card.dataset.parentAlertUnread;
             undo.push(() => { card.dataset.parentAlertUnread = before; });
             card.dataset.parentAlertUnread = 'false';
-            card.querySelectorAll('[data-parent-alert-new], [data-mark-alert-read]').forEach((el) => set(el, 'hidden', true));
+            card.querySelectorAll('[data-parent-alert-new]').forEach((el) => set(el, 'hidden', true));
+            card.querySelectorAll('button[data-mark-alert-read]').forEach((el) => set(el, 'disabled', true));
         });
         if (count === 0) {
             document.querySelectorAll('.pf-notif-dd-item.is-unread').forEach((row) => {
@@ -348,6 +349,7 @@
         return fetch(document.body.dataset.notifReadUrl, {
             method: 'POST',
             credentials: 'same-origin',
+            keepalive: true, // still sent when opening the alert leaves this page
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
@@ -389,10 +391,10 @@
         try {
             const data = await sendRead({ notification_id: Number(notificationId) });
             if (typeof data.unread_count === 'number') syncUnreadBadges(data.unread_count);
-            window.showToast('Alert marked as read', 'success', 2000);
+            if (!triggerEl?.href) window.showToast('Alert marked as read', 'success', 2000);
         } catch (e) {
             undo();
-            window.showToast('Could not mark the alert as read. Please try again.', 'error');
+            if (!triggerEl?.href) window.showToast('Could not mark the alert as read. Please try again.', 'error');
         }
     };
 

@@ -1,10 +1,5 @@
-@props(['parentUnreadCount' => null])
-{{-- ═════════════════════════════════════════════════════════════════
-     COMMAND PALETTE — Redesigned Quick Navigation & Spotlight
-     Ultra-sleek, responsive mobile sheet + desktop command center
-     ═════════════════════════════════════════════════════════════════ --}}
-
-<div class="cmd-palette-overlay" id="cmdPaletteOverlay" role="dialog" aria-modal="true" aria-label="Command Palette">
+{{-- Search window (Ctrl K): a search box and a short list of pages. --}}
+<div class="cmd-palette-overlay" id="cmdPaletteOverlay" role="dialog" aria-modal="true" aria-label="Search">
     <div class="cmd-palette" id="cmdPalette">
         {{-- Mobile drag handle / grabber --}}
         <div class="cmd-palette-grabber d-md-none" id="cmdPaletteGrabber"></div>
@@ -14,7 +9,7 @@
             <div class="cmd-palette-search-box">
                 <i class="bi bi-search cmd-palette-search-icon" aria-hidden="true"></i>
                 <input type="text" class="cmd-palette-input" id="cmdPaletteInput"
-                       placeholder="Search pages, actions..."
+                       placeholder="Search pages…"
                        autocomplete="off" spellcheck="false"
                        aria-label="Search pages and actions">
                 <button type="button" class="cmd-palette-clear-btn" id="cmdPaletteClearBtn" style="display:none;" title="Clear search" aria-label="Clear search">
@@ -22,27 +17,8 @@
                 </button>
             </div>
             <kbd class="cmd-palette-kbd d-none d-md-inline-flex" title="Press Escape to close">ESC</kbd>
-            <button type="button" class="cmd-palette-close-btn" id="cmdPaletteCloseBtn" aria-label="Close command palette" title="Close (ESC)">
+            <button type="button" class="cmd-palette-close-btn" id="cmdPaletteCloseBtn" aria-label="Close search" title="Close (ESC)">
                 <i class="bi bi-x-lg" aria-hidden="true"></i>
-            </button>
-        </div>
-
-        {{-- Filter Category Pills --}}
-        <div class="cmd-palette-categories" id="cmdPaletteCategories" role="group" aria-label="Filter command palette">
-            <button type="button" class="cmd-cat-pill active" data-cat="all" aria-pressed="true">
-                <i class="bi bi-stars" aria-hidden="true"></i> All
-            </button>
-            <button type="button" class="cmd-cat-pill" data-cat="action" aria-pressed="false">
-                <i class="bi bi-lightning-charge-fill" aria-hidden="true"></i> Actions
-            </button>
-            <button type="button" class="cmd-cat-pill" data-cat="navigation" aria-pressed="false">
-                <i class="bi bi-compass-fill" aria-hidden="true"></i> Navigation
-            </button>
-            <button type="button" class="cmd-cat-pill" data-cat="academic" aria-pressed="false">
-                <i class="bi bi-mortarboard-fill" aria-hidden="true"></i> Academic
-            </button>
-            <button type="button" class="cmd-cat-pill" data-cat="system" aria-pressed="false">
-                <i class="bi bi-gear-fill" aria-hidden="true"></i> System
             </button>
         </div>
 
@@ -50,48 +26,16 @@
         <div class="cmd-palette-body" id="cmdPaletteBody">
             <span id="cmdPaletteLiveStatus" class="cmd-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
 
-            {{-- Quick Access Chips (shown when no search query) --}}
-            <div class="cmd-quick-chips-wrap" id="cmdQuickChipsWrap">
-                <div class="cmd-quick-chips-label">
-                    <i class="bi bi-lightning-fill" aria-hidden="true"></i> Quick Access
-                </div>
-                <div class="cmd-quick-chips-row" id="cmdQuickChipsRow">
-                    <!-- populated dynamically -->
-                </div>
-            </div>
-
-            {{-- Recent Searches --}}
-            <div class="cmd-palette-group" id="cmdPaletteRecent" style="display:none;">
-                <div class="cmd-palette-group-header">
-                    <div class="cmd-palette-group-label">
-                        <i class="bi bi-clock-history" aria-hidden="true"></i> Recent
-                    </div>
-                    <button type="button" class="cmd-palette-clear-recent" id="cmdClearRecentBtn">Clear</button>
-                </div>
-                <div id="cmdPaletteRecentItems" class="cmd-palette-items-list"></div>
-            </div>
-
-            {{-- Main Navigation Group --}}
             <div class="cmd-palette-group" id="cmdPaletteMainGroup">
-                <div class="cmd-palette-group-header">
-                    <div class="cmd-palette-group-label" id="cmdPaletteGroupLabel">
-                        <i class="bi bi-grid-1x2" aria-hidden="true"></i> All Pages &amp; Actions
-                    </div>
-                    <span class="cmd-palette-count-badge" id="cmdPaletteCountBadge"></span>
-                </div>
+                <div class="cmd-palette-group-label" id="cmdPaletteGroupLabel">Pages</div>
                 <div id="cmdPaletteItems" class="cmd-palette-items-list"></div>
             </div>
 
-            {{-- Empty State --}}
             <div class="cmd-palette-empty" id="cmdPaletteEmpty" style="display:none;">
-                <div class="cmd-empty-icon" aria-hidden="true">
-                    <i class="bi bi-search"></i>
-                </div>
-                <div class="cmd-empty-title" id="cmdEmptyTitle">No matching pages or actions found</div>
-                <div class="cmd-empty-desc" id="cmdEmptyDesc">Try keywords like "classes", "schedule", "code", or "records"</div>
-                <div class="cmd-empty-actions" id="cmdEmptyActions" style="display:none;">
-                    <button type="button" class="cmd-empty-reset-btn" id="cmdEmptyClearBtn" style="display:none;">Clear search</button>
-                    <button type="button" class="cmd-empty-reset-btn" id="cmdEmptyAllCatBtn" style="display:none;">Show All Categories</button>
+                <div class="cmd-empty-title" id="cmdEmptyTitle">No page found</div>
+                <div class="cmd-empty-desc">Try a shorter word, like “class” or “report”.</div>
+                <div class="cmd-empty-actions" id="cmdEmptyActions">
+                    <button type="button" class="cmd-empty-reset-btn" id="cmdEmptyClearBtn">Clear search</button>
                 </div>
             </div>
         </div>
@@ -103,9 +47,6 @@
                 <span><kbd>↵</kbd> Select</span>
                 <span><kbd>ESC</kbd> Close</span>
             </div>
-            <div class="cmd-palette-footer-brand">
-                <i class="bi bi-shield-check" aria-hidden="true"></i> Smart Classroom Attendance System
-            </div>
         </div>
     </div>
 </div>
@@ -116,37 +57,10 @@
 
     // ── Role-aware Navigation & Actions ──
     var navItems = [];
-    var quickActionChips = [];
 
     @auth
-        @php
-            $cmdUser = Auth::user();
-            $unreadNotifsCount = 0;
-            if (!$cmdUser->isAdmin() && !$cmdUser->isParent()) {
-                $shellAttrKey = $cmdUser->isTeacher()
-                    ? "teacher_shell_data_{$cmdUser->id}"
-                    : "student_shell_data_{$cmdUser->id}";
-                $shellData = request()->attributes->get($shellAttrKey);
-                if (is_array($shellData) && array_key_exists('unreadNotificationsCount', $shellData)) {
-                    $unreadNotifsCount = (int) $shellData['unreadNotificationsCount'];
-                } else {
-                    $unreadNotifsCount = \App\Models\Notification::where('user_id', $cmdUser->id)
-                        ->whereNull('archived_at')
-                        ->where('is_read', false)
-                        ->count();
-                }
-            }
-            $notifBadgeText = $unreadNotifsCount > 0 ? ($unreadNotifsCount > 9 ? '9+ New' : $unreadNotifsCount . ' New') : 'Alerts';
-        @endphp
-
         @if(Auth::user()->isAdmin())
             navItems = @json(\App\Support\AdminNavigation::searchItems(Auth::user()));
-            quickActionChips = [
-                { label: 'Students', icon: 'bi-people', url: '{{ route("admin.students") }}' },
-                { label: 'Class schedules', icon: 'bi-calendar3', url: '{{ route("admin.class-schedules.index") }}' },
-                { label: 'Attendance', icon: 'bi-clipboard-check', url: '{{ route("admin.attendance") }}' },
-                { label: 'Reports', icon: 'bi-bar-chart', url: '{{ route("admin.reports") }}' }
-            ];
         @elseif(Auth::user()->isTeacher())
             navItems = [
                 { id: 'dashboard', label: 'Dashboard', hint: 'Teacher command canvas & live classes', icon: 'bi-grid-fill', color: '#ffd166', bg: 'rgba(255, 209, 102, 0.12)', category: 'navigation', badge: 'Home', url: '{{ route("teacher.dashboard") }}' },
@@ -160,26 +74,14 @@
                 { id: 'reports', label: 'Attendance Reports', hint: 'Generate PDF, CSV & Excel exports', icon: 'bi-graph-up-arrow', color: '#2dd4bf', bg: 'rgba(45, 212, 191, 0.12)', category: 'academic', badge: 'Analytics', url: '{{ route("teacher.reports") }}' },
                 { id: 'calendar', label: 'School Calendar', hint: 'Academic holidays, exams & events', icon: 'bi-calendar-event-fill', color: '#4ade80', bg: 'rgba(74, 222, 128, 0.12)', category: 'navigation', badge: 'Calendar', url: '{{ route("teacher.calendar") }}' },
                 { id: 'my-excuses', label: 'My Excuse Requests', hint: 'Submit or track teacher excuse requests', icon: 'bi-file-earmark-person-fill', color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.12)', category: 'navigation', badge: 'Excuses', url: '{{ route("teacher.excuses") }}' },
-                { id: 'notifications', label: 'Notifications', hint: 'Alerts and system updates', icon: 'bi-bell-fill', color: '#fb7185', bg: 'rgba(251, 113, 133, 0.12)', category: 'navigation', badge: '{{ $notifBadgeText }}', url: '{{ route("teacher.notifications") }}' },
+                { id: 'notifications', label: 'Notifications', hint: 'Alerts and system updates', icon: 'bi-bell-fill', color: '#fb7185', bg: 'rgba(251, 113, 133, 0.12)', category: 'navigation', badge: 'Alerts', url: '{{ route("teacher.notifications") }}' },
                 { id: 'profile', label: 'My Profile', hint: 'Account credentials, passkeys & settings', icon: 'bi-person-circle', color: '#cbd5e1', bg: 'rgba(203, 213, 225, 0.12)', category: 'system', badge: 'Account', url: '{{ route("teacher.profile") }}' }
-            ];
-            quickActionChips = [
-                { label: 'Live QR', icon: 'bi-qr-code-scan', url: '{{ route("teacher.classroom.index", ["task" => "attendance"]) }}' },
-                { label: 'My Classes', icon: 'bi-journal-bookmark-fill', url: '{{ route("teacher.classroom.index") }}' },
-                { label: 'Excuse Reviews', icon: 'bi-file-earmark-text-fill', url: '{{ route("teacher.excuse.reviews") }}' },
-                { label: 'Corrections', icon: 'bi-pencil-square', url: '{{ route("teacher.corrections") }}' }
             ];
         @elseif(Auth::user()->role === 'parent')
             @php
                 $parentPaletteChildId = request('child_id') ?: session(\App\Support\ParentNavigation::selectionKey(Auth::user()));
             @endphp
             navItems = @json(\App\Support\ParentNavigation::searchItems($parentPaletteChildId ? (int) $parentPaletteChildId : null));
-            quickActionChips = [
-                { label: 'Attendance & calendar', icon: 'bi-calendar-check', url: '{{ \App\Support\ParentNavigation::url("parent.calendar", $parentPaletteChildId ? (int) $parentPaletteChildId : null) }}' },
-                { label: 'Schedule', icon: 'bi-clock', url: '{{ \App\Support\ParentNavigation::url("parent.schedule", $parentPaletteChildId ? (int) $parentPaletteChildId : null) }}' },
-                { label: 'Submit excuse', icon: 'bi-file-earmark-text-fill', url: '{{ route("parent.excuses.create_general", $parentPaletteChildId ? ["child_id" => $parentPaletteChildId] : []) }}' },
-                { label: 'My children', icon: 'bi-people', url: '{{ route("parent.link.form") }}' }
-            ];
         @else
             navItems = [
                 { id: 'dashboard', label: 'Dashboard', hint: 'Student home & daily overview', icon: 'bi-grid-fill', color: '#D4AF37', bg: 'transparent', category: 'navigation', badge: 'Home', url: '{{ route("home") }}' },
@@ -188,14 +90,8 @@
                 { id: 'schedule', label: 'My Schedule', hint: 'Weekly timetable & scheduled classes', icon: 'bi-calendar-week-fill', color: '#D4AF37', bg: 'transparent', category: 'academic', badge: 'Schedule', url: '{{ route("student.schedule") }}' },
                 { id: 'calendar', label: 'Attendance & School Calendar', hint: 'Detailed attendance records, clock-in history, school events, and holidays', icon: 'bi-calendar-check-fill', color: '#FBBF24', bg: 'transparent', category: 'academic', badge: 'Calendar', url: '{{ route("student.calendar") }}' },
                 { id: 'excuses', label: 'Excuse Submissions', hint: 'Submit absence excuse & check status', icon: 'bi-file-earmark-medical-fill', color: '#FBBF24', bg: 'transparent', category: 'action', badge: 'Excuses', url: '{{ route("excuses") }}' },
-                { id: 'notifications', label: 'Notifications', hint: 'Class announcements & attendance warnings', icon: 'bi-bell-fill', color: '#F87171', bg: 'transparent', category: 'navigation', badge: '{{ $notifBadgeText }}', url: '{{ route("notifications") }}' },
+                { id: 'notifications', label: 'Notifications', hint: 'Class announcements & attendance warnings', icon: 'bi-bell-fill', color: '#F87171', bg: 'transparent', category: 'navigation', badge: 'Alerts', url: '{{ route("notifications") }}' },
                 { id: 'settings', label: 'Settings', hint: 'Account preferences, security & profile', icon: 'bi-gear-fill', color: '#ACA099', bg: 'transparent', category: 'system', badge: 'Account', url: '{{ route("settings") }}' }
-            ];
-            quickActionChips = [
-                { label: 'Check-in Code', icon: 'bi-qr-code-scan', action: 'openScanner', url: '{{ route("mobile.scan", ["open_code" => 1]) }}' },
-                { label: 'My Schedule', icon: 'bi-calendar-week-fill', url: '{{ route("student.schedule") }}' },
-                { label: 'View Records', icon: 'bi-clock-history', url: '{{ route("student.calendar") }}#attendance-records' },
-                { label: 'Submit excuse', icon: 'bi-file-earmark-medical-fill', url: '{{ route("excuses") }}' }
             ];
         @endif
     @endauth
@@ -210,104 +106,23 @@
     var itemsContainer = document.getElementById('cmdPaletteItems');
     var mainGroup = document.getElementById('cmdPaletteMainGroup');
     var groupLabel = document.getElementById('cmdPaletteGroupLabel');
-    var recentContainer = document.getElementById('cmdPaletteRecentItems');
-    var recentGroup = document.getElementById('cmdPaletteRecent');
-    var clearRecentBtn = document.getElementById('cmdClearRecentBtn');
-    var quickChipsWrap = document.getElementById('cmdQuickChipsWrap');
-    var quickChipsRow = document.getElementById('cmdQuickChipsRow');
-    var categoriesWrap = document.getElementById('cmdPaletteCategories');
-    var countBadge = document.getElementById('cmdPaletteCountBadge');
     var liveStatus = document.getElementById('cmdPaletteLiveStatus');
     var emptyState = document.getElementById('cmdPaletteEmpty');
     var emptyTitle = document.getElementById('cmdEmptyTitle');
-    var emptyDesc = document.getElementById('cmdEmptyDesc');
-    var emptyActions = document.getElementById('cmdEmptyActions');
     var emptyClearBtn = document.getElementById('cmdEmptyClearBtn');
-    var emptyAllCatBtn = document.getElementById('cmdEmptyAllCatBtn');
     var activeIndex = -1;
-    var currentCategory = 'all';
     var viewportRaf = null;
     var viewportListenersAttached = false;
+    var SHORT_LIST = 6;
 
-    var categoryMeta = {
-        all:        { icon: 'bi-grid-1x2',              label: 'All Pages & Actions', searchLabel: 'Search Results' },
-        action:     { icon: 'bi-lightning-charge-fill', label: 'Actions',             searchLabel: 'Matching Actions' },
-        navigation: { icon: 'bi-compass',               label: 'Navigation',          searchLabel: 'Matching Navigation' },
-        academic:   { icon: 'bi-mortarboard-fill',      label: 'Academic',            searchLabel: 'Matching Academic' },
-        system:     { icon: 'bi-gear-fill',             label: 'System',              searchLabel: 'Matching System' }
-    };
-
-    function setActiveCategoryPill(cat) {
-        currentCategory = cat || 'all';
-        if (!categoriesWrap) return;
-        categoriesWrap.querySelectorAll('.cmd-cat-pill').forEach(function(el) {
-            var isMatch = (el.getAttribute('data-cat') || 'all') === currentCategory;
-            el.classList.toggle('active', isMatch);
-            el.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-            if (isMatch && typeof el.scrollIntoView === 'function') {
-                try {
-                    el.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-                } catch (err) {
-                    el.scrollIntoView(true);
-                }
-            }
-        });
-    }
-
-    function syncCategoryPillsAvailability() {
-        if (!categoriesWrap) return;
-        var counts = { all: navItems.length };
-        navItems.forEach(function(item) {
-            var c = item.category || 'navigation';
-            counts[c] = (counts[c] || 0) + 1;
-        });
-        categoriesWrap.querySelectorAll('.cmd-cat-pill').forEach(function(el) {
-            var cat = el.getAttribute('data-cat') || 'all';
-            el.style.display = (cat === 'all' || (counts[cat] || 0) > 0) ? '' : 'none';
-        });
-    }
-
-    function updateGroupHeader(query, count) {
-        var meta = categoryMeta[currentCategory] || categoryMeta.navigation;
-        var heading = query ? meta.searchLabel : meta.label;
-        if (groupLabel) {
-            groupLabel.innerHTML = '<i class="bi ' + meta.icon + '" aria-hidden="true"></i> ' + escapeHtml(heading);
-        }
-        if (countBadge) {
-            countBadge.textContent = count + (count === 1 ? ' result' : ' results');
-        }
+    function showCount(query, count) {
+        if (groupLabel) groupLabel.textContent = query ? 'Results' : 'Pages';
+        if (mainGroup) mainGroup.style.display = count === 0 ? 'none' : '';
+        if (emptyState) emptyState.style.display = count === 0 ? 'flex' : 'none';
+        if (emptyTitle && count === 0) emptyTitle.textContent = 'No page found for "' + query + '"';
         if (liveStatus) {
-            liveStatus.textContent = count === 0
-                ? 'No matching pages or actions found in ' + meta.label
-                : heading + ': ' + count + (count === 1 ? ' result' : ' results');
+            liveStatus.textContent = !query ? '' : (count === 0 ? 'No page found' : count + (count === 1 ? ' result' : ' results'));
         }
-    }
-
-    function syncEmptyState(itemsCount, query) {
-        if (!emptyState) return;
-        var isEmpty = itemsCount === 0;
-        if (mainGroup) {
-            mainGroup.style.display = isEmpty ? 'none' : '';
-        }
-        emptyState.style.display = isEmpty ? 'flex' : 'none';
-        if (!isEmpty) return;
-
-        var meta = categoryMeta[currentCategory] || categoryMeta.all;
-        if (emptyTitle) {
-            emptyTitle.textContent = query
-                ? 'No matches for "' + query + '"'
-                : 'No items available in ' + meta.label;
-        }
-        if (emptyDesc) {
-            emptyDesc.textContent = currentCategory !== 'all'
-                ? 'Try clearing your search filter or switching back to All categories.'
-                : 'Try keywords like "classes", "schedule", "code", or "records".';
-        }
-        var showClear = !!query;
-        var showAllCat = currentCategory !== 'all';
-        if (emptyClearBtn) emptyClearBtn.style.display = showClear ? '' : 'none';
-        if (emptyAllCatBtn) emptyAllCatBtn.style.display = showAllCat ? '' : 'none';
-        if (emptyActions) emptyActions.style.display = (showClear || showAllCat) ? 'flex' : 'none';
     }
 
     function syncViewportMetrics() {
@@ -391,29 +206,7 @@
         return fallback;
     }
 
-    // Populate Quick Action Chips
-    function renderQuickChips() {
-        if (!quickChipsRow) return;
-        quickChipsRow.innerHTML = '';
-        quickActionChips.forEach(function(chip) {
-            var el = document.createElement('a');
-            el.href = safePaletteUrl(chip.url);
-            el.className = 'cmd-quick-chip';
-            el.innerHTML = '<i class="bi ' + safeIconClass(chip.icon) + '" style="color:#ffd166;"></i><span>' + escapeHtml(chip.label) + '</span>';
-            el.addEventListener('click', function(e) {
-                if (chip.action === 'openScanner' && typeof window.openStudentScanner === 'function') {
-                    e.preventDefault();
-                    closePalette();
-                    window.openStudentScanner('code');
-                    return;
-                }
-                saveRecent({ label: chip.label, hint: 'Quick action', icon: chip.icon, color: '#ffd166', bg: 'rgba(255,209,102,0.12)', url: chip.url });
-            });
-            quickChipsRow.appendChild(el);
-        });
-    }
-
-    // Render items with highlight and rich badge
+    // Render items with highlight
     function renderItems(items, container, query) {
         container.innerHTML = '';
 
@@ -428,18 +221,14 @@
             var itemColor = safeCssColor(item.color, '#ffd166');
             var itemBg = safeCssColor(item.bg, 'rgba(255, 209, 102, 0.12)');
             var borderColor = /^#[0-9a-f]{6}$/i.test(itemColor) ? (itemColor + '33') : 'rgba(255, 209, 102, 0.2)';
-            var itemBadge = item.badge ? '<span class="cmd-palette-item-badge">' + escapeHtml(item.badge) + '</span>' : '';
 
             a.innerHTML = `
                 <div class="cmd-palette-item-icon" style="background:${itemBg}; color:${itemColor}; border-color:${borderColor};">
                     <i class="bi ${safeIconClass(item.icon)}"></i>
                 </div>
                 <div class="cmd-palette-item-text">
-                    <div class="cmd-palette-item-label-row">
-                        <span class="cmd-palette-item-label">${labelHtml}</span>
-                        ${itemBadge}
-                    </div>
-                    <div class="cmd-palette-item-hint">${hintHtml}</div>
+                    <div class="cmd-palette-item-label">${labelHtml}</div>
+                    ${item.hint && item.hint !== item.label ? `<div class="cmd-palette-item-hint">${hintHtml}</div>` : ''}
                 </div>
                 <i class="bi bi-arrow-right-short cmd-palette-item-arrow"></i>
             `;
@@ -464,7 +253,7 @@
         if (!query) return escapeHtml(text);
         var escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         var regex = new RegExp('(' + escaped + ')', 'gi');
-        return escapeHtml(text).replace(regex, '<mark style="background:rgba(255,209,102,0.25);color:#ffd166;font-weight:800;border-radius:4px;padding:0 3px;">$1</mark>');
+        return escapeHtml(text).replace(regex, '<mark style="background:rgba(255,209,102,0.25);color:#ffd166;font-weight:800;border-radius:4px;">$1</mark>');
     }
 
     function escapeHtml(str) {
@@ -494,41 +283,25 @@
         return score;
     }
 
-    // Filter with category & search query
+    // Before typing: the last pages opened, then the main pages. After that, whatever matches.
     function filterItems(query) {
         var q = (query || '').trim();
 
-        // Update clear button visibility
         if (clearBtn) {
             clearBtn.style.display = q.length > 0 ? 'flex' : 'none';
         }
 
-        var list = navItems;
-
-        // Apply category filter
-        if (currentCategory !== 'all') {
-            list = list.filter(function(item) {
-                return item.category === currentCategory;
-            });
-        }
-
         if (!q) {
+            var list = shortList();
             renderItems(list, itemsContainer);
-            updateGroupHeader('', list.length);
-            syncEmptyState(list.length, '');
-            if (quickChipsWrap) quickChipsWrap.style.display = currentCategory === 'all' ? '' : 'none';
-            showRecent();
+            showCount('', list.length);
             activeIndex = -1;
             updateActive();
             return;
         }
 
-        // Hide quick chips and recent during search query
-        if (quickChipsWrap) quickChipsWrap.style.display = 'none';
-        if (recentGroup) recentGroup.style.display = 'none';
-
         // Score and sort items
-        var scored = list.map(function(item) {
+        var scored = navItems.map(function(item) {
             var labelScore = fuzzyScore(item.label, q);
             var hintScore = fuzzyScore(item.hint, q);
             var badgeScore = item.badge ? fuzzyScore(item.badge, q) : 0;
@@ -543,22 +316,9 @@
         var filtered = scored.map(function(obj) { return obj.item; });
 
         renderItems(filtered, itemsContainer, q);
-        updateGroupHeader(q, filtered.length);
-        syncEmptyState(filtered.length, q);
+        showCount(q, filtered.length);
         activeIndex = -1;
         updateActive();
-    }
-
-    // Category pill selection
-    if (categoriesWrap) {
-        categoriesWrap.addEventListener('click', function(e) {
-            var pill = e.target.closest('.cmd-cat-pill');
-            if (!pill) return;
-            setActiveCategoryPill(pill.getAttribute('data-cat') || 'all');
-            if (bodyEl) bodyEl.scrollTop = 0;
-            if (window.triggerHaptic) window.triggerHaptic('light');
-            filterItems(input.value);
-        });
     }
 
     if (emptyClearBtn) {
@@ -570,44 +330,28 @@
         });
     }
 
-    if (emptyAllCatBtn) {
-        emptyAllCatBtn.addEventListener('click', function() {
-            setActiveCategoryPill('all');
-            if (bodyEl) bodyEl.scrollTop = 0;
-            filterItems(input.value);
-        });
-    }
-
-    // Recent items
+    // Pages opened from here before. Only pages this account still has are listed.
     function getRecent() {
         try {
-            return JSON.parse(localStorage.getItem('cmdPaletteRecent_v2') || '[]').slice(0, 4);
+            var saved = JSON.parse(localStorage.getItem('cmdPaletteRecent_v2') || '[]');
+            return Array.isArray(saved) ? saved : [];
         } catch(e) { return []; }
     }
 
     function saveRecent(item) {
-        var recent = getRecent().filter(function(r) { return r.url !== item.url; });
-        recent.unshift(item);
+        var recent = getRecent().filter(function(r) { return r && r.url !== item.url; });
+        recent.unshift({ url: item.url });
         try {
-            localStorage.setItem('cmdPaletteRecent_v2', JSON.stringify(recent.slice(0, 6)));
+            localStorage.setItem('cmdPaletteRecent_v2', JSON.stringify(recent.slice(0, SHORT_LIST)));
         } catch(e) {}
     }
 
-    function showRecent() {
-        var recent = getRecent();
-        if (recent.length > 0 && (!input.value.trim()) && currentCategory === 'all') {
-            renderItems(recent, recentContainer);
-            recentGroup.style.display = '';
-        } else {
-            recentGroup.style.display = 'none';
-        }
-    }
-
-    if (clearRecentBtn) {
-        clearRecentBtn.addEventListener('click', function() {
-            try { localStorage.removeItem('cmdPaletteRecent_v2'); } catch(e) {}
-            recentGroup.style.display = 'none';
-        });
+    function shortList() {
+        var recent = getRecent().map(function(r) {
+            return navItems.find(function(item) { return r && item.url === r.url; });
+        }).filter(Boolean).slice(0, 3);
+        var rest = navItems.filter(function(item) { return recent.indexOf(item) === -1; });
+        return recent.concat(rest).slice(0, SHORT_LIST);
     }
 
     // Keyboard navigation
@@ -638,9 +382,6 @@
         document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
         input.value = '';
-        syncCategoryPillsAvailability();
-        setActiveCategoryPill('all');
-        renderQuickChips();
         if (bodyEl) bodyEl.scrollTop = 0;
         filterItems('');
         activeIndex = -1;

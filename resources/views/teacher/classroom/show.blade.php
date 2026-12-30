@@ -282,7 +282,7 @@
                                         </td>
                                         <td data-label="Name" style="font-weight: 700; color: var(--tf-text);">
                                             <div class="d-flex align-items-center gap-2 w-100">
-                                                <div>{{ $student->name }}<div class="portal-mono d-md-none" style="font-size:0.75rem;font-weight:400;color:var(--tf-text-muted);">{{ $student->student_number ?: '—' }}</div></div>
+                                                <div><a href="{{ route('teacher.student', $student->id) }}" class="tc-name-link">{{ $student->name }}</a><div class="portal-mono d-md-none" style="font-size:0.75rem;font-weight:400;color:var(--tf-text-muted);">{{ $student->student_number ?: '—' }}</div></div>
                                                 <span class="row-brief portal-mono">@if($studRate === null)<span style="font-weight:400;color:var(--tf-text-muted);">No records yet</span>@else<span class="visually-hidden">Attendance rate </span>{{ $studRate }}%@endif</span>
                                                 <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $student->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                                             </div>
@@ -295,14 +295,9 @@
                                         <td data-label="Excused" class="text-center"><x-badge type="excused">{{ $studExcused }}</x-badge></td>
                                         <td data-label="Rate" class="text-center portal-mono">@if($studRate === null)<span style="color:var(--tf-text-muted);">—<span class="visually-hidden"> No records yet</span></span>@else<strong>{{ $studRate }}%</strong>@endif</td>
                                         <td data-label="Actions" class="text-end">
-                                            <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
-                                                <a href="{{ route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records', 'student_id' => $student->id]) }}" class="ent-btn ent-btn-secondary btn-sm">
-                                                    <i class="bi bi-clock-history" aria-hidden="true"></i> History
-                                                </a>
-                                                <a href="{{ route('teacher.student', $student->id) }}" class="ent-btn ent-btn-secondary btn-sm">
-                                                    <i class="bi bi-person" aria-hidden="true"></i> Profile
-                                                </a>
-                                            </div>
+                                            <a href="{{ route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records', 'student_id' => $student->id]) }}" class="ent-btn ent-btn-secondary btn-sm" aria-label="Attendance history of {{ $student->name }}">
+                                                <i class="bi bi-clock-history" aria-hidden="true"></i> History
+                                            </a>
                                         </td>
                                     </tr>
                                 @endforeach

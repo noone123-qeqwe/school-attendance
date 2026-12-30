@@ -179,7 +179,8 @@
 /* Words take a line each, so a day tile holds three. */
 #scalGrid .scal-marks > .scal-chip:nth-child(n + 4) { display: none; }
 :is(#scalGrid .scal-chip, #tfCalendarApp .tf-cal-chip, #holidayCalendarPage .af-cal-tile-pill):is(.is-absent, .is-late, .is-exam) { background: var(--ac); color: var(--oc-cta-text); }
-/* A shared day gives each entry one line. */
+/* A shared day gives each entry one line, and so does a name with a word too long for the tile. */
+:is(#tfCalendarApp .tf-cal-chip, #holidayCalendarPage .af-cal-tile-pill).is-one-line:not([hidden]),
 :is(#scalGrid .scal-marks, #tfCalendarApp .tf-cal-chips):has(> :nth-child(2)) > :is(.scal-chip, .tf-cal-chip),
 #holidayCalendarPage .af-cal-pills-stack:has(> .af-cal-tile-pill:nth-child(2)) .af-cal-tile-pill:not([hidden]) { display: block; text-overflow: ellipsis; white-space: nowrap; }
 .tf-cal-chip.is-holiday { --ac: var(--oc-teal); --ac-bg: var(--oc-teal-bg); }

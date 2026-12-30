@@ -48,4 +48,19 @@ class PlainWordingTest extends TestCase
             ->assertOk()->assertSee('Three absences in a row in IT 101.')
             ->assertSee('Attendance Warning')->assertSee('pf-alert-icon is-warning', false);
     }
+
+    public function test_opening_an_alert_marks_it_read_so_no_card_needs_its_own_button(): void
+    {
+        $parent = User::forceCreate([
+            'name' => 'Test Parent', 'email' => 'open.parent@example.com', 'password' => bcrypt('secret-pass-1'), 'role' => 'parent',
+            'email_verified_at' => now(),
+        ]);
+        $alert = Notification::create(['user_id' => $parent->id, 'type' => 'announcement', 'message' => 'Classes resume Monday.']);
+        Notification::create(['user_id' => $parent->id, 'type' => 'announcement', 'message' => 'Old news.', 'is_read' => true]);
+
+        $html = $this->actingAs($parent)->get(route('parent.notifications'))->assertOk()
+            ->assertDontSee('>Mark read<', false)->assertSee('Mark all read')->getContent();
+        $this->assertSame(1, substr_count($html, 'data-mark-alert-read='));
+        $this->assertStringContainsString('class="pf-alert-open" data-mark-alert-read="' . $alert->id . '"', $html);
+    }
 }

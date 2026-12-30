@@ -12,6 +12,7 @@
         <h1 data-same-title>Class Attendance Reports</h1>
         <p>Weekly and daily attendance logs, absence lists, and student attendance rankings.</p>
     </div>
+    @if($teacherSubjects->isNotEmpty())
     <div class="d-flex flex-wrap gap-2">
         <x-action-menu label="Export this report" text="Export">
         <a href="{{ route('teacher.reports.xlsx', request()->query()) }}" download>
@@ -25,8 +26,12 @@
         </a>
         </x-action-menu>
     </div>
+    @endif
 </div>
 
+@if($teacherSubjects->isEmpty())
+<x-no-classes text="Reports show here after you add a class and take attendance." />
+@else
 @php
     $teacherReportTabs = [
         'daily' => ['label' => 'Daily', 'icon' => 'calendar-day'],
@@ -234,4 +239,5 @@
         @endif
     </div>
 </div>
+@endif
 @endsection

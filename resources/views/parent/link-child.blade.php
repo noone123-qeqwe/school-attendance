@@ -13,7 +13,7 @@
             <div class="pf-card-head" style="margin-bottom:2px;">
                 <div>
                     <h2 class="pf-card-title" style="font-size:0.9375rem;">My Children ({{ $linkedChildren->count() }})</h2>
-                    <p class="pf-card-sub" style="margin:3px 0 0;">Connected student accounts monitored by your guardian profile.</p>
+                    <p class="pf-card-sub" style="margin:3px 0 0;">Children you can follow.</p>
                 </div>
             </div>
 
@@ -62,7 +62,7 @@
             @empty
                 <div class="pf-empty" style="padding:26px 14px;border:1px dashed var(--pf-border-strong);border-radius:12px;">
                     <p class="pf-empty-title" style="font-size:0.84375rem;">No students linked yet</p>
-                    <p class="pf-empty-text">Use the wizard beside this panel to connect your child's student account.</p>
+                    <p class="pf-empty-text">Enter the link code to add your child.</p>
                 </div>
             @endforelse
         </section>

@@ -7,6 +7,7 @@
         <h1 data-same-title>Students</h1>
         <p>Find a student by course, year, semester or attendance.</p>
     </div>
+    @if($teacherSubjects->isNotEmpty())
     <div class="d-flex flex-wrap gap-2">
         <x-action-menu label="Export the student list" text="Export">
         <a href="{{ route('teacher.students.preview', request()->query()) }}">
@@ -17,8 +18,12 @@
         </a>
         </x-action-menu>
     </div>
+    @endif
 </div>
 
+@if($teacherSubjects->isEmpty())
+<x-no-classes text="Your students show here after you add a class." />
+@else
 <div class="tc-stats-strip">
     <div class="tc-stat-chip">
         <span class="tc-stat-label">Total Students</span>
@@ -266,4 +271,5 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 </script>
+@endif
 @endsection

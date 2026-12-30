@@ -156,7 +156,15 @@
 
                         <div class="pf-alert-copy">
                             <div class="pf-alert-title">
-                                <strong>{{ $titleLabel }}</strong>
+                                <strong>
+                                    @if($actionHref)
+                                        <a href="{{ $actionHref }}" class="pf-alert-open" @if(!$notif->is_read) data-mark-alert-read="{{ $notif->id }}" @endif>{{ $titleLabel }}</a>
+                                    @elseif(!$notif->is_read)
+                                        <button type="button" class="pf-alert-open" data-mark-alert-read="{{ $notif->id }}">{{ $titleLabel }}<span class="visually-hidden">, mark as read</span></button>
+                                    @else
+                                        {{ $titleLabel }}
+                                    @endif
+                                </strong>
                                 @if(!$notif->is_read)
                                     <span data-parent-alert-new class="pf-alert-new" title="Unread"></span>
                                 @endif
@@ -169,10 +177,7 @@
                                     <span class="pf-alert-student">{{ $studentName }}</span>
                                 @endif
                                 @if($actionHref)
-                                    <a href="{{ $actionHref }}" class="pf-link">{{ $actionLabel }}</a>
-                                @endif
-                                @if(!$notif->is_read)
-                                    <button type="button" class="pf-alert-mark-btn" data-mark-alert-read="{{ $notif->id }}">Mark read</button>
+                                    <a href="{{ $actionHref }}" class="pf-link" @if(!$notif->is_read) data-mark-alert-read="{{ $notif->id }}" @endif>{{ $actionLabel }}</a>
                                 @endif
                             </div>
                         </div>

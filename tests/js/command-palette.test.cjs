@@ -25,15 +25,10 @@ function extractScript() {
         { id: 'settings', label: 'Settings', hint: 'Account preferences, security & profile', icon: 'bi-gear-fill', category: 'system', badge: 'Account', url: '/settings' }
     ]);
 
-    const mockChips = JSON.stringify([
-        { label: 'Check-in Code', icon: 'bi-qr-code-scan', action: 'openScanner', url: '/dashboard?open_code=1' },
-        { label: 'My Schedule', icon: 'bi-calendar-week-fill', url: '/schedule' }
-    ]);
-
     const authStart = code.indexOf('@auth');
     const authEnd = code.indexOf('@endauth');
     assert.ok(authStart !== -1 && authEnd !== -1, 'Expected @auth block in command palette script');
-    code = code.slice(0, authStart) + `navItems = ${mockItems};\nquickActionChips = ${mockChips};` + code.slice(authEnd + '@endauth'.length);
+    code = code.slice(0, authStart) + `navItems = ${mockItems};` + code.slice(authEnd + '@endauth'.length);
     code = code.replace(/\{\{--[\s\S]*?--\}\}/g, '');
     return code;
 }
@@ -166,30 +161,15 @@ function createHarness(initialLocalStorage = {}) {
     const input = register('input', 'cmdPaletteInput', palette);
     const clearBtn = register('button', 'cmdPaletteClearBtn', palette);
     const closeBtn = register('button', 'cmdPaletteCloseBtn', palette);
-    const categories = register('div', 'cmdPaletteCategories', palette);
-    for (const cat of ['all', 'action', 'navigation', 'academic', 'system']) {
-        const pill = register('button', null, categories);
-        pill.className = 'cmd-cat-pill';
-        pill.setAttribute('data-cat', cat);
-    }
-
     const bodyEl = register('div', 'cmdPaletteBody', palette);
     const liveStatus = register('span', 'cmdPaletteLiveStatus', bodyEl);
-    const quickChipsWrap = register('div', 'cmdQuickChipsWrap', bodyEl);
-    register('div', 'cmdQuickChipsRow', quickChipsWrap);
-    const recentGroup = register('div', 'cmdPaletteRecent', bodyEl);
-    register('button', 'cmdClearRecentBtn', recentGroup);
-    const recentItems = register('div', 'cmdPaletteRecentItems', recentGroup);
     const mainGroup = register('div', 'cmdPaletteMainGroup', bodyEl);
     const groupLabel = register('div', 'cmdPaletteGroupLabel', mainGroup);
-    const countBadge = register('span', 'cmdPaletteCountBadge', mainGroup);
     const itemsContainer = register('div', 'cmdPaletteItems', mainGroup);
     const emptyState = register('div', 'cmdPaletteEmpty', bodyEl);
     const emptyTitle = register('div', 'cmdEmptyTitle', emptyState);
-    const emptyDesc = register('div', 'cmdEmptyDesc', emptyState);
     const emptyActions = register('div', 'cmdEmptyActions', emptyState);
     const emptyClearBtn = register('button', 'cmdEmptyClearBtn', emptyActions);
-    const emptyAllCatBtn = register('button', 'cmdEmptyAllCatBtn', emptyActions);
 
     const bodyNode = new FakeElement('body');
     const docEl = new FakeElement('html');
@@ -251,88 +231,60 @@ function createHarness(initialLocalStorage = {}) {
         input,
         clearBtn,
         closeBtn,
-        categories,
         bodyEl,
         mainGroup,
         groupLabel,
-        countBadge,
         itemsContainer,
-        recentGroup,
-        recentItems,
-        quickChipsWrap,
         liveStatus,
         emptyState,
         emptyTitle,
-        emptyDesc,
         emptyActions,
         emptyClearBtn,
-        emptyAllCatBtn,
         visualViewport,
     };
 }
 
-test('switching category tabs updates group label accurately and resets body scroll without losing items', () => {
+const labels = (h) => h.itemsContainer.children.map((el) => (el.innerHTML.match(/item-label">(.*?)<\/div>/) || [])[1]);
+const type = (h, text) => { h.input.value = text; h.input.dispatchEvent({ type: 'input' }); };
+
+test('the window opens with a short list of pages, and typing searches all of them', () => {
     const h = createHarness();
     h.windowObj.openCommandPalette();
 
-    assert.equal(h.overlay.classList.contains('active'), true);
-    assert.match(h.groupLabel.innerHTML, /All Pages/);
-    assert.equal(h.countBadge.textContent, '8 results');
-    assert.equal(h.itemsContainer.children.length, 8);
-    assert.notEqual(h.quickChipsWrap.style.display, 'none');
+    assert.equal(h.groupLabel.textContent, 'Pages');
+    assert.equal(h.itemsContainer.children.length, 6);
+    assert.equal(h.liveStatus.textContent, '');
 
-    // Simulate user scrolling in "All", then switch to "Actions"
-    h.bodyEl.scrollTop = 240;
-    const actionsPill = h.categories.querySelector('[data-cat="action"]');
-    actionsPill.click();
-
-    assert.equal(h.bodyEl.scrollTop, 0);
-    assert.match(h.groupLabel.innerHTML, /> Actions$/);
-    assert.equal(h.countBadge.textContent, '2 results');
-    assert.equal(h.itemsContainer.children.length, 2);
-    assert.equal(h.quickChipsWrap.style.display, 'none');
-    assert.ok(actionsPill.scrolledIntoViewCalls >= 1);
-
-    // Switch to "Academic" and "System"
-    h.categories.querySelector('[data-cat="academic"]').click();
-    assert.match(h.groupLabel.innerHTML, /> Academic$/);
-    assert.equal(h.countBadge.textContent, '3 results');
-
-    h.categories.querySelector('[data-cat="system"]').click();
-    assert.match(h.groupLabel.innerHTML, /> System$/);
-    assert.equal(h.countBadge.textContent, '1 result');
+    type(h, 'settings'); // the eighth page, so not in the short list
+    assert.equal(h.groupLabel.textContent, 'Results');
+    assert.match(h.itemsContainer.children[0].innerHTML, /settings/i);
+    assert.match(h.liveStatus.textContent, /result/);
 });
 
-test('empty state hides 0-results header, presents recovery buttons, and restores cleanly', () => {
+test('no match shows one message, and Clear search brings the short list back', () => {
     const h = createHarness();
     h.windowObj.openCommandPalette();
-
-    h.categories.querySelector('[data-cat="action"]').click();
-    h.input.value = 'zzznomatch';
-    h.input.dispatchEvent({ type: 'input' });
+    type(h, 'zzznomatch');
 
     assert.equal(h.mainGroup.style.display, 'none');
     assert.equal(h.emptyState.style.display, 'flex');
-    assert.equal(h.emptyTitle.textContent, 'No matches for "zzznomatch"');
-    assert.equal(h.emptyClearBtn.style.display, '');
-    assert.equal(h.emptyAllCatBtn.style.display, '');
-    assert.match(h.liveStatus.textContent, /No matching pages or actions found/);
+    assert.equal(h.emptyTitle.textContent, 'No page found for "zzznomatch"');
+    assert.equal(h.liveStatus.textContent, 'No page found');
 
-    // Clear search keeps Actions category and shows the 2 Actions items
     h.emptyClearBtn.click();
     assert.equal(h.input.value, '');
     assert.equal(h.emptyState.style.display, 'none');
     assert.equal(h.mainGroup.style.display, '');
-    assert.equal(h.itemsContainer.children.length, 2);
+    assert.equal(h.itemsContainer.children.length, 6);
+});
 
-    // Search miss again -> Show All Categories resets to All
-    h.input.value = 'calendar';
-    h.input.dispatchEvent({ type: 'input' });
-    assert.equal(h.emptyState.style.display, 'flex');
-    h.emptyAllCatBtn.click();
-    assert.equal(h.emptyState.style.display, 'none');
-    assert.equal(h.itemsContainer.children.length, 1);
-    assert.match(h.groupLabel.innerHTML, /Search Results/);
+test('pages opened before come first and are not listed twice', () => {
+    const h = createHarness({ cmdPaletteRecent_v2: JSON.stringify([{ url: '/settings', label: 'Old name' }, null, { url: '/gone' }]) });
+    h.windowObj.openCommandPalette();
+
+    assert.equal(labels(h)[0], 'Settings');
+    assert.equal(labels(h).filter((x) => x === 'Settings').length, 1);
+    assert.equal(h.itemsContainer.children.length, 6);
 });
 
 test('portal palette inherits the shared height and leaves keyboard state to the shell', () => {
@@ -384,11 +336,10 @@ test('tampered localStorage recent entries cannot inject javascript URLs or attr
     const h = createHarness({ cmdPaletteRecent_v2: poisoned });
     h.windowObj.openCommandPalette();
 
-    assert.equal(h.recentItems.children.length, 1);
-    const rendered = h.recentItems.children[0];
-    assert.equal(rendered.href, '#');
-    assert.doesNotMatch(rendered.innerHTML, /javascript:/i);
-    assert.doesNotMatch(rendered.innerHTML, /onclick=/i);
-    assert.doesNotMatch(rendered.innerHTML, /<img/i);
-    assert.match(rendered.innerHTML, /&lt;img src=x onerror=alert\(1\)&gt;/);
+    // Only pages this account has are listed, whatever was saved.
+    assert.equal(h.itemsContainer.children.length, 6);
+    h.itemsContainer.children.forEach((el) => {
+        assert.doesNotMatch(el.href, /javascript:/i);
+        assert.doesNotMatch(el.innerHTML, /javascript:|onclick=|<img|onerror/i);
+    });
 });

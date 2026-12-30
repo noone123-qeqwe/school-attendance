@@ -1152,6 +1152,8 @@ class TeacherController extends Controller
             })
             ->orderBy('created_at', 'desc');
 
+        $everything = clone $query;
+
         // Filter by status (active/archived)
         if ($request->filled('status')) {
             if ($request->status === 'archived') {
@@ -1187,7 +1189,10 @@ class TeacherController extends Controller
                 ->orderBy('name')
                 ->get();
 
-        return view('teacher.notifications.index', compact('notifications', 'users', 'teacherSubjects'));
+        // With nothing at all to show, the filters have nothing to do either.
+        $nothingYet = $notifications->isEmpty() && $everything->doesntExist();
+
+        return view('teacher.notifications.index', compact('notifications', 'users', 'teacherSubjects', 'nothingYet'));
     }
 
     public function archiveNotification(Notification $notification)

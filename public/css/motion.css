@@ -228,7 +228,7 @@ details.more:is(.mo-seen, :has(table))[open]::details-content { animation: none;
 :root body.modal-open { padding-right: 0 !important; }
 
 /* ── Used many times a day, so nothing waits for a movement: search results, tabs and rows ── */
-:root :is(.cmd-palette-item, .sf-cmd-item, .tf-cmd-item, .pf-cmd-item, .cmd-cat-pill),
+:root :is(.cmd-palette-item, .sf-cmd-item, .tf-cmd-item, .pf-cmd-item),
 :root :is(.cmd-palette-item, .sf-cmd-item, .tf-cmd-item, .pf-cmd-item) * { transition: none !important; }
 :root :is(.spanel, .sf-settings-panel, .pf-settings-panel, .maintenance-tab-pane, .tab-pane).active { animation: none; }
 :root .tab-pane.fade { transition: none; }

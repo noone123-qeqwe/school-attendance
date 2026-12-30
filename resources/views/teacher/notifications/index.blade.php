@@ -7,11 +7,13 @@
         <h1 data-same-title>Notifications</h1>
         <p>Messages to you, and warnings sent to your students.</p>
     </div>
+    @unless($nothingYet)
     <div class="d-flex flex-wrap gap-2">
         <button type="button" id="pageMarkAllReadBtn" class="tf-btn tf-btn-ghost tf-btn-sm">
             <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all as read
         </button>
     </div>
+    @endunless
 </div>
 
 @php
@@ -19,6 +21,7 @@
 @endphp
 
 <div class="tf-card">
+    @unless($nothingYet)
     <div class="tf-card-body" style="border-bottom:1px solid var(--tf-border);background:var(--tf-surface-2);">
         <form method="GET" class="row g-2 align-items-end" data-compact-filters>
             <div class="col-md-3">
@@ -57,6 +60,7 @@
             </div>
         </form>
     </div>
+    @endunless
 
     <div class="tf-table-wrap">
         <table class="tf-table">
@@ -114,8 +118,8 @@
                     <tr>
                         <td colspan="4" class="empty-state">
                             <i class="bi bi-bell" aria-hidden="true"></i>
-                            <h3>No notifications found</h3>
-                            <p style="font-size:0.78125rem;margin:0;">{{ request('status') == 'archived' ? 'No archived notifications yet.' : 'No notifications match the current filters.' }}</p>
+                            <h3>{{ $nothingYet ? 'No notifications yet' : 'No notifications found' }}</h3>
+                            <p style="font-size:0.78125rem;margin:0;">{{ $nothingYet ? 'Messages from the school show here.' : (request('status') == 'archived' ? 'No archived notifications yet.' : 'No notifications match the current filters.') }}</p>
                         </td>
                     </tr>
                 @endforelse

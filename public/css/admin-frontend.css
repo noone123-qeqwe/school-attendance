@@ -2544,8 +2544,7 @@ body.af-body #cmdPaletteOverlay .cmd-palette {
     box-shadow: var(--af-shadow-modal) !important;
 }
 body.af-body #cmdPaletteOverlay .cmd-palette-header,
-body.af-body #cmdPaletteOverlay .cmd-palette-footer,
-body.af-body #cmdPaletteOverlay .cmd-palette-categories {
+body.af-body #cmdPaletteOverlay .cmd-palette-footer {
     background: var(--af-sidebar) !important;
     border-color: var(--af-border) !important;
 }
@@ -2558,17 +2557,8 @@ body.af-body #cmdPaletteOverlay .cmd-palette-search-box:focus-within {
     background: var(--af-input-bg) !important;
 }
 body.af-body #cmdPaletteOverlay .cmd-palette-search-icon,
-body.af-body #cmdPaletteOverlay .cmd-quick-chips-label,
-body.af-body #cmdPaletteOverlay .cmd-palette-item-icon,
-body.af-body #cmdPaletteOverlay .cmd-palette-item-badge,
-body.af-body #cmdPaletteOverlay .cmd-palette-count-badge,
-body.af-body #cmdPaletteOverlay .cmd-empty-icon {
+body.af-body #cmdPaletteOverlay .cmd-palette-item-icon {
     color: var(--af-rose) !important;
-}
-body.af-body #cmdPaletteOverlay .cmd-palette-count-badge,
-body.af-body #cmdPaletteOverlay .cmd-palette-item-badge {
-    background: var(--af-brand-pill-bg) !important;
-    border-color: var(--af-brand-pill-border) !important;
 }
 body.af-body #cmdPaletteOverlay .cmd-palette-input {
     color: var(--af-text) !important;
@@ -2578,18 +2568,11 @@ body.af-body #cmdPaletteOverlay .cmd-palette-item-hint,
 body.af-body #cmdPaletteOverlay .cmd-palette-group-label {
     color: var(--af-text-muted) !important;
 }
-body.af-body #cmdPaletteOverlay .cmd-cat-pill,
-body.af-body #cmdPaletteOverlay .cmd-quick-chip,
 body.af-body #cmdPaletteOverlay .cmd-palette-close-btn,
 body.af-body #cmdPaletteOverlay .cmd-palette-kbd {
     background: var(--af-surface-2) !important;
     border-color: var(--af-border) !important;
     color: var(--af-text-soft) !important;
-}
-body.af-body #cmdPaletteOverlay .cmd-cat-pill.active {
-    background: var(--af-brand) !important;
-    border-color: var(--af-brand-pill-border) !important;
-    color: #FFFFFF !important;
 }
 body.af-body #cmdPaletteOverlay .cmd-palette-item.active {
     background: var(--af-brand-pill-bg) !important;

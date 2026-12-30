@@ -141,20 +141,13 @@
                 </div>
             @endif
             <h1 class="tf-dash-greeting-title">{{ $greeting ?? 'Welcome' }}, {{ $firstName ?? 'Teacher' }}</h1>
+            @if($totalClassesCountVal > 0 || $totalPendingVal > 0)
             <p class="tf-dash-greeting-sub">
                 <span class="tf-status-dot is-{{ $heroDotTone }}" aria-hidden="true"></span>
                 <span>{{ $heroStatusLine ?? '' }}</span>
             </p>
+            @endif
         </div>
-
-        @if($totalClassesCountVal === 0)
-            <div class="tf-hero-actions tf-dash-quick-actions">
-                <a href="{{ route('teacher.subjects.create') }}" class="tf-btn tf-btn-primary tf-take-att-btn">
-                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                    <span>Add your first class</span>
-                </a>
-            </div>
-        @endif
     </header>
 
     {{-- ── 2. Contextual Live Echo Alert Rail ──────────────────────────────── --}}
@@ -363,7 +356,9 @@
         @endif
 
             {{-- 5A. Teaching Schedule with Timeline Anchor, Search & Cap --}}
-            @if($listRows->isNotEmpty() || $totalClassesCountVal === 0)
+            @if($totalClassesCountVal === 0)
+            <x-no-classes class="tf-schedule-card" />
+            @elseif($listRows->isNotEmpty())
             <section class="tf-card tf-schedule-card" aria-labelledby="teacherTodayHeading">
                 <div class="tf-sched-header">
                     <div class="tf-sched-header-top">
@@ -373,7 +368,6 @@
                         <a href="{{ route('teacher.classroom.index') }}" class="tf-link-accent">Manage classes</a>
                     </div>
 
-                    @if($totalClassesCountVal > 0)
                         <div class="tf-sched-controls">
                             <div class="tf-sched-tabs" role="tablist" aria-label="Schedule filter">
                                 <button type="button"
@@ -404,10 +398,8 @@
                                 </div>
                             @endif
                         </div>
-                    @endif
                 </div>
 
-                @if($listRows->isNotEmpty())
                     @php $initialShownIndex = 0; @endphp
                     <div class="tf-schedule-list" id="dashScheduleRows">
                         @foreach($listRows as $row)
@@ -524,13 +516,6 @@
                             Show {{ $initialScheduleOverflowCount }} more {{ \Illuminate\Support\Str::plural('class', $initialScheduleOverflowCount) }}
                         </button>
                     </div>
-                @else
-                    <div class="empty-state">
-                        <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
-                        <h3>No classes yet</h3>
-                        <p class="tf-empty-copy">Add a class to take attendance and see its students.</p>
-                    </div>
-                @endif
 
             </section>
             @endif
@@ -571,6 +556,7 @@
 
         {{-- Teaching priorities and updates --}}
         <aside class="tf-dash-rail {{ $totalPendingVal ? 'has-reviews' : '' }}" aria-label="Things to check">
+            @if($totalClassesCountVal > 0 || $concernsList->isNotEmpty())
             {{-- 5C. Student Follow-Up --}}
             <section class="tf-card tf-rail-card" id="studentConcernsCard" tabindex="-1" aria-labelledby="studentConcernsHeading">
                 @if($concernsList->isEmpty())
@@ -626,7 +612,9 @@
                     </div>
                 @endif
             </section>
+            @endif
 
+            @if($totalClassesCountVal > 0 || $totalPendingVal > 0)
             {{-- 5D. Pending Reviews (Excuses, Attendance Corrections & Assistant Reports) --}}
             <section class="tf-card tf-rail-card" id="pendingReviewsCard" tabindex="-1" aria-labelledby="teacherExcuseQueueHeading">
                 @if($totalPendingVal === 0)
@@ -725,6 +713,7 @@
                     @endif
                 @endif
             </section>
+            @endif
 
             {{-- 5E. Upcoming Events & Announcements (Unified Tabbed Updates Card when notices exist) --}}
             @if(!$hasAnnouncements)

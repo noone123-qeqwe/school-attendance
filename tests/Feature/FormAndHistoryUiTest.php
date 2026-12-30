@@ -130,6 +130,7 @@ class FormAndHistoryUiTest extends TestCase
     public function test_a_report_without_records_shows_no_rate(): void
     {
         $teacher = User::forceCreate(['name' => 'Empty Teacher', 'email' => 'empty@example.test', 'password' => 'secret', 'role' => 'teacher', 'employee_id' => 'T-EMP', 'email_verified_at' => now()]);
+        Subject::create(['code' => 'EMP101', 'name' => 'Empty', 'year_level' => '1', 'semester' => '1', 'instructor_id' => $teacher->id]);
 
         $this->actingAs($teacher)->get('/teacher/reports')->assertOk()->assertSee('—</div>', false)->assertDontSee('>0%</div>', false);
     }

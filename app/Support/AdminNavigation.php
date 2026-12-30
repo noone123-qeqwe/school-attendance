@@ -190,6 +190,11 @@ class AdminNavigation
                 ];
             }
         }
+
+        // The search window opens with the first few, so the side menu's main pages lead.
+        $main = array_flip(['admin.dashboard', 'admin.students', 'admin.teachers', 'admin.class-schedules.index', 'admin.attendance', 'admin.reports']);
+        usort($items, fn (array $a, array $b): int => ($main[$a['id']] ?? 99) <=> ($main[$b['id']] ?? 99));
+
         return $items;
     }
 }

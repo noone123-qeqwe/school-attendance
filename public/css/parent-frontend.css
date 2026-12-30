@@ -2493,24 +2493,14 @@ a.pf-kpi-card:hover {
 .pf-alert-new[hidden] { display: none; }
 .pf-alert-copy > p { max-width: 80ch; margin: 3px 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--pf-text-secondary); }
 .pf-alert-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 26px; margin-top: 5px; font-size: 0.75rem; }
-.pf-alert-foot .pf-alert-mark-btn { margin-inline-start: auto; }
-.pf-alert-student { font-weight: 500; color: var(--pf-rose); }
-.pf-alert-mark-btn {
-    border: 1px solid var(--pf-border);
-    background: var(--pf-surface-2);
-    color: var(--pf-text-soft);
-    border-radius: 7px;
-    padding: 3px 9px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
-}
-.pf-alert-mark-btn:hover {
-    border-color: var(--pf-border-strong);
-    background: var(--pf-surface-3);
-    color: var(--pf-text);
-}
+/* Opening an alert marks it as read, so the whole card can be tapped. */
+.pf-alert-card { position: relative; }
+.pf-alert-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+.pf-alert-open::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.pf-alert-open:focus-visible { outline: none; }
+.pf-alert-open:focus-visible::after { outline: 2px solid var(--pf-rose); outline-offset: -2px; }
+.pf-alert-open:disabled { cursor: default; }
+.pf-alert-foot .pf-link { position: relative; z-index: 1; }
 
 /* ── My Children & Link Wizard ───────────────────────────────────────────── */
 .pf-children-grid {
@@ -3157,6 +3147,7 @@ body.pf-body .ppm-btn-remove {
 }
 .pf-cmd-input {
     flex: 1;
+    min-width: 0;
     border: 0;
     background: transparent;
     color: var(--pf-text);
@@ -3864,7 +3855,7 @@ body.pf-body.pf-gate-route .pf-main-wrap {
         padding: 0 14px;
     }
     /* desktop-content.css sets smaller sizes for a mouse, so these name the page. */
-    body.pf-body .pf-content :is(.pf-btn, .pf-filter-pill, .pf-alert-mark-btn, .pf-cal-nav-btn, .pf-cal-nav-today) { min-height: 44px; }
+    body.pf-body .pf-content :is(.pf-btn, .pf-filter-pill, .pf-cal-nav-btn, .pf-cal-nav-today) { min-height: 44px; }
     body.pf-body .pf-content .pf-cal-nav-btn { min-width: 44px; }
     body.pf-body .pf-content .pf-link { position: relative; }
     body.pf-body .pf-content .pf-link::after { content: ""; position: absolute; inset: -12px -6px; }
