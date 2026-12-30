@@ -11,6 +11,8 @@
 | Give every class to one teacher | `php artisan test-data create --teacher=jovelyn` |
 | Give the classes back to the two test teachers | `php artisan test-data create --teacher=test` |
 | See what is there and check it | `php artisan test-data status` |
+| Open one class now, also on a holiday | `php artisan test-data open --class=TEST-IT111-1A --until=2026-12-31` |
+| Close it early | `php artisan test-data close` |
 | Remove all of it | `php artisan test-data reset` |
 | Remove it and start fresh | `php artisan test-data refresh --history=2` |
 
@@ -19,7 +21,7 @@
 - `reset` also removes everything done with the test accounts: check-ins, sessions, excuses, notes and alerts.
 - The activity log keeps its lines about what the test accounts did. Nothing else is left.
 - Classes are put in free hours of the chosen teacher.
-- Attendance can be started, and students can check in, only while the class is scheduled. To test at another hour, change the time of the class first.
+- Attendance can be started, and students can check in, only while the class is scheduled. To test at another hour, use `open`. It works for one test class at a time, for up to seven days, and ends by itself.
 - If the current term is already over, the past attendance covers its last weeks.
 
 ## What it makes

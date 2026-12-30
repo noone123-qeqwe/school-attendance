@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use App\Services\TestDataService;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -11,10 +12,12 @@ use RuntimeException;
 class TestDataCommand extends Command
 {
     protected $signature = 'test-data
-        {action=status : create, reset, refresh (reset, then create) or status}
+        {action=status : create, reset, refresh (reset, then create), open, close or status}
         {--teacher= : Sign-in ID or email of the teacher who gets every class, or "test" for the two test teachers}
         {--history=0 : Weeks of past attendance to add}
         {--password= : Password for the test accounts}
+        {--class= : With open: the test class to open, such as TEST-IT111-1A}
+        {--until= : With open: the last date it stays open, such as 2026-12-31}
         {--live : Needed when this is not a local database}
         {--force : Do not ask before removing or using the live database}';
 
@@ -23,8 +26,8 @@ class TestDataCommand extends Command
     public function handle(TestDataService $data): int
     {
         $action = (string) $this->argument('action');
-        if (!in_array($action, ['create', 'reset', 'refresh', 'status'], true)) {
-            $this->error('Use create, reset, refresh or status.');
+        if (!in_array($action, ['create', 'reset', 'refresh', 'open', 'close', 'status'], true)) {
+            $this->error('Use create, reset, refresh, open, close or status.');
 
             return self::INVALID;
         }
@@ -44,6 +47,20 @@ class TestDataCommand extends Command
             if (!$this->option('force') && (!$local || $action !== 'create') && !$this->confirm("Run {$action} on this database?")) {
                 return self::FAILURE;
             }
+            if ($action === 'open') {
+                $last = CarbonImmutable::createFromFormat('!Y-m-d', (string) $this->option('until'), 'Asia/Manila')
+                    ?: throw new RuntimeException('Add the last date, such as --until=2026-12-31.');
+                $subject = $data->open((string) $this->option('class'), $last);
+                $this->info("{$subject->code} is open until the end of {$last->format('F j, Y')}.");
+
+                return self::SUCCESS;
+            }
+            if ($action === 'close') {
+                $data->close();
+                $this->info('Test classes follow their normal schedule again.');
+
+                return self::SUCCESS;
+            }
             $teacher = $this->teacher($data);
             if ($action !== 'create') {
                 $this->table(['Removed', 'Count'], $this->rows($data->reset()));
@@ -58,7 +75,7 @@ class TestDataCommand extends Command
             $this->line($password === null ? 'Passwords were not changed.' : "Password for every test account: {$password}");
 
             return $result;
-        } catch (RuntimeException $e) {
+        } catch (RuntimeException|\Carbon\Exceptions\InvalidFormatException $e) {
             $this->error($e->getMessage());
 
             return self::FAILURE;

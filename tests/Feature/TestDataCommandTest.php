@@ -174,6 +174,50 @@ class TestDataCommandTest extends TestCase
         $this->assertSame($student->password, $student->fresh()->password);
     }
 
+    public function test_one_test_class_can_be_opened_on_a_holiday_after_the_term_without_opening_real_classes(): void
+    {
+        $this->artisan('test-data create')->assertSuccessful();
+        \App\Models\AcademicYear::query()->update(['end_date' => '2026-12-20']);
+        Setting::set('feature.gps_verification', '0');
+        Setting::set('require_biometric', '0');
+        $at = fn (string $time) => Carbon::setTestNow(Carbon::parse($time, 'Asia/Manila'));
+        $at('2026-12-30 11:40:00');
+        foreach (['2026-12-30' => 'Rizal Day', '2026-12-31' => 'Last day'] as $date => $name) {
+            \App\Models\Holiday::create(['name' => $name, 'date' => $date, 'is_active' => true, 'type' => 'school', 'created_by' => User::value('id')]);
+        }
+        $window = app(\App\Services\AttendanceWindow::class);
+        $class = Subject::firstWhere('code', 'TEST-IT111-1A');
+        $other = Subject::firstWhere('code', 'TEST-IT112-1A');
+        $real = Subject::forceCreate(['code' => 'REAL101', 'name' => 'Real class', 'course' => 'BSIT', 'year_level' => 1, 'semester' => 1, 'instructor_id' => $class->instructor_id, 'academic_year_id' => $class->academic_year_id]);
+        $this->assertFalse($window->forSubject($class)->isOpen());
+
+        foreach (['--class=REAL101 --until=2026-12-31', '--class=TEST-IT111-1A', '--class=TEST-IT111-1A --until=soon', '--class=TEST-IT111-1A --until=2026-12-29', '--class=TEST-IT111-1A --until=2027-02-01'] as $wrong) {
+            $this->artisan('test-data open --force '.$wrong)->assertFailed();
+        }
+        $this->artisan('test-data open --force --class=TEST-IT111-1A --until=2026-12-31')->assertSuccessful();
+
+        $student = $class->enrolledStudents()->orderBy('users.id')->firstOrFail();
+        foreach (['2026-12-30 11:41:00', '2026-12-30 23:59:00', '2026-12-31 00:00:00', '2026-12-31 23:59:00'] as $open) {
+            $at($open);
+            $this->assertTrue($window->forSubject($class)->isOpen(), $open);
+            $this->assertTrue($window->forStudent($class, $student)->isOpen(), $open);
+            $this->assertFalse($window->forSubject($other)->isOpen());
+            $this->assertFalse($window->forSubject($real)->isOpen());
+        }
+        $at('2027-01-01 00:00:00');
+        $this->assertFalse($window->forSubject($class)->isOpen());
+
+        $at('2026-12-30 13:00:00');
+        $session = $this->asActor($class->instructorUser)->postJson(route('teacher.qr.start'), ['subject_code' => $class->code])->assertOk();
+        $key = ['X-Device-Key' => "device-{$student->id}-0123456789"];
+        $this->asActor($student)->withHeaders($key)->postJson(route('device.bind'), ['password' => TestDataService::LOCAL_PASSWORD, 'device_key' => $key['X-Device-Key']])->assertOk();
+        $this->asActor($student)->get(route('home'))->assertOk()->assertSee($class->code);
+        $this->asActor($student)->withHeaders($key)->postJson(route('qr.scan.direct'), ['code' => $session->json('session_code')])->assertOk()->assertJsonPath('status', 'Late');
+
+        $this->artisan('test-data close --force')->assertSuccessful();
+        $this->assertFalse($window->forSubject($class)->isOpen());
+    }
+
     public function test_a_whole_class_day_works_with_the_test_accounts(): void
     {
         $this->artisan('test-data create --history=2')->assertSuccessful();

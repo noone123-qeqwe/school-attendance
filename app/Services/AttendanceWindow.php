@@ -211,7 +211,7 @@ final class AttendanceWindow
     /** @return array{CarbonImmutable, CarbonImmutable}|null */
     private function nextSlot(Subject $subject, Collection $schedules, CarbonImmutable $now): ?array
     {
-        if ($schedules->isEmpty() || !$subject->isInCurrentTerm()) {
+        if (!$subject->isInCurrentTerm() || ($schedules->isEmpty() && !TestDataService::openingOn($subject, $now->startOfDay()))) {
             return null;
         }
 
@@ -233,6 +233,11 @@ final class AttendanceWindow
      */
     private function slotsOn(Subject $subject, Collection $schedules, CarbonImmutable $date): Collection
     {
+        // A test class that was opened by hand is open all day until its last date, also on holidays.
+        if ($opening = TestDataService::openingOn($subject, $date)) {
+            return collect([$opening]);
+        }
+
         $slots = $schedules
             ->filter(fn ($schedule) => strcasecmp(trim((string) $schedule->day), $date->format('l')) === 0)
             ->map(fn ($schedule) => $this->times($schedule, $date))

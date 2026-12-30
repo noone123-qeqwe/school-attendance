@@ -12,6 +12,7 @@ use App\Models\ExcuseSubmission;
 use App\Models\Holiday;
 use App\Models\Schedule;
 use App\Models\Section;
+use App\Models\Setting;
 use App\Models\Subject;
 use App\Models\User;
 use App\View\Composers\SidebarComposer;
@@ -33,6 +34,7 @@ class TestDataService
 {
     public const LABEL = '(Test)';
     public const LOCAL_PASSWORD = 'TestAccount#2026';
+    private const OPEN_SETTING = 'test_class_opening';
     private const COURSE = 'BSIT';
     private const MADE_BY = 'Created by php artisan test-data.';
     private const STUDENTS_PER_SECTION = 5;
@@ -119,7 +121,7 @@ class TestDataService
     public function reset(): array
     {
         $before = $this->counts();
-        $this->forgetCaches();
+        $this->close();
 
         $files = DB::transaction(function (): Collection {
             ClassScheduleLock::acquire();
@@ -503,6 +505,55 @@ class TestDataService
         }
 
         return $codes;
+    }
+
+    /** Opens one test class from now to the end of the last date. Real classes are refused. */
+    public function open(string $code, CarbonImmutable $lastDate): Subject
+    {
+        $subject = $this->classes()->firstWhere('code', $code);
+        if (!$subject) {
+            throw new RuntimeException("\"{$code}\" is not one of the test classes.");
+        }
+        $now = CarbonImmutable::now('Asia/Manila');
+        if ($lastDate->lt($now->startOfDay()) || $lastDate->gt($now->startOfDay()->addDays(7))) {
+            throw new RuntimeException('Choose a last date from today to seven days from now.');
+        }
+        Setting::set(self::OPEN_SETTING, json_encode([
+            'code' => $subject->code, 'from' => $now->toDateTimeString(), 'last_date' => $lastDate->toDateString(),
+        ]));
+        $this->forgetCaches();
+
+        return $subject;
+    }
+
+    /** Ends the opening. The class follows its normal schedule again. */
+    public function close(): void
+    {
+        Setting::where('key', self::OPEN_SETTING)->first()?->delete();
+        $this->forgetCaches();
+    }
+
+    /**
+     * The hours of an opened test class on one date, or null when nothing was opened.
+     *
+     * @return array{CarbonImmutable, CarbonImmutable}|null
+     */
+    public static function openingOn(Subject $subject, CarbonImmutable $date): ?array
+    {
+        if (!str_starts_with((string) $subject->code, 'TEST-') || !str_ends_with((string) $subject->name, self::LABEL)) {
+            return null;
+        }
+        $opening = json_decode((string) Setting::get(self::OPEN_SETTING, ''), true);
+        if (!is_array($opening) || ($opening['code'] ?? null) !== $subject->code || !isset($opening['from'], $opening['last_date'])) {
+            return null;
+        }
+        $day = $date->startOfDay();
+        $from = CarbonImmutable::parse($opening['from'], $day->getTimezone());
+        if ($day->lt($from->startOfDay()) || $day->toDateString() > $opening['last_date']) {
+            return null;
+        }
+
+        return [$from->gt($day) ? $from : $day, $day->addDay()];
     }
 
     private function code(string $code, string $section): string
