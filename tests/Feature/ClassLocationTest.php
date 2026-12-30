@@ -84,10 +84,31 @@ class ClassLocationTest extends TestCase
         $this->move($again, $this->place('saved', 100, 126))->assertOk()->assertJsonPath('location_source', 'saved')->assertJsonPath('radius_meters', 25);
     }
 
-    public function test_the_saved_place_is_not_used_from_somewhere_else(): void
+    public function test_a_class_stays_in_its_room_when_the_teacher_leaves_with_the_phone(): void
+    {
+        $session = $this->start($this->place('device', 0, 5))->assertOk()->json('session_id');
+        $center = fn (int $id) => ((float) AttendanceSession::find($id)->classroom_lat - self::LAT) / self::METER;
+
+        // Tapping Location check from 300 m away asks first and changes nothing.
+        $this->move($session, $this->place('device', 300, 5))->assertStatus(409)->assertJsonPath('error_type', 'away_from_room')->assertJsonPath('distance', 300);
+        $this->assertEqualsWithDelta(0, $center($session), 0.1);
+        $this->assertEqualsWithDelta(self::LAT, ClassLocation::sole()->latitude, 0.000001);
+
+        // Starting from the office uses the room, also on a page opened before this change.
+        foreach ([$this->place('device', 300, 5), $this->place('saved', 0, null)] as $place) {
+            $next = $this->start($place)->assertOk()->assertJsonPath('location_source', 'saved')->json('session_id');
+            $this->assertEqualsWithDelta(0, $center($next), 0.1);
+        }
+        $this->assertEqualsWithDelta(self::LAT, ClassLocation::sole()->latitude, 0.000001);
+
+        // The class really moved, and the teacher said so.
+        $this->move($next, ['move_class' => true] + $this->place('device', 300, 5))->assertOk();
+        $this->assertEqualsWithDelta(300, $center($next), 0.1);
+    }
+
+    public function test_each_room_has_its_own_place(): void
     {
         $this->start($this->place('device', 0, 5))->assertOk();
-        $this->start($this->place('saved', 1000, 126))->assertStatus(422)->assertJsonPath('error_type', 'no_saved_location');
         $this->subject->schedules()->update(['room' => 'Room 900']);
         $this->start($this->place('saved', 0, 126))->assertStatus(422)->assertJsonPath('error_type', 'no_saved_location');
     }
@@ -97,7 +118,8 @@ class ClassLocationTest extends TestCase
         $this->start($this->place('device', 0, 5))->assertOk();
         $this->start($this->place('device', 12, 20))->assertOk();
         $this->assertSame(5.0, ClassLocation::sole()->accuracy);
-        $this->start($this->place('device', 80, 10))->assertOk();
+        $session = $this->start(['radius_meters' => 0])->json('session_id');
+        $this->move($session, ['move_class' => true] + $this->place('device', 80, 10))->assertOk();
         $this->assertEqualsWithDelta(self::LAT + 80 * self::METER, ClassLocation::sole()->latitude, 0.000001);
     }
 
@@ -127,5 +149,73 @@ class ClassLocationTest extends TestCase
         $this->move($session, $this->place('saved', 0, null), $other)->assertForbidden();
         $this->move($session, $this->place('device', 60, 5), $other)->assertForbidden();
         $this->assertEqualsWithDelta(self::LAT, ClassLocation::sole()->latitude, 0.000001);
+    }
+
+    private function student(int $n): User
+    {
+        $student = User::forceCreate(['name' => "Student {$n}", 'student_number' => (string) (2024000 + $n), 'email' => "loc{$n}@example.test", 'password' => bcrypt('x'), 'role' => 'student', 'is_active' => true, 'email_verified_at' => now(), 'course' => 'BSIT', 'year_level' => '1', 'semester' => '1']);
+        $student->enrolledSubjects()->attach($this->subject->id);
+
+        return $student;
+    }
+
+    private function scan(User $student, int $session, float $metersNorth, float $accuracy): TestResponse
+    {
+        $this->flushSession();
+
+        return $this->actingAs($student)->postJson(route('qr.scan.process'), [
+            'token' => AttendanceSession::find($session)->token, 'device_key' => 'phone-'.$student->id,
+            'latitude' => self::LAT + $metersNorth * self::METER, 'longitude' => self::LNG,
+            'accuracy' => $accuracy, 'location_timestamp_ms' => now()->getTimestampMs(),
+        ]);
+    }
+
+    private function refresh(int $session): TestResponse
+    {
+        $this->flushSession();
+
+        return $this->actingAs($this->teacher)->postJson(route('teacher.qr.refresh'), ['session_id' => $session])->assertOk();
+    }
+
+    public function test_the_teacher_is_warned_when_students_are_refused_from_one_far_place_and_moving_the_center_fixes_it(): void
+    {
+        foreach (['require_biometric', 'enforce_device_binding', 'anti_proxy_device_check'] as $key) {
+            Setting::set($key, '0');
+        }
+        // The center was set 316 m away from the room, as with a campus point.
+        Setting::set('gps_lat', (string) (self::LAT + 316 * self::METER));
+        Setting::set('gps_lng', (string) self::LNG);
+        $session = $this->start(['location_source' => 'campus_anchor', 'radius_meters' => 25])->assertOk()->assertJsonPath('center.campus', true)->json('session_id');
+
+        $students = array_map(fn ($n) => $this->student($n), [1, 2, 3]);
+        foreach ($students as $n => $student) {
+            $this->assertNull($this->refresh($session)->json('center.alert'));
+            $refused = $this->scan($student, $session, $n * 3, 8)->assertStatus(422)->assertJsonPath('error_type', 'outside_classroom');
+            $this->assertStringContainsString('Ask your teacher to set the room location again', $refused->json('message'));
+            $this->scan($student, $session, $n * 3, 8)->assertStatus(422);
+        }
+        $this->refresh($session)->assertJsonPath('center.alert.students', 3)->assertJsonPath('center.alert.distance', 313);
+
+        // The teacher's phone sets the room while the class runs. The laptop shows it on its next refresh.
+        $this->move($session, $this->place('device', 0, 5))->assertOk()->assertJsonPath('center.saved.accuracy', 5);
+        $this->refresh($session)->assertJsonPath('center.alert', null)->assertJsonPath('center.campus', false)->assertJsonPath('center.saved.accuracy', 5);
+        $this->scan($students[1], $session, 45, 8)->assertStatus(422)->assertJsonPath('error_type', 'outside_classroom');
+        $this->assertNotContains($this->scan($students[0], $session, 6, 8)->json('error_type'), ['outside_classroom', 'location_uncertain']);
+    }
+
+    public function test_a_laptop_that_is_wrong_about_its_place_still_uses_the_saved_room(): void
+    {
+        $this->start($this->place('device', 0, 5))->assertOk();
+        $this->start($this->place('saved', 316, 20))->assertOk()->assertJsonPath('location_source', 'saved');
+    }
+
+    public function test_the_page_never_picks_the_campus_point_by_itself(): void
+    {
+        $page = $this->actingAs($this->teacher)->get(route('teacher.qr', $this->subject->code))->assertOk()->getContent();
+        $this->assertStringNotContainsString("source: 'campus_anchor'", $page);
+        $this->assertStringNotContainsString("send('campus_anchor')", $page);
+        $this->assertStringContainsString('TEACHER_DEVICE_HAS_GPS && ', $page);
+        // The shared question box answers with "confirmed".
+        $this->assertStringContainsString('answer?.confirmed', $page);
     }
 }

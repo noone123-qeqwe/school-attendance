@@ -240,6 +240,7 @@
                     <i class="bi bi-geo-alt" aria-hidden="true"></i>
                     <span id="locationCheckOnText">Location check on</span>
                 </button>
+                <span id="locationCheckSource" class="lam-context-chip is-muted" hidden></span>
                 <button type="button" id="locationCheckOff" class="lam-util-btn is-alert" hidden>
                     <i class="bi bi-geo-alt" aria-hidden="true"></i>
                     <span id="locationCheckOffText">Location check off. Turn on</span>
@@ -428,6 +429,7 @@ function isCampusAnchorLocation(latitude, longitude) {
     return Math.hypot(latMeters, lngMeters) <= 2;
 }
 
+let placeChanges = 0;
 let selectedLocationSource = currentSession && (currentSession.location_source === 'campus_anchor' ||
     isCampusAnchorLocation(currentSession.classroom_lat, currentSession.classroom_lng)) ? 'campus_anchor' : 'device';
 
@@ -485,6 +487,7 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
         onShowQr: () => openProjectorMode(),
         onProjector: () => openProjectorMode(),
         onRelease: (student) => releaseStudents(student),
+        onClassLeaving: (count) => showTeacherToast(`${count} students are outside the room. If you dismissed the class, tap Release Class.`, 'warning'),
         onEndSession: () => stopCurrentSession({ skipConfirm: false }),
         onOverrideStatus: (studentId, newStatus, event) => overrideStatus(studentId, newStatus, event),
         onNewCheckIn: (student) => {
@@ -772,11 +775,12 @@ startBtn.addEventListener('click', async () => {
             return { response, data };
         };
 
-        let geoPlan = await resolveSessionGeofence({ forceFresh: false });
+        // The room comes first, so a class started from the hallway or the office is still checked against its room.
+        let geoPlan = GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0 ? savedRoomGeofence() : await resolveSessionGeofence();
         let { response, data } = await sendStartRequest(geoPlan);
 
-        if (!data.success && geoPlan.source === 'saved' && data.error_type === 'no_saved_location') {
-            geoPlan = geofenceWithoutExactPlace();
+        if (!data.success && data.error_type === 'no_saved_location') {
+            geoPlan = await resolveSessionGeofence();
             ({ response, data } = await sendStartRequest(geoPlan));
         }
 
@@ -810,12 +814,10 @@ startBtn.addEventListener('click', async () => {
             const startToastMsg = !GPS_VERIFICATION_ENABLED || DEFAULT_GPS_RADIUS <= 0
                 ? 'Live Attendance Monitor is active.'
                 : (selectedRadius <= 0
-                    ? 'Session started without a location check. Students can check in from anywhere until you turn it on.'
+                    ? 'No room location is saved. Students can check in from anywhere until you turn it on. Tap "Turn on" to mark the room, or open this class on your phone in the room.'
                     : (selectedLocationSource === 'saved'
                         ? `Students must be within ${selectedRadius} m of the place saved for this class. In another room? Tap Location check.`
-                        : selectedLocationSource === 'campus_anchor'
-                        ? `Live Attendance Monitor active (${selectedRadius}m campus geofence).`
-                        : `Live Attendance Monitor active (${selectedRadius}m classroom geofence).`));
+                        : `Students must be within ${selectedRadius} m of where you are now. This place is saved as the room. Not in the room yet? Tap Location check when you get there.`));
             showTeacherToast(startToastMsg, GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0 && selectedRadius <= 0 ? 'warning' : 'success');
         } else {
             renderStatusAlert('qr-alert-warning', 'bi-exclamation-triangle-fill', '#f59e0b', 'bi-exclamation-triangle', 'Cannot Start Session', [data.message || 'Unable to start session.']);
@@ -993,6 +995,7 @@ async function performAutoRefresh(isManual = false) {
     }
 
     isRefreshingQr = true;
+    const placeBefore = placeChanges;
     const originalHtml = refreshBtn ? refreshBtn.innerHTML : '';
     if (isManual && refreshBtn) {
         refreshBtn.disabled = true;
@@ -1026,12 +1029,15 @@ async function performAutoRefresh(isManual = false) {
                 currentSession.session_end = data.session_end;
                 startSessionTimer(data.session_end);
             }
-            if (data.radius_meters !== undefined && Number(data.radius_meters) !== selectedRadius) {
+            // An answer from before the teacher changed the place here must not bring the old one back.
+            const placeIsCurrent = placeBefore === placeChanges && !document.getElementById('locationCheckOn').disabled && !document.getElementById('locationCheckOff').disabled;
+            if (placeIsCurrent && data.radius_meters !== undefined && Number(data.radius_meters) !== selectedRadius) {
                 // Changed on another device, such as the teacher's phone.
                 selectedRadius = Number(data.radius_meters);
                 currentSession.radius_meters = selectedRadius;
                 updateLocationCheckStatus();
             }
+            if (placeIsCurrent) applyCenter(data.center);
             currentSession.signed_qr = !!data.signed_qr;
             currentSession.generated_by = data.generated_by || null;
             updateGeneratorChip(data.generated_by || '');
@@ -1520,9 +1526,14 @@ const TEACHER_PRECISE_ACCURACY_METERS = {{ \App\Services\LocationIntegrityServic
 const TEACHER_MAX_INDOOR_ACCURACY_METERS = 250;
 const TEACHER_FRESH_REUSE_WINDOW_MS = 10000;
 
+// Computers guess their place from Wi-Fi and can be hundreds of meters off while claiming to be exact.
+const TEACHER_DEVICE_HAS_GPS = Boolean(window.AndroidBridge || window.AndroidDeviceBridge)
+    || /Android|iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
 // Every session uses the same radius, so only an exact enough location can be its center.
 function isPreciseTeacherFix(fix) {
-    return Boolean(fix) && Number.isFinite(fix.accuracy) && fix.accuracy <= TEACHER_PRECISE_ACCURACY_METERS;
+    return TEACHER_DEVICE_HAS_GPS && Boolean(fix) && Number.isFinite(fix.accuracy) && fix.accuracy <= TEACHER_PRECISE_ACCURACY_METERS;
 }
 
 // Shows whether students must be in the room, and lets the teacher switch the check on mid-session.
@@ -1533,7 +1544,30 @@ function updateLocationCheckStatus() {
     const applies = Boolean(currentSession) && GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0;
     on.hidden = !applies || selectedRadius <= 0;
     off.hidden = !applies || selectedRadius > 0;
-    document.getElementById('locationCheckOnText').textContent = `Location check on, within ${selectedRadius} m`;
+    const { saved, campus, alert } = currentSession?.center || {};
+    const doubtful = Boolean(alert || campus);
+    on.classList.toggle('is-alert', doubtful);
+    document.getElementById('locationCheckOnText').textContent = doubtful
+        ? 'Room location may be wrong. Set it again'
+        : `Location check on, within ${selectedRadius} m`;
+    on.title = (campus ? 'Measured from the campus point, not this room.'
+        : saved ? `Room location set ${saved.set_at || 'earlier'}, exact to about ${saved.accuracy} m.`
+        : 'Measured from where the teacher\'s phone was.') + ' Tap to set it again.';
+    const source = document.getElementById('locationCheckSource');
+    source.hidden = on.hidden || doubtful || !saved;
+    source.textContent = saved ? `Room set ${saved.set_at || 'earlier'} (±${saved.accuracy} m)` : '';
+}
+
+let warnedAboutCenter = '';
+function applyCenter(center) {
+    if (!center || !currentSession) return;
+    Object.assign(currentSession, { center, classroom_lat: center.latitude, classroom_lng: center.longitude });
+    updateLocationCheckStatus();
+    const place = `${center.latitude},${center.longitude}`;
+    if (center.alert && warnedAboutCenter !== place) {
+        warnedAboutCenter = place;
+        showTeacherToast(`${center.alert.students} students were refused from about ${center.alert.distance} m away. If they are in the room, tap "Set it again" there, best on your phone.`, 'warning');
+    }
 }
 
 // Turns the check on, or moves it to where this device is. Works on the teacher's phone while a laptop shows the QR code.
@@ -1548,15 +1582,16 @@ function updateLocationCheckStatus() {
     try {
         const fix = await captureTeacherLocation({ patient: true });
         const precise = isPreciseTeacherFix(fix);
-        const send = async (source, place = fix) => {
+        const send = async (source, place = fix, moveClass = false) => {
             const response = await fetch('{{ route("teacher.qr.update-location") }}', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json' },
                 body: JSON.stringify({
                     session_id: sessionId,
                     location_source: source,
+                    move_class: moveClass,
                     radius_meters: DEFAULT_GPS_RADIUS,
-                    ...(source !== 'campus_anchor' && place ? {
+                    ...(place ? {
                         classroom_lat: place.latitude,
                         classroom_lng: place.longitude,
                         teacher_accuracy: place.accuracy,
@@ -1569,9 +1604,27 @@ function updateLocationCheckStatus() {
         let result = null;
         if (precise) {
             result = await send('device');
+            if (result.data.error_type === 'away_from_room') {
+                const answer = await window.tfConfirm({
+                    title: 'Are you in the classroom now?',
+                    message: `You are about ${result.data.distance} m from the room saved for this class. If you left the room, keep it: students are still checked there. If you are with your class now, use this place instead.`,
+                    confirmText: 'Yes, use this place',
+                    cancelText: 'No, keep the room',
+                    tone: 'primary',
+                });
+                const move = Boolean(answer?.confirmed);
+                if (!move && wasOn) return;
+                text.textContent = 'Getting your location...';
+                const here = move && Date.now() - fix.timestamp > 10000 ? await captureTeacherLocation({ patient: true }) : fix;
+                if (move && !isPreciseTeacherFix(here)) {
+                    showTeacherToast('Your phone could not find its exact place. Please try again.', 'error');
+                    return;
+                }
+                result = move ? await send('device', here, true) : await send('saved');
+            }
         } else if (!wasOn) {
             result = await send('saved');
-            if (result.data.error_type === 'no_saved_location') result = CAMPUS_GPS_ANCHOR ? await send('campus_anchor') : null;
+            if (result.data.error_type === 'no_saved_location') result = null;
         }
         if (!result) {
             // A laptop has no GPS, so the teacher marks the room on the map instead.
@@ -1593,9 +1646,10 @@ function updateLocationCheckStatus() {
             showTeacherToast(data.message || 'The location check could not be turned on. Please try again.', 'error');
             return;
         }
+        placeChanges++;
         selectedLocationSource = data.location_source;
         selectedRadius = Number(data.radius_meters);
-        if (currentSession) Object.assign(currentSession, { radius_meters: selectedRadius, classroom_lat: data.classroom_lat, classroom_lng: data.classroom_lng });
+        if (currentSession) Object.assign(currentSession, { radius_meters: selectedRadius, classroom_lat: data.classroom_lat, classroom_lng: data.classroom_lng, center: data.center });
         showTeacherToast(['saved', 'map'].includes(data.location_source)
             ? `Location check is on. Students must be within ${selectedRadius} m of the place saved for this class.`
             : `Location check is on. Students must be within ${selectedRadius} m of here.`, 'success');
@@ -1795,6 +1849,12 @@ function captureTeacherLocation({ patient = false } = {}) {
     });
 }
 
+/** The exact place saved for this class. The server refuses it when there is none. */
+function savedRoomGeofence() {
+    return { source: 'saved', radius: DEFAULT_GPS_RADIUS, lat: null, lng: null, accuracy: null, timestamp: null };
+}
+
+/** For a class without a saved room: where this phone is, or no location check. */
 async function resolveSessionGeofence({ forceFresh = false } = {}) {
     if (!GPS_VERIFICATION_ENABLED || DEFAULT_GPS_RADIUS <= 0) {
         return { source: 'device', radius: 0, lat: null, lng: null, accuracy: null, timestamp: null };
@@ -1816,7 +1876,6 @@ async function resolveSessionGeofence({ forceFresh = false } = {}) {
         fix = await captureTeacherLocation();
     }
 
-    // Tier 1: Precise device location
     if (isPreciseTeacherFix(fix)) {
         selectedLocationSource = 'device';
         selectedRadius = DEFAULT_GPS_RADIUS;
@@ -1830,37 +1889,8 @@ async function resolveSessionGeofence({ forceFresh = false } = {}) {
         };
     }
 
-    // Tier 2: the exact place a phone saved for this class. The server refuses it when there is none,
-    // or when this device's rough reading is clearly somewhere else.
-    selectedLocationSource = 'saved';
-    selectedRadius = DEFAULT_GPS_RADIUS;
-    return {
-        source: 'saved',
-        radius: DEFAULT_GPS_RADIUS,
-        lat: fix?.latitude ?? null,
-        lng: fix?.longitude ?? null,
-        accuracy: fix?.accuracy ?? null,
-        timestamp: fix?.timestamp ?? null,
-    };
-}
-
-function geofenceWithoutExactPlace() {
-    // Tier 3: Verified Admin Campus Anchor
-    if (CAMPUS_GPS_ANCHOR) {
-        selectedLocationSource = 'campus_anchor';
-        selectedRadius = DEFAULT_GPS_RADIUS;
-        return {
-            source: 'campus_anchor',
-            radius: DEFAULT_GPS_RADIUS,
-            lat: null,
-            lng: null,
-            accuracy: null,
-            timestamp: null,
-        };
-    }
-
-    // Tier 4: no exact location and no campus anchor. The session starts with the check off, and the
-    // page says so. A wider area is never used in its place.
+    // No exact place. The session starts with the check off, and the page says so. A wider area or
+    // the campus point is never used in its place: the point can be hundreds of meters from the room.
     selectedLocationSource = 'device';
     selectedRadius = 0;
     return { source: 'device', radius: 0, lat: null, lng: null, accuracy: null, timestamp: null };

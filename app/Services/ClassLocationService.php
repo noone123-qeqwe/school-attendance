@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceSession;
 use App\Models\ClassLocation;
 use App\Models\Subject;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Remembers where a class meets. Most laptops guess their place from Wi-Fi and can be 100 m off. Once a
@@ -17,6 +19,11 @@ final class ClassLocationService
 
     /** How exact a place marked on the map is taken to be. */
     private const MARKED_ACCURACY_METERS = 10.0;
+
+    /** This many students refused from about the same far place suggest that the class location is wrong. */
+    private const SUSPICIOUS_REFUSALS = 3;
+    private const FAR_AWAY_METERS = 50.0;
+    private const SAME_PLACE_METERS = 60.0;
 
     public function __construct(private readonly LocationIntegrityService $integrity) {}
 
@@ -50,19 +57,76 @@ final class ClassLocationService
         );
     }
 
-    /**
-     * The saved place of the room this class is in now. Null when there is none, or when the device is
-     * clearly somewhere else, even with its rough reading taken generously.
-     */
-    public function saved(Subject $subject, ?float $roughLatitude = null, ?float $roughLongitude = null, ?float $roughAccuracy = null): ?ClassLocation
+    /** The saved place of the room this class is in now. The class stays there, wherever the teacher's device is. */
+    public function saved(Subject $subject): ?ClassLocation
     {
-        $saved = $this->find($subject, $this->roomNow($subject));
-        if ($saved && $roughLatitude !== null && $roughLongitude !== null && $roughAccuracy !== null
-            && $this->integrity->distanceMeters($saved->latitude, $saved->longitude, $roughLatitude, $roughLongitude) > 2 * $roughAccuracy + $saved->accuracy) {
+        return $this->find($subject, $this->roomNow($subject));
+    }
+
+    /** How far a device surely is from the saved room, or null when it may be in or near it. */
+    public function metersAway(Subject $subject, float $latitude, float $longitude, float $accuracy): ?int
+    {
+        $saved = $this->saved($subject);
+        if (!$saved) {
             return null;
         }
+        $distance = $this->integrity->distanceMeters($saved->latitude, $saved->longitude, $latitude, $longitude);
 
-        return $saved;
+        return $distance > self::FAR_AWAY_METERS + $accuracy + $saved->accuracy ? (int) round($distance) : null;
+    }
+
+    /**
+     * The saved place this session uses, so the teacher sees where it came from.
+     *
+     * @return array{accuracy: int, set_at: string|null}|null
+     */
+    public function usedBy(AttendanceSession $session): ?array
+    {
+        if ($session->classroom_lat === null || $session->classroom_lng === null) {
+            return null;
+        }
+        $place = ClassLocation::whereHas('subject', fn ($subject) => $subject->where('code', $session->subject_code))->get()
+            ->first(fn (ClassLocation $saved) => $this->integrity->distanceMeters($saved->latitude, $saved->longitude, (float) $session->classroom_lat, (float) $session->classroom_lng) <= 1);
+
+        return $place ? [
+            'accuracy' => (int) ceil($place->accuracy),
+            'set_at' => $place->updated_at?->copy()->timezone('Asia/Manila')->format('M j, g:i A'),
+        ] : null;
+    }
+
+    /** Remembers a refused student for a short time. It never lets anyone in. */
+    public function noteRefusal(AttendanceSession $session, int $studentId, float $latitude, float $longitude, float $distance): void
+    {
+        if ($distance <= self::FAR_AWAY_METERS) {
+            return;
+        }
+        $refused = Cache::get($this->refusalKey($session), []);
+        $refused[$studentId] = [$latitude, $longitude, $distance];
+        Cache::put($this->refusalKey($session), array_slice($refused, -20, null, true), now()->addMinutes(15));
+    }
+
+    /**
+     * Students refused from about the same far place, when there are enough to doubt the class location.
+     *
+     * @return array{students: int, distance: int}|null
+     */
+    public function suspiciousRefusals(AttendanceSession $session): ?array
+    {
+        $refused = Cache::get($this->refusalKey($session), []);
+        foreach ($refused as [$latitude, $longitude]) {
+            $together = array_filter($refused, fn ($other) => $this->integrity->distanceMeters($latitude, $longitude, $other[0], $other[1]) <= self::SAME_PLACE_METERS);
+            if (count($together) >= self::SUSPICIOUS_REFUSALS) {
+                return ['students' => count($together), 'distance' => (int) round(array_sum(array_column($together, 2)) / count($together))];
+            }
+        }
+
+        return null;
+    }
+
+    /** Refusals belong to one center, so they no longer count once the teacher moves it. */
+    private function refusalKey(AttendanceSession $session): string
+    {
+        return sprintf('class_location_refusals:%d:%.6f:%.6f', $session->id, (float) $session->classroom_lat, (float) $session->classroom_lng);
     }
 
     private function find(Subject $subject, string $room): ?ClassLocation

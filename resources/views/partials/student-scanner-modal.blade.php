@@ -216,7 +216,7 @@
     <div class="sf-modal-card">
         <div class="sf-modal-head">
             <div>
-                <span class="sf-pill is-danger" style="margin-bottom:6px;">Geofence Boundary Exceeded</span>
+                <span class="sf-pill is-danger" style="margin-bottom:6px;">Too far from class</span>
                 <h3 id="outsideRangeTitle">Outside Classroom Range</h3>
             </div>
             <button type="button" class="sf-modal-close" data-action="close-outside-popup" aria-label="Close dialog">

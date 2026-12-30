@@ -147,6 +147,8 @@
                 barLate: rootEl.querySelector('[data-lam-bar-late]'),
                 connPill: rootEl.querySelector('[data-lam-conn-pill]'),
                 connText: rootEl.querySelector('[data-lam-conn-text]'),
+                leavingBanner: rootEl.querySelector('[data-lam-leaving-banner]'),
+                leavingText: rootEl.querySelector('[data-lam-leaving-text]'),
                 syncBanner: rootEl.querySelector('[data-lam-sync-banner]'),
                 syncErrorText: rootEl.querySelector('[data-lam-sync-error-text]'),
                 alertsTab: rootEl.querySelector('[data-lam-alerts-tab]'),
@@ -229,6 +231,10 @@
                         if (student && student.can_release) self.opts.onRelease(student);
                     }
                     if (action === 'end-session' && typeof self.opts.onEndSession === 'function') self.opts.onEndSession();
+                    if (action === 'hide-leaving') {
+                        self.leavingHidden = true;
+                        self.els.leavingBanner.hidden = true;
+                    }
                     if (action === 'retry-sync') self.fetchNow();
                     return;
                 }
@@ -558,6 +564,8 @@
             if (this.els.sessionPill) this.els.sessionPill.classList.remove('is-ended');
             if (this.els.sessionStatus) this.els.sessionStatus.textContent = 'Session Active';
             if (this.els.releaseBtn) this.els.releaseBtn.hidden = true;
+            this.leavingHidden = false;
+            if (this.els.leavingBanner) this.els.leavingBanner.hidden = true;
             this.hideSyncBanner();
             this.setConnectionState(navigator.onLine ? 'live' : 'offline', navigator.onLine ? 'Live Sync' : 'Offline');
 
@@ -611,6 +619,7 @@
             this.stop({ keepVisible: true });
             if (this.els.sessionPill) this.els.sessionPill.classList.add('is-ended');
             if (this.els.sessionStatus) this.els.sessionStatus.textContent = 'Session Ended';
+            if (this.els.leavingBanner) this.els.leavingBanner.hidden = true;
             this.setConnectionState('offline', 'Ended');
             if (message) this.showSyncBanner(message);
         }
@@ -803,6 +812,7 @@
             if (this.els.releaseBtn) {
                 this.els.releaseBtn.hidden = !Array.from(nextMap.values()).some((student) => student.can_release);
             }
+            this.updateLeavingBanner(Array.from(nextMap.values()));
             this.initialSyncCompleted = true;
             this.isInitialLoading = false;
 
@@ -826,6 +836,23 @@
                     self.newArrivalIds.clear();
                 }, 2600);
             }
+        }
+
+        /** Asks about a dismissal when at least half of the watched students are outside at the same time. */
+        updateLeavingBanner(students) {
+            const banner = this.els.leavingBanner;
+            if (!banner) return;
+            const watched = students.filter((student) => student.can_release);
+            const outside = watched.filter((student) => student.status === 'Outside Area').length;
+            const leaving = outside >= 2 && outside * 2 >= watched.length;
+            if (!leaving) this.leavingHidden = false;
+            const show = leaving && !this.leavingHidden;
+            if (show) {
+                const text = outside + ' students are outside the room. Did you dismiss the class? Release it to keep their attendance. If they are still inside, set the room location again.';
+                if (this.els.leavingText && this.els.leavingText.textContent !== text) this.els.leavingText.textContent = text;
+                if (banner.hidden && typeof this.opts.onClassLeaving === 'function') this.opts.onClassLeaving(outside);
+            }
+            banner.hidden = !show;
         }
 
         updateStats(stats) {

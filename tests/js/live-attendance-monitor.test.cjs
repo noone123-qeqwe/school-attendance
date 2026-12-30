@@ -57,6 +57,8 @@ function createMockRoot() {
         '[data-lam-conn-pill]': createEl(),
         '[data-lam-conn-text]': createEl(),
         '[data-lam-sync-banner]': createEl(),
+        '[data-lam-leaving-banner]': createEl(),
+        '[data-lam-leaving-text]': createEl(),
         '[data-lam-sync-error-text]': createEl(),
         '[data-lam-alerts-tab]': createEl(),
         '[data-lam-lightbox]': createEl(),
@@ -206,6 +208,43 @@ test('release actions only target eligible check-ins and a release preserves att
     assert.doesNotMatch(monitor.els.feed.innerHTML, /Allow to Leave|Outside Area/);
     act('release-student', '23');
     assert.deepEqual(releases, [98, 'checked_in']);
+});
+
+test('the teacher is asked about a dismissal when half of the watched students are outside', () => {
+    const root = createMockRoot();
+    const asked = [];
+    let click;
+    root.addEventListener = (event, listener) => { if (event === 'click') click = listener; };
+    const monitor = new LiveAttendanceMonitor(root, { onRelease: () => {}, onClassLeaving: (count) => asked.push(count) });
+    const banner = root.querySelector('[data-lam-leaving-banner]');
+    const show = (outside, inside, extra = {}) => monitor.applyPayload({
+        stats: {},
+        clockins: Array.from({ length: outside + inside }, (_, i) => ({
+            id: i + 1, attendance_id: i + 1, name: 'S' + i, raw_status: 'Present', can_release: true,
+            status: i < outside ? 'Outside Area' : 'Present', ...extra,
+        })),
+    });
+    show(1, 0);
+    assert.equal(banner.hidden, true, 'one student leaving is not a dismissal');
+    show(2, 3);
+    assert.equal(banner.hidden, true);
+    show(3, 3);
+    assert.equal(banner.hidden, false);
+    assert.match(root.querySelector('[data-lam-leaving-text]').textContent, /^3 students are outside/);
+    show(4, 2);
+    assert.deepEqual(asked, [3], 'one alert, not one on every update');
+
+    click({ target: { closest: (selector) => selector === '[data-lam-action]' ? { dataset: { lamAction: 'hide-leaving' } } : null } });
+    show(5, 1);
+    assert.equal(banner.hidden, true, 'not asked again after "Not dismissed"');
+    show(0, 6);
+    show(4, 2);
+    assert.equal(banner.hidden, false, 'a later exit is asked about again');
+    show(4, 2, { can_release: false, released: true });
+    assert.equal(banner.hidden, true, 'released students are not leaving without permission');
+    show(4, 2);
+    monitor.setEndedState();
+    assert.equal(banner.hidden, true);
 });
 
 test('setEndedState preserves rendered cards while switching badge to Session Ended', () => {

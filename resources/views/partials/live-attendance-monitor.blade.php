@@ -104,6 +104,24 @@
         </div>
     </header>
 
+    @if($monitorCanControl)
+        {{-- Many students outside at once usually means the teacher let the class go and forgot to release it. --}}
+        <div class="lam-sync-banner" data-lam-leaving-banner role="alert" data-alert-required hidden>
+            <div class="lam-sync-banner-copy">
+                <i class="bi bi-door-open" aria-hidden="true"></i>
+                <span data-lam-leaving-text></span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button type="button" class="lam-btn" data-lam-action="release-checked-in" style="min-height: 44px; padding: 4px 12px;">
+                    <span>Release Class</span>
+                </button>
+                <button type="button" class="lam-btn" data-lam-action="hide-leaving" style="min-height: 44px; padding: 4px 12px;">
+                    <span>Not dismissed</span>
+                </button>
+            </div>
+        </div>
+    @endif
+
     {{-- 2. Dedicated 5-Card Live Telemetry Strip (Includes Absent) --}}
     <div class="lam-kpi-strip" aria-live="polite">
         <div class="lam-kpi-card lam-kpi-card--progress" role="button" tabindex="0" data-lam-kpi-filter="checked_in" title="Filter checked-in students">

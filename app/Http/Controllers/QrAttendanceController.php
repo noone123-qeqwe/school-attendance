@@ -269,6 +269,7 @@ class QrAttendanceController extends Controller
                     'classroom_lat' => $activeSession->classroom_lat,
                     'classroom_lng' => $activeSession->classroom_lng,
                     'location_source' => $this->isCampusAnchor($activeSession) ? 'campus_anchor' : 'device',
+                    'center' => $this->centerInfo($activeSession),
                     'radius_meters' => $effectiveActiveRadius,
                     'signed_qr' => true,
                     'generated_by' => $signedToken->generator?->name,
@@ -299,6 +300,7 @@ class QrAttendanceController extends Controller
                 'classroom_lat'  => $activeSession->classroom_lat,
                 'classroom_lng'  => $activeSession->classroom_lng,
                 'location_source' => $this->isCampusAnchor($activeSession) ? 'campus_anchor' : 'device',
+                'center' => $this->centerInfo($activeSession),
                 'radius_meters' => $effectiveActiveRadius,
             ];
             }
@@ -356,7 +358,7 @@ class QrAttendanceController extends Controller
             $lat = $campusAnchor['latitude'];
             $lng = $campusAnchor['longitude'];
         } elseif ($radius > 0 && $locationSource === 'saved') {
-            $saved = $this->savedClassLocation($subject, $request);
+            $saved = app(\App\Services\ClassLocationService::class)->saved($subject);
             if (!$saved) {
                 return $this->noSavedClassLocation();
             }
@@ -370,7 +372,7 @@ class QrAttendanceController extends Controller
             if ($radius > 0 && (float) $request->teacher_accuracy > $maxTeacherAccuracy) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Device GPS accuracy is too poor (±' . round((float) $request->teacher_accuracy) . 'm; max ±' . round($maxTeacherAccuracy) . 'm for ' . $radius . 'm radius). Please retry location capture or use the configured campus anchor.',
+                    'message' => 'Device GPS accuracy is too poor (±' . round((float) $request->teacher_accuracy) . 'm; max ±' . round($maxTeacherAccuracy) . 'm for ' . $radius . 'm radius). Set the room location with a phone in the room, or mark the room on the map.',
                 ], 422);
             }
             if ($radius > 0 && app(LocationIntegrityService::class)->isStaleClientFix(
@@ -396,6 +398,13 @@ class QrAttendanceController extends Controller
                 $lat = null;
                 $lng = null;
             }
+        }
+        // Started away from the room, such as from the office: the class still meets in its room.
+        $places = app(\App\Services\ClassLocationService::class);
+        if ($radius > 0 && $locationSource === 'device' && $lat !== null && $lng !== null
+            && $places->metersAway($subject, (float) $lat, (float) $lng, (float) $request->teacher_accuracy) !== null) {
+            $room = $places->saved($subject);
+            [$lat, $lng, $locationSource] = [$room->latitude, $room->longitude, 'saved'];
         }
 
         try {
@@ -467,6 +476,7 @@ class QrAttendanceController extends Controller
                 'classroom_lng'        => $session->classroom_lng,
                 'location_source'      => $radius > 0 ? $locationSource : 'device',
                 'radius_meters'        => $session->getAllowedRadius(),
+                'center'               => $this->centerInfo($session),
                 'grace_period_minutes' => $session->getGracePeriodMinutes(),
                 'message'              => 'QR & Code attendance session started successfully!'
             ])->header('Cache-Control', 'private, no-store, max-age=0');
@@ -496,17 +506,28 @@ class QrAttendanceController extends Controller
         return app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification') ? (int) $session->getAllowedRadius() : 0;
     }
 
-    /** The remembered place of this class, unless the device's own rough reading says it is elsewhere. */
-    private function savedClassLocation(Subject $subject, Request $request): ?\App\Models\ClassLocation
+    /**
+     * Where the location check of this session is measured from, for the teacher's page.
+     *
+     * @return array<string, mixed>
+     */
+    private function centerInfo(AttendanceSession $session): array
     {
-        $rough = $request->filled('classroom_lat') && $request->filled('classroom_lng') && $request->filled('teacher_accuracy');
+        $places = app(\App\Services\ClassLocationService::class);
+        $on = $this->liveRadius($session) > 0;
 
-        return app(\App\Services\ClassLocationService::class)->saved(
-            $subject,
-            $rough ? (float) $request->classroom_lat : null,
-            $rough ? (float) $request->classroom_lng : null,
-            $rough ? (float) $request->teacher_accuracy : null,
-        );
+        return [
+            'latitude' => $session->classroom_lat !== null ? (float) $session->classroom_lat : null,
+            'longitude' => $session->classroom_lng !== null ? (float) $session->classroom_lng : null,
+            'saved' => $on ? $places->usedBy($session) : null,
+            'campus' => $on && $this->isCampusAnchor($session),
+            'alert' => $on ? $places->suspiciousRefusals($session) : null,
+        ];
+    }
+
+    private function outsideClassMessage(float $distance, int $radius): string
+    {
+        return 'You are ' . round($distance) . 'm from the place set for this class (limit ' . $radius . 'm). If you are in the room, the class location may be wrong. Ask your teacher to set the room location again.';
     }
 
     private function noSavedClassLocation(): \Illuminate\Http\JsonResponse
@@ -530,6 +551,7 @@ class QrAttendanceController extends Controller
             'teacher_accuracy' => 'nullable|numeric|gt:0|max:10000',
             'teacher_location_timestamp_ms' => 'nullable|numeric',
             'location_source' => 'nullable|in:device,campus_anchor,saved,map',
+            'move_class' => 'nullable|boolean',
             'radius_meters' => 'nullable|integer|min:0|max:1000',
         ]);
 
@@ -564,7 +586,7 @@ class QrAttendanceController extends Controller
                 if (!$own || ((int) $own->instructor_id !== (int) $user->id && !$user->canMutateAsAdmin())) {
                     return response()->json(['success' => false, 'message' => 'Unauthorized to update this session.'], 403, $noStore);
                 }
-                $saved = $this->savedClassLocation($own, $request);
+                $saved = app(\App\Services\ClassLocationService::class)->saved($own);
                 if (!$saved) {
                     return $this->noSavedClassLocation();
                 }
@@ -587,7 +609,7 @@ class QrAttendanceController extends Controller
                     return response()->json(['success' => false, 'message' => 'Both device coordinates and GPS accuracy are required to update the center.'], 422, $noStore);
                 }
                 if ((float) $request->teacher_accuracy > LocationIntegrityService::MAX_TEACHER_LARGE_RADIUS_ACCURACY_METERS) {
-                    return response()->json(['success' => false, 'message' => 'Device GPS accuracy is too poor. Please retry or use the configured campus anchor.'], 422, $noStore);
+                    return response()->json(['success' => false, 'message' => 'Device GPS accuracy is too poor. Set the room location with a phone in the room, or mark the room on the map.'], 422, $noStore);
                 }
                 if (app(LocationIntegrityService::class)->isStaleClientFix(
                     LocationIntegrityService::parseClientTimestampMs($request->input('teacher_location_timestamp_ms'))
@@ -630,8 +652,20 @@ class QrAttendanceController extends Controller
                 if ((float) $request->teacher_accuracy > $maxTeacherAcc) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'Device GPS accuracy is too poor (±' . round((float) $request->teacher_accuracy) . 'm; max ±' . round($maxTeacherAcc) . 'm for ' . $targetRadiusForAcc . 'm radius). Please retry or use the configured campus anchor.',
+                        'message' => 'Device GPS accuracy is too poor (±' . round((float) $request->teacher_accuracy) . 'm; max ±' . round($maxTeacherAcc) . 'm for ' . $targetRadiusForAcc . 'm radius). Set the room location with a phone in the room, or mark the room on the map.',
                     ], 422, $noStore);
+                }
+            }
+            // A teacher who left the room must not take the class along by accident.
+            if ($request->input('location_source', 'device') === 'device' && $hasLocation && $session->subject && !$request->boolean('move_class')) {
+                $away = app(\App\Services\ClassLocationService::class)->metersAway($session->subject, (float) $newLat, (float) $newLng, (float) $request->teacher_accuracy);
+                if ($away !== null) {
+                    return response()->json([
+                        'success' => false,
+                        'error_type' => 'away_from_room',
+                        'distance' => $away,
+                        'message' => 'You are about ' . $away . ' m from the room saved for this class.',
+                    ], 409, $noStore);
                 }
             }
             $previousLat = $session->classroom_lat !== null ? (float) $session->classroom_lat : null;
@@ -740,6 +774,7 @@ class QrAttendanceController extends Controller
             'classroom_lng' => $session->classroom_lng !== null ? (float) $session->classroom_lng : null,
             'location_source' => $hasSavedLocation || $hasMapPlace ? $locationSource : ($this->isCampusAnchor($session) ? 'campus_anchor' : 'device'),
             'radius_meters' => (int) $session->getAllowedRadius(),
+            'center' => $this->centerInfo($session),
         ], 200, $noStore);
     }
     // ─────────────────────────────────────────
@@ -809,6 +844,7 @@ class QrAttendanceController extends Controller
                 'ttl' => (int) config('student_assistants.qr_token_ttl', 15),
                 'session_end' => $session->session_ends_at->timestamp,
                 'radius_meters' => $this->liveRadius($session),
+                'center' => $this->centerInfo($session),
                 'server_time' => now()->timestamp,
                 'signed_qr' => true,
                 'generated_by' => $signedToken->generator?->name,
@@ -828,6 +864,7 @@ class QrAttendanceController extends Controller
                 'ttl'            => self::QR_TTL_SECONDS,
                 'session_end'    => $session->session_ends_at->timestamp,
                 'radius_meters'  => $this->liveRadius($session),
+                'center'         => $this->centerInfo($session),
                 'server_time'    => now()->timestamp,
             ])->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\App\Exceptions\QrSessionException $e) {
@@ -3012,7 +3049,7 @@ class QrAttendanceController extends Controller
                     'success'    => false,
                     'error_type' => 'teacher_location_unavailable',
                     'gps_config' => $liveGpsConfig,
-                    'message'    => 'The session location center is not set. Please ask your instructor to update the device location or select the configured campus anchor.'
+                    'message'    => 'The location of this class is not set. Ask your teacher to set the room location.'
                 ], 422, $noStore);
             }
 
@@ -3114,6 +3151,7 @@ class QrAttendanceController extends Controller
                     ], 422, $noStore);
                 }
                 if ($distance > $radiusMeters) {
+                    app(\App\Services\ClassLocationService::class)->noteRefusal($session, (int) $user->id, $studentLat, $studentLng, $distance);
                     Log::warning('QR distance validation failed: student outside classroom', [
                         'session_id'                    => $session->id,
                         'student_id'                    => $user->id,
@@ -3129,7 +3167,7 @@ class QrAttendanceController extends Controller
                         'accuracy'           => round($studentAccuracy),
                         'radius'             => $radiusMeters,
                         'gps_config'         => $liveGpsConfig,
-                        'message'            => 'Failed to scan: You are outside the classroom boundary (' . round($distance) . 'm from the session location; allowed within ' . $radiusMeters . 'm). If you are beside the instructor, ask them to check the saved location center or select the verified campus anchor.'
+                        'message'            => $this->outsideClassMessage($distance, $radiusMeters)
                     ], 422, $noStore);
                 }
             }
@@ -4025,7 +4063,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success' => false,
                     'error_type' => 'teacher_location_unavailable',
-                    'message' => 'The session location center is not set. Please ask your instructor to update the device location or select the configured campus anchor.'
+                    'message' => 'The location of this class is not set. Ask your teacher to set the room location.'
                 ], 422, $noStore);
             }
 
@@ -4111,6 +4149,7 @@ class QrAttendanceController extends Controller
                     ], 422, $noStore);
                 }
                 if ($distance > $radiusMeters) {
+                    app(\App\Services\ClassLocationService::class)->noteRefusal($session, (int) $user->id, $studentLat, $studentLng, $distance);
                     return response()->json([
                         'success'            => false,
                         'error_type'         => 'outside_classroom',
@@ -4118,7 +4157,7 @@ class QrAttendanceController extends Controller
                         'effective_distance' => round($distance),
                         'accuracy'           => round($accuracy),
                         'radius'             => $radiusMeters,
-                        'message'            => 'You are outside the classroom boundary (' . round($distance) . 'm from the session location; allowed within ' . $radiusMeters . 'm). If you are beside the instructor, ask them to check the saved location center or select the verified campus anchor.'
+                        'message'            => $this->outsideClassMessage($distance, $radiusMeters)
                     ], 422, $noStore);
                 }
             }
