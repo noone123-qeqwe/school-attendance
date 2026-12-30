@@ -208,6 +208,16 @@ class TestDataCommandTest extends TestCase
         $this->assertFalse($window->forSubject($class)->isOpen());
 
         $at('2026-12-30 13:00:00');
+        $button = ' href="'.route('teacher.qr', $class->code).'"';
+        $page = $this->asActor($class->instructorUser)->get(route('teacher.dashboard'))->assertOk();
+        $this->assertSame(2, substr_count($page->getContent(), $button), 'The main card and the class list both start attendance.');
+        $page->assertDontSee(' href="'.route('teacher.qr', $other->code).'"', false)->assertDontSee(' href="'.route('teacher.qr', 'REAL101').'"', false);
+        foreach ([route('teacher.classroom.index'), route('teacher.classroom.show', $class->code)] as $url) {
+            $this->asActor($class->instructorUser)->get($url)->assertOk()->assertSee($button, false);
+        }
+        $this->asActor($class->instructorUser)->get(route('teacher.qr', $class->code))->assertOk();
+        $home = $this->asActor($student)->get(route('home'))->assertOk()->assertSee('Happening now');
+        $this->assertSame([$class->code], $home->viewData('todaySchedule')->pluck('subject.code')->all());
         $session = $this->asActor($class->instructorUser)->postJson(route('teacher.qr.start'), ['subject_code' => $class->code])->assertOk();
         $key = ['X-Device-Key' => "device-{$student->id}-0123456789"];
         $this->asActor($student)->withHeaders($key)->postJson(route('device.bind'), ['password' => TestDataService::LOCAL_PASSWORD, 'device_key' => $key['X-Device-Key']])->assertOk();

@@ -120,7 +120,7 @@
             $focusTone = 'live';
             $focusSession = $firstLiveSession;
             $focusRow = $firstLiveRow;
-        } elseif (!empty($todayHoliday)) {
+        } elseif (!empty($todayHoliday) && $firstNowRow === null) {
             $focusMode = 'holiday';
             $focusTone = 'teal';
             $focusRow = $firstUpcomingWeekRow ?? $todayRowsList->first() ?? $firstAnyRow;

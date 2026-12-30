@@ -384,13 +384,15 @@ class StudentHomeService
         string $todayDate,
     ): Collection {
         $todaySchedule = collect();
-        if ($todayHoliday) {
-            return $todaySchedule;
-        }
-
         $todayName = $now->format('l');
         foreach ($subjects as $subject) {
-            $slots = $subject->schedules->where('day', $todayName);
+            // A test class opened by hand has class today, also on a holiday.
+            $openedSlot = TestDataService::openingSlot($subject, $now);
+            $slots = match (true) {
+                $openedSlot !== null => collect([$openedSlot]),
+                $todayHoliday !== null => collect(),
+                default => $subject->schedules->where('day', $todayName),
+            };
             foreach ($slots as $schedule) {
                 if (blank($schedule->start_time) || blank($schedule->end_time)) {
                     continue;

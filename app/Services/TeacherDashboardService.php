@@ -653,7 +653,9 @@ class TeacherDashboardService
             $dayShortMap,
             $dayOrderMap
         ) {
-            $todaySlots = $cls->schedules
+            // A test class opened by hand has class today, also on a holiday.
+            $openedSlot = TestDataService::openingSlot($cls, $targetDate);
+            $todaySlots = $openedSlot ? collect([$openedSlot]) : $cls->schedules
                 ->filter(fn ($sc) => strcasecmp((string) $sc->day, $targetDayName) === 0)
                 ->sortBy('start_time')
                 ->values();
@@ -767,7 +769,7 @@ class TeacherDashboardService
             // Explicit, unambiguous schedule status for teachers
             if ($isQrLive) {
                 $stateKey = 'qr_live';
-            } elseif ($todayHoliday && $isTodayClass) {
+            } elseif ($todayHoliday && $isTodayClass && !$openedSlot) {
                 $stateKey = 'holiday';
             } elseif ($isTodayClass && $hasAttendanceToday) {
                 $stateKey = 'completed';

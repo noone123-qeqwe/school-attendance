@@ -556,6 +556,18 @@ class TestDataService
         return [$from->gt($day) ? $from : $day, $day->addDay()];
     }
 
+    /** The opening as a class time for the dashboards, which show classes of one day only. */
+    public static function openingSlot(Subject $subject, \Carbon\CarbonInterface $date): ?object
+    {
+        $opening = self::openingOn($subject, CarbonImmutable::parse($date->toDateString(), 'Asia/Manila'));
+
+        return $opening ? (object) [
+            'id' => null, 'subject_id' => $subject->id, 'day' => $date->format('l'),
+            'start_time' => $opening[0]->format('H:i:s'), 'end_time' => '23:59:59',
+            'room' => $subject->schedules->first()?->room,
+        ] : null;
+    }
+
     private function code(string $code, string $section): string
     {
         return "TEST-{$code}-".str_replace('-', '', $section);
