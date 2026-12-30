@@ -61,6 +61,11 @@ class ActivityLabel
             return $this->recordChange($log, $text);
         }
 
+        $session = ['attendance_session_started' => 'Opened attendance', 'attendance_session_closed' => 'Closed attendance', 'session_extended' => 'Gave more time'][$text] ?? null;
+        if ($session !== null && $log->subject instanceof AttendanceSession) {
+            return "{$session} for {$log->subject->subject_code}";
+        }
+
         if (preg_match('/^[a-z0-9_]+$/', $text)) {
             $text = str_replace(['_', 'qr '], [' ', 'QR '], $text);
             $code = $log->properties['subject_code'] ?? null;

@@ -190,6 +190,8 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        \App\Support\OneAuditEntry::register();
+
         // ── Production Database TLS Configuration Guard ──────────────────────
         if ($this->app->isProduction() && in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
             $dbOptions = (array) config('database.connections.' . config('database.default') . '.options', []);

@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Support\ActivityLabel;
+use App\Models\AttendanceSession;
+use App\Events\AttendanceSessionChanged;
 use App\Models\Attendance;
 use App\Models\Subject;
 use App\Models\User;
@@ -300,5 +303,74 @@ class FormAndHistoryUiTest extends TestCase
         }
         $this->assertStringNotContainsString('Biometric-Based', view('layouts.pdf')->render());
         $this->actingAs($admin)->get(route('admin.admins'))->assertOk()->assertSee($admin->name)->assertDontSee('admin-checkbox');
+    }
+
+    public function test_opening_extending_and_closing_attendance_are_one_audit_entry_each(): void
+    {
+        $teacher = $this->account('teacher');
+        $subject = Subject::create(['code' => 'LOG101', 'name' => 'Logs', 'year_level' => '1', 'semester' => '1', 'instructor_id' => $teacher->id]);
+        $this->actingAs($teacher);
+        $session = AttendanceSession::create(['subject_code' => $subject->code, 'created_by' => $teacher->id, 'token' => AttendanceSession::generateToken('LOG101'), 'session_code' => '778899', 'expires_at' => now()->addMinute(), 'session_ends_at' => now()->addMinutes(30), 'active' => true]);
+        AttendanceSessionChanged::dispatch($session->id, $teacher->id, 'LOG101', 'started', $session->session_ends_at->timestamp);
+        $entries = fn () => Activity::where('subject_type', AttendanceSession::class)->where('subject_id', $session->id)->orderBy('id')->get();
+        $this->assertSame([['attendance_session_started', 'created', 'attendance-session']], $entries()->map(fn ($entry) => [$entry->description, $entry->event, $entry->log_name])->all());
+        $this->assertSame('LOG101', $entries()->last()->properties['attributes']['subject_code']);
+
+        $this->postJson(route('teacher.qr.stop'), ['session_id' => $session->id])->assertOk();
+        $this->assertSame(['attendance_session_started', 'attendance_session_closed'], $entries()->pluck('description')->all());
+        $closed = $entries()->last();
+        $this->assertSame(['updated', $teacher->id, true, false], [$closed->event, $closed->causer_id, $closed->properties['old']['active'], $closed->properties['attributes']['active']]);
+        $this->assertSame('Closed attendance for LOG101', (new ActivityLabel(collect([$closed])))->for($closed));
+    }
+
+    public function test_an_account_change_is_one_audit_entry_and_is_found_under_its_kind(): void
+    {
+        $admin = $this->account('admin', ['admin_sub_role' => 'admin']);
+        $student = $this->account('student', ['name' => 'Once Student', 'student_number' => '9900779']);
+        $entries = fn () => Activity::where('subject_type', User::class)->where('subject_id', $student->id)->orderBy('id')->get();
+        $this->assertCount(1, $entries());
+
+        $this->actingAs($admin)->patch(route('admin.student.deactivate', $student))->assertSessionHas('success');
+        $this->assertCount(2, $entries());
+        $this->assertSame(['updated', false], [$entries()->last()->event, $entries()->last()->properties['attributes']['is_active']]);
+        $this->assertStringStartsWith('Deactivated student account', $entries()->last()->description);
+
+        $this->get(route('admin.activity.log', ['action' => 'updated']))->assertOk()->assertSee('Deactivated student account');
+        $this->get(route('admin.activity.log', ['action' => 'deleted']))->assertOk()->assertDontSee('Deactivated student account');
+
+        $this->delete(route('admin.student.destroy', $student))->assertSessionHas('success');
+        $this->assertCount(3, $entries());
+        $this->assertSame('deleted', $entries()->last()->event);
+    }
+
+    public function test_the_student_and_subject_reports_start_with_the_table(): void
+    {
+        $teacher = $this->account('teacher', ['name' => 'Report Teacher']);
+        $admin = $this->account('admin', ['admin_sub_role' => 'admin']);
+        Subject::create(['code' => 'REP101', 'name' => 'Reports', 'course' => 'BSIT', 'units' => 3, 'year_level' => '1', 'semester' => '1', 'instructor_id' => $teacher->id]);
+        foreach (range(1, 12) as $i) {
+            User::forceCreate(['name' => "Report Student {$i}", 'email' => "report{$i}@gmail.com", 'password' => 'secret', 'role' => 'student', 'course' => 'BSIT', 'year_level' => '1', 'semester' => '1', 'student_number' => (string) (9900800 + $i)]);
+        }
+
+        $student = User::where('student_number', '9900801')->firstOrFail();
+        foreach (['2026-01-05' => 'Present', '2026-01-06' => 'Late', '2026-01-07' => 'Absent', '2026-01-08' => 'Present'] as $day => $status) {
+            Attendance::create(['user_id' => $student->id, 'subject_code' => 'REP101', 'date' => $day, 'status' => $status]);
+        }
+
+        $this->actingAs($admin)->get(route('admin.students.preview', ['course' => 'BSIT']))->assertOk()
+            ->assertSee('Course: BSIT')->assertSee('12 students: 12 BSIT · 1 absence')->assertSee('The PDF has all 12.')
+            ->assertDontSee('Applied Filters')->assertDontSee('Total Students');
+        $this->get(route('admin.students.preview', ['search' => 'nobody']))->assertOk()->assertSee('No students match these filters.');
+        foreach (['admin.students.pdf', 'admin.subjects.pdf'] as $pdf) {
+            $this->assertStringStartsWith('%PDF', $this->get(route($pdf))->assertOk()->getContent());
+        }
+        $filters = [];
+        $html = view('admin.subjects.pdf', ['subjects' => Subject::with('instructorUser')->get(), 'filters' => $filters])->render();
+        $this->assertStringContainsString('1 subject: 1 BSIT · 3 units', $html);
+        $this->assertStringContainsString('Report Teacher', $html);
+
+        $this->flushSession();
+        $this->actingAs($teacher)->get(route('teacher.students.preview'))->assertOk()->assertSee('Teacher: Report Teacher')->assertSee('75%')->assertDontSee('Report Summary');
+        $this->assertStringStartsWith('%PDF', $this->get(route('teacher.students.pdf'))->assertOk()->getContent());
     }
 }

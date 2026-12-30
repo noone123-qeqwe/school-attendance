@@ -11,7 +11,7 @@
 
 @section('content')
     <div class="report-line">{{ collect(['Teacher' => $teacher->name, 'Employee ID' => $teacher->employee_id, 'Department' => $teacher->department, 'Classes' => $teacherSubjects->count()])->filter()->map(fn ($value, $name) => "{$name}: {$value}")->implode(' · ') }}</div>
-    @if($filterLine = \App\Support\AttendanceFilterText::line($filters))
+    @if($filterLine = \App\Support\ReportFilterText::line($filters))
     <div class="report-line">{{ $filterLine }}</div>
     @endif
 

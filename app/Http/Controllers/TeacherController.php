@@ -680,11 +680,12 @@ class TeacherController extends Controller
                 $attendance->consecutive_outside_count = 0;
             }
         }
-        Attendance::auditedAs(
-            "Attendance status overridden from {$oldStatus} to {$newStatus}. Reason: {$reason}",
-            ['reason' => $reason, 'old_status' => $oldStatus, 'new_status' => $newStatus],
-            fn (): Attendance => tap($attendance)->save(),
-        );
+        $attendance->save();
+        activity()
+            ->performedOn($attendance)
+            ->causedBy($teacher)
+            ->withProperties(['reason' => $reason, 'old_status' => $oldStatus, 'new_status' => $newStatus])
+            ->log("Attendance status overridden from {$oldStatus} to {$newStatus}. Reason: {$reason}");
 
         SidebarComposer::forgetStudentCache((int) $attendance->user_id);
         SidebarComposer::forgetTeacherCache((int) $teacher->id);

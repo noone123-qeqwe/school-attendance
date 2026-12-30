@@ -79,7 +79,7 @@
                 @foreach($entries as $log)
                 @php
                     $label = $words->for($log);
-                    $word = strtolower($log->description . ' ' . $label);
+                    $word = strtolower($log->description . ' ' . $label . ' ' . $log->event);
                     [$icon, $tone] = match (true) {
                         (bool) preg_match('/delet|remov|discard|revok|reject|deactivat/', $word) => ['bi-trash3', 'is-danger'],
                         (bool) preg_match('/login|logged|sign|auth|password|face/', $word) => ['bi-shield-lock', 'is-sky'],

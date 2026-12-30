@@ -4,8 +4,8 @@ namespace App\Support;
 
 use Illuminate\Support\Carbon;
 
-/** The filters of an attendance report as one line, such as "Date: Dec 30, 2026 · Status: Absent". */
-final class AttendanceFilterText
+/** The filters of a report as one line, such as "Date: Dec 30, 2026 · Status: Absent". */
+final class ReportFilterText
 {
     /** @param array<string, string|null> $filters */
     public static function line(array $filters): string
@@ -15,6 +15,7 @@ final class AttendanceFilterText
         $session = $filters['session_id'] ?? null;
 
         return collect([
+            'Search' => $filters['search'] ?? null,
             'Date' => $day($filters['date'] ?? null),
             'From' => $day($filters['date_from'] ?? null),
             'To' => $day($filters['date_to'] ?? null),

@@ -13,7 +13,7 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
 @endsection
 
 @section('content')
-    @if($filterLine = \App\Support\AttendanceFilterText::line($filters))
+    @if($filterLine = \App\Support\ReportFilterText::line($filters))
     <div class="report-line">{{ $filterLine }}</div>
     @endif
 

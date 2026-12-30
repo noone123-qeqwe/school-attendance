@@ -16,15 +16,18 @@ class AuditAttendanceSessionChange
         $session = AttendanceSession::find($event->sessionId);
         if (!$session) return;
 
-        $activity = activity('attendance-session')->performedOn($session)
-            ->withProperties([
-                'attendance_session_id' => $session->id,
-                'subject_code' => $event->subjectCode,
-                'session_ends_at' => $event->sessionEndsAt,
-            ]);
         $actor = User::find($event->actorId ?? $event->teacherId);
-        if ($actor) $activity->causedBy($actor);
-        $activity->log('attendance_session_' . $event->changeType);
+        // Extra time is already in the log, with the minutes.
+        if ($event->changeType !== 'extended') {
+            $activity = activity('attendance-session')->performedOn($session)
+                ->withProperties([
+                    'attendance_session_id' => $session->id,
+                    'subject_code' => $event->subjectCode,
+                    'session_ends_at' => $event->sessionEndsAt,
+                ]);
+            if ($actor) $activity->causedBy($actor);
+            $activity->log('attendance_session_' . $event->changeType);
+        }
 
         // The teacher was not there, so the notice names the student assistant who did it.
         if ($actor?->isStudent()) {

@@ -40,7 +40,7 @@ class ActivityLogController extends Controller
                 "COUNT(*) as total_logs,
                 SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) as today_logs,
                 SUM(CASE WHEN LOWER(description) LIKE '%login%' OR LOWER(description) LIKE '%auth%' OR LOWER(description) LIKE '%password%' OR log_name = 'auth' THEN 1 ELSE 0 END) as auth_logs,
-                SUM(CASE WHEN description IN ('created', 'updated', 'deleted') THEN 1 ELSE 0 END) as mutation_logs,
+                SUM(CASE WHEN description IN ('created', 'updated', 'deleted') OR event IN ('created', 'updated', 'deleted') THEN 1 ELSE 0 END) as mutation_logs,
                 COUNT(DISTINCT causer_id) as unique_causers",
                 [$todayStart, $tomorrowStart]
             )
@@ -184,7 +184,8 @@ class ActivityLogController extends Controller
                       ->orWhere('log_name', 'auth');
                 });
             } else {
-                $query->where('description', $action);
+                // Changes described in plain words keep the kind of change in their event.
+                $query->where(fn ($q) => $q->where('description', $action)->orWhere('event', $action));
             }
         }
 

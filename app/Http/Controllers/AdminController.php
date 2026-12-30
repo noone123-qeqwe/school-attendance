@@ -467,7 +467,7 @@ class AdminController extends Controller
             );
         }
 
-        $students = $query->orderBy('year_level')->orderBy('name')->limit(500)->get();
+        $students = $query->orderBy('year_level')->orderBy('name')->limit(2000)->get();
         $filters = [
             'year_level' => $yearFilter !== '' ? $yearFilter : null,
             'semester'   => $semFilter !== '' ? $semFilter : null,
@@ -1246,8 +1246,8 @@ class AdminController extends Controller
             'search'     => is_string($request->input('search')) ? $request->input('search') : null,
         ];
         return app(\App\Services\PdfReport::class)->respond(
-            'admin.subjects._report',
-            ['subjects' => $subjects, 'filters' => $filters, 'forPdf' => true],
+            'admin.subjects.pdf',
+            compact('subjects', 'filters'),
             'subjects-directory-' . now('Asia/Manila')->format('Y-m-d') . '.pdf',
             $subjects->count()
         );
@@ -1558,11 +1558,12 @@ class AdminController extends Controller
             }
 
             $studentName = $attendance->user->name ?? 'Student';
-            Attendance::auditedAs(
-                "Admin override: Attendance ID #{$attendance->id} for {$studentName} changed from {$oldStatus} to {$newStatus}. Reason: {$reason}",
-                ['old_status' => $oldStatus, 'new_status' => $newStatus, 'reason' => $reason],
-                fn (): Attendance => tap($locked)->update($updatePayload),
-            );
+            $locked->update($updatePayload);
+            activity()
+                ->performedOn($locked)
+                ->causedBy(Auth::user())
+                ->withProperties(['old_status' => $oldStatus, 'new_status' => $newStatus, 'reason' => $reason])
+                ->log("Admin override: Attendance ID #{$attendance->id} for {$studentName} changed from {$oldStatus} to {$newStatus}. Reason: {$reason}");
         });
 
         $attendance->refresh();

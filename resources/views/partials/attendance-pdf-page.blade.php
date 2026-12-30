@@ -2,7 +2,7 @@
 @php
     $total = $summary['total'];
     $inPdf = min($total, $pdfLimit);
-    $filterLine = \App\Support\AttendanceFilterText::line($filters);
+    $filterLine = \App\Support\ReportFilterText::line($filters);
 @endphp
 <!-- The page as it looks in the PDF -->
 <div style="background:white;padding:18px 20px 20px;color:#374151;">
