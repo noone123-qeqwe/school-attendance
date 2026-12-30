@@ -2079,7 +2079,7 @@ html.login-page .login-footer { flex-shrink: 0; }
 }
 
 .login-page .auth-scene {
-    width: min(100%, 464px);
+    width: min(100%, 400px);
     margin: auto;
     padding: 22px 26px;
     border: 1px solid #62424e;
@@ -2312,7 +2312,7 @@ html.login-page .login-footer { flex-shrink: 0; }
     .login-page .login-topbar-title { font-size: clamp(0.75rem, 3.5vw, 1rem); }
     .login-page .login-topbar-sub { font-size: clamp(0.75rem, 2.6vw, 0.75rem); }
     .login-page .auth-scene {
-        width: min(100%, 420px);
+        width: min(100%, 400px);
         margin: 10px auto 18px;
         padding: 18px 16px;
         border-radius: 16px;
