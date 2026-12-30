@@ -454,7 +454,7 @@
                 <!-- Class & Date Details -->
                 <div class="info-grid">
                     <div class="info-chip">
-                        <div class="info-chip-label"><i class="bi bi-journal-bookmark me-1"></i> Subject / Course</div>
+                        <div class="info-chip-label"><i class="bi bi-journal-bookmark me-1"></i> Class</div>
                         <div class="info-chip-val" title="{{ $attendance->subject?->name ?? $attendance->subject_code }}">
                             {{ $attendance->subject_code }} &bull; {{ $attendance->subject?->name ?? 'Class' }}
                         </div>
@@ -466,9 +466,9 @@
                         </div>
                     </div>
                     <div class="info-chip">
-                        <div class="info-chip-label"><i class="bi bi-person-badge me-1"></i> Class Instructor</div>
+                        <div class="info-chip-label"><i class="bi bi-person-badge me-1"></i> Class Teacher</div>
                         <div class="info-chip-val">
-                            {{ $attendance->subject?->instructorUser?->name ?? 'Assigned Instructor' }}
+                            {{ $attendance->subject?->instructorUser?->name ?? 'Assigned Teacher' }}
                         </div>
                     </div>
                     <div class="info-chip">
@@ -601,7 +601,7 @@
 
                 <div class="portal-security-footer">
                     <i class="bi bi-shield-lock-fill" style="color: var(--rose-accent);" aria-hidden="true"></i>
-                    <span>Secure single-use verified portal. Submissions are delivered directly to the instructor.</span>
+                    <span>Secure single-use verified portal. Submissions are delivered directly to the teacher.</span>
                 </div>
             </div>
         </div>

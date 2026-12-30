@@ -25,6 +25,6 @@
             @endif
         </span>
         <span style="font-size:0.8125rem;font-weight:600;color:var(--sf-text);line-height:1.3;">{{ $subject->name }}</span>
-        <span style="font-size:0.75rem;color:var(--sf-text-muted);">{{ $subject->instructorUser?->name ?: ($subject->getRawOriginal('instructor') ?: 'Instructor not assigned') }}</span>
+        <span style="font-size:0.75rem;color:var(--sf-text-muted);">{{ $subject->instructorUser?->name ?: ($subject->getRawOriginal('instructor') ?: 'Teacher not assigned') }}</span>
     </span>
 </label>

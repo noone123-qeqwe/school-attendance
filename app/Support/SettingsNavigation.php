@@ -49,7 +49,7 @@ class SettingsNavigation
                     [
                         'destination' => 'profile',
                         'icon' => 'bi-person',
-                        'label' => 'Profile & faculty details',
+                        'label' => 'Profile',
                         'description' => 'Photo, employee details, and department info',
                     ],
                 ],

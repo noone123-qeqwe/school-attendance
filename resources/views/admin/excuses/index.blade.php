@@ -48,7 +48,7 @@
         @endif
 
         <div class="ac-flush">
-            <table class="adm-table ac-table">
+            <table class="adm-table ac-table is-review">
                 <thead>
                     <tr>
                         @if($canMutate)
@@ -92,11 +92,11 @@
                         <td data-label="Subject">
                             {{ $excuse->attendance?->subject?->name ?? $excuse->attendance?->subject_code ?? '—' }}
                         </td>
-                        <td data-label="Date">
+                        <td data-label="Date" class="ac-date">
                             {{ $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M d, Y') : '—' }}
                         </td>
                         <td data-label="Reason" class="ac-reason">
-                            <div class="ac-clip" title="{{ $excuse->reason }}">
+                            <div class="ac-clip">
                                 {{ $excuse->reason }}
                             </div>
                         </td>

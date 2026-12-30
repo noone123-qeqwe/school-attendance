@@ -61,8 +61,8 @@
                 <input type="hidden" name="status" value="{{ $filters['status'] }}">
             @endif
             <div>
-                <label class="sf-label" for="attendanceRecordsSearch">Search course or instructor</label>
-                <input type="search" class="sf-input" id="attendanceRecordsSearch" name="q" maxlength="120" placeholder="Code, subject, or teacher..." value="{{ $filters['q'] ?? '' }}">
+                <label class="sf-label" for="attendanceRecordsSearch">Search class or teacher</label>
+                <input type="search" class="sf-input" id="attendanceRecordsSearch" name="q" maxlength="120" placeholder="Class or teacher" value="{{ $filters['q'] ?? '' }}">
             </div>
             <div>
                 <label class="sf-label" for="studentRecordDate">Date</label>
@@ -86,12 +86,12 @@
                 $clockInTime = $record->time_in ? \Carbon\Carbon::parse($record->time_in)->format('g:i A') : ($record->checked_in_at ? $record->checked_in_at->format('g:i A') : null);
                 $missedClass = in_array($record->status, ['Absent', 'Escaped', 'Excused'], true);
                 $clockInText = $clockInTime ?? ($missedClass ? 'No check-in' : '—');
-                $instName = $record->subject?->instructorUser?->name ?? $record->subject?->instructor ?? 'Instructor TBA';
+                $instName = $record->subject?->instructorUser?->name ?? $record->subject?->instructor ?? 'No teacher yet';
                 // A missed class has no check-in, so it has no check-in method either.
                 $rawMethod = $clockInTime === null && $missedClass ? '' : strtolower(trim((string) ($record->method ?? '')));
                 $methodLabel = match ($rawMethod) {
                     'qr', 'qr_code', 'qr_scan' => 'QR scan',
-                    'code', 'pin', 'session_code' => 'PIN code',
+                    'code', 'pin', 'session_code' => 'Check-in code',
                     'manual_gps', 'gps' => 'GPS check-in',
                     'manual', 'teacher' => 'Teacher verified',
                     'peer', 'peer_snap' => 'Peer check-in',
@@ -135,16 +135,16 @@
                         </button>
                     @elseif($record->excuseSubmission)
                         <span class="sf-pill {{ $record->excuseSubmission->status === 'approved' ? 'is-emerald' : ($record->excuseSubmission->status === 'rejected' ? 'is-danger' : 'is-amber') }}">
-                            Excuse: {{ ucfirst($record->excuseSubmission->status) }}
+                            Excuse: {{ $record->excuseSubmission->status === 'rejected' ? 'declined' : $record->excuseSubmission->status }}
                         </span>
                     @endif
 
                     @if($record->correction)
-                        <span class="sf-pill is-sky">Appeal: {{ ucfirst($record->correction->status) }}</span>
+                        <span class="sf-pill is-sky">Correction {{ $record->correction->status === 'rejected' ? 'declined' : $record->correction->status }}</span>
                     @elseif(in_array($record->status, ['Late', 'Absent']))
                         <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm"
                                 onclick="openCorrectionModal({{ $record->id }}, {{ \Illuminate\Support\Js::from($record->subject->name ?? $record->subject_code) }}, '{{ $parsedDate->format('M d, Y') }}', '{{ $record->status }}')">
-                            Appeal
+                            Request correction
                         </button>
                     @endif
                 </div>
@@ -155,7 +155,7 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
                 </span>
                 <h3>{{ $records->total() ? 'No records on this page' : 'No attendance records yet' }}</h3>
-                <p>Use Check in to scan a classroom QR code or enter your instructor's 6-digit PIN.</p>
+                <p>Use Check in to scan a classroom QR code or enter the check-in code.</p>
                 <a {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan')) }} class="sf-btn sf-btn-secondary sf-btn-sm" style="margin-top:6px;">Open Scanner</a>
             </div>
         @endforelse
@@ -218,15 +218,15 @@
     </button>
 </div>
 
-{{-- Attendance Appeal / Correction Modal --}}
+{{-- Correction request --}}
 <div class="sf-modal-backdrop" id="correctionModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="corrModalTitle">
     <div class="sf-modal-card">
         <div class="sf-modal-head">
             <div>
-                <h3 id="corrModalTitle">Appeal Attendance Record</h3>
-                <p id="corrDetails">Request an attendance correction review</p>
+                <h3 id="corrModalTitle">Request a correction</h3>
+                <p id="corrDetails">Tell your teacher what is wrong with this record.</p>
             </div>
-            <button type="button" class="sf-modal-close" aria-label="Close appeal form" onclick="closeCorrectionModal()">
+            <button type="button" class="sf-modal-close" aria-label="Close" onclick="closeCorrectionModal()">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
         </div>
@@ -234,16 +234,16 @@
             @csrf
             <input type="hidden" name="attendance_id" id="corrAttendanceId">
             <div class="sf-modal-body">
-                <label class="sf-label" for="corrReason">Reason for Appeal / Correction *</label>
+                <label class="sf-label" for="corrReason">What should be corrected? *</label>
                 <textarea name="reason" id="corrReason" class="sf-textarea" placeholder="Explain why this attendance record should be corrected..." required rows="4"></textarea>
             </div>
             <div class="sf-modal-foot">
                 <button type="button" class="sf-btn sf-btn-ghost" onclick="closeCorrectionModal()">Cancel</button>
-                <button type="submit" id="recordsCorrectionSubmitBtn" class="sf-btn sf-btn-primary">Submit Appeal</button>
+                <button type="submit" id="recordsCorrectionSubmitBtn" class="sf-btn sf-btn-primary">Send request</button>
             </div>
         </form>
     </div>
-    <button type="button" class="sf-modal-circle-close sf-mobile-only" onclick="closeCorrectionModal()" aria-label="Close appeal modal">
+    <button type="button" class="sf-modal-circle-close sf-mobile-only" onclick="closeCorrectionModal()" aria-label="Close">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
     </button>
 </div>

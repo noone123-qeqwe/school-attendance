@@ -231,8 +231,8 @@
         <div class="tc-panel">
             <div class="tc-panel-head">
                 <div>
-                    <h2 class="tc-panel-title">Student Record ({{ $totalStudents }})</h2>
-                    <p class="tc-panel-sub">Enrolled students and their {{ $subject->code }} attendance standing.</p>
+                    <h2 class="tc-panel-title">Students ({{ $totalStudents }})</h2>
+                    <p class="tc-panel-sub">Students in {{ $subject->code }} and their attendance.</p>
                 </div>
                 @if($students->isNotEmpty())
                     <div style="min-width: 240px; flex: 0 1 300px;">
@@ -274,7 +274,7 @@
                                         $studPresent = $studRecords->where('excused', false)->where('status', 'Present')->count();
                                         $studLate = $studRecords->where('excused', false)->where('status', 'Late')->count();
                                         $studAbsent = $studRecords->where('excused', false)->where('status', 'Absent')->count();
-                                        $studRate = $studTotal > 0 ? round((($studPresent + $studLate + $studExcused) / $studTotal) * 100) : 0;
+                                        $studRate = \App\Support\AttendanceRate::of($studPresent + $studLate + $studExcused, $studTotal);
                                     @endphp
                                     <tr class="row-compact" data-roster-row data-search-text="{{ strtolower($student->name . ' ' . ($student->student_number ?? '')) }}">
                                         <td data-label="Student Number" class="row-skip">
@@ -283,7 +283,7 @@
                                         <td data-label="Name" style="font-weight: 700; color: var(--tf-text);">
                                             <div class="d-flex align-items-center gap-2 w-100">
                                                 <div>{{ $student->name }}<div class="portal-mono d-md-none" style="font-size:0.75rem;font-weight:400;color:var(--tf-text-muted);">{{ $student->student_number ?: '—' }}</div></div>
-                                                <span class="row-brief portal-mono"><span class="visually-hidden">Attendance rate </span>{{ $studRate }}%</span>
+                                                <span class="row-brief portal-mono">@if($studRate === null)<span style="font-weight:400;color:var(--tf-text-muted);">No records yet</span>@else<span class="visually-hidden">Attendance rate </span>{{ $studRate }}%@endif</span>
                                                 <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $student->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                                             </div>
                                         </td>
@@ -293,7 +293,7 @@
                                         <td data-label="Late" class="text-center"><x-badge type="late">{{ $studLate }}</x-badge></td>
                                         <td data-label="Absent" class="text-center"><x-badge type="absent">{{ $studAbsent }}</x-badge></td>
                                         <td data-label="Excused" class="text-center"><x-badge type="excused">{{ $studExcused }}</x-badge></td>
-                                        <td data-label="Rate" class="text-center portal-mono"><strong>{{ $studRate }}%</strong></td>
+                                        <td data-label="Rate" class="text-center portal-mono">@if($studRate === null)<span style="color:var(--tf-text-muted);">—<span class="visually-hidden"> No records yet</span></span>@else<strong>{{ $studRate }}%</strong>@endif</td>
                                         <td data-label="Actions" class="text-end">
                                             <div class="d-inline-flex gap-2 flex-wrap justify-content-end">
                                                 <a href="{{ route('teacher.classroom.show', ['subjectCode' => $subject->code, 'tab' => 'records', 'student_id' => $student->id]) }}" class="ent-btn ent-btn-secondary btn-sm">
@@ -446,7 +446,8 @@
             document.querySelectorAll('#manualAttendanceForm input[type="radio"][value="Present"]').forEach((radio) => {
                 radio.checked = true;
             });
-            showRecordsFeedback('All listed students set to Present. Click Save Attendance to apply.', 'info');
+            document.getElementById('manualAttendanceForm').dispatchEvent(new Event('change', { bubbles: true }));
+            showRecordsFeedback('Everyone is marked Present. Change anyone who is late or absent, then save.', 'info');
         });
     }
 
@@ -458,9 +459,14 @@
         const updateRollCall = () => {
             classBegan = classBegan || Boolean(window.AttendanceWindow?.get(@json($subject->code))?.open);
             const blocked = date.value === date.max && !classBegan;
-            document.getElementById('saveRollCallBtn').disabled = blocked;
+            const save = document.getElementById('saveRollCallBtn');
+            if (save) save.disabled = blocked;
             document.getElementById('rollCallReason').hidden = !blocked;
         };
+        const count = document.getElementById('rollCallCount');
+        rollCallForm.addEventListener('change', () => {
+            if (count) count.textContent = `${rollCallForm.querySelectorAll('input[type="radio"]:checked').length} of ${rollCallForm.querySelectorAll('.tc-roll-row').length} marked`;
+        });
         date.addEventListener('change', updateRollCall);
         document.addEventListener('attendance-window', updateRollCall);
         // Counted from the server's answer, so roll call also opens on time without internet.

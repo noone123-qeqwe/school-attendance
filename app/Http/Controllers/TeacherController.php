@@ -99,13 +99,13 @@ class TeacherController extends Controller
         ]);
 
         if (Subject::whereRaw('UPPER(code) = ?', [$normalizedCode])->exists()) {
-            throw ValidationException::withMessages(['code' => 'A subject with this code already exists.']);
+            throw ValidationException::withMessages(['code' => 'A class with this code already exists.']);
         }
 
         $subject = DB::transaction(function () use ($request, $teacher, $normalizedCode, $normalizedSemester): Subject {
             ClassScheduleLock::acquire();
             if (Subject::whereRaw('UPPER(code) = ?', [$normalizedCode])->exists()) {
-                throw ValidationException::withMessages(['code' => 'A subject with this code already exists.']);
+                throw ValidationException::withMessages(['code' => 'A class with this code already exists.']);
             }
             $subject = Subject::create(array_merge($request->only([
                 'name', 'units', 'section'
@@ -125,7 +125,7 @@ class TeacherController extends Controller
         SidebarComposer::forgetTeacherCache((int) $teacher->id);
         AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
 
-        return redirect()->route('teacher.classroom.index')->with('success', 'Subject added successfully.' . $subject->startsLaterNote());
+        return redirect()->route('teacher.classroom.index')->with('success', 'Class added successfully.' . $subject->startsLaterNote());
     }
 
     public function storeAnnouncement(Request $request)
@@ -235,7 +235,7 @@ class TeacherController extends Controller
             abort_unless((int) $subject->instructor_id === (int) $teacher->id, 403);
 
             if (Subject::where('id', '!=', $subject->id)->whereRaw('UPPER(code) = ?', [$normalizedCode])->exists()) {
-                throw ValidationException::withMessages(['code' => 'A subject with this code already exists.']);
+                throw ValidationException::withMessages(['code' => 'A class with this code already exists.']);
             }
 
             $data = array_merge($request->only(['name', 'units', 'section']), [
@@ -248,7 +248,7 @@ class TeacherController extends Controller
                 foreach (['code', 'year_level', 'semester', 'section'] as $field) {
                     if (array_key_exists($field, $data) && (string) ($data[$field] ?? '') !== (string) ($subject->{$field} ?? '')) {
                         throw ValidationException::withMessages([
-                            $field => 'Remove or update this subject\'s class schedules before changing its code or cohort.',
+                            $field => 'Remove or update the schedule of this class before changing its code or cohort.',
                         ]);
                     }
                 }
@@ -263,7 +263,7 @@ class TeacherController extends Controller
                     || Notification::where('subject_code', $subject->code)->exists();
 
                 if ($hasLinkedHistory) {
-                    throw ValidationException::withMessages(['code' => 'A subject with existing attendance, session, warning, or notification history cannot change its code.']);
+                    throw ValidationException::withMessages(['code' => 'A class with existing attendance, session, warning, or notification history cannot change its code.']);
                 }
             }
 
@@ -280,7 +280,7 @@ class TeacherController extends Controller
         SidebarComposer::forgetTeacherCache((int) $teacher->id);
         AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
 
-        return redirect()->route('teacher.classroom.index')->with('success', 'Subject updated successfully.');
+        return redirect()->route('teacher.classroom.index')->with('success', 'Class updated successfully.');
     }
 
     public function destroySubject(Subject $subject)
@@ -343,7 +343,7 @@ class TeacherController extends Controller
         }, 3);
 
         if ($blockedBySchedule) {
-            return back()->with('error', 'Cannot delete this subject because it has published class schedules. Contact an administrator to remove its schedules first.');
+            return back()->with('error', 'Cannot delete this class because it has a published schedule. Contact an administrator to remove the schedule first.');
         }
 
         foreach (array_unique($revokedAssistantUserIds) as $sid) {
@@ -353,7 +353,7 @@ class TeacherController extends Controller
         SidebarComposer::forgetTeacherCache((int) $teacher->id);
         AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id);
 
-        return redirect()->route('teacher.classroom.index')->with('success', 'Subject deleted successfully.');
+        return redirect()->route('teacher.classroom.index')->with('success', 'Class deleted successfully.');
     }
 
     public function storeMaterial(Request $request, $subjectCode)
@@ -1134,7 +1134,7 @@ class TeacherController extends Controller
         // The teacher may review direct notifications addressed to them, notifications
         // sent by them, or student-addressed attendance/warning notifications for their classes
         // (never admin-addressed faculty excuses or another instructor's private notifications).
-        $query = Notification::with(['user', 'sender', 'subject'])
+        $query = Notification::query()
             ->where(function ($q) use ($teacher, $subjectCodes) {
                 $q->where('user_id', $teacher->id)
                   ->orWhere(function ($sent) use ($teacher) {
@@ -1178,20 +1178,7 @@ class TeacherController extends Controller
             }
         }
 
-        $countsQuery = clone $query;
-        $typeBreakdown = $countsQuery->reorder()
-            ->selectRaw('type, COUNT(*) as cnt')
-            ->groupBy('type')
-            ->pluck('cnt', 'type');
-        $notifCounts = [
-            'warning_2' => (int) ($typeBreakdown['warning_2'] ?? 0),
-            'warning_3' => (int) ($typeBreakdown['warning_3'] ?? 0),
-            'warning_consecutive_3' => (int) ($typeBreakdown['warning_consecutive_3'] ?? 0),
-            'absence_alert' => (int) ($typeBreakdown['absence_alert'] ?? 0),
-            'custom' => (int) ($typeBreakdown['custom'] ?? 0),
-        ];
-
-        $notifications = $query->paginate(20)->withQueryString();
+        $notifications = \App\Support\NotificationGroups::paginate($query, (int) $teacher->id);
 
         $users = $rosterIds === []
             ? collect()
@@ -1200,7 +1187,7 @@ class TeacherController extends Controller
                 ->orderBy('name')
                 ->get();
 
-        return view('teacher.notifications.index', compact('notifications', 'users', 'teacherSubjects', 'notifCounts'));
+        return view('teacher.notifications.index', compact('notifications', 'users', 'teacherSubjects'));
     }
 
     public function archiveNotification(Notification $notification)
@@ -1637,7 +1624,7 @@ class TeacherController extends Controller
                     $attendance->excused = !$overrideToPresentOrLate;
                     $attendance->excuse_note = $overrideToPresentOrLate
                         ? null
-                        : ($adminNotes ?: 'Approved by instructor ' . $teacher->name);
+                        : ($adminNotes ?: 'Approved by teacher ' . $teacher->name);
 
                     if ($statusOverride && $statusOverride !== 'keep') {
                         $attendance->status = $statusOverride;
@@ -2508,7 +2495,7 @@ class TeacherController extends Controller
             ->where('instructor_id', $teacher->id)
             ->first();
         if (!$subject) {
-            abort(403, 'You are not the instructor for this subject.');
+            abort(403, 'You are not the teacher of this class.');
         }
 
         $date = Carbon::parse($validated['date'])->toDateString();
@@ -2611,7 +2598,7 @@ class TeacherController extends Controller
                     'sent_by' => $teacher->id,
                     'type' => 'faculty_excuse',
                     'subject_code' => $subject->code,
-                    'message' => "{$teacher->name} submitted a faculty excuse for {$subject->code} on {$dateFormatted}.",
+                    'message' => "{$teacher->name} sent an excuse for {$subject->code} on {$dateFormatted}.",
                     'is_read' => false,
                     'created_at' => $now,
                     'updated_at' => $now,

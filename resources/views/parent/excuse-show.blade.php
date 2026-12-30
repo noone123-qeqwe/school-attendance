@@ -53,7 +53,7 @@
                     <strong style="font-size:0.78125rem;">{{ $excuseSubmission->user?->name ?? 'Student' }}</strong>
                 </div>
                 <div class="pf-list-row">
-                    <span class="pf-card-sub">Subject</span>
+                    <span class="pf-card-sub">Class</span>
                     <span style="font-size:0.78125rem;text-align:right;font-weight:500;">{{ $excuseSubmission->attendance?->subject?->name ?? $excuseSubmission->attendance?->subject_code ?? 'Unavailable' }}</span>
                 </div>
                 <div class="pf-list-row">
@@ -64,7 +64,7 @@
                     <div class="pf-list-row">
                         <span class="pf-card-sub">Reviewed By</span>
                         <span style="font-size:0.75rem;text-align:right;font-weight:500;">
-                            {{ $excuseSubmission->reviewer?->name ?? 'Instructor' }}
+                            {{ $excuseSubmission->reviewer?->name ?? 'Teacher' }}
                             @if($excuseSubmission->reviewed_at)
                                 · <span class="pf-card-sub">{{ $excuseSubmission->reviewed_at->format('M d, Y') }}</span>
                             @endif
@@ -80,7 +80,7 @@
 
             @if(filled($excuseSubmission->admin_notes))
                 <div style="margin-top:12px;">
-                    <div class="pf-label">Instructor / Review Note</div>
+                    <div class="pf-label">Teacher / Review Note</div>
                     <div class="pf-note-box" style="white-space:pre-line;">{{ $excuseSubmission->admin_notes }}</div>
                 </div>
             @endif
@@ -150,7 +150,7 @@
             @if($status === 'pending')
                 <form data-guard-unsaved id="excuseCommentForm" action="{{ route('parent.excuse.comment', $excuseSubmission->id) }}" method="POST" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--pf-border);display:flex;gap:8px;">
                     @csrf
-                    <input type="text" name="body" aria-label="Message to the teacher" class="pf-input" value="{{ old('body') }}" placeholder="Type a message to the instructor..." maxlength="1000" required>
+                    <input type="text" name="body" aria-label="Message to the teacher" class="pf-input" value="{{ old('body') }}" placeholder="Type a message to the teacher..." maxlength="1000" required>
                     <button type="submit" id="excuseCommentSubmitBtn" class="pf-btn pf-btn-primary">Send</button>
                 </form>
             @else

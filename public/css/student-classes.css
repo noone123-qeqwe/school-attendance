@@ -75,6 +75,8 @@
 .sf-course-attendance { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--sf-text-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .sf-course-attendance-bar { flex: 1 1 auto; height: 4px; border-radius: 2px; background: var(--sf-surface-3); overflow: hidden; }
 .sf-course-attendance-bar span { display: block; height: 100%; border-radius: inherit; background: var(--sf-emerald); }
+.sf-course-attendance-bar .is-warn { background: var(--sf-amber); }
+.sf-course-attendance-bar .is-bad { background: var(--sf-danger); }
 
 /* Meeting times, also used in the course details */
 .sf-course-meetings { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

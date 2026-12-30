@@ -18,8 +18,8 @@
                 </span>
             </div>
             <div style="text-align:left;padding:12px 14px;border-radius:11px;background:var(--sf-surface-2);border:1px solid var(--sf-border);margin-bottom:18px;font-size:0.78125rem;display:flex;flex-direction:column;gap:6px;">
-                @if(!empty($subject))<div><span style="color:var(--sf-text-muted);">Subject:</span> <strong style="color:var(--sf-text);">{{ $subject }}</strong></div>@endif
-                @if(!empty($instructor))<div><span style="color:var(--sf-text-muted);">Instructor:</span> <span style="color:var(--sf-text-soft);">{{ $instructor }}</span></div>@endif
+                @if(!empty($subject))<div><span style="color:var(--sf-text-muted);">Class:</span> <strong style="color:var(--sf-text);">{{ $subject }}</strong></div>@endif
+                @if(!empty($instructor))<div><span style="color:var(--sf-text-muted);">Teacher:</span> <span style="color:var(--sf-text-soft);">{{ $instructor }}</span></div>@endif
                 @if(!empty($section))<div><span style="color:var(--sf-text-muted);">Section:</span> <span style="color:var(--sf-text-soft);">{{ $section }}</span></div>@endif
                 @if(!empty($date))<div><span style="color:var(--sf-text-muted);">Date:</span> <span class="sf-mono" style="color:var(--sf-text-soft);">{{ $date }}</span></div>@endif
             </div>
@@ -35,8 +35,8 @@
             @endif
             @if(!empty($subject) || !empty($instructor) || !empty($section) || !empty($date))
                 <div style="text-align:left;padding:12px 14px;border-radius:11px;background:var(--sf-surface-2);border:1px solid var(--sf-border);margin-bottom:18px;font-size:0.78125rem;display:flex;flex-direction:column;gap:6px;">
-                    @if(!empty($subject))<div><span style="color:var(--sf-text-muted);">Subject:</span> <strong style="color:var(--sf-text);">{{ $subject }}</strong></div>@endif
-                    @if(!empty($instructor))<div><span style="color:var(--sf-text-muted);">Instructor:</span> <span style="color:var(--sf-text-soft);">{{ $instructor }}</span></div>@endif
+                    @if(!empty($subject))<div><span style="color:var(--sf-text-muted);">Class:</span> <strong style="color:var(--sf-text);">{{ $subject }}</strong></div>@endif
+                    @if(!empty($instructor))<div><span style="color:var(--sf-text-muted);">Teacher:</span> <span style="color:var(--sf-text-soft);">{{ $instructor }}</span></div>@endif
                     @if(!empty($section))<div><span style="color:var(--sf-text-muted);">Section:</span> <span style="color:var(--sf-text-soft);">{{ $section }}</span></div>@endif
                     @if(!empty($date))<div><span style="color:var(--sf-text-muted);">Date:</span> <span class="sf-mono" style="color:var(--sf-text-soft);">{{ $date }}</span></div>@endif
                 </div>

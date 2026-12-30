@@ -228,7 +228,7 @@
                     <td data-label="Section">{{ $schedule->section->name ?? 'N/A' }}</td>
                     <td data-label="Teacher">
                         @if($schedule->teacher)
-                            <div>{{ $schedule->teacher->name }}<div class="ac-sub">{{ $schedule->teacher->employee_id ?? 'Faculty' }}</div></div>
+                            <div>{{ $schedule->teacher->name }}<div class="ac-sub">{{ $schedule->teacher->employee_id ?? 'Teacher' }}</div></div>
                         @else
                             <span class="saas-badge saas-badge-warning">No teacher</span>
                         @endif
@@ -379,12 +379,12 @@
                 </div>
 
                 <div style="margin-bottom: 16px;">
-                    <label class="sch-form-label">Faculty Instructor</label>
+                    <label class="sch-form-label">Teacher</label>
                     <select name="teacher_id" class="sch-form-control" required>
-                        <option value="">-- Select Instructor --</option>
+                        <option value="">-- Select Teacher --</option>
                         @foreach($teachers as $teacher)
                             <option value="{{ $teacher->id }}">
-                                {{ $teacher->name }} ({{ $teacher->employee_id ?? 'Instructor' }})
+                                {{ $teacher->name }} ({{ $teacher->employee_id ?? 'Teacher' }})
                             </option>
                         @endforeach
                     </select>
@@ -467,12 +467,12 @@
                 </div>
 
                 <div style="margin-bottom: 16px;">
-                    <label class="sch-form-label">Faculty Instructor</label>
+                    <label class="sch-form-label">Teacher</label>
                     <select name="teacher_id" id="edit_teacher_id" class="sch-form-control" required>
-                        <option value="">-- Select Instructor --</option>
+                        <option value="">-- Select Teacher --</option>
                         @foreach($teachers as $teacher)
                             <option value="{{ $teacher->id }}">
-                                {{ $teacher->name }} ({{ $teacher->employee_id ?? 'Instructor' }})
+                                {{ $teacher->name }} ({{ $teacher->employee_id ?? 'Teacher' }})
                             </option>
                         @endforeach
                     </select>

@@ -1715,7 +1715,7 @@ class QrAttendanceController extends Controller
                 'success'           => true,
                 'status'            => $attendance->status,
                 'monitoring_status' => 'manual_verified',
-                'message'           => 'Attendance was verified by your instructor.',
+                'message'           => 'Attendance was verified by your teacher.',
             ], 200, $noStore);
         }
 
@@ -1726,7 +1726,7 @@ class QrAttendanceController extends Controller
                 'status'            => 'Escaped',
                 'monitoring_status' => 'escaped',
                 'escaped_at'        => $attendance->escaped_at ? $attendance->escaped_at->format('h:i A') : null,
-                'message'           => 'Your attendance was marked as ESCAPED because you remained outside the attendance area. Contact your instructor if this was an error.'
+                'message'           => 'Your attendance was marked as ESCAPED because you remained outside the attendance area. Contact your teacher if this was an error.'
             ], 200, $noStore);
         }
 
@@ -1753,7 +1753,7 @@ class QrAttendanceController extends Controller
                 'monitoring_status' => 'completed',
                 'status'            => $record->status,
                 'message'           => $active
-                    ? 'Your instructor has approved your departure. Location checks have stopped.'
+                    ? 'Your teacher has approved your departure. Location checks have stopped.'
                     : 'Attendance session has ended. Presence monitoring finalized.',
             ], 200, $noStore);
         };
@@ -1778,7 +1778,7 @@ class QrAttendanceController extends Controller
                     'success'           => true,
                     'status'            => $locked->status,
                     'monitoring_status' => 'manual_verified',
-                    'message'           => 'Attendance was verified by your instructor.',
+                    'message'           => 'Attendance was verified by your teacher.',
                 ], 200, $noStore);
             }
             if ($locked->status === 'Escaped') {
@@ -1787,7 +1787,7 @@ class QrAttendanceController extends Controller
                     'status'            => 'Escaped',
                     'monitoring_status' => 'escaped',
                     'escaped_at'        => $locked->escaped_at ? $locked->escaped_at->format('h:i A') : null,
-                    'message'           => 'Your attendance was marked as ESCAPED because you remained outside the attendance area. Contact your instructor if this was an error.'
+                    'message'           => 'Your attendance was marked as ESCAPED because you remained outside the attendance area. Contact your teacher if this was an error.'
                 ], 200, $noStore);
             }
             if ($locked->monitoring_status === 'completed') {
@@ -2064,7 +2064,7 @@ class QrAttendanceController extends Controller
 
         // 2. The phone is responding but never settled on a usable position
         if ($reportsWeakSignal) {
-            return $respondUnreliable('GPS signal is weak. Stay in class; your instructor may be asked to check you.');
+            return $respondUnreliable('GPS signal is weak. Stay in class; your teacher may be asked to check you.');
         }
 
         if (!$request->filled('latitude') || !$request->filled('longitude')) {
@@ -2158,7 +2158,7 @@ class QrAttendanceController extends Controller
                     'success' => true,
                     'status' => $locked->status,
                     'monitoring_status' => $nextMonitoringStatus,
-                    'message' => 'Teacher laptop session center is unavailable. Ask the instructor to update the location.'
+                    'message' => 'Teacher laptop session center is unavailable. Ask the teacher to update the location.'
                 ], $warningMeta($locked, $graceMinutes)), 200, $noStore);
             }
 
@@ -2669,11 +2669,11 @@ class QrAttendanceController extends Controller
                 'status'     => $isCheckedIn ? 'already' : 'error',
                 'message'    => $isCheckedIn
                     ? 'You have already clocked in for this class today.'
-                    : "Your attendance for this class has already been finalized ({$finalizedLabel}). Please ask your instructor for help.",
+                    : "Your attendance for this class has already been finalized ({$finalizedLabel}). Please ask your teacher for help.",
                 'subject'    => $subject->name . ' (' . $subject->code . ')',
                 'instructor' => $subject->instructorUser()->value('name')
                     ?? (is_string($subject->getAttribute('instructor')) ? $subject->getAttribute('instructor') : null)
-                    ?? 'Instructor',
+                    ?? 'Teacher',
                 'section'    => $subject->section ?? $user->section ?? 'Regular',
                 'time'       => $existing->time_in ? Carbon::parse($existing->time_in)->format('h:i A') : '',
                 'date'       => Carbon::parse($existing->date)->format('F j, Y'),
@@ -3034,7 +3034,7 @@ class QrAttendanceController extends Controller
                     'success'            => false,
                     'already_clocked_in' => true,
                     'error_type'         => 'attendance_finalized',
-                    'message'            => "Attendance has already been finalized ({$finalizedLabel}). Ask your instructor for help.",
+                    'message'            => "Attendance has already been finalized ({$finalizedLabel}). Ask your teacher for help.",
                     'attendance_id'      => (string) $existing->id,
                     'student_id'         => (string) $user->id,
                     'session_id'         => (string) $session->id,
@@ -3216,7 +3216,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success' => false,
                     'error_type' => 'location_jump_review',
-                    'message' => 'Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your instructor for help.',
+                    'message' => 'Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your teacher for help.',
                 ], 422, $noStore);
             }
         }
@@ -3369,7 +3369,7 @@ class QrAttendanceController extends Controller
                 'already_clocked_in' => true,
                 'message' => $checkedIn
                     ? 'Attendance already recorded for this session. You have already clocked in.'
-                    : 'Attendance has already been finalized. Ask your instructor for help.',
+                    : 'Attendance has already been finalized. Ask your teacher for help.',
                 'attendance_id' => (string) $attendance->id,
                 'student_id' => (string) $user->id,
                 'session_id' => (string) $session->id,
@@ -3674,7 +3674,7 @@ class QrAttendanceController extends Controller
             return response()->json([
                 'success' => false,
                 'error_type' => 'missing_input',
-                'message' => 'Please provide a valid QR code or attendance code.'
+                'message' => 'Please scan the QR code or enter the check-in code.'
             ], 422);
         }
 
@@ -3907,8 +3907,8 @@ class QrAttendanceController extends Controller
                     'error_type'   => 'invalid_or_expired',
                     'error_detail' => $isCodeMethod ? 'code_expired' : 'token_expired',
                     'message'      => $isCodeMethod
-                        ? 'This attendance code has expired (codes regenerate every 15 seconds). Please enter the latest code shown on the screen.'
-                        : 'This QR code has expired (QR codes regenerate every 15 seconds). Please scan the live QR code on screen.'
+                        ? 'This code is too old. A new one shows every 15 seconds. Enter the code now on the screen.'
+                        : 'This QR code is too old. A new one shows every 15 seconds. Scan the one now on the screen.'
                 ], 422);
             }
         }
@@ -3942,7 +3942,7 @@ class QrAttendanceController extends Controller
                         'success' => false,
                         'error_type' => 'session_closed',
                         'error_detail' => 'session_expired',
-                        'message' => 'This attendance session has expired and ended. Codes and QR tokens are only valid while the session is active.'
+                        'message' => 'Attendance for this class has closed. Codes only work while attendance is open.'
                     ], 422);
                 }
                 if (!$pastSession->active) {
@@ -3950,7 +3950,7 @@ class QrAttendanceController extends Controller
                         'success' => false,
                         'error_type' => 'session_closed',
                         'error_detail' => 'session_inactive',
-                        'message' => 'This attendance session is no longer active and has ended. The instructor has closed this session.'
+                        'message' => 'Your teacher has closed attendance for this class.'
                     ], 422);
                 }
 
@@ -3959,8 +3959,8 @@ class QrAttendanceController extends Controller
                     'error_type' => 'invalid_or_expired',
                     'error_detail' => $isCodeMethod ? 'code_expired' : 'token_expired',
                     'message' => $isCodeMethod
-                        ? 'This attendance code has expired (codes regenerate every 15 seconds). Please enter the latest code shown on the screen.'
-                        : 'This QR code has expired (QR codes regenerate every 15 seconds). Please scan the live QR code on screen.'
+                        ? 'This code is too old. A new one shows every 15 seconds. Enter the code now on the screen.'
+                        : 'This QR code is too old. A new one shows every 15 seconds. Scan the one now on the screen.'
                 ], 422);
             }
 
@@ -3969,8 +3969,8 @@ class QrAttendanceController extends Controller
                 'error_type' => 'invalid_or_expired',
                 'error_detail' => $isCodeMethod ? 'invalid_code' : 'invalid_token',
                 'message' => $isCodeMethod
-                    ? 'Invalid attendance code. Please check the 6-digit code on the teacher screen.'
-                    : 'Invalid or expired attendance code / QR. Please verify the code on screen or scan the live QR code.'
+                    ? "That code is not right. Check the 6 numbers on your teacher's screen."
+                    : "This QR code does not work. Scan the one now on your teacher's screen."
             ], 422);
         }
 
@@ -3978,7 +3978,7 @@ class QrAttendanceController extends Controller
             return response()->json([
                 'success' => false,
                 'error_type' => 'session_closed',
-                'message' => 'The attendance session for this class has ended. Codes and QR tokens are only valid while the session is active.'
+                'message' => 'Attendance for this class has closed. Codes only work while attendance is open.'
             ], 422);
         }
 
@@ -4036,7 +4036,7 @@ class QrAttendanceController extends Controller
             $legacyInstructor = $subject->getAttribute('instructor');
             $instructorName = $subject->instructorUser()->value('name')
                 ?? (is_string($legacyInstructor) ? $legacyInstructor : null)
-                ?? 'Instructor';
+                ?? 'Teacher';
 
             if (!$isCheckedIn) {
                 $finalizedLabel = $existing->excused ? 'Excused' : $existing->status;
@@ -4049,7 +4049,7 @@ class QrAttendanceController extends Controller
                     'subject'            => $subject->name,
                     'subject_code'       => $subject->code,
                     'instructor'         => $instructorName,
-                    'message'            => "Your attendance for {$subject->name} has already been finalized ({$finalizedLabel}). Please ask your instructor for help.",
+                    'message'            => "Your attendance for {$subject->name} has already been finalized ({$finalizedLabel}). Please ask your teacher for help.",
                 ], 409);
             }
 
@@ -4206,7 +4206,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success' => false,
                     'error_type' => 'location_jump_review',
-                    'message' => 'Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your instructor for help.',
+                    'message' => 'Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your teacher for help.',
                 ], 422, $noStore);
             }
         }
@@ -4290,7 +4290,7 @@ class QrAttendanceController extends Controller
             ]);
             return response()->json([
                 'success' => false,
-                'message' => 'Unable to save attendance record. Please try again or notify your instructor.',
+                'message' => 'Unable to save attendance record. Please try again or notify your teacher.',
             ], 500, $noStore);
         } catch (\Throwable $e) {
             Log::error('Failed to record attendance in processScan: ' . $e->getMessage(), [
@@ -4300,21 +4300,21 @@ class QrAttendanceController extends Controller
             ]);
             return response()->json([
                 'success' => false,
-                'message' => 'Unable to save attendance record. Please try again or notify your instructor.',
+                'message' => 'Unable to save attendance record. Please try again or notify your teacher.',
             ], 500, $noStore);
         }
 
         if (!$attendance) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unable to save attendance record. Please try again or notify your instructor.'
+                'message' => 'Unable to save attendance record. Please try again or notify your teacher.'
             ], 500, $noStore);
         }
 
         $legacyInstructor = $subject->getAttribute('instructor');
         $instructorName = $subject->instructorUser()->value('name')
             ?? (is_string($legacyInstructor) ? $legacyInstructor : null)
-            ?? 'Instructor';
+            ?? 'Teacher';
 
         if ($alreadyRecorded) {
             $checkedIn = in_array($attendance->status, ['Present', 'Late'], true);
@@ -4342,7 +4342,7 @@ class QrAttendanceController extends Controller
                 'sessionId'          => (string) $session->id,
                 'message'            => $checkedIn
                     ? "Already recorded as {$attendance->status} for {$subject->name}."
-                    : "Your attendance for {$subject->name} has already been finalized ({$finalizedLabel}). Please ask your instructor for help.",
+                    : "Your attendance for {$subject->name} has already been finalized ({$finalizedLabel}). Please ask your teacher for help.",
             ], $checkedIn ? 200 : 409, $noStore);
         }
 

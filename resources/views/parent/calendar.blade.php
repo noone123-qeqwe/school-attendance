@@ -455,7 +455,7 @@ function scalRenderDay(dateStr) {
                 <div class="pf-inspector-event ${accentCls}">
                     <div style="min-width:0;flex:1;">
                         <div style="font-size:0.78125rem;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.subject_name || ev.title)}</div>
-                        <div style="font-size:0.75rem;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarClassTime(ev))} · ${parentEscapeHtml(ev.instructor_name || 'Faculty')}</div>
+                        <div style="font-size:0.75rem;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarClassTime(ev))} · ${parentEscapeHtml(ev.instructor_name || 'Teacher')}</div>
                     </div>
                     <span class="pf-pill ${pillCls}">${parentEscapeHtml(statusText)}</span>
                 </div>

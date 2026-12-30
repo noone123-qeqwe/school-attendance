@@ -2,7 +2,7 @@
 @section('page-title', $subject->name . ' students')
 
 @section('content')
-<x-back-link :href="route('teacher.subjects')" label="Back to Subjects" variant="teacher-ghost" class="mb-3" />
+<x-back-link :href="route('teacher.subjects')" label="Back to Classes" variant="teacher-ghost" class="mb-3" />
 <div class="tf-page-head">
     <div>
         <div class="d-flex align-items-center gap-2 mb-1">
@@ -23,18 +23,17 @@
 @if($students->count() > 0)
     @php
         $totalStudents = $students->count();
-        $studentsWithGoodAttendance = $students->filter(function ($student) use ($subject) {
-            $totalRecords = $student->attendances->where('subject_code', $subject->code)->count();
-            $creditable = $student->attendances->where('subject_code', $subject->code)->where('excused', true)->count()
-                + $student->attendances->where('subject_code', $subject->code)->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
-            return ($totalRecords > 0 ? round(($creditable / $totalRecords) * 100) : 0) >= 75;
-        })->count();
-        $averageAttendance = $students->map(function ($student) use ($subject) {
-            $totalRecords = $student->attendances->where('subject_code', $subject->code)->count();
-            $creditable = $student->attendances->where('subject_code', $subject->code)->where('excused', true)->count()
-                + $student->attendances->where('subject_code', $subject->code)->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
-            return $totalRecords > 0 ? round(($creditable / $totalRecords) * 100) : 0;
-        })->avg();
+        // Students with no records yet have no rate, so they are left out of the average and both counts.
+        $rates = $students->map(function ($student) use ($subject) {
+            $records = $student->attendances->where('subject_code', $subject->code);
+            return \App\Support\AttendanceRate::of(
+                $records->where('excused', true)->count()
+                    + $records->where('excused', false)->whereIn('status', ['Present', 'Late'])->count(),
+                $records->count()
+            );
+        })->filter(fn ($rate) => $rate !== null);
+        $studentsWithGoodAttendance = $rates->filter(fn ($rate) => $rate >= \App\Support\AttendanceRate::LIMIT)->count();
+        $studentsWithoutRecords = $totalStudents - $rates->count();
     @endphp
     <div class="tc-stats-strip">
         <div class="tc-stat-chip">
@@ -42,18 +41,21 @@
             <span class="tc-stat-value tf-mono">{{ $totalStudents }}</span>
         </div>
         <div class="tc-stat-chip is-present">
-            <span class="tc-stat-label">Good (&ge;75%)</span>
+            <span class="tc-stat-label">75% and up</span>
             <span class="tc-stat-value tf-mono">{{ $studentsWithGoodAttendance }}</span>
         </div>
         <div class="tc-stat-chip is-absent">
-            <span class="tc-stat-label">Needs Watch (&lt;75%)</span>
-            <span class="tc-stat-value tf-mono">{{ $totalStudents - $studentsWithGoodAttendance }}</span>
+            <span class="tc-stat-label">Below 75%</span>
+            <span class="tc-stat-value tf-mono">{{ $rates->count() - $studentsWithGoodAttendance }}</span>
         </div>
         <div class="tc-stat-chip">
-            <span class="tc-stat-label">Average Rate</span>
-            <span class="tc-stat-value tf-mono" style="color:var(--tf-rose);">{{ round($averageAttendance) }}%</span>
+            <span class="tc-stat-label">Average rate</span>
+            <span class="tc-stat-value tf-mono" style="color:var(--tf-rose);">{{ $rates->isEmpty() ? '—' : round($rates->avg()) . '%' }}</span>
         </div>
     </div>
+    @if($studentsWithoutRecords > 0)
+        <p class="tf-rate-note">{{ $studentsWithoutRecords }} {{ \Illuminate\Support\Str::plural('student', $studentsWithoutRecords) }} {{ $studentsWithoutRecords === 1 ? 'has' : 'have' }} no records yet, so they are not counted in the rate.</p>
+    @endif
 @endif
 
 <div class="tf-card">
@@ -87,8 +89,8 @@
                         $creditable = $student->attendances->where('subject_code', $subject->code)->where('excused', true)->count()
                             + $student->attendances->where('subject_code', $subject->code)->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
                         $absentRecords = $student->attendances->where('subject_code', $subject->code)->where('excused', false)->where('status', 'Absent')->count();
-                        $attendanceRate = $totalRecords > 0 ? round(($creditable / $totalRecords) * 100) : 0;
-                        $rateColor = $attendanceRate >= 75 ? 'var(--tf-emerald)' : 'var(--tf-danger)';
+                        $attendanceRate = \App\Support\AttendanceRate::of($creditable, $totalRecords);
+                        $rateColor = \App\Support\AttendanceRate::pick($attendanceRate, 'var(--tf-emerald)', 'var(--tf-amber-text)', 'var(--tf-danger)', 'var(--tf-text-muted)');
                     @endphp
                     <tr class="row-compact">
                         <td data-label="No." class="tf-mono row-skip" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
@@ -99,7 +101,7 @@
                                     <div style="font-weight:650;">{{ $student->name }}</div>
                                     <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $student->student_number }}</div>
                                 </div>
-                                <span class="row-brief tf-mono" style="font-size:0.8125rem;font-weight:700;color:{{ $rateColor }};"><span class="visually-hidden">Attendance rate </span>{{ $attendanceRate }}%</span>
+                                <span class="row-brief tf-mono" style="font-size:0.8125rem;font-weight:700;color:{{ $rateColor }};">@if($attendanceRate === null)No records yet@else<span class="visually-hidden">Attendance rate </span>{{ $attendanceRate }}%@endif</span>
                                 <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $student->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                             </div>
                         </td>
@@ -109,12 +111,16 @@
                         <td data-label="Present" class="tf-mono" style="color:var(--tf-emerald);font-weight:650;">{{ $presentRecords }}</td>
                         <td data-label="Absent" class="tf-mono" style="color:var(--tf-danger);font-weight:650;">{{ $absentRecords }}</td>
                         <td data-label="Attendance Rate" style="min-width:130px;">
+                            @if($attendanceRate === null)
+                            <span style="font-size:0.75rem;color:var(--tf-text-muted);">No records yet</span>
+                            @else
                             <div class="d-flex align-items-center gap-2">
                                 <div style="flex:1;height:6px;background:var(--tf-surface-2);border-radius:999px;overflow:hidden;max-width:78px;">
                                     <div style="height:100%;width:{{ $attendanceRate }}%;background:{{ $rateColor }};border-radius:999px;"></div>
                                 </div>
                                 <span class="tf-mono" style="font-size:0.75rem;font-weight:700;color:{{ $rateColor }};">{{ $attendanceRate }}%</span>
                             </div>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -122,7 +128,7 @@
                         <td colspan="8" class="empty-state">
                             <i class="bi bi-people" aria-hidden="true"></i>
                             <h3>No Students Found</h3>
-                            <p style="font-size:0.78125rem;margin:0;">No students are currently enrolled in this subject.</p>
+                            <p style="font-size:0.78125rem;margin:0;">No students are currently enrolled in this class.</p>
                         </td>
                     </tr>
                 @endforelse

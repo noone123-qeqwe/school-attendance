@@ -9,7 +9,7 @@
 <div class="admin-page-heading">
     <div>
         <h1 data-same-title class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Student QR codes</h1>
-        <p class="saas-text-muted" style="margin:0;">{{ $canMutate ? 'Find students and print their identification QR codes. Attendance sessions are managed by instructors.' : 'Read-only directory of student identification QR codes.' }}</p>
+        <p class="saas-text-muted" style="margin:0;">{{ $canMutate ? 'Find students and print their identification QR codes. Attendance sessions are managed by teachers.' : 'Read-only directory of student identification QR codes.' }}</p>
     </div>
 
     @if($canMutate)

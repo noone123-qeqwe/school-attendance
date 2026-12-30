@@ -210,7 +210,7 @@ class TestDataCommandTest extends TestCase
         $at('2026-12-30 13:00:00');
         $button = ' href="'.route('teacher.qr', $class->code).'"';
         $page = $this->asActor($class->instructorUser)->get(route('teacher.dashboard'))->assertOk();
-        $this->assertSame(2, substr_count($page->getContent(), $button), 'The main card and the class list both start attendance.');
+        $this->assertSame(1, substr_count($page->getContent(), $button), 'The main card starts attendance, once.');
         $page->assertDontSee(' href="'.route('teacher.qr', $other->code).'"', false)->assertDontSee(' href="'.route('teacher.qr', 'REAL101').'"', false);
         foreach ([route('teacher.classroom.index'), route('teacher.classroom.show', $class->code)] as $url) {
             $this->asActor($class->instructorUser)->get($url)->assertOk()->assertSee($button, false);

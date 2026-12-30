@@ -10,7 +10,7 @@
     <div class="tf-card-head">
         <div>
             <h1 class="tf-card-title">Edit &mdash; {{ $subject->code }}</h1>
-            <p class="tf-card-sub">Update subject details, section, and meeting schedule.</p>
+            <p class="tf-card-sub">Update class details, section, and meeting schedule.</p>
         </div>
     </div>
     <div class="tf-card-body">
@@ -36,11 +36,11 @@
             @endphp
             <div class="row g-3">
                 <div class="col-md-4">
-                    <label class="tf-label" for="editSubjCode">Subject Code</label>
+                    <label class="tf-label" for="editSubjCode">Class Code</label>
                     <input type="text" id="editSubjCode" name="code" class="tf-input" value="{{ old('code', $subject->code) }}" required>
                 </div>
                 <div class="col-md-8">
-                    <label class="tf-label" for="editSubjName">Subject Name</label>
+                    <label class="tf-label" for="editSubjName">Class Name</label>
                     <input type="text" id="editSubjName" name="name" class="tf-input" value="{{ old('name', $subject->name) }}" required>
                 </div>
                 <div class="col-md-4">
@@ -80,7 +80,7 @@
                 </div>
                 @if($hasClassSchedules)
                     <div class="col-12" style="color:var(--tf-text-secondary);font-size:0.78125rem;">
-                        The subject code, cohort, and meeting times are fixed while class schedules exist. Ask an administrator to update those schedules before changing these details.
+                        The class code, cohort, and meeting times are fixed while class schedules exist. Ask an administrator to update those schedules before changing these details.
                     </div>
                 @endif
                 <div class="col-12 pt-2 d-flex gap-2">

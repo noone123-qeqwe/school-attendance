@@ -14,7 +14,7 @@
     <header class="sf-page-head">
         <div>
             <h1 data-same-title>Excuse Submissions</h1>
-            <p>Submit supporting documentation for missed classes and track faculty review status</p>
+            <p>Submit supporting documentation for missed classes and track teacher review status</p>
         </div>
         <div class="sf-page-actions">
             <button type="button" class="sf-btn sf-btn-primary" id="sfOpenExcuseModalBtn" onclick="window.openSfModal?.('sfSubmitExcuseModal')">
@@ -107,7 +107,7 @@
                             <strong style="font-size:0.84375rem;color:var(--sf-text);">
                                 {{ $excuse->attendance?->subject?->name ?? $excuse->attendance?->subject_code ?? 'Attendance Record' }}
                             </strong>
-                            <span class="sf-pill {{ $pillTone }}">{{ ucfirst($excuse->status) }}</span>
+                            <span class="sf-pill {{ $pillTone }}">{{ $excuse->status === 'rejected' ? 'Declined' : ucfirst($excuse->status) }}</span>
                         </div>
 
                         <div class="sf-mono" style="font-size:0.75rem;color:var(--sf-text-muted);margin-bottom:8px;">
@@ -170,7 +170,7 @@
         <div class="sf-modal-head">
             <div>
                 <h3 id="sfSubmitExcuseTitle">Submit an Excuse Request</h3>
-                <p>Attach supporting documentation for faculty review</p>
+                <p>Attach supporting documentation for teacher review</p>
             </div>
             <button type="button" class="sf-modal-close" data-close-modal="sfSubmitExcuseModal" aria-label="Close">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -186,7 +186,7 @@
                             @forelse($enrolledSubjects as $subj)
                                 <option value="{{ $subj->code }}" @selected(old('subject_code') === $subj->code)>{{ $subj->code }} — {{ $subj->name }}</option>
                             @empty
-                                <option value="">No enrolled courses</option>
+                                <option value="">No classes yet</option>
                             @endforelse
                         </select>
                     </div>

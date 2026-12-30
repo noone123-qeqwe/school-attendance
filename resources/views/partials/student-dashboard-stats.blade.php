@@ -39,7 +39,7 @@
                 @endphp
                 <a href="{{ route('excuses') }}">
                     <span>{{ $request->attendance?->subject_code ?: 'General' }} · {{ ($request->attendance?->date ?? $request->created_at)?->format('M j, Y') }}</span>
-                    <span class="sf-pill {{ $tone }}">{{ ucfirst($request->status) }}</span>
+                    <span class="sf-pill {{ $tone }}">{{ $request->status === 'rejected' ? 'Declined' : ucfirst($request->status) }}</span>
                 </a>
             @endforeach
         </details>

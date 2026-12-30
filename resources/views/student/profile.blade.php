@@ -16,7 +16,7 @@
     $totalAbsent  = $allRecords->where('status', 'Absent')->where('excused', false)->count();
     $totalExcused = $allRecords->where('excused', true)->count();
     $totalAll     = $allRecords->count();
-    $onTimeShare  = $totalAll > 0 ? round(($totalPresent / $totalAll) * 100) : 0;
+    $attendanceRate = \App\Support\AttendanceRate::of($totalPresent + $totalLate + $totalExcused, $totalAll);
     $presentPct   = $totalAll > 0 ? round(($totalPresent / $totalAll) * 100, 1) : 0;
     $latePct      = $totalAll > 0 ? round(($totalLate / $totalAll) * 100, 1) : 0;
     $absentPct    = $totalAll > 0 ? round(($totalAbsent / $totalAll) * 100, 1) : 0;
@@ -132,7 +132,7 @@
             <div class="sf-card-body sf-profile-att-body">
                 <p class="sf-profile-att-lead">
                     @if($totalAll > 0)
-                        <strong>{{ $onTimeShare }}%</strong> on time across {{ $totalAll }} {{ $totalAll === 1 ? 'class' : 'classes' }}
+                        <strong>{{ $attendanceRate }}%</strong> attended · {{ $totalPresent + $totalLate + $totalExcused }} of {{ $totalAll }} {{ $totalAll === 1 ? 'class' : 'classes' }}
                     @else
                         No attendance recorded yet. Your first check-in will show here.
                     @endif

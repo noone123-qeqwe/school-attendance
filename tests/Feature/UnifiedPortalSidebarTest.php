@@ -131,13 +131,13 @@ class UnifiedPortalSidebarTest extends TestCase
             $this->assertStringNotContainsString("{$prefix}-brand-sub", $sb['html'], "Main nav header must not render subtitle for {$spec['role']}");
             $this->assertStringContainsString($studentToggleChevronPath, $sb['html'], "Collapse toggle must use Student chevron SVG for {$spec['role']}");
 
-            // Unified account footer & popover: popover head, uniform currentColor icons, consistent "Log out" danger button.
+            // Unified account footer & popover: popover head, uniform currentColor icons, consistent "Sign out" danger button.
             $this->assertStringContainsString("id=\"{$spec['popoverId']}\"", $sb['html']);
             $this->assertStringContainsString("id=\"{$spec['triggerId']}\"", $sb['html']);
             $this->assertStringContainsString("class=\"{$prefix}-popover-head\"", $sb['html']);
             $this->assertStringContainsString(e($user->name), $sb['html']);
-            $this->assertStringContainsString('<span>Log out</span>', $sb['html']);
-            $this->assertStringNotContainsString('<span>Sign out</span>', $sb['html']);
+            $this->assertStringContainsString('<span>Sign out</span>', $sb['html']);
+            $this->assertStringNotContainsString('<span>Log out</span>', $sb['html']);
             $this->assertStringNotContainsString('stroke="var(--af-emerald)"', $sb['html']);
             $this->assertStringNotContainsString('stroke="var(--af-rose)"', $sb['html']);
 
@@ -178,7 +178,7 @@ class UnifiedPortalSidebarTest extends TestCase
             $this->assertStringContainsString('oc-sidebar', $sb['node']->getAttribute('class'));
             $this->assertStringNotContainsString("{$prefix}-brand-sub", $sb['html']);
             $this->assertStringContainsString($studentToggleChevronPath, $sb['html']);
-            $this->assertStringContainsString('<span>Log out</span>', $sb['html']);
+            $this->assertStringContainsString('<span>Sign out</span>', $sb['html']);
 
             if ($expectBackLink) {
                 $this->assertStringContainsString("{$prefix}-sidebar-back-wrap", $sb['html']);

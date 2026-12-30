@@ -6,16 +6,16 @@
 @php
     $canMutate = auth()->user()->canMutateAsAdmin();
     $audience = (string) request('audience');
-    $tabs = ['' => ['All', 'total'], 'all' => ['Everyone', 'all'], 'student' => ['Students', 'student'], 'teacher' => ['Instructors', 'teacher'], 'parent' => ['Parents', 'parent'], 'class' => ['Class notices', 'class']];
-    $audiences = ['all' => ['Everyone', 'bi-globe', ''], 'student' => ['Students', 'bi-mortarboard', 'saas-badge-info'], 'teacher' => ['Instructors', 'bi-person-workspace', 'saas-badge-warning'], 'parent' => ['Parents', 'bi-people', 'saas-badge-success']];
-    $choices = ['all' => 'Everyone', 'student' => 'Students only', 'teacher' => 'Instructors only', 'parent' => 'Parents only'];
+    $tabs = ['' => ['All', 'total'], 'all' => ['Everyone', 'all'], 'student' => ['Students', 'student'], 'teacher' => ['Teachers', 'teacher'], 'parent' => ['Parents', 'parent'], 'class' => ['Class notices', 'class']];
+    $audiences = ['all' => ['Everyone', 'bi-globe', ''], 'student' => ['Students', 'bi-mortarboard', 'saas-badge-info'], 'teacher' => ['Teachers', 'bi-person-workspace', 'saas-badge-warning'], 'parent' => ['Parents', 'bi-people', 'saas-badge-success']];
+    $choices = ['all' => 'Everyone', 'student' => 'Students only', 'teacher' => 'Teachers only', 'parent' => 'Parents only'];
     // After a rejected form, the same dialog opens again with what was typed.
     $failed = $errors->any() && old('dialog') === 'addAnnouncementModal';
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
         <h1 data-same-title class="saas-heading saas-heading-lg mb-1">Announcements</h1>
-        <p class="saas-text-muted m-0">{{ $canMutate ? 'Send notices to students, instructors and parents.' : 'Notices sent to students, instructors and parents. You can read them only.' }}</p>
+        <p class="saas-text-muted m-0">{{ $canMutate ? 'Send notices to students, teachers and parents.' : 'Notices sent to students, teachers and parents. You can read them only.' }}</p>
     </div>
     @if($canMutate)
     <div class="d-flex gap-2 flex-wrap directory-page-actions">

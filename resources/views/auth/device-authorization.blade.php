@@ -123,7 +123,7 @@
                 </button>
             </div>
             <p class="da-desc" style="margin:12px 0 0;font-size:0.78rem;">
-                Camera unavailable or unable to verify? Return to your registered personal device or ask your instructor for manual attendance assistance.
+                Camera unavailable or unable to verify? Return to your registered personal device or ask your teacher for manual attendance assistance.
             </p>
         </section>
 

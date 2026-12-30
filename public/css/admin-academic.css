@@ -186,7 +186,6 @@ body.af-body .af-stack > .ac-kpis { margin-bottom: 0; }
     body.af-body .ac-table .ac-actions > * { flex: 1 1 auto; min-width: 44px; }
     body.af-body .ac-table .ac-actions form > .ac-act { width: 100%; }
     body.af-body .ac-table .ac-act { height: 44px; padding: 0 10px; }
-    td .ac-clip { max-width: none !important; white-space: normal; }
     .academic-workspace ~ * .af-kpi-label { white-space: normal; }
     .academic-tabs { scrollbar-width: none; }
     .academic-tabs::-webkit-scrollbar { display: none; }
@@ -197,11 +196,13 @@ body.af-body .af-stack > .ac-kpis { margin-bottom: 0; }
 .ac-foot[hidden] { display: none; }
 body.af-body .ac-bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 20px; }
 .ac-bulk label { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; margin: 0 0 0 6px; font-size: 0.8125rem; color: var(--af-text-secondary); cursor: pointer; }
-.ac-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 1100px) { .ac-reason { max-width: 260px; } }
+.ac-clip { display: block; line-height: 1.45; overflow-wrap: anywhere; }
+@media (min-width: 1100px) {
+    .ac-reason { min-width: 220px; max-width: 420px; }
+    .ac-date { white-space: nowrap; }
+}
 .ac-form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 767.98px) {
-    .ac-clip { white-space: normal; }
     .ac-form-actions > * { flex: 1 1 100%; min-height: 44px; }
 }
 
@@ -468,3 +469,10 @@ body.af-body .mis-find .ac-filters { flex: 1 1 320px; width: auto; }
 .ac-word { display: none; }
 @media (max-width: 1099.98px) { .ac-table .ac-word { display: inline; } }
 .ac-act:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Names stay whole in the review lists. */
+@media (min-width: 1100px) {
+    body.af-body .ac-table.is-review :is(td, th) { padding-left: 10px !important; padding-right: 10px !important; }
+    body.af-body .ac-table.is-review .ac-lead { width: 24%; min-width: 120px; }
+    body.af-body .ac-table.is-review .ac-title { overflow-wrap: break-word; }
+    body.af-body .ac-table.is-review .ac-reason { min-width: 140px; }
+}

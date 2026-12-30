@@ -388,7 +388,7 @@
                             </form>
                             <a href="#" class="fb-dropdown-item fb-dropdown-logout" id="globalLogoutBtn" role="button">
                                 <div class="fb-icon-circle fb-icon-logout"><i class="bi bi-box-arrow-right"></i></div>
-                                <span>Log Out</span>
+                                <span>Sign out</span>
                             </a>
                         </div>
                     </div>
@@ -429,9 +429,9 @@
     <div class="toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="false"></div>
 
     @auth
-        <x-modal id="logoutConfirmModal" title="Confirm Log Out" icon="bi-box-arrow-right" maxWidth="sm">
+        <x-modal id="logoutConfirmModal" title="Sign out?" icon="bi-box-arrow-right" maxWidth="sm">
             <p style="margin: 0; color: var(--ds-text-secondary, #D1C5B4); line-height: 1.55;">
-                Are you sure you want to log out of your Smart Attendance session?
+                Are you sure you want to sign out of your Smart Attendance session?
             </p>
             <x-slot:footer>
                 <button type="button" class="btn btn-sm" id="cancelLogoutModalBtn"
@@ -440,7 +440,7 @@
                 </button>
                 <button type="button" class="btn btn-sm" id="confirmLogoutModalBtn"
                         style="background: linear-gradient(135deg, #b91c1c, #7a1a1a); color: #fff; border: 1px solid rgba(248, 113, 113, 0.35); border-radius: 10px; padding: 8px 18px; font-weight: 700;">
-                    Log Out
+                    Sign out
                 </button>
             </x-slot:footer>
         </x-modal>

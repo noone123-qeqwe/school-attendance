@@ -24,7 +24,7 @@
                     <div style="font-size:1.1rem;font-weight:700;color:#800000;">{{ $students->count() }}</div>
                 </div>
                 <div>
-                    <div style="font-size:0.75rem;color:#64748b;">My Subjects</div>
+                    <div style="font-size:0.75rem;color:#64748b;">My Classes</div>
                     <div style="font-size:1.1rem;font-weight:700;color:#7c2d12;">{{ $teacherSubjects->count() }}</div>
                 </div>
                 @if($filters['course'] ?? false)
@@ -58,9 +58,7 @@
                         $totalRecords = $student->attendances->count();
                         $creditable = $student->attendances->where('excused', true)->count()
                             + $student->attendances->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
-                        $rate = isset($student->attendance_rate)
-                            ? (int) $student->attendance_rate
-                            : ($totalRecords > 0 ? round(($creditable / $totalRecords) * 100) : 0);
+                        $rate = \App\Support\AttendanceRate::of($creditable, $totalRecords);
                     @endphp
                     <tr style="border-bottom:1px solid #f1f5f9;">
                         <td style="padding:8px;color:#6b7280;">{{ $i + 1 }}</td>
@@ -68,7 +66,7 @@
                         <td style="padding:8px;font-family:monospace;color:#374151;">{{ $student->student_number }}</td>
                         <td style="padding:8px;color:#374151;">{{ $student->course }}</td>
                         <td style="padding:8px;color:#374151;">{{ $student->year_level }}</td>
-                        <td style="padding:8px;color:{{ $rate >= 75 ? '#16a34a' : ($rate >= 50 ? '#d97706' : '#dc2626') }};font-weight:600;">{{ $rate }}%</td>
+                        <td style="padding:8px;color:{{ \App\Support\AttendanceRate::pick($rate, '#16a34a', '#d97706', '#dc2626', '#6b7280') }};font-weight:600;">{{ $rate === null ? 'No records yet' : $rate . '%' }}</td>
                     </tr>
                     @empty
                     <tr>

@@ -273,11 +273,13 @@ class TeacherDashboardRedesignTest extends TestCase
 
             // Verify rendered HTML shows accurate states
             $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
-            $this->assertStringContainsString('LIVE QR', $html);
-            $this->assertStringContainsString('Open Live QR (CS205)', $html);
-            $this->assertStringContainsString('In Progress &middot; Record Now', $html);
-            $this->assertStringContainsString('Ended &middot; Not Recorded', $html);
-            $this->assertStringContainsString('<span id="kpiClasses">1</span><span class="tf-kpi-slash"> / </span><span>3</span>', $html);
+            $this->assertStringContainsString('QR code is open', $html);
+            $this->assertStringContainsString('Open QR code (CS205)', $html);
+            $this->assertStringContainsString('Now &middot; no attendance yet', $html);
+            $this->assertStringContainsString('Ended &middot; no attendance yet', $html);
+            $this->assertStringContainsString('3 classes today · 2 classes without attendance yet', html_entity_decode($html));
+            $this->assertSame(1, substr_count($html, 'Open QR code</a>'), 'One button for the open class, in the top card only.');
+            $this->assertStringNotContainsString('% avg', $html);
             $this->assertStringContainsString('Wed 2:30 PM', $html);
         } finally {
             Carbon::setTestNow();
@@ -302,13 +304,13 @@ class TeacherDashboardRedesignTest extends TestCase
 
             $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->assertViewHas('needsAttendanceTodayCount', 0)->getContent();
             $this->assertStringContainsString('No students yet', $html);
-            $this->assertStringNotContainsString('Not Recorded', $html);
+            $this->assertStringNotContainsString('no attendance yet', $html);
 
             // With students, the class card has the one main button and the page header has none.
             $make('FULL1')->enrolledStudents()->attach([$student->id]);
             $html = $this->get(route('teacher.dashboard'))->assertOk()->assertViewHas('needsAttendanceTodayCount', 1)->getContent();
-            $this->assertStringContainsString('Ended &middot; Not Recorded', $html);
-            $this->assertSame(1, substr_count($html, '>Enter Attendance</a>'));
+            $this->assertStringContainsString('Ended today', $html);
+            $this->assertSame(1, substr_count($html, '>Enter attendance</a>'));
             $this->assertStringNotContainsString('tf-btn-primary tf-take-att-btn', $html);
         } finally {
             Carbon::setTestNow();
@@ -355,7 +357,7 @@ class TeacherDashboardRedesignTest extends TestCase
 
             $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
             $this->assertStringContainsString('Campus Foundation Day', $html);
-            $this->assertStringNotContainsString('Not Recorded', $html);
+            $this->assertStringNotContainsString('no attendance yet', $html);
         } finally {
             Carbon::setTestNow();
         }
@@ -483,9 +485,9 @@ class TeacherDashboardRedesignTest extends TestCase
             $concernsHtml = $concernMatch[0] ?? '';
             $this->assertNotEmpty($concernsHtml);
             $this->assertStringContainsString('Carlos Consecutive', $concernsHtml);
-            $this->assertStringContainsString('3+ consecutive absences (OSAS)', $concernsHtml);
+            $this->assertStringContainsString('Absent 3 or more times in a row (OSAS)', $concernsHtml);
             $this->assertStringContainsString('Diana Latecomer', $concernsHtml);
-            $this->assertStringContainsString('3 late arrivals', $concernsHtml);
+            $this->assertStringContainsString('Late 3 times', $concernsHtml);
             $this->assertStringNotContainsString('Ethan Excused', $concernsHtml);
         } finally {
             Carbon::setTestNow();
@@ -654,17 +656,14 @@ class TeacherDashboardRedesignTest extends TestCase
             $this->assertSame(3, $data['totalPendingReviews']);
 
             $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
-            $this->assertStringContainsString('83.3%', $html);
-            $this->assertStringContainsString('tf-kpi-spark', $html);
             $this->assertStringNotContainsString('id="classesBelowThresholdCard"', $html);
             $this->assertStringContainsString('data-updates-tab="events"', $html);
             $this->assertStringContainsString('data-updates-tab="announcements"', $html);
-            $this->assertStringContainsString('25.0% vs prior 7d', $html);
-            $this->assertStringContainsString('3 awaiting', $html);
+            $this->assertMatchesRegularExpression('/Requests to review<\/h2>\s*<span class="tf-oc-badge is-amber">3</', $html);
             $this->assertStringContainsString('Medical appointment', $html);
             $this->assertStringNotContainsString('Faculty seminar leave', $html);
             $this->assertStringContainsString('QR scan failed due to Wi-Fi drop', $html);
-            $this->assertStringContainsString('1 Student Assistant Report', $html);
+            $this->assertStringContainsString('1 list from your student assistant', $html);
             $this->assertStringContainsString('Faculty Grade Submission Reminder', $html);
             $this->assertStringContainsString('CS401 Lab Room Relocation', $html);
             $this->assertStringContainsString('Department Faculty Sync', $html);
@@ -673,7 +672,6 @@ class TeacherDashboardRedesignTest extends TestCase
             $detail = route('teacher.excuse.reviews', [
                 'status' => 'pending', 'student_id' => $student->id, 'subject' => $subject->code,
             ]);
-            $this->assertStringContainsString('href="#pendingReviewsCard"', $html);
             $this->assertStringContainsString(e($detail), $html);
             $this->get($detail)->assertOk()->assertSee('Medical appointment')
                 ->assertViewHas('excuseSubmissions', fn ($requests) => $requests->total() === 1
@@ -737,16 +735,15 @@ class TeacherDashboardRedesignTest extends TestCase
         $response->assertOk();
 
         $html = $response->getContent();
-        $this->assertStringContainsString('tf-bento-top is-no-focus', $html);
+        $this->assertStringContainsString('Add your first class', $html);
         $this->assertStringNotContainsString('tf-focus-tile', $html);
-        $this->assertStringContainsString('No classes assigned yet', $html);
-        $this->assertStringContainsString('Add First Class', $html);
+        $this->assertStringContainsString('No classes yet', $html);
         $this->assertStringNotContainsString('Attendance Overview', $html);
         $this->assertStringNotContainsString('Recent Attendance Activity', $html);
         $this->assertStringNotContainsString('No recent student attendance entries recorded yet.', $html);
-        $this->assertStringContainsString('All enrolled students are within attendance thresholds', $html);
-        $this->assertStringContainsString('No upcoming meetings, exams, or school holidays in the next 30 days.', $html);
-        $this->assertStringContainsString('All caught up', $html);
+        $this->assertStringContainsString('No student needs a follow-up', $html);
+        $this->assertStringContainsString('No events, exams or holidays in the next 30 days.', $html);
+        $this->assertStringContainsString('Nothing to review', $html);
     }
 
     public function test_bento_focus_tile_low_class_watchlist_and_schedule_overflow_cap(): void
@@ -814,15 +811,14 @@ class TeacherDashboardRedesignTest extends TestCase
             $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
 
             $this->assertStringContainsString('tf-focus-tile is-live', $html);
-            $this->assertStringContainsString('Open Live QR &rarr;', $html);
-            $this->assertStringContainsString('tf-kpi-spark', $html);
+            $this->assertStringContainsString('Open QR code</a>', $html);
             $this->assertStringContainsString('id="classesBelowThresholdCard"', $html);
             $this->assertStringContainsString('CS502', $html);
             $this->assertStringContainsString('33%', $html);
             $this->assertStringContainsString('id="dashScheduleSearch"', $html);
             $this->assertStringContainsString('id="dashScheduleToggleBtn"', $html);
-            $this->assertStringContainsString('Show 2 more classes', $html);
-            $this->assertSame(2, substr_count($html, 'data-sched-overflow="1"'));
+            $this->assertStringContainsString('Show 1 more class', $html);
+            $this->assertSame(1, substr_count($html, 'data-sched-overflow="1"'));
         } finally {
             Carbon::setTestNow();
         }

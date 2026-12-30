@@ -43,8 +43,8 @@
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg>',
         ],
         [
-            'label' => 'Enter 6-Digit Instructor PIN',
-            'hint' => 'Type the session code shown in class (Shortcut: P)',
+            'label' => 'Enter check-in code',
+            'hint' => 'Type the 6 numbers shown in class (Shortcut: P)',
             'keywords' => 'pin code manual session checkin check-in',
             'url' => route('mobile.scan', ['open_code' => 1]),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>',
@@ -65,7 +65,7 @@
         ],
         [
             'label' => 'Go to Classes & Schedule',
-            'hint' => 'Enrolled subjects and weekly timetable',
+            'hint' => 'Enrolled classes and weekly timetable',
             'keywords' => 'classes schedule subjects courses timetable',
             'url' => route('student.classes'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
@@ -341,7 +341,7 @@
                     </button>
                     @else
                     <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" data-trigger-logout>
-                        Log out
+                        Sign out
                     </button>
                     @endunless
                 </div>
@@ -433,7 +433,7 @@
                 <div style="height:1px;background:var(--sf-border);margin:4px 8px;"></div>
                 <button type="button" class="sf-popover-item is-danger" style="padding:11px 12px;font-size:0.84375rem;" data-trigger-logout>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-                    <span>Log out</span>
+                    <span>Sign out</span>
                 </button>
             </div>
         </div>
@@ -447,7 +447,7 @@
         <div class="sf-modal-card is-sm">
             <div class="sf-modal-head">
                 <div>
-                    <h3 id="logoutConfirmTitle">Confirm Log Out</h3>
+                    <h3 id="logoutConfirmTitle">Sign out?</h3>
                     <p>End your current Smart Attendance session</p>
                 </div>
                 <button type="button" class="sf-modal-close" data-close-modal="logoutConfirmModal" aria-label="Close">
@@ -455,11 +455,11 @@
                 </button>
             </div>
             <div class="sf-modal-body">
-                <p style="margin:0;color:var(--sf-text-secondary);font-size:0.8125rem;">Are you sure you want to log out of your student portal session?</p>
+                <p style="margin:0;color:var(--sf-text-secondary);font-size:0.8125rem;">Are you sure you want to sign out of your student portal session?</p>
             </div>
             <div class="sf-modal-foot">
                 <button type="button" class="sf-btn sf-btn-ghost" data-close-modal="logoutConfirmModal">Cancel</button>
-                <button type="button" class="sf-btn sf-btn-danger" id="confirmLogoutModalBtn">Log Out</button>
+                <button type="button" class="sf-btn sf-btn-danger" id="confirmLogoutModalBtn">Sign out</button>
             </div>
         </div>
     </div>

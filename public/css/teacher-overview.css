@@ -8,16 +8,16 @@
 .tf-dash-stack :is(.tf-dash-rail, .tf-dash-main) { gap: 16px; position: static; }
 .tf-dash-stack :is(.tf-rail-card, .tf-health-card, #teacherTodayHeading) { scroll-margin-top: 90px; }
 .tf-dash-stack .tf-dash-rail.has-reviews #pendingReviewsCard { order: -1; }
-.tf-dash-stack :is(.tf-btn, .tf-link-accent, .tf-stage-link, button) {
+.tf-dash-stack :is(.tf-btn, .tf-link-accent, button) {
     min-height: 40px;
     font-size: 0.75rem;
     white-space: normal;
 }
-.tf-dash-stack :is(.tf-link-accent, .tf-stage-link) { display: inline-flex; align-items: center; }
-.tf-dash-stack :is(.tf-kpi-card-top, .tf-kpi-rate-row, .tf-kpi-card-foot, .tf-focus-head, .tf-rail-head,
-    .tf-sched-header-top, .tf-schedule-top, .tf-concern-top, .tf-correction-top, .tf-stage-foot, .tf-stage-links,
+.tf-dash-stack .tf-link-accent { display: inline-flex; align-items: center; }
+.tf-dash-stack :is(.tf-focus-head, .tf-rail-head,
+    .tf-sched-header-top, .tf-schedule-top, .tf-concern-top, .tf-correction-top, .tf-stage-foot,
     .tf-announce-top, .tf-dash-live-title, .tf-dash-live-meta, .tf-excuse-item-top, .tf-schedule-meta) { flex-wrap: wrap; }
-.tf-dash-stack :is(.tf-kpi-card-label, .tf-kpi-card-foot, .tf-focus-title, .tf-focus-hint, .tf-focus-meta,
+.tf-dash-stack :is(.tf-kpi-card-label, .tf-focus-title, .tf-focus-hint, .tf-focus-meta,
     .tf-schedule-name, .tf-sched-time-primary, .tf-sched-time-sub, .tf-excuse-meta, .tf-excuse-student, .tf-health-name,
     .tf-concern-name, .tf-concern-reason, .tf-correction-name, .tf-correction-meta, .tf-cal-name, .tf-cal-sub,
     .tf-announce-title, .tf-dash-live-title, .tf-mini-badge, .tf-code-pill) {
@@ -35,33 +35,8 @@
 .tf-dash-stack .tf-focus-live-stats { font-size: 0.75rem; }
 .tf-dash-stack .tf-focus-foot .tf-btn { padding-inline: 18px; font-size: 0.8125rem; }
 .tf-dash-stack .tf-focus-foot .tf-btn:first-child { font-weight: 700; }
-
-/* Keep the four linked metrics together. */
-.tf-dash-stack .tf-kpi-strip {
-    padding: 0;
-    gap: 1px;
-    border-radius: 15px;
-    background: var(--tf-border);
-    overflow: hidden;
-}
-.tf-dash-stack .tf-kpi-card {
-    border: 0;
-    border-radius: 0;
-    padding: 14px;
-    box-shadow: none;
-    gap: 7px;
-    background: var(--tf-surface);
-    justify-content: flex-start;
-    min-height: 0;
-}
-.tf-dash-stack .tf-kpi-card:hover { background: var(--tf-surface-2); transform: none; }
-.tf-dash-stack .tf-kpi-card:focus-visible { outline-offset: -3px; }
-.tf-dash-stack .tf-kpi-card-top { gap: 4px; align-items: center; min-height: 22px; }
 .tf-dash-stack .tf-kpi-card-label { color: var(--tf-text-soft); font-size: 0.75rem; }
-.tf-dash-stack .tf-kpi-card-foot { color: var(--tf-text-secondary); font-size: 0.75rem; margin: 0; gap: 2px 4px; }
-.tf-dash-stack .tf-kpi-card-value { font-family: inherit; font-size: 1.5rem; letter-spacing: -.025em; }
 .tf-dash-stack .tf-kpi-spark { max-width: 56px; }
-.tf-dash-stack .tf-kpi-badge { font-size: 0.75rem; }
 .tf-dash-stack .tf-rail-title, .tf-dash-stack .tf-card-title { font-size: 1rem; }
 .tf-dash-stack .tf-sched-header { padding: 8px var(--inset) 0; }
 .tf-dash-stack .tf-sched-header-top { margin-bottom: 4px; }
@@ -78,8 +53,6 @@
 .tf-dash-stack .tf-sched-time-primary { font-size: 0.8125rem; }
 .tf-dash-stack .tf-sched-time-sub { color: var(--tf-text-secondary); font-size: 0.75rem; }
 .tf-dash-stack .tf-stage-foot { padding-block: 5px; gap: 0 12px; }
-.tf-dash-stack .tf-stage-links { row-gap: 0; }
-.tf-dash-stack .tf-stage-total { font-size: 0.75rem; white-space: normal; }
 .tf-dash-stack .tf-health-grid { grid-template-columns: 1fr; gap: 0; padding: 0; }
 .tf-dash-stack .tf-health-tile {
     display: grid;
@@ -97,9 +70,9 @@
 .tf-dash-stack .tf-health-name { font-size: 0.8125rem; }
 .tf-dash-stack .tf-health-meta { margin: 0; flex-wrap: wrap; font-size: 0.75rem; }
 .tf-dash-stack .tf-rail-head { padding-block: 5px; gap: 4px 8px; }
-.tf-dash-stack .tf-seg-bar { gap: 4px; padding: 8px var(--inset); flex-wrap: wrap; }
-.tf-dash-stack .tf-seg-btn { flex: auto; padding-inline: 6px; }
 .tf-dash-stack .tf-excuse-meta, .tf-dash-stack .tf-concern-reason, .tf-dash-stack .tf-correction-meta { color: var(--tf-text-secondary); font-size: 0.75rem; }
+.tf-concern-why { margin: 0; padding: 10px var(--inset); color: var(--tf-text-secondary); font-size: 0.8125rem; line-height: 1.45; }
+.tf-dash-stack .tf-sublist-label .tf-link-accent { text-transform: none; letter-spacing: normal; }
 .tf-review-reason { display: block; color: var(--tf-text); margin-block: 6px; font-size: 0.8125rem; }
 .tf-dash-stack .tf-excuse-actions { flex-wrap: wrap; }
 .tf-dash-stack .tf-concern-avatar { width: 34px; height: 34px; }
@@ -124,15 +97,13 @@
 }
 @container (max-width: 880px) {
     .tf-dash-stack :is(.tf-bento-top, .tf-dash-exec-grid) { grid-template-columns: minmax(0, 1fr); }
-    .tf-dash-stack .tf-kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .tf-dash-stack .tf-dash-rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
     .tf-dash-stack .tf-dash-rail > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-    .tf-dash-stack :is(.tf-btn, .tf-stage-link, .tf-link-accent, button) { min-height: 44px; }
+    .tf-dash-stack :is(.tf-btn, .tf-link-accent, button) { min-height: 44px; }
     .tf-dash-stack .tf-schedule-actions { display: flex; }
     .tf-dash-stack .tf-sched-search-wrap { height: 44px; }
 }
 @container (max-width: 665px) {
-    .tf-dash-stack .tf-bento-top .tf-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tf-dash-stack .tf-dash-rail { display: flex; align-items: stretch; }
     .tf-dash-stack .tf-rail-card { width: 100%; }
     .tf-dash-stack .tf-rail-head .tf-seg-inline { flex-wrap: wrap; }
@@ -141,20 +112,14 @@
     .tf-dash-stack .tf-sched-tabs { gap: 6px; justify-content: space-between; flex-wrap: wrap; }
     .tf-dash-stack .tf-schedule-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
     .tf-dash-stack .tf-sched-time-col { flex-direction: row; justify-content: flex-start; gap: 6px; border: 0; padding: 0; }
-    .tf-dash-stack .tf-schedule-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 4px; }
+    .tf-dash-stack .tf-schedule-actions { display: grid; margin-top: 4px; }
     .tf-dash-stack .tf-focus-foot .tf-btn { flex: 1; padding-inline: 8px; }
-    .tf-dash-stack .tf-kpi-card { padding: 12px; gap: 5px; }
-    .tf-dash-stack .tf-kpi-card-value { font-size: 1.3125rem; }
-    .tf-dash-stack .tf-stage-total { padding-block: 6px; }
     .tf-dash-stack .tf-schedule-name { padding-block: 10px; }
     .tf-dash-stack .tf-dash-greeting .tf-dash-quick-actions { flex-wrap: wrap; }
     .tf-dash-stack .tf-dash-live-item { flex-direction: column; align-items: stretch; }
 }
 @container (max-width: 390px) {
     .tf-dash-stack .tf-health-tile { grid-template-columns: minmax(0, 1fr); }
-    .tf-dash-stack .tf-kpi-card-top { min-height: 0; }
-    .tf-dash-stack .tf-seg-bar { padding-inline: 8px; }
     .tf-dash-stack .tf-health-bar { grid-column: auto; grid-row: auto; }
     .tf-dash-stack .tf-sched-title-wrap .tf-rail-pill { display: none; }
-    .tf-dash-stack .tf-seg-btn { font-size: 0.75rem; }
 }

@@ -12,7 +12,7 @@
             ]);
             $evtSub = !empty($evtMetaParts)
                 ? implode(' · ', $evtMetaParts)
-                : ($calEvt->description ?: 'Campus Event');
+                : ($calEvt->description ?: 'School event');
             $evtTypeTone = match ((string) ($calEvt->type ?? '')) {
                 'holiday' => 'teal',
                 'exam' => 'danger',
@@ -34,6 +34,6 @@
             </div>
         </a>
     @empty
-        <div class="tf-cal-empty">No upcoming meetings, exams, or school holidays in the next 30 days.</div>
+        <div class="tf-cal-empty">No events, exams or holidays in the next 30 days.</div>
     @endforelse
 </div>

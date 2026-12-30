@@ -80,7 +80,7 @@ class TeacherSettingsRedesignTest extends TestCase
         // Teacher-specific Settings items present
         foreach ([
             'Account',
-            'Profile & faculty details',
+            'Profile',
             'Security',
             'Email, phone & password',
             'Fingerprint & face',

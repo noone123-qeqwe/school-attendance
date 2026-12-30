@@ -62,7 +62,7 @@
                             class="lam-code-pill"
                             id="headerCodePill"
                             data-lam-header-code-pill
-                            title="Copy rotating 6-digit attendance code"
+                            title="Copy the check-in code"
                             hidden>
                         <svg class="lam-code-ring" viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
                             <circle class="lam-code-ring-bg" cx="10" cy="10" r="7.5" />
@@ -283,7 +283,7 @@
                         </div>
                     </div>
                     <h2 class="lam-empty-title">Waiting for Students</h2>
-                    <p class="lam-empty-sub">Students appear here automatically with their verified selfie as soon as they scan the QR code or enter the class attendance code.</p>
+                    <p class="lam-empty-sub">Students appear here automatically with their verified selfie as soon as they scan the QR code or enter the check-in code.</p>
                     <div class="lam-empty-checks">
                         <span><i class="bi bi-broadcast" aria-hidden="true"></i>Real-time sync active</span>
                         <span><i class="bi bi-shield-check" aria-hidden="true"></i>Duplicate prevention on</span>

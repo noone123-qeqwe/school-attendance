@@ -52,7 +52,7 @@
     .sf-content .sf-card,
     .tf-content :is(.tf-card, .tch-card, .ts-card, .ts-profile-hero, .tc-header, .tf-mc-card, .tf-mc-kpi, .tch-stat),
     .pf-content :is(.pf-card, .pf-cal-pulse-card),
-    .af-content :is(.af-card, .saas-card, .adm-card, .ann-card, .par-card, .audit-panel, .audit-kpi-card, .ann-stat-card, .par-stat-card, .af-kpi-card, .af-cal-stat, .adm-info-card, .adm-profile-header, .policy-admin-card, .admin-report-picker, .admin-settings-section, .maintenance-tabs-nav, .telemetry-card, .readiness-bar-card, .update-hero-header),
+    .af-content :is(.af-card, .saas-card, .adm-card, .ann-card, .par-card, .audit-panel, .audit-kpi-card, .ann-stat-card, .par-stat-card, .af-kpi-card, .af-cal-stat, .policy-admin-card, .admin-report-picker, .admin-settings-section, .maintenance-tabs-nav, .telemetry-card, .readiness-bar-card, .update-hero-header),
     :is(.sf-content, .tf-content, .pf-content, .af-content) .device-usage-settings {
         border-radius: var(--dc-radius);
     }
@@ -60,7 +60,7 @@
     .sf-content .sf-card-title,
     .tf-content :is(.tf-rail-title, .tf-card-title, .tch-card-title, .ts-card-title),
     .pf-content .pf-card-title,
-    .af-content :is(.af-card-title, .af-card-head h2, .adm-card-title, .adm-info-card-title, .saas-heading-sm) {
+    .af-content :is(.af-card-title, .af-card-head h2, .adm-card-title, .saas-heading-sm) {
         font-size: 1rem;
         line-height: 1.35;
         letter-spacing: -.012em;
@@ -251,15 +251,10 @@
     .af-content .af-workspace:has(> .af-work-side > :only-child) > .af-work-main > #afAttendanceTrendCard { grid-area: 1 / 1 / span 4; }
 }
 
-@media screen and (min-width: 1360px) {
-    /* The release form is twice as tall as its neighbours. */
-    .af-content .operations-cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dc-gap); }
-    .af-content .operations-cards-grid > #opCardRelease { grid-area: 1 / 3 / span 2; }
-}
 
 @media screen and (min-width: 1600px) {
     /* Room for the row actions on one line without squeezing the reason. */
-    .tf-content #excuses-tab td:is([data-label="Absent Date"], [data-label="Actions"]) { white-space: nowrap; }
+    .tf-content #excuses-tab td:is([data-label="Absent on"], [data-label="Actions"]) { white-space: nowrap; }
     .tf-content #excuses-tab td .action-group { flex-wrap: nowrap; }
 }
 

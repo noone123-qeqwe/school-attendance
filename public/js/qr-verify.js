@@ -879,7 +879,7 @@ function startBiometric() {
     } else if (HAS_FACE_METHOD) {
         showFaceIntro();
     } else {
-        showMsg('err', 'No biometric method is registered on your account. Register a device in Settings or ask your instructor for help.');
+        showMsg('err', 'No biometric method is registered on your account. Register a device in Settings or ask your teacher for help.');
     }
 }
 
@@ -933,8 +933,8 @@ async function showFingerprintReady() {
         document.getElementById('vSub').textContent = window.DevicePasskeys?.message(capability, 'get')
             || 'This device or browser does not support built-in fingerprint verification.';
         showMsg('err', (HAS_FACE_METHOD
-            ? 'Switch to Live Face Match above or ask your instructor for assistance.'
-            : 'Ask your instructor for an approved check-in fallback.'), 'bi bi-info-circle');
+            ? 'Switch to Live Face Match above or ask your teacher for assistance.'
+            : 'Ask your teacher for an approved check-in fallback.'), 'bi bi-info-circle');
         btn.style.display = 'none';
         return;
     }
@@ -1361,7 +1361,7 @@ function showTeacherLocationMissingError() {
     setIcon('#fef3c7', 'bi bi-laptop', '#d97706');
     document.getElementById('vTitle').textContent = 'Teacher Location Unavailable';
     document.getElementById('vSub').textContent = 'Reference location for this session has not been set.';
-    showMsg('err', "The teacher's laptop location is not available for this session. Please ask your instructor to enable location on their laptop.", 'bi bi-exclamation-triangle-fill');
+    showMsg('err', "The teacher's laptop location is not available for this session. Please ask your teacher to enable location on their laptop.", 'bi bi-exclamation-triangle-fill');
     var btn = document.getElementById('retryFpBtn');
     btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refresh Page';
     btn.onclick = function() { window.location.reload(); };
@@ -1381,7 +1381,7 @@ function showWeakGpsError(acc, customMessage) {
         ? ' (±' + Math.round(numericAcc) + 'm; needs ±' + Math.round(GPS_MAX_ACCEPTABLE_ACCURACY) + 'm or better)'
         : '';
     document.getElementById('vSub').textContent = customMessage || ('Location readings are weak or unstable' + accMsg + '.');
-    showMsg('err', customMessage || 'Keep Wi-Fi and precise location enabled, wait for a better fix, then retry. If it remains unreliable indoors, ask your instructor for help.', 'bi bi-exclamation-triangle-fill');
+    showMsg('err', customMessage || 'Keep Wi-Fi and precise location enabled, wait for a better fix, then retry. If it remains unreliable indoors, ask your teacher for help.', 'bi bi-exclamation-triangle-fill');
     var btn = document.getElementById('retryFpBtn');
     btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
     btn.onclick = function() { startGPS(); };

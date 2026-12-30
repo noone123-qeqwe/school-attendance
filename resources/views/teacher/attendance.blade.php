@@ -51,9 +51,9 @@
             </select>
         </div>
         <div class="ds-form-group mb-0" style="flex: 1; min-width: 200px;">
-            <label class="ds-label" for="teacherAttendanceSubject">Subject</label>
+            <label class="ds-label" for="teacherAttendanceSubject">Class</label>
             <select name="subject" id="teacherAttendanceSubject" class="ds-select">
-                <option value="">All Subjects</option>
+                <option value="">All Classes</option>
                 @foreach($teacherSubjects as $subject)
                     <option value="{{ $subject->code }}" {{ request('subject') == $subject->code ? 'selected' : '' }}>
                         {{ $subject->code }} &mdash; {{ $subject->name }}
@@ -69,7 +69,7 @@
         </div>
     </form>
 
-    <x-data-table :headers="['#', 'Student', 'Subject', 'Date', 'Status', 'Time In', 'Excused']">
+    <x-data-table :headers="['#', 'Student', 'Class', 'Date', 'Status', 'Time In', 'Excused']">
         @forelse($attendanceRecords as $i => $record)
         <tr>
             <td data-label="#">{{ $attendanceRecords->firstItem() + $i }}</td>
@@ -77,7 +77,7 @@
                 <div style="font-weight:600;">{{ $record->user->name ?? '—' }}</div>
                 <div class="text-muted" style="font-size:.75rem;">{{ $record->user->student_number ?? '' }}</div>
             </td>
-            <td data-label="Subject" style="font-weight:600;">{{ $record->subject->name ?? $record->subject_code }}</td>
+            <td data-label="Class" style="font-weight:600;">{{ $record->subject->name ?? $record->subject_code }}</td>
             <td data-label="Date">
                 <div style="font-weight:600;">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</div>
                 <div class="text-muted" style="font-size:.75rem;">{{ \Carbon\Carbon::parse($record->date)->format('l') }}</div>

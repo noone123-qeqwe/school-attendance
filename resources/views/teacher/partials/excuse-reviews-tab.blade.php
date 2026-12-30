@@ -23,7 +23,7 @@
 .student-meta .subtext,
 .subject-info .subtext,
 .meta-cell .subtext { color: var(--tf-text-secondary); font-size: 0.8rem; line-height: 1.4; }
-.excuse-summary { max-width: 260px; word-wrap: break-word; overflow-wrap: anywhere; }
+.excuse-summary { max-width: 420px; word-wrap: break-word; overflow-wrap: anywhere; }
 .excuse-summary .reason { font-weight: 600; color: var(--tf-text); line-height: 1.5; }
 .excuse-summary .description { margin-top: 4px; color: var(--tf-text-secondary); font-size: 0.82rem; }
 .status-badge {
@@ -232,9 +232,9 @@
                     </select>
                 </div>
                 <div class="tch-filter-field">
-                    <label for="excuseFilterSubject" class="tch-filter-label">Subject</label>
+                    <label for="excuseFilterSubject" class="tch-filter-label">Class</label>
                     <select id="excuseFilterSubject" name="subject" class="tch-input" style="width: 100%;">
-                        <option value="">All Subjects</option>
+                        <option value="">All Classes</option>
                         @foreach($teacherSubjects as $subject)
                             <option value="{{ $subject->code }}" {{ request('subject') == $subject->code ? 'selected' : '' }}>
                                 {{ $subject->code }} - {{ $subject->name }}
@@ -274,10 +274,9 @@
                         <input type="checkbox" id="selectAllCheckbox" class="form-check-input" style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); cursor: pointer;" title="Select all pending excuses" aria-label="Select all pending excuses">
                     </th>
                     <th>Student</th>
-                    <th>Subject</th>
-                    <th>Absent Date</th>
+                    <th>Class</th>
+                    <th>Absent on</th>
                     <th>Reason</th>
-                    <th>Submitted</th>
                     <th>Status</th>
                     <th>Actions</th>
                 </tr>
@@ -314,7 +313,7 @@
                                 @endif
                             </div>
                         </td>
-                        <td data-label="Subject">
+                        <td data-label="Class">
                             <div class="subject-info">
                                 <div class="subject-meta">
                                     <div class="title">{{ $excuse->attendance?->subject_code ?? '—' }}</div>
@@ -322,11 +321,13 @@
                                 </div>
                             </div>
                         </td>
-                        <td data-label="Absent Date">{{ $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M j, Y') : '—' }}</td>
+                        <td data-label="Absent on" class="tf-review-date">{{ $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M j, Y') : '—' }}
+                            <div class="subtext">Sent {{ $excuse->created_at->format('M j') }}</div>
+                        </td>
                         <td data-label="Reason">
                             <div class="excuse-summary">
-                                <div class="reason" title="{{ $excuse->reason }}">
-                                    {{ Str::limit($excuse->reason, 80) }}
+                                <div class="reason">
+                                    {{ $excuse->reason }}
                                     @if(str_contains($excuse->description ?? '', 'Parent/Guardian') || str_contains($excuse->reason ?? '', 'Parent'))
                                         <span class="parent-pill" title="Submitted by parent/guardian via verified portal">
                                             <i class="bi bi-person-heart"></i> Parent
@@ -334,14 +335,8 @@
                                     @endif
                                 </div>
                                 @if($excuse->description)
-                                <div class="description" title="{{ $excuse->description }}">{{ Str::limit($excuse->description, 60) }}</div>
+                                <div class="description">{{ Str::limit($excuse->description, 120) }}</div>
                                 @endif
-                            </div>
-                        </td>
-                        <td data-label="Submitted">
-                            <div class="meta-cell">
-                                <div>{{ $excuse->created_at->format('M j, Y') }}</div>
-                                <div class="subtext">{{ $excuse->created_at->format('g:i A') }}</div>
                             </div>
                         </td>
                         <td data-label="Status">
@@ -355,18 +350,15 @@
                         </td>
                         <td data-label="Actions">
                             <div class="action-group excuse-actions">
-                                <button type="button" onclick="viewExcuse({{ $excuse->id }})" class="action-view" title="View excuse">
-                                    <i class="bi bi-eye" aria-hidden="true"></i><span class="act-word">View</span>
+                                <button type="button" onclick="viewExcuse({{ $excuse->id }})" class="action-view">View
                                 </button>
                                 @if($excuse->attachments && count($excuse->attachments) > 0)
                                     <span class="attachment-badge">Attachment</span>
                                 @endif
                                 @if($excuse->status === 'pending')
-                                    <button type="button" onclick="approveExcuse({{ $excuse->id }})" class="action-approve" title="Approve">
-                                        <i class="bi bi-check-lg" aria-hidden="true"></i><span class="act-word">Approve</span>
+                                    <button type="button" onclick="approveExcuse({{ $excuse->id }})" class="action-approve">Approve
                                     </button>
-                                    <button type="button" onclick="rejectExcuse({{ $excuse->id }})" class="action-reject" title="Decline">
-                                        <i class="bi bi-x-lg" aria-hidden="true"></i><span class="act-word">Decline</span>
+                                    <button type="button" onclick="rejectExcuse({{ $excuse->id }})" class="action-reject">Decline
                                     </button>
                                 @endif
                             </div>
@@ -374,10 +366,10 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="8" class="empty-state">
+                        <td colspan="7" class="empty-state">
                             <i class="bi bi-file-text"></i>
                             <div>No excuse submissions found</div>
-                            <div style="font-size: 0.8rem; margin-top: 4px;">Students haven't submitted any excuse letters for your subjects yet.</div>
+                            <div style="font-size: 0.8rem; margin-top: 4px;">Students haven't submitted any excuse letters for your classes yet.</div>
                         </td>
                     </tr>
                 @endforelse
@@ -678,7 +670,7 @@ function viewExcuse(excuseId) {
                             </div>
                         </div>
                         <div>
-                            <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Subject &amp; Date</h6>
+                            <h6 style="font-weight: 600; color: var(--tf-text); margin-bottom: 8px;">Class &amp; Date</h6>
                             <div style="font-weight: 600; color: var(--tf-text);">${subjCode}</div>
                             <div style="font-size: 0.88rem; color: var(--tf-text-secondary);">${subjName}</div>
                             <div style="font-size: 0.84rem; color: var(--tf-rose); margin-top: 4px;">Absent: ${escapeExcuseHtml(absentDate)}</div>

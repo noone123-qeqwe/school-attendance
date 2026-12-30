@@ -1186,7 +1186,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->assertStringContainsString('attachment;', (string) $response->headers->get('Content-Disposition'));
 
         $csv = $response->streamedContent();
-        $this->assertStringContainsString('Date,"Subject Code","Subject Name",Instructor,"Clock In","Clock Out",Method,Status,Remarks', $csv);
+        $this->assertStringContainsString('Date,"Subject Code","Subject Name",Teacher,"Clock In","Clock Out",Method,Status,Remarks', $csv);
         $this->assertStringContainsString('CS450', $csv);
         // Formula-injection prefix must be neutralized with leading single quote.
         $this->assertStringContainsString("'=HYPERLINK(", $csv);

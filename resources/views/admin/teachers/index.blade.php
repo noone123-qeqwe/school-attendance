@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Instructors')
+@section('title', 'Teachers')
 
 @section('content')
 @php
@@ -9,7 +9,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
         <h1 data-same-title class="saas-heading saas-heading-lg mb-1">Teachers</h1>
-        <p class="saas-text-muted m-0">{{ $canMutate ? 'Manage teaching faculty and employee records.' : 'Read-only directory of teaching faculty and employee records.' }}</p>
+        <p class="saas-text-muted m-0">{{ $canMutate ? 'Manage teachers and employee records.' : 'Read-only directory of teachers and employee records.' }}</p>
     </div>
 
     <div class="d-flex gap-2 flex-wrap directory-page-actions">
@@ -35,7 +35,7 @@
         </details>
         @if($canMutate)
         <a href="{{ route('admin.teacher.create') }}" class="btn btn-primary">
-            <i class="bi bi-plus-lg"></i> Add Instructor
+            <i class="bi bi-plus-lg"></i> Add Teacher
         </a>
         @endif
     </div>
@@ -103,7 +103,7 @@
         <table class="saas-table ac-table">
             <thead>
                 <tr>
-                    <th>Instructor</th>
+                    <th>Teacher</th>
                     <th>Employee ID</th>
                     <th>Department</th>
                     <th>Position / Specialization</th>
@@ -256,7 +256,7 @@ document.addEventListener('keydown', function(e) {
     <div class="mo-dialog-card" style="background:var(--af-surface); border:1px solid var(--af-border-strong); border-radius:16px; width:100%; max-width:520px; padding:24px; box-shadow:var(--af-shadow-modal); color:var(--af-text); position:relative;">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h4 style="margin:0; font-weight:700; color:var(--af-text); display:flex; align-items:center; gap:10px; font-size:1.15rem;">
-                <i class="bi bi-file-earmark-arrow-up" style="color:var(--af-rose);"></i> Bulk Import Instructors
+                <i class="bi bi-file-earmark-arrow-up" style="color:var(--af-rose);"></i> Bulk Import Teachers
             </h4>
             <button type="button" onclick="closeTeacherImportModal()" class="af-modal-close" aria-label="Close">
                 <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -264,7 +264,7 @@ document.addEventListener('keydown', function(e) {
         </div>
 
         <p style="font-size:0.85rem; color:var(--af-text-secondary); margin-bottom:16px; line-height:1.5;">
-            Upload an Excel or CSV file with instructor records. Existing instructors (matched by Employee ID or Email) will be updated, and new instructors will be registered automatically.
+            Upload an Excel or CSV file with teacher records. Existing teachers (matched by Employee ID or Email) will be updated, and new teachers will be registered automatically.
         </p>
 
         <div style="background:var(--af-surface-2); border:1px dashed var(--af-border-strong); border-radius:10px; padding:14px; margin-bottom:20px; font-size:0.82rem;">

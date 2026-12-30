@@ -83,7 +83,7 @@
                     @endif
 
                     <div id="subjectError" role="alert" style="display:none;color:var(--sf-danger);font-size:0.75rem;margin-top:8px;font-weight:600;">
-                        Please select at least one subject to submit your excuse letter.
+                        Please select at least one class to submit your excuse letter.
                     </div>
                 </div>
 
@@ -124,7 +124,7 @@
                 </div>
             </div>
 
-            <div class="stick-actions" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 16px;border-top:1px solid var(--sf-border);background:var(--sf-surface-2);border-radius:0 0 14px 14px;">
+            <div class="form-end-actions" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 16px;border-top:1px solid var(--sf-border);background:var(--sf-surface-2);border-radius:0 0 14px 14px;">
                 <a href="{{ route('excuses') }}" class="sf-btn sf-btn-ghost">Cancel</a>
                 <button type="submit" id="submitBtn" class="sf-btn sf-btn-primary">Submit Excuse Letter</button>
             </div>

@@ -17,7 +17,7 @@
     $unusedRecoveryCount = (int) ($unusedRecoveryCodesCount ?? 0);
     $lastRecoveryAt = $lastRecoveryGeneratedAt ?? null;
     $facultySubline = collect([
-        $teacher->position ?: 'Faculty Member',
+        $teacher->position ?: 'Teacher',
         $teacher->department ?: null,
     ])->filter()->implode(' · ');
     $hasEmailError = $errors->has('new_email') || $errors->has('current_password') || ($errors->has('otp') && old('new_email'));
@@ -43,7 +43,7 @@
             <span data-account-back-label>Back to Email, phone &amp; password</span>
         </button>
         <h1 id="teacherSettingsPageTitle" tabindex="-1">Settings</h1>
-        <p id="teacherSettingsPageDescription">Manage your faculty profile, account security, and notification preferences.</p>
+        <p id="teacherSettingsPageDescription">Manage your teacher profile, account security, and notification preferences.</p>
     </header>
 
     @if($errors->any())
@@ -71,7 +71,7 @@
 
         <!-- ── PANEL 1: PROFILE & FACULTY DETAILS ── -->
         <div id="tab-profile" class="spanel active ts-profile-panel">
-            <section class="ts-profile-hero" aria-label="Faculty profile">
+            <section class="ts-profile-hero" aria-label="Teacher profile">
                 <div class="ts-profile-hero-main">
                     <div class="ts-profile-hero-avatar">
                         <x-profile-photo-manager :user="$teacher" :size="76" avatar-id="teacherAvatarDisplay" />
@@ -79,7 +79,7 @@
                     <div class="ts-profile-hero-copy">
                         <div class="ts-profile-hero-title-row">
                             <h2 class="ts-profile-hero-name">{{ $teacher->name }}</h2>
-                            <span class="ts-role-pill">Faculty</span>
+                            <span class="ts-role-pill">Teacher</span>
                         </div>
                         @if($facultySubline !== '')
                             <p class="ts-profile-hero-meta">{{ $facultySubline }}</p>
@@ -100,7 +100,7 @@
                         <div class="ts-card-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></div>
                         <div class="ts-card-head-copy">
                             <h2 class="ts-card-title" id="teacherUserInformationTitle">User Information</h2>
-                            <p class="ts-card-sub">Verified institutional faculty record</p>
+                            <p class="ts-card-sub">Verified institutional teacher record</p>
                         </div>
                     </div>
                     <span class="ts-status-pill">Registrar-managed</span>
@@ -158,7 +158,7 @@
                                 <i class="bi bi-briefcase" aria-hidden="true"></i>
                                 <span>Position</span>
                             </div>
-                            <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $teacher->position ?: 'Faculty Member' }}</span></div>
+                            <div class="ts-spec-value"><span class="ts-spec-value-text">{{ $teacher->position ?: 'Teacher' }}</span></div>
                         </div>
 
                         <div class="ts-spec-tile">
@@ -192,7 +192,7 @@
                             <span class="ts-status-pill is-emerald">Verified</span>
                         </div>
                         <div class="ts-shortcut-value">{{ $teacher->email }}</div>
-                        <span class="ts-shortcut-desc">Used for sign-in, security codes, and faculty alerts.</span>
+                        <span class="ts-shortcut-desc">Used for sign-in, security codes, and teacher alerts.</span>
                     </div>
                     <button type="button" class="ts-shortcut-action" data-account-page="change-email">Change</button>
                 </article>
@@ -368,7 +368,7 @@
                             <div class="ts-card-icon"><i class="bi bi-key-fill" aria-hidden="true"></i></div>
                             <div class="ts-card-head-copy">
                                 <div class="ts-card-title">Password</div>
-                                <div class="ts-card-sub">Use a strong, unique password to protect your faculty account.</div>
+                                <div class="ts-card-sub">Use a strong, unique password to protect your teacher account.</div>
                             </div>
                         </div>
                         <span class="ts-status-pill">OTP protected</span>
@@ -545,8 +545,8 @@
                     <div id="deviceList" class="ts-passkey-list-wrap">
                         <div id="noDevices" class="pk-empty">
                             <span class="pk-empty-icon"><i class="bi bi-fingerprint" aria-hidden="true"></i></span>
-                            <div class="pk-empty-title">No biometric sign-in registered yet</div>
-                            <div class="pk-empty-sub">Register this device to use its fingerprint or face recognition when signing in.</div>
+                            <div class="pk-empty-title">No fingerprint or face saved yet</div>
+                            <div class="pk-empty-sub">Add this device to sign in with your fingerprint or face.</div>
                         </div>
                     </div>
 
@@ -560,7 +560,7 @@
                                    class="ts-input"
                                    maxlength="80"
                                    autocomplete="off"
-                                   placeholder="e.g., Faculty Laptop or Office Phone">
+                                   placeholder="e.g., School laptop or Office Phone">
                         </div>
 
                         <div id="passkeyConsentMount"></div>

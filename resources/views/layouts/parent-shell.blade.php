@@ -29,7 +29,7 @@
             request()->routeIs('parent.schedule') => 'Class Schedule',
             request()->routeIs('parent.excuses', 'parent.excuse.show') => 'Excuse Requests',
             request()->routeIs('parent.excuses.create_general', 'parent.child.excuse') => 'Submit Excuse Letter',
-            request()->routeIs('parent.notifications*') => 'Attendance Alerts',
+            request()->routeIs('parent.notifications*') => 'Alerts',
             request()->routeIs('parent.link*') => 'My Children',
             request()->routeIs('parent.profile*') => 'Account Settings',
             default => 'Parent Portal',
@@ -57,7 +57,7 @@
     $pfCommands = [
         [
             'label' => 'Family Overview',
-            'hint' => 'Selected child attendance KPIs, subject breakdown, and check-ins',
+            'hint' => 'Selected child attendance KPIs, class breakdown, and check-ins',
             'keywords' => 'home dashboard overview family child attendance',
             'url' => \App\Support\ParentNavigation::url('parent.dashboard', $selectedChildId),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>',
@@ -91,14 +91,14 @@
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
         ],
         [
-            'label' => 'Attendance Alerts',
+            'label' => 'Alerts',
             'hint' => 'Read absence alerts, warning notices, and check-in messages',
             'keywords' => 'alerts notifications warnings messages unread',
             'url' => route('parent.notifications'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
         ],
         [
-            'label' => 'My Children & Link Student',
+            'label' => 'My Children',
             'hint' => 'Manage linked students or link a child with a 6-digit code',
             'keywords' => 'children link student code otp family unlink',
             'url' => route('parent.link.form'),
@@ -315,7 +315,7 @@
     {{-- Body-level Notification Dropdown (escapes topbar backdrop-filter stacking context) --}}
     <div class="pf-notif-dropdown" id="pfNotifDropdown" role="region" aria-label="Recent alerts">
         <div class="pf-notif-dd-head">
-            <span class="pf-notif-dd-title">Attendance Alerts</span>
+            <span class="pf-notif-dd-title">Alerts</span>
             <button type="button" class="pf-notif-dd-mark" id="pfNotifMarkAllBtn" data-action="mark-all-read" @if($unreadAlerts <= 0) hidden @endif>
                 Mark all read
             </button>
@@ -413,7 +413,7 @@
                 </a>
                 <a href="{{ route('parent.notifications') }}" class="pf-popover-item is-lg">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-                    <span>Attendance Alerts</span>
+                    <span>Alerts</span>
                 </a>
                 <div class="pf-popover-divider"></div>
                 <button type="button" class="pf-popover-item is-lg is-danger" data-trigger-logout>
@@ -472,7 +472,7 @@
         <div class="pf-modal-card is-sm">
             <div class="pf-modal-head">
                 <div>
-                    <h3 id="logoutConfirmTitle">Confirm Sign Out</h3>
+                    <h3 id="logoutConfirmTitle">Sign out?</h3>
                     <p>End your current Smart Attendance guardian session</p>
                 </div>
                 <button type="button" class="pf-modal-close" data-close-modal="logoutConfirmModal" aria-label="Close">
@@ -484,7 +484,7 @@
             </div>
             <div class="pf-modal-foot">
                 <button type="button" class="pf-btn pf-btn-ghost" data-close-modal="logoutConfirmModal">Cancel</button>
-                <button type="button" class="pf-btn pf-btn-danger" id="confirmLogoutModalBtn">Sign Out</button>
+                <button type="button" class="pf-btn pf-btn-danger" id="confirmLogoutModalBtn">Sign out</button>
             </div>
         </div>
     </div>

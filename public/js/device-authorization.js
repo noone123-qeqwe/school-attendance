@@ -185,7 +185,7 @@
         if (error?.name === 'NotFoundError') return 'Camera unavailable. No working front camera was detected on this device.';
         if (error?.name === 'NotReadableError') return 'Camera unavailable. Close other apps using the camera and try again.';
         if (error?.name === 'SecurityError') return 'Camera unavailable. A secure HTTPS connection is required.';
-        return error?.message || 'Camera unavailable. Please try again or ask your instructor for help.';
+        return error?.message || 'Camera unavailable. Please try again or ask your teacher for help.';
     }
 
     function renderMethods(methods) {
@@ -272,10 +272,10 @@
 
         try {
             if (!cfg.faceReady) {
-                throw new Error('Verification service unavailable. Please try again later or ask your instructor for help.');
+                throw new Error('Verification service unavailable. Please try again later or ask your teacher for help.');
             }
             if (!navigator.mediaDevices?.getUserMedia || !window.FaceCameraCapture) {
-                throw new Error('Camera unavailable. Use a supported browser over HTTPS or ask your instructor for help.');
+                throw new Error('Camera unavailable. Use a supported browser over HTTPS or ask your teacher for help.');
             }
 
             const guidancePromise = loadGuidance().then(async mod => ({

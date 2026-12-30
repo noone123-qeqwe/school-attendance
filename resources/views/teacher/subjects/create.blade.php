@@ -9,7 +9,7 @@
 <div class="tf-card" style="max-width:720px;">
     <div class="tf-card-head">
         <div>
-            <h1 data-same-title>Add Subject</h1>
+            <h1 data-same-title>Add Class</h1>
             <p class="tf-card-sub">Create a class assignment and meeting schedule for QR attendance.</p>
         </div>
     </div>
@@ -21,11 +21,11 @@
             @csrf
             <div class="row g-3">
                 <div class="col-md-4">
-                    <label class="tf-label" for="subjCode">Subject Code</label>
+                    <label class="tf-label" for="subjCode">Class Code</label>
                     <input type="text" id="subjCode" name="code" class="tf-input" value="{{ old('code') }}" required placeholder="e.g. CS411">
                 </div>
                 <div class="col-md-8">
-                    <label class="tf-label" for="subjName">Subject Name</label>
+                    <label class="tf-label" for="subjName">Class Name</label>
                     <input type="text" id="subjName" name="name" class="tf-input" value="{{ old('name') }}" required placeholder="e.g. Applied Artificial Intelligence">
                 </div>
                 <div class="col-md-4">
@@ -69,7 +69,7 @@
                 </div>
                 </div></x-more></div>
                 <div class="col-12 pt-2 d-flex gap-2">
-                    <button type="submit" class="tf-btn tf-btn-primary">Add Subject</button>
+                    <button type="submit" class="tf-btn tf-btn-primary">Add Class</button>
                     <a href="{{ route('teacher.classroom.index') }}" class="tf-btn tf-btn-ghost">Cancel</a>
                 </div>
             </div>

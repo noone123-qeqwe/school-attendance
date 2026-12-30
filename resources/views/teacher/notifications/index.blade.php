@@ -5,52 +5,18 @@
 <div class="tf-page-head">
     <div>
         <h1 data-same-title>Notifications</h1>
-        <p>Attendance warnings, system updates, and custom messages across your classes.</p>
+        <p>Messages to you, and warnings sent to your students.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <button type="button" id="pageMarkAllReadBtn" class="tf-btn tf-btn-ghost tf-btn-sm">
-            <i class="bi bi-check2-all" aria-hidden="true"></i> Mark All Read
+            <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all as read
         </button>
     </div>
 </div>
 
 @php
-    $counts = $notifCounts ?? [
-        'warning_2' => $notifications->where('type', 'warning_2')->count(),
-        'warning_3' => $notifications->where('type', 'warning_3')->count(),
-        'warning_consecutive_3' => $notifications->where('type', 'warning_consecutive_3')->count(),
-        'absence_alert' => $notifications->where('type', 'absence_alert')->count(),
-        'custom' => $notifications->where('type', 'custom')->count(),
-    ];
     $typeLabels = ['system_update' => 'Update', 'warning_2' => '2nd Warning', 'warning_3' => 'Final Notice', 'warning_consecutive_3' => 'OSAS Warning'];
 @endphp
-
-<div class="tc-stats-strip">
-    <div class="tc-stat-chip">
-        <span class="tc-stat-label">Total</span>
-        <span class="tc-stat-value tf-mono">{{ $notifications->total() }}</span>
-    </div>
-    <div class="tc-stat-chip is-late">
-        <span class="tc-stat-label">2nd Warnings</span>
-        <span class="tc-stat-value tf-mono">{{ $counts['warning_2'] }}</span>
-    </div>
-    <div class="tc-stat-chip is-absent">
-        <span class="tc-stat-label">Final Notices</span>
-        <span class="tc-stat-value tf-mono">{{ $counts['warning_3'] }}</span>
-    </div>
-    <div class="tc-stat-chip">
-        <span class="tc-stat-label">OSAS Warnings</span>
-        <span class="tc-stat-value tf-mono" style="color:var(--tf-rose);">{{ $counts['warning_consecutive_3'] }}</span>
-    </div>
-    <div class="tc-stat-chip is-absent">
-        <span class="tc-stat-label">Absence Alerts</span>
-        <span class="tc-stat-value tf-mono">{{ $counts['absence_alert'] }}</span>
-    </div>
-    <div class="tc-stat-chip is-present">
-        <span class="tc-stat-label">Custom</span>
-        <span class="tc-stat-value tf-mono">{{ $counts['custom'] }}</span>
-    </div>
-</div>
 
 <div class="tf-card">
     <div class="tf-card-body" style="border-bottom:1px solid var(--tf-border);background:var(--tf-surface-2);">
@@ -96,11 +62,9 @@
         <table class="tf-table">
             <thead>
                 <tr>
-                    <th>Recipient</th>
-                    <th>Type</th>
-                    <th>Subject</th>
                     <th>Message</th>
-                    <th>Sent</th>
+                    <th>Sent to</th>
+                    <th>Date</th>
                     <th class="text-end">Actions</th>
                 </tr>
             </thead>
@@ -108,46 +72,30 @@
                 @forelse($notifications as $notification)
                     @php $isUnreadOwn = ((int) $notification->user_id === (int) auth()->id()) && !$notification->is_read; $typeLabel = $typeLabels[$notification->type] ?? Str::headline($notification->type ?: 'notice'); @endphp
                     <tr class="row-compact" data-notif-row="{{ $notification->id }}" data-notif-unread="{{ $isUnreadOwn ? 'true' : 'false' }}" style="{{ $notification->archived_at ? 'opacity:0.6;' : ($isUnreadOwn ? 'background:rgba(110,29,47,0.11);' : '') }}">
-                        <td data-label="Recipient">
-                            <div class="d-flex align-items-center gap-2 w-100"><div>
-                            <div style="font-weight:650;display:flex;align-items:center;gap:6px;">
-                                @if($isUnreadOwn)
-                                    <span class="tf-notif-dd-dot" data-unread-dot style="margin-top:0;" title="Unread"></span>
-                                @endif
-                                <span>{{ $notification->user->name ?? 'User' }}</span>
-                            </div>
-                            <div class="tf-mono row-more" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $notification->user->student_number ?? '' }}</div>
-                            <div class="row-brief" style="font-size:0.75rem;color:var(--tf-text-muted);"><x-notification-level :type="$notification->type" /> · {{ $typeLabel }} · {{ $notification->subject_code ?: 'General' }} · {{ $notification->created_at->format('M j') }}</div>
-                            </div>
-                            <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $notification->user->name ?? 'User' }}, {{ $typeLabel }}, {{ $notification->created_at->format('M j, g:i A') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+                        <td data-label="Message">
+                            <div class="d-flex align-items-start gap-2 w-100">
+                                <div class="tf-notif-cell">
+                                    <div class="tf-notif-kind">
+                                        @if($isUnreadOwn)<span class="tf-notif-dd-dot" data-unread-dot><span class="visually-hidden">Unread</span></span>@endif
+                                        <strong>{{ $typeLabel }}</strong>
+                                        <x-notification-level :type="$notification->type" />
+                                        @if($notification->subject_code)<span class="tf-code-pill">{{ $notification->subject_code }}</span>@endif
+                                    </div>
+                                    <p class="tf-notif-text">{{ $notification->message }}</p>
+                                    <div class="tf-notif-meta d-md-none">{{ $notification->created_at->format('M j, g:i A') }} · To {{ $notification->sent_to === 'You' ? 'you' : $notification->sent_to }}</div>
+                                </div>
+                                <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $typeLabel }}, {{ $notification->created_at->format('M j, g:i A') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                             </div>
                         </td>
-                        <td data-label="Type">
-                            <div style="margin-bottom:5px;"><x-notification-level :type="$notification->type" /></div>
-                            @if($notification->type === 'system_update')
-                                <span class="tf-pill tf-pill-live">Update</span>
-                            @elseif($notification->type === 'warning_2')
-                                <span class="tf-pill tf-pill-amber">2nd Warning</span>
-                            @elseif($notification->type === 'warning_3')
-                                <span class="tf-pill tf-pill-danger">Final Notice</span>
-                            @elseif($notification->type === 'warning_consecutive_3')
-                                <span class="tf-pill tf-pill-danger">OSAS Warning</span>
-                            @elseif($notification->type === 'announcement')
-                                <span class="tf-pill tf-pill-sky">Announcement</span>
-                            @else
-                                <span class="tf-pill tf-pill-sky">{{ $typeLabel }}</span>
+                        <td data-label="Sent to">
+                            {{ $notification->sent_to }}
+                            @if($notification->recipients === 1 && $notification->user?->student_number)
+                                <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $notification->user->student_number }}</div>
                             @endif
                         </td>
-                        <td data-label="Subject">
-                            <span class="tf-code-pill">{{ $notification->subject_code ?: 'General' }}</span>
-                            @if($notification->subject?->name)
-                                <div style="font-size:0.75rem;color:var(--tf-text-secondary);margin-top:2px;">{{ $notification->subject->name }}</div>
-                            @endif
-                        </td>
-                        <td data-label="Message" style="max-width:320px;color:var(--tf-text-soft);">{{ $notification->message }}</td>
-                        <td data-label="Sent">
-                            <div style="font-size:0.78125rem;">{{ $notification->created_at->format('M j, Y') }}</div>
-                            <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $notification->created_at->format('g:i A') }}</div>
+                        <td data-label="Date" style="white-space:nowrap;">
+                            {{ $notification->created_at->format('M j, Y') }}
+                            <div style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $notification->created_at->format('g:i A') }}</div>
                         </td>
                         <td data-label="Actions" class="text-end">
                             @if((int) $notification->user_id === (int) auth()->id())
@@ -159,14 +107,12 @@
                                     @endif
                                     <button type="button" data-notif-action="delete" data-notif-id="{{ $notification->id }}" class="is-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
                                 </x-action-menu>
-                            @else
-                                <span style="font-size:0.75rem;color:var(--tf-text-muted);">Recipient only</span>
                             @endif
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="empty-state">
+                        <td colspan="4" class="empty-state">
                             <i class="bi bi-bell" aria-hidden="true"></i>
                             <h3>No notifications found</h3>
                             <p style="font-size:0.78125rem;margin:0;">{{ request('status') == 'archived' ? 'No archived notifications yet.' : 'No notifications match the current filters.' }}</p>

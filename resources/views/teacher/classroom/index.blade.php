@@ -45,13 +45,13 @@
                     ? 'Select a class below to launch or resume its live QR attendance monitor.'
                     : ($recordsMode
                         ? 'Select a class to inspect, filter, correct, or export attendance logs.'
-                        : 'Manage your assigned subjects, monitor student lists, and launch live QR attendance sessions.') }}
+                        : 'Manage your assigned classes, monitor student lists, and launch live QR attendance sessions.') }}
             </p>
         </div>
         <div class="tf-mc-head-actions">
             <a href="{{ route('teacher.subjects.create') }}" class="tf-btn {{ $subjects->count() > 0 ? 'tf-btn-ghost' : 'tf-btn-primary' }} tf-mc-add-btn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                <span>Add Subject</span>
+                <span>Add Class</span>
             </a>
         </div>
     </header>
@@ -170,11 +170,11 @@
             <div class="empty-state">
                 <i class="bi bi-journal-x" aria-hidden="true"></i>
                 <h3>{{ request()->filled('search') ? 'No classes match your search' : 'No Classes Assigned' }}</h3>
-                <p style="font-size:0.8125rem;max-width:440px;margin:0 auto 14px;">{{ request()->filled('search') ? 'Try another class name or subject code, or clear the search to see all your classes.' : 'Your assigned classes will appear here. Add a subject or contact your school administrator.' }}</p>
+                <p style="font-size:0.8125rem;max-width:440px;margin:0 auto 14px;">{{ request()->filled('search') ? 'Try another class name or class code, or clear the search to see all your classes.' : 'Your assigned classes will appear here. Add a class or contact your school administrator.' }}</p>
                 @if(request()->filled('search'))
                     <a href="{{ route('teacher.classroom.index', ($attendanceMode || $recordsMode) ? ['task' => request('task')] : []) }}" class="tf-btn tf-btn-ghost">Clear search</a>
                 @else
-                    <a href="{{ route('teacher.subjects.create') }}" class="tf-btn tf-btn-primary">Add Subject</a>
+                    <a href="{{ route('teacher.subjects.create') }}" class="tf-btn tf-btn-primary">Add Class</a>
                 @endif
             </div>
         </div>
@@ -198,9 +198,7 @@
                 $sectionText = $subject->section ? 'Sec ' . $subject->section : 'All Sections';
                 $rosterCount = (int) ($subject->roster_count ?? 0);
                 $overallRate = $subject->overall_rate;
-                $rateTone = $overallRate === null
-                    ? 'is-muted'
-                    : ($overallRate >= 85 ? 'is-emerald' : ($overallRate >= 75 ? 'is-amber' : 'is-danger'));
+                $rateTone = \App\Support\AttendanceRate::pick($overallRate, 'is-emerald', 'is-amber', 'is-danger', 'is-muted');
                 $searchHaystack = strtolower(trim(
                     $subject->code . ' ' . $subject->name . ' ' . $sectionText . ' ' . $roomDisplay . ' ' . $daysText . ' ' . implode(' ', $activeDays) . ' y' . $subject->year_level . ' sem ' . $subject->semester
                 ));
@@ -281,7 +279,7 @@
                                     <div class="tf-mc-menu-sep" role="separator"></div>
                                     <a href="{{ route('teacher.subjects.edit', $subject->id) }}" class="tf-mc-menu-item" role="menuitem">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                                        <span>Edit Subject</span>
+                                        <span>Edit Class</span>
                                     </a>
                                     @endunless
                                 </div>
@@ -455,7 +453,7 @@
                                                 <div class="tf-mc-menu-sep" role="separator"></div>
                                                 <a href="{{ route('teacher.subjects.edit', $subject->id) }}" class="tf-mc-menu-item" role="menuitem">
                                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                                                    <span>Edit Subject</span>
+                                                    <span>Edit Class</span>
                                                 </a>
                                                 @endunless
                                             </div>

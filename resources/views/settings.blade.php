@@ -106,10 +106,10 @@
                 </div>
                 @if(Auth::user()->isStudent() && $totalRecords > 0)
                 <div class="telemetry-pill" title="Attendance Standing">
-                    <i class="bi bi-graph-up-arrow" style="color:{{ $rate >= 75 ? '#4ade80' : '#f87171' }};"></i>
+                    <i class="bi bi-graph-up-arrow" style="color:{{ \App\Support\AttendanceRate::pick($rate, '#4ade80', '#fbbf24', '#f87171') }};"></i>
                     <div class="telemetry-pill-text">
                         <span class="telemetry-lbl">Attendance</span>
-                        <span class="telemetry-val">{{ $rate }}% Standing</span>
+                        <span class="telemetry-val">{{ $rate }}%</span>
                     </div>
                 </div>
                 @endif

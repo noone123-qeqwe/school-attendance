@@ -4,7 +4,7 @@
 @section('content')
     @include('partials.student-scanner-modal')
     <noscript>
-        <p class="m-3">Enable JavaScript to scan a QR code or enter an attendance code.</p>
+        <p class="m-3">Enable JavaScript to scan a QR code or enter a check-in code.</p>
         <a class="ui-back-link m-3" href="{{ route('home') }}"><x-back-arrow /> Back to dashboard</a>
     </noscript>
 @endsection

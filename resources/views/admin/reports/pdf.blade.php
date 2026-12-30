@@ -99,7 +99,7 @@
                         <span class="badge badge-absent">{{ $row['absent'] ?? 0 }}</span>
                     </td>
                     <td class="text-center">
-                        <span style="font-weight: bold; color: {{ $row['rate'] >= 80 ? '#16a34a' : ($row['rate'] >= 70 ? '#d97706' : '#dc2626') }}; font-size: 12px;">
+                        <span style="font-weight: bold; color: {{ \App\Support\AttendanceRate::pick($row['rate'], '#16a34a', '#d97706', '#dc2626') }}; font-size: 12px;">
                             {{ $row['rate'] }}%
                         </span>
                     </td>

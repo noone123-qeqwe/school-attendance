@@ -37,7 +37,7 @@
         </p>
 
         <div class="da-alert da-alert--info" role="status">
-            <strong>Temporary Session Active:</strong> This device is not registered under your account. Your access will end when you log out or your temporary session expires (after {{ $idleMinutes }} minutes of inactivity or {{ $maxHours }} hours maximum).
+            <strong>Temporary Session Active:</strong> This device is not registered under your account. Your access will end when you sign out or your temporary session expires (after {{ $idleMinutes }} minutes of inactivity or {{ $maxHours }} hours maximum).
         </div>
 
         <div class="da-actions">

@@ -64,9 +64,9 @@
                     <input type="time" name="end_time" class="adm-input" value="{{ old('end_time') }}" style="width:100%;">
                 </div>
                 <div class="col-md-6">
-                    <label class="adm-form-label">Instructor</label>
+                    <label class="adm-form-label">Teacher</label>
                     <select name="instructor_id" class="adm-input" style="width:100%;">
-                        <option value="">Select Instructor</option>
+                        <option value="">Select Teacher</option>
                         @foreach($teachers as $teacher)
                             <option value="{{ $teacher->id }}" {{ old('instructor_id') == $teacher->id ? 'selected' : '' }}>
                                 {{ $teacher->name }}

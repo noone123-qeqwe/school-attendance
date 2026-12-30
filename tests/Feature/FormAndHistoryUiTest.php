@@ -95,15 +95,15 @@ class FormAndHistoryUiTest extends TestCase
         $student = User::forceCreate(['name' => 'Test Student', 'email' => 'student@example.test', 'password' => 'secret', 'role' => 'student', 'student_number' => '7654321', 'email_verified_at' => now()]);
         Subject::create(['code' => 'ABS101', 'name' => 'Absent', 'year_level' => '1', 'semester' => '1', 'instructor_id' => $teacher->id]);
         $this->actingAs($teacher)->get('/teacher/absent?date=2026-01-05')->assertOk()
-            ->assertSee('No attendance was taken in your subjects that day.')->assertDontSee('No one was marked absent');
+            ->assertSee('No attendance was taken in your classes that day.')->assertDontSee('No one was marked absent');
 
         Attendance::create(['user_id' => $student->id, 'subject_code' => 'ABS101', 'date' => '2026-01-05', 'status' => 'Present']);
-        $this->actingAs($teacher)->get('/teacher/absent?date=2026-01-05')->assertOk()->assertSee('No one was marked absent in your subjects.');
+        $this->actingAs($teacher)->get('/teacher/absent?date=2026-01-05')->assertOk()->assertSee('No one was marked absent in your classes.');
     }
 
     public function test_excused_classes_count_as_attended_in_the_teacher_class_list(): void
     {
-        foreach (['admin/attendance/index' => '$log->excused_count) / $log->total', 'teacher/subject-students' => '$creditable / $totalRecords'] as $view => $formula) {
+        foreach (['admin/attendance/index' => '$log->excused_count) / $log->total', 'teacher/subject-students' => 'AttendanceRate::of($creditable, $totalRecords)'] as $view => $formula) {
             $this->assertStringContainsString($formula, File::get(resource_path("views/{$view}.blade.php")), $view);
         }
     }

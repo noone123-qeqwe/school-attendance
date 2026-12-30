@@ -198,7 +198,7 @@ final class AttendanceWindow
             return $make(AttendancePeriod::NO_SCHEDULE, 'This subject has no class schedule yet.');
         }
         if ($todaySlots->isEmpty()) {
-            return $make(AttendancePeriod::NOT_TODAY, 'This subject is not scheduled today.');
+            return $make(AttendancePeriod::NOT_TODAY, 'This class is not scheduled today.');
         }
         if ($todaySlots->contains(fn (array $slot) => $slot[0]->gt($now))) {
             return $make(AttendancePeriod::NOT_YET,

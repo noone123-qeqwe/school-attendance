@@ -56,7 +56,7 @@
                     <span>Status Changed: ESCAPED</span>
                 </div>
                 <div style="font-size: 0.75rem;">
-                    You remained outside the allowed attendance area. Your attendance has been finalized as Escaped. Please see your instructor.
+                    You remained outside the allowed attendance area. Your attendance has been finalized as Escaped. Please see your teacher.
                 </div>
             </div>
         </div>
@@ -773,7 +773,7 @@
                 if (this.titleEl) {
                     this.titleEl.textContent = data.monitoring_status === 'peer_verified'
                         ? 'Verified via Peer Snap'
-                        : 'Verified by Instructor';
+                        : 'Verified by Teacher';
                     this.titleEl.style.color = '#f3e7cd';
                 }
                 if (this.subTitleEl) {
@@ -797,7 +797,7 @@
                     this.titleEl.style.color = '#fbbf24';
                 }
                 if (this.subTitleEl) {
-                    this.subTitleEl.textContent = data.message || 'Stay in class; your instructor may be asked to check you.';
+                    this.subTitleEl.textContent = data.message || 'Stay in class; your teacher may be asked to check you.';
                     this.subTitleEl.style.color = '#fde68a';
                 }
                 if (this.graceContainer) this.graceContainer.style.display = 'none';

@@ -985,7 +985,7 @@
                     : (isWaitingEmpty
                         ? (this.isQrDockOpen
                             ? 'Students scanning the Live QR panel on the right will appear here automatically with their verified check-in.'
-                            : 'Students appear here automatically as soon as they scan the QR code or enter the class attendance code.')
+                            : 'Students appear here automatically as soon as they scan the QR code or enter the check-in code.')
                         : 'Switch filter tabs above to inspect other students in this session.');
 
                 const secondaryAction = (isWaitingEmpty && !this.isQrDockOpen)

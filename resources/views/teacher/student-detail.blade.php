@@ -60,7 +60,7 @@
                     </div>
                     <div style="flex:1 1 80px;" class="tc-stat-chip">
                         <span class="tc-stat-label">Rate</span>
-                        <span class="tc-stat-value tf-mono" style="color:var(--tf-rose);">{{ $rate }}%</span>
+                        <span class="tc-stat-value tf-mono" style="color:var(--tf-rose);">{{ $total > 0 ? $rate . '%' : '—' }}</span>
                     </div>
                 </div>
             </div>
@@ -113,7 +113,7 @@
     <div class="tf-card-head">
         <div class="tf-card-title">
             <i class="bi bi-calendar-check-fill" style="color:var(--tf-rose);" aria-hidden="true"></i>
-            <span>Attendance Records (My Subjects Only)</span>
+            <span>Attendance Records (My Classes Only)</span>
         </div>
         <span class="tf-pill tf-pill-muted tf-mono">{{ $total }} records</span>
     </div>
@@ -122,7 +122,7 @@
             <thead>
                 <tr>
                     <th>Date</th>
-                    <th>Subject</th>
+                    <th>Class</th>
                     <th>Status</th>
                     <th>Time</th>
                     <th>Excused</th>
@@ -131,8 +131,8 @@
             <tbody id="attendanceHistoryRows">
                 @forelse($records as $record)
                     <tr @if($loop->index >= 10) hidden @endif>
-                        <td data-label="Date" style="font-weight:650;">{{ $record->date->format('M j, Y') }}</td>
-                        <td data-label="Subject">
+                        <td data-label="Date" style="font-weight:650;white-space:nowrap;">{{ $record->date->format('M j, Y') }}</td>
+                        <td data-label="Class">
                             <span class="tf-code-pill">{{ $record->subject_code }}</span>
                             <div style="font-size:0.75rem;color:var(--tf-text-secondary);margin-top:2px;">{{ $record->subject->name ?? 'N/A' }}</div>
                         </td>
@@ -163,7 +163,7 @@
                     <tr>
                         <td colspan="5" class="empty-state">
                             <i class="bi bi-calendar-x" aria-hidden="true"></i>
-                            <div>No attendance records found for your subjects</div>
+                            <div>No attendance records found for your classes</div>
                         </td>
                     </tr>
                 @endforelse
@@ -190,9 +190,9 @@
                 @csrf
                 <div class="modal-body p-4">
                     <div class="mb-3">
-                        <label class="tf-label" for="detailWarnSubject">Subject</label>
+                        <label class="tf-label" for="detailWarnSubject">Class</label>
                         <select name="subject_code" id="detailWarnSubject" class="tf-select" required>
-                            <option value="">Select Subject</option>
+                            <option value="">Select Class</option>
                             @foreach($teacherSubjects as $subject)
                                 <option value="{{ $subject->code }}">{{ $subject->code }} — {{ $subject->name }}</option>
                             @endforeach

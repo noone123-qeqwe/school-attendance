@@ -16,41 +16,26 @@
     $orderedAllRowsList = collect($orderedAllRows ?? []);
 
     $todayCountVal = (int) ($todayCount ?? $todayRowsList->count());
-    $upcomingCountVal = (int) ($upcomingCount ?? $upcomingRowsList->count());
     $totalClassesCountVal = (int) ($totalClassesCount ?? $orderedAllRowsList->count());
     $totalStudentsVal = (int) ($totalStudents ?? 0);
 
     $recordedTodayCountVal = (int) ($recordedTodayCount ?? 0);
     $needsAttendanceTodayVal = (int) ($needsAttendanceTodayCount ?? 0);
-    $remainingTodayCountVal = (int) ($remainingTodayCount ?? 0);
-    $todayProgressPctVal = (int) ($todayProgressPct ?? 0);
-    $defaultScheduleTab = $todayCountVal > 0 ? 'today' : 'all';
 
     $targetCarbon = isset($targetDate) ? $targetDate->copy()->timezone('Asia/Manila') : now('Asia/Manila');
     $targetDateStr = $targetCarbon->toDateString();
 
-    $hasOverallRate = isset($overallAttendanceRate) && $overallAttendanceRate !== null;
-    $overallRateVal = $hasOverallRate ? (float) $overallAttendanceRate : null;
-    $overallRateDisplay = $hasOverallRate ? number_format($overallRateVal, 1) . '%' : '&mdash;';
-    $overallTone = !$hasOverallRate
-        ? 'muted'
-        : ($overallRateVal >= 80 ? 'emerald' : ($overallRateVal >= 65 ? 'amber' : 'danger'));
-    $overallBadgeLabel = !$hasOverallRate
-        ? 'No data'
-        : ($overallRateVal >= 80 ? 'Healthy' : ($overallRateVal >= 65 ? 'Caution' : 'Low'));
-    $trendDelta = $attendanceTrendDelta ?? null;
-
     $lowClassesList = collect($lowAttendanceClasses ?? []);
 
     $pendingExcusesVal = (int) ($pendingExcuses ?? 0);
-    $pendingExcuseList = collect($pendingExcuseItems ?? []);
+    $pendingExcuseList = collect($pendingExcuseItems ?? [])->take(3);
     $pendingCorrectionsVal = (int) ($pendingCorrectionsCount ?? 0);
-    $pendingCorrectionList = collect($pendingCorrectionItems ?? []);
+    $pendingCorrectionList = collect($pendingCorrectionItems ?? [])->take(2);
     $pendingAssistantVal = (int) ($pendingAssistantReportsCount ?? 0);
     $pendingAssistantCode = $pendingAssistantReportSubjectCode ?? null;
     $totalPendingVal = (int) ($totalPendingReviews ?? ($pendingExcusesVal + $pendingCorrectionsVal + $pendingAssistantVal));
 
-    $concernsList = collect($studentConcerns ?? []);
+    $concernsList = collect($studentConcerns ?? [])->take(3);
     $concernsCountVal = (int) ($studentConcernsCount ?? 0);
     $criticalConcernsVal = (int) ($criticalConcernsCount ?? 0);
 
@@ -63,31 +48,6 @@
         $pendingAssistantVal > 0 && $pendingAssistantCode => route('teacher.classroom.assistant-attendance.index', $pendingAssistantCode),
         default => route('teacher.excuse.reviews'),
     };
-
-    // 7-day micro-sparkline geometry for Attendance Rate KPI
-    $weeklyTrendList = collect($weeklyTrend ?? []);
-    $recordedTrendDays = $weeklyTrendList->filter(fn ($d) => (int) ($d['recorded'] ?? 0) > 0 && ($d['rate'] ?? null) !== null)->values();
-    $recordedTrendCount = $recordedTrendDays->count();
-    $sparkPolyline = '';
-    $sparkAreaPath = '';
-    $sparkLastX = null;
-    $sparkLastY = null;
-    if ($recordedTrendCount >= 2) {
-        $pts = [];
-        $nPts = $recordedTrendCount;
-        foreach ($recordedTrendDays as $idx => $dayPt) {
-            $px = round(4 + ($idx / ($nPts - 1)) * 70, 1);
-            $rateClamped = max(0, min(100, (int) $dayPt['rate']));
-            $py = round(22 - ($rateClamped / 100) * 18, 1);
-            $pts[] = ['x' => $px, 'y' => $py];
-        }
-        $sparkPolyline = implode(' ', array_map(fn ($p) => $p['x'] . ',' . $p['y'], $pts));
-        $firstPt = $pts[0];
-        $lastPt = $pts[$nPts - 1];
-        $sparkLastX = $lastPt['x'];
-        $sparkLastY = $lastPt['y'];
-        $sparkAreaPath = 'M ' . $firstPt['x'] . ',24 ' . implode(' ', array_map(fn ($p) => 'L ' . $p['x'] . ',' . $p['y'], $pts)) . ' L ' . $lastPt['x'] . ',24 Z';
-    }
 
     // Hero status dot tone
     $heroDotTone = $activeSessionsList->isNotEmpty()
@@ -156,19 +116,23 @@
         }
     }
 
+    // Classes shown above the list are not repeated in it.
+    $shownAbove = $activeSessionsList->pluck('subject_code')->push(in_array($focusMode, ['now', 'missed'], true) ? $focusRow?->subject?->code : null)->filter()->all();
+    $listRows = $orderedAllRowsList->reject(fn ($row) => in_array($row->subject->code, $shownAbove, true))->values();
+    $listTodayCount = $listRows->where('isToday', true)->count();
+    $defaultScheduleTab = $listTodayCount > 0 ? 'today' : 'all';
     $extraLiveSessions = $activeSessionsList->slice(1)->values();
     $scheduleCap = 8;
-    $defaultVisibleRowCount = $defaultScheduleTab === 'today' ? $todayCountVal : $totalClassesCountVal;
+    $defaultVisibleRowCount = $defaultScheduleTab === 'today' ? $listTodayCount : $listRows->count();
     $hasInitialScheduleOverflow = $defaultVisibleRowCount > $scheduleCap;
     $initialScheduleOverflowCount = max(0, $defaultVisibleRowCount - $scheduleCap);
-    $showBothReviewTabs = $pendingExcuseList->isNotEmpty() && $pendingCorrectionList->isNotEmpty();
     $hasAnnouncements = $announcementsList->isNotEmpty();
     $defaultUpdatesTab = ($upcomingEventsList->isEmpty() && $hasAnnouncements) ? 'announcements' : 'events';
 @endphp
 
 <div class="tf-dash-stack dashboard-content" data-teacher-name="{{ $teacherUser->name }}">
-    {{-- ── 1. Faculty Greeting & Command Bar ─────────────────────────────── --}}
-    <header class="tf-hero tf-dash-greeting" aria-label="Faculty overview">
+    {{-- ── 1. Greeting ─────────────────────────────── --}}
+    <header class="tf-hero tf-dash-greeting" aria-label="Welcome">
         <div class="tf-dash-greeting-copy">
             @if(!($isViewingToday ?? true))
                 <div class="tf-dash-greeting-eyebrow">
@@ -176,36 +140,21 @@
                     <a href="{{ route('teacher.dashboard') }}" class="tf-link-accent tf-dash-reset-date">Back to today</a>
                 </div>
             @endif
-            <h1 class="tf-dash-greeting-title">{{ $greeting ?? 'Welcome' }}, {{ $firstName ?? 'Faculty' }}</h1>
+            <h1 class="tf-dash-greeting-title">{{ $greeting ?? 'Welcome' }}, {{ $firstName ?? 'Teacher' }}</h1>
             <p class="tf-dash-greeting-sub">
                 <span class="tf-status-dot is-{{ $heroDotTone }}" aria-hidden="true"></span>
                 <span>{{ $heroStatusLine ?? '' }}</span>
             </p>
         </div>
 
-        <div class="tf-hero-actions tf-dash-quick-actions">
-            @if($totalClassesCountVal > 0)
-                @if($activeSessionsList->isNotEmpty())
-                    <a href="#teacherTodayHeading" class="tf-btn tf-btn-ghost tf-take-att-btn">
-                        <i class="bi bi-calendar3" aria-hidden="true"></i> Schedule
-                    </a>
-                @elseif(!in_array($focusMode, ['now', 'missed', 'next_today'], true)) {{-- Otherwise the class card below has the button. --}}
-                    <a href="{{ route('teacher.classroom.index', ['task' => 'attendance']) }}" class="tf-btn tf-btn-primary tf-take-att-btn">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
-                        <span>Take Attendance</span>
-                    </a>
-                @endif
-                <a href="{{ route('teacher.reports') }}" class="tf-btn tf-btn-ghost tf-dash-sec-btn">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-                    <span>Reports</span>
-                </a>
-            @else
+        @if($totalClassesCountVal === 0)
+            <div class="tf-hero-actions tf-dash-quick-actions">
                 <a href="{{ route('teacher.subjects.create') }}" class="tf-btn tf-btn-primary tf-take-att-btn">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                    <span>Add First Class</span>
+                    <span>Add your first class</span>
                 </a>
-            @endif
-        </div>
+            </div>
+        @endif
     </header>
 
     {{-- ── 2. Contextual Live Echo Alert Rail ──────────────────────────────── --}}
@@ -234,53 +183,88 @@
             <div class="tf-dash-banner-copy">
                 <div class="tf-dash-banner-title">{{ $todayHoliday->name }} <span class="tf-mini-badge is-teal">{{ $todayHoliday->type_label }}</span></div>
                 <p class="tf-dash-banner-sub">
-                    {{ !empty($todayHoliday->description) ? $todayHoliday->description : 'No regular classes scheduled today. Attendance alerts are paused for this date.' }}
+                    {{ !empty($todayHoliday->description) ? $todayHoliday->description : 'No regular classes today.' }}
                 </p>
             </div>
-            <a href="{{ route('teacher.calendar') }}" class="tf-btn tf-btn-ghost tf-btn-sm">View Calendar</a>
+            <a href="{{ route('teacher.calendar') }}" class="tf-btn tf-btn-ghost tf-btn-sm">Open calendar</a>
         </section>
     @endif
 
-    {{-- Current class and attendance summary --}}
-    <div class="tf-bento-top {{ $focusMode === null ? 'is-no-focus' : '' }}">
+    {{-- Extra Concurrent Active Live QR Sessions Strip (beyond #1 spotlight) --}}
+    @if($extraLiveSessions->isNotEmpty())
+        <section class="tf-dash-live-strip" aria-label="Other open QR codes">
+            @foreach($extraLiveSessions as $liveSess)
+                @php
+                    $liveDenom = max($liveSess->checked_in_count, $liveSess->roster_count);
+                @endphp
+                <div class="tf-dash-live-item">
+                    <div class="tf-dash-live-left">
+                        <span class="tf-mini-badge is-live">
+                            <span class="tf-pulse-dot" aria-hidden="true"></span>
+                            QR code is open
+                        </span>
+                        <div class="tf-dash-live-copy">
+                            <div class="tf-dash-live-title">
+                                <span class="tf-mono">{{ $liveSess->subject_code }}</span>
+                                <span aria-hidden="true">&middot;</span>
+                                <span>{{ $liveSess->subject_name }}</span>
+                                @if(!empty($liveSess->section))
+                                    <span class="tf-dash-live-sec">Section {{ $liveSess->section }}</span>
+                                @endif
+                            </div>
+                            <div class="tf-dash-live-meta">
+                                <span class="tf-mono"><strong>{{ $liveSess->checked_in_count }}</strong>@if($liveDenom > 0) / {{ $liveDenom }}@endif checked in</span>
+                                @if($liveSess->ends_at_ms)
+                                    <span aria-hidden="true">&middot;</span>
+                                    <span class="tf-dash-live-timer" data-qr-countdown-ms="{{ $liveSess->ends_at_ms }}" data-ends-label="{{ $liveSess->ends_at_formatted }}">Open until {{ $liveSess->ends_at_formatted }}</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tf-dash-live-actions">
+                        <a {{ app(\App\Services\AttendanceWindow::class)->link($liveSess->subject_code, route('teacher.qr', $liveSess->subject_code)) }} class="tf-btn tf-btn-emerald tf-btn-sm">Open QR code</a>
+                    </div>
+                </div>
+            @endforeach
+        </section>
+    @endif
+
+    {{-- Teaching schedule and review queue --}}
+    <div class="tf-dash-grid tf-dash-exec-grid">
+        <div class="tf-dash-main">
         @if($focusMode !== null)
             @php
                 $focusCode = $focusSession?->subject_code ?? $focusRow?->subject?->code;
-                $focusName = $focusSession?->subject_name ?? $focusRow?->subject?->name ?? 'Assigned Classes';
+                $focusName = $focusSession?->subject_name ?? $focusRow?->subject?->name ?? 'Your classes';
                 $focusSec = $focusSession?->section ?? trim((string) ($focusRow?->subject?->section ?? ''));
                 $focusRoster = $focusSession?->roster_count ?? ($focusRow?->rosterCount ?? 0);
                 $focusLiveDenom = $focusSession ? max($focusSession->checked_in_count, $focusSession->roster_count) : 0;
                 $focusLivePct = ($focusSession && $focusLiveDenom > 0)
                     ? min(100, (int) round(($focusSession->checked_in_count / $focusLiveDenom) * 100))
                     : 0;
-                $focusAvgRate = $focusRow?->avgRate;
-                $focusAvgTone = $focusAvgRate === null
-                    ? 'muted'
-                    : ($focusAvgRate >= 80 ? 'emerald' : ($focusAvgRate >= 65 ? 'amber' : 'danger'));
-
                 $focusKicker = match ($focusMode) {
-                    'live' => 'LIVE QR',
-                    'holiday' => 'Holiday Schedule',
-                    'now' => 'In Progress',
-                    'missed' => 'Not Recorded',
-                    'done_today' => 'Today Complete',
-                    'next_today' => 'Up Next Today',
-                    'next_week' => 'Next Class',
-                    default => 'Assigned Class',
+                    'live' => 'QR code is open',
+                    'holiday' => 'Holiday',
+                    'now' => 'Now',
+                    'missed' => 'No attendance yet',
+                    'done_today' => 'Done for today',
+                    'next_today' => 'Next class',
+                    'next_week' => 'Next class',
+                    default => 'Class',
                 };
 
                 $focusHint = match ($focusMode) {
                     'holiday' => $focusRow?->nextTimeLabel ? ('Next: ' . e($focusRow->nextTimeLabel)) : 'No regular classes today',
                     'now' => $targetCarbon->format('D, M j'),
                     'missed' => 'Ended today',
-                    'done_today' => $recordedTodayCountVal . '/' . $todayCountVal . ' recorded',
+                    'done_today' => '',
                     'next_today' => $targetCarbon->format('D, M j'),
                     'next_week' => $focusRow?->nextTimeLabel ? e($focusRow->nextTimeLabel) : 'Upcoming',
-                    'assigned' => $focusRow?->daysLabel ? e($focusRow->daysLabel) : 'Flexible',
+                    'assigned' => $focusRow?->daysLabel ? e($focusRow->daysLabel) : '',
                     default => '',
                 };
             @endphp
-            <section class="tf-card tf-focus-tile is-{{ $focusTone }}" aria-label="Right now teaching spotlight">
+            <section class="tf-card tf-focus-tile is-{{ $focusTone }}" aria-label="Current class">
                 <div class="tf-focus-head">
                     <span class="tf-mini-badge {{ $focusMode === 'live' ? 'is-live' : ($focusTone === 'amber' ? 'is-amber' : ($focusTone === 'danger' ? 'is-danger' : ($focusTone === 'emerald' ? 'is-emerald' : ($focusTone === 'teal' ? 'is-teal' : 'is-muted')))) }}">
                         @if($focusMode === 'live')
@@ -292,7 +276,7 @@
                         <span class="tf-focus-hint tf-mono"
                               data-qr-countdown-ms="{{ $focusSession->ends_at_ms }}"
                               data-ends-label="{{ $focusSession->ends_at_formatted }}">
-                            Active until {{ $focusSession->ends_at_formatted }}
+                            Open until {{ $focusSession->ends_at_formatted }}
                         </span>
                     @elseif($focusHint !== '')
                         <span class="tf-focus-hint tf-mono">{!! $focusHint !!}</span>
@@ -301,22 +285,10 @@
 
                 <div class="tf-focus-body">
                     @if($focusMode === 'done_today')
-                        <div class="tf-focus-tags">
-                            <span class="tf-mini-badge is-emerald tf-mono">{{ $recordedTodayCountVal }}/{{ $todayCountVal }} done</span>
-                            @if($nextUpcomingRow)
-                                <span class="tf-focus-meta-chip tf-mono">Next: {{ $nextUpcomingRow->subject->code }} &middot; {{ $nextUpcomingRow->nextTimeLabel }}</span>
-                            @endif
-                        </div>
-                        <h2 class="tf-focus-title">All classes recorded for today</h2>
+                        <h2 class="tf-focus-title">Attendance is recorded for all of today's classes</h2>
                         <div class="tf-focus-meta">
                             @if($nextUpcomingRow)
-                                <span>Up next: {{ $nextUpcomingRow->subject->name }}</span>
-                                <span aria-hidden="true">&middot;</span>
-                                <span>{{ $nextUpcomingRow->room }}</span>
-                            @else
-                                <span>All {{ $todayCountVal }} scheduled {{ \Illuminate\Support\Str::plural('session', $todayCountVal) }} completed</span>
-                                <span aria-hidden="true">&middot;</span>
-                                <span>{{ $totalStudentsVal }} {{ \Illuminate\Support\Str::plural('student', $totalStudentsVal) }}</span>
+                                <span>Next: {{ $nextUpcomingRow->subject->name }}, {{ $nextUpcomingRow->nextTimeLabel }}, {{ $nextUpcomingRow->room }}</span>
                             @endif
                         </div>
                     @else
@@ -325,10 +297,7 @@
                                 <span class="tf-code-pill">{{ $focusCode }}</span>
                             @endif
                             @if($focusSec !== '')
-                                <span class="tf-focus-sec">Sec {{ $focusSec }}</span>
-                            @endif
-                            @if($focusAvgRate !== null)
-                                <span class="tf-focus-rate is-{{ $focusAvgTone }} tf-mono">{{ $focusAvgRate }}% avg</span>
+                                <span class="tf-focus-sec">Section {{ $focusSec }}</span>
                             @endif
                         </div>
                         <h2 class="tf-focus-title">
@@ -369,239 +338,39 @@
 
                 <div class="tf-focus-foot">
                     @if($focusMode === 'live' && $focusSession)
-                        <a {{ app(\App\Services\AttendanceWindow::class)->link($focusSession->subject_code, route('teacher.qr', $focusSession->subject_code)) }} aria-label="Open Live QR ({{ $focusSession->subject_code }})" class="tf-btn tf-btn-emerald tf-btn-sm"><i class="bi bi-qr-code" aria-hidden="true"></i>Open Live QR &rarr;</a>
-                        <a href="{{ route('teacher.classroom.show', ['subjectCode' => $focusSession->subject_code, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
+                        <a {{ app(\App\Services\AttendanceWindow::class)->link($focusSession->subject_code, route('teacher.qr', $focusSession->subject_code)) }} aria-label="Open QR code ({{ $focusSession->subject_code }})" class="tf-btn tf-btn-emerald tf-btn-sm"><i class="bi bi-qr-code" aria-hidden="true"></i>Open QR code</a>
                     @elseif($focusMode === 'holiday')
-                        <a href="{{ route('teacher.calendar') }}" class="tf-btn tf-btn-ghost tf-btn-sm">View Calendar</a>
+                        <a href="{{ route('teacher.calendar') }}" class="tf-btn tf-btn-ghost tf-btn-sm">Open calendar</a>
                         @if($focusCode)
-                            <a href="{{ route('teacher.classroom.show', $focusCode) }}" class="tf-link-accent tf-focus-text-link">Next class &rarr;</a>
+                            <a href="{{ route('teacher.classroom.show', $focusCode) }}" class="tf-link-accent tf-focus-text-link">Open next class</a>
                         @endif
                     @elseif($focusMode === 'done_today')
-                        <a href="{{ route('teacher.reports') }}" class="tf-btn tf-btn-ghost tf-btn-sm">View Reports &rarr;</a>
                         @if($nextUpcomingRow)
-                            <a href="{{ route('teacher.classroom.show', $nextUpcomingRow->subject->code) }}" class="tf-link-accent tf-focus-text-link">Prepare {{ $nextUpcomingRow->subject->code }}</a>
+                            <a href="{{ route('teacher.classroom.show', $nextUpcomingRow->subject->code) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Open next class</a>
                         @endif
                     @elseif($focusMode === 'missed' && $focusCode)
                         <a href="{{ route('teacher.classroom.show', ['subjectCode' => $focusCode, 'tab' => 'records', 'date' => $targetDateStr]) }}"
-                           class="tf-btn tf-btn-primary tf-btn-sm">Enter Attendance</a>
+                           class="tf-btn tf-btn-primary tf-btn-sm">Enter attendance</a>
                     @elseif($focusCode)
                         @if(in_array($focusMode, ['now', 'next_today'], true))
-                            <a {{ app(\App\Services\AttendanceWindow::class)->link($focusCode, route('teacher.qr', $focusCode)) }} class="tf-btn tf-btn-primary tf-btn-sm">Take Attendance</a>
+                            <a {{ app(\App\Services\AttendanceWindow::class)->link($focusCode, route('teacher.qr', $focusCode)) }} class="tf-btn tf-btn-primary tf-btn-sm">Take attendance</a>
                         @else
-                            <a href="{{ route('teacher.classroom.show', $focusCode) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Open Class</a>
+                            <a href="{{ route('teacher.classroom.show', $focusCode) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Open class</a>
                         @endif
-                        <a href="{{ route('teacher.classroom.show', ['subjectCode' => $focusCode, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
                     @endif
                 </div>
             </section>
         @endif
 
-        <section class="tf-kpi-strip tf-card" aria-label="Faculty summary metrics">
-            {{-- KPI 1: Today's Sessions --}}
-            <a href="{{ route('teacher.classroom.index') }}" class="tf-kpi-card {{ $activeSessionsList->isNotEmpty() ? 'is-accent-emerald' : ($needsAttendanceTodayVal > 0 ? 'is-accent-amber' : '') }}">
-                <div class="tf-kpi-card-top">
-                    <span class="tf-kpi-card-label">{{ ($isViewingToday ?? true) ? "Today's Sessions" : $targetCarbon->format('M j') . ' sessions' }}</span>
-                    @if(!empty($todayHoliday))
-                        <span class="tf-kpi-badge is-teal">Holiday</span>
-                    @elseif($activeSessionsList->isNotEmpty())
-                        <span class="tf-kpi-badge is-emerald">{{ $activeSessionsList->count() }} Live QR</span>
-                    @elseif($needsAttendanceTodayVal > 0)
-                        <span class="tf-kpi-badge is-amber">{{ $needsAttendanceTodayVal }} awaiting</span>
-                    @elseif($todayCountVal > 0 && $recordedTodayCountVal >= $todayCountVal)
-                        <span class="tf-kpi-badge is-emerald">Complete</span>
-                    @endif
-                </div>
-                <div class="tf-kpi-card-value tf-mono">
-                    <span id="kpiClasses">{{ $recordedTodayCountVal }}</span><span class="tf-kpi-slash"> / </span><span>{{ $todayCountVal }}</span>
-                </div>
-                <div class="tf-kpi-progress-track" aria-hidden="true">
-                    <div class="tf-kpi-progress-fill {{ ($todayCountVal > 0 && $recordedTodayCountVal >= $todayCountVal) || $activeSessionsList->isNotEmpty() ? 'is-emerald' : ($needsAttendanceTodayVal > 0 ? 'is-amber' : '') }}"
-                         style="width: {{ $todayProgressPctVal }}%;"></div>
-                </div>
-                <div class="tf-kpi-card-foot">
-                    @if(!empty($todayHoliday))
-                        <span>{{ $totalClassesCountVal }} {{ \Illuminate\Support\Str::plural('class', $totalClassesCountVal) }} assigned</span>
-                    @elseif($todayCountVal > 0)
-                        @if($needsAttendanceTodayVal > 0)
-                            <span>{{ $needsAttendanceTodayVal }} unrecorded</span>
-                            <span aria-hidden="true">&middot;</span>
-                            <span>{{ $remainingTodayCountVal }} left</span>
-                        @elseif($remainingTodayCountVal > 0)
-                            <span>{{ $recordedTodayCountVal }} recorded</span>
-                            <span aria-hidden="true">&middot;</span>
-                            <span>{{ $remainingTodayCountVal }} upcoming</span>
-                        @else
-                            <span>All {{ $todayCountVal }} {{ \Illuminate\Support\Str::plural('session', $todayCountVal) }} recorded</span>
-                        @endif
-                    @else
-                        <span>{{ $totalClassesCountVal }} {{ \Illuminate\Support\Str::plural('class', $totalClassesCountVal) }}</span>
-                        <span aria-hidden="true">&middot;</span>
-                        <span>{{ $totalStudentsVal }} {{ \Illuminate\Support\Str::plural('student', $totalStudentsVal) }}</span>
-                    @endif
-                </div>
-            </a>
-
-            {{-- KPI 2: Attendance Rate + Inline 7-Day Sparkline --}}
-            <a href="{{ route('teacher.reports') }}" class="tf-kpi-card">
-                <div class="tf-kpi-card-top">
-                    <span class="tf-kpi-card-label">Attendance Rate</span>
-                    <span class="tf-kpi-badge is-{{ $overallTone }}">{{ $overallBadgeLabel }}</span>
-                </div>
-                <div class="tf-kpi-rate-row">
-                    <div class="tf-kpi-card-value tf-mono is-{{ $overallTone }}">{!! $overallRateDisplay !!}</div>
-                    @if($recordedTrendCount >= 2)
-                        <svg class="tf-kpi-spark is-{{ $overallTone }}" viewBox="0 0 78 26" aria-hidden="true" focusable="false">
-                            <defs>
-                                <linearGradient id="tfSparkGrad" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="0%" stop-color="currentColor" stop-opacity="0.26"/>
-                                    <stop offset="100%" stop-color="currentColor" stop-opacity="0"/>
-                                </linearGradient>
-                            </defs>
-                            <line x1="2" y1="24" x2="76" y2="24" stroke="rgba(219, 207, 207, 0.12)" stroke-width="1"/>
-                            <path d="{{ $sparkAreaPath }}" fill="url(#tfSparkGrad)"/>
-                            <polyline points="{{ $sparkPolyline }}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                            <circle cx="{{ $sparkLastX }}" cy="{{ $sparkLastY }}" r="2.3" fill="currentColor"/>
-                        </svg>
-                    @elseif($recordedTrendCount === 1)
-                        <svg class="tf-kpi-spark is-{{ $overallTone }}" viewBox="0 0 78 26" aria-hidden="true" focusable="false">
-                            <line x1="2" y1="24" x2="76" y2="24" stroke="rgba(219, 207, 207, 0.12)" stroke-width="1"/>
-                            @foreach($weeklyTrendList as $bIdx => $bDay)
-                                @php
-                                    $bx = 6 + ($bIdx * 10);
-                                    $bRate = $bDay['rate'] ?? null;
-                                    $bh = $bRate !== null ? max(5, (int) round(($bRate / 100) * 18)) : 3;
-                                    $by = 24 - $bh;
-                                @endphp
-                                <rect x="{{ $bx }}" y="{{ $by }}" width="5" height="{{ $bh }}" rx="2"
-                                      fill="{{ $bRate !== null ? 'currentColor' : 'rgba(219, 207, 207, 0.16)' }}"/>
-                            @endforeach
-                        </svg>
-                    @endif
-                </div>
-                <div class="tf-kpi-card-foot">
-                    @if($trendDelta !== null)
-                        <span class="tf-kpi-trend {{ $trendDelta < 0 ? 'is-down' : ($trendDelta > 0 ? 'is-up' : '') }}">
-                            {{ $trendDelta < 0 ? '↓' : ($trendDelta > 0 ? '↑' : '→') }} {{ number_format(abs($trendDelta), 1) }}% vs prior 7d
-                        </span>
-                    @else
-                        <span>{{ $totalStudentsVal }} {{ \Illuminate\Support\Str::plural('student', $totalStudentsVal) }} &middot; {{ $totalClassesCountVal }} {{ \Illuminate\Support\Str::plural('class', $totalClassesCountVal) }}</span>
-                    @endif
-                </div>
-            </a>
-
-            {{-- KPI 3: Needs Attention --}}
-            <a href="{{ $concernsCountVal > 0 ? '#studentConcernsCard' : ($lowClassesList->isNotEmpty() ? '#classesBelowThresholdCard' : route('teacher.reports')) }}"
-               class="tf-kpi-card {{ $criticalConcernsVal > 0 ? 'is-accent-danger' : ($concernsCountVal > 0 || $lowClassesList->isNotEmpty() ? 'is-accent-amber' : '') }}">
-                <div class="tf-kpi-card-top">
-                    <span class="tf-kpi-card-label">Needs Attention</span>
-                    @if($criticalConcernsVal > 0)
-                        <span class="tf-kpi-badge is-danger">{{ $criticalConcernsVal }} critical</span>
-                    @elseif($concernsCountVal > 0)
-                        <span class="tf-kpi-badge is-amber">Follow-up</span>
-                    @elseif($lowClassesList->isNotEmpty())
-                        <span class="tf-kpi-badge is-amber">&lt; 80% class</span>
-                    @else
-                        <span class="tf-kpi-badge is-emerald">On track</span>
-                    @endif
-                </div>
-                <div class="tf-kpi-card-value tf-mono {{ $criticalConcernsVal > 0 ? 'is-danger' : ($concernsCountVal > 0 ? 'is-amber' : '') }}">
-                    {{ $concernsCountVal }}<span class="tf-kpi-unit">{{ \Illuminate\Support\Str::plural('student', $concernsCountVal) }}</span>
-                </div>
-                <div class="tf-kpi-card-foot">
-                    @if($lowClassesList->isNotEmpty())
-                        <span>{{ $lowClassesList->count() }} {{ \Illuminate\Support\Str::plural('class', $lowClassesList->count()) }} &lt; 80%</span>
-                        <span aria-hidden="true">&middot;</span>
-                        <span class="tf-mono">{{ $lowClassesList->first()['code'] }} ({{ $lowClassesList->first()['overall_rate'] }}%)</span>
-                    @elseif($hasOverallRate)
-                        <span>All classes &ge; 80% avg</span>
-                    @else
-                        <span>No attendance logs yet</span>
-                    @endif
-                </div>
-            </a>
-
-            {{-- KPI 4: Pending Reviews --}}
-            <a href="{{ $totalPendingVal > 0 ? '#pendingReviewsCard' : $pendingRoute }}" id="kpiExcusesBtn" class="tf-kpi-card {{ $totalPendingVal > 0 ? 'is-accent-amber' : '' }}">
-                <div class="tf-kpi-card-top">
-                    <span class="tf-kpi-card-label">Pending Reviews</span>
-                    @if($totalPendingVal > 0)
-                        <i class="bi bi-arrow-down-right" aria-hidden="true"></i>
-                    @else
-                        <span class="tf-kpi-badge is-emerald">All caught up</span>
-                    @endif
-                </div>
-                <div class="tf-kpi-card-value tf-mono {{ $totalPendingVal > 0 ? 'is-amber' : '' }}">{{ $totalPendingVal }}<span class="tf-kpi-unit">{{ $totalPendingVal ? 'awaiting' : 'pending' }}</span></div>
-                <div class="tf-kpi-card-foot">
-                    @if($totalPendingVal > 0)
-                        <span>{{ $pendingExcusesVal }} {{ \Illuminate\Support\Str::plural('excuse', $pendingExcusesVal) }}</span>
-                        <span aria-hidden="true">&middot;</span>
-                        <span>{{ $pendingCorrectionsVal }} {{ \Illuminate\Support\Str::plural('correction', $pendingCorrectionsVal) }}</span>
-                        @if($pendingAssistantVal > 0)
-                            <span aria-hidden="true">&middot;</span>
-                            <span>{{ $pendingAssistantVal }} assistant</span>
-                        @endif
-                    @else
-                        <span>{{ $totalStudentsVal }} enrolled {{ \Illuminate\Support\Str::plural('student', $totalStudentsVal) }}</span>
-                    @endif
-                </div>
-            </a>
-        </section>
-    </div>
-
-    {{-- Extra Concurrent Active Live QR Sessions Strip (beyond #1 spotlight) --}}
-    @if($extraLiveSessions->isNotEmpty())
-        <section class="tf-dash-live-strip" aria-label="Additional active QR attendance sessions">
-            @foreach($extraLiveSessions as $liveSess)
-                @php
-                    $liveDenom = max($liveSess->checked_in_count, $liveSess->roster_count);
-                @endphp
-                <div class="tf-dash-live-item">
-                    <div class="tf-dash-live-left">
-                        <span class="tf-mini-badge is-live">
-                            <span class="tf-pulse-dot" aria-hidden="true"></span>
-                            LIVE QR
-                        </span>
-                        <div class="tf-dash-live-copy">
-                            <div class="tf-dash-live-title">
-                                <span class="tf-mono">{{ $liveSess->subject_code }}</span>
-                                <span aria-hidden="true">&middot;</span>
-                                <span>{{ $liveSess->subject_name }}</span>
-                                @if(!empty($liveSess->section))
-                                    <span class="tf-dash-live-sec">Sec {{ $liveSess->section }}</span>
-                                @endif
-                            </div>
-                            <div class="tf-dash-live-meta">
-                                <span class="tf-mono"><strong>{{ $liveSess->checked_in_count }}</strong>@if($liveDenom > 0) / {{ $liveDenom }}@endif checked in</span>
-                                @if($liveSess->ends_at_ms)
-                                    <span aria-hidden="true">&middot;</span>
-                                    <span class="tf-dash-live-timer" data-qr-countdown-ms="{{ $liveSess->ends_at_ms }}" data-ends-label="{{ $liveSess->ends_at_formatted }}">Active until {{ $liveSess->ends_at_formatted }}</span>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-                    <div class="tf-dash-live-actions">
-                        <a href="{{ route('teacher.classroom.show', ['subjectCode' => $liveSess->subject_code, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Records</a>
-                        <a {{ app(\App\Services\AttendanceWindow::class)->link($liveSess->subject_code, route('teacher.qr', $liveSess->subject_code)) }} class="tf-btn tf-btn-emerald tf-btn-sm">Open Live QR &rarr;</a>
-                    </div>
-                </div>
-            @endforeach
-        </section>
-    @endif
-
-    {{-- Teaching schedule and review queue --}}
-    <div class="tf-dash-grid tf-dash-exec-grid">
-        <div class="tf-dash-main">
             {{-- 5A. Teaching Schedule with Timeline Anchor, Search & Cap --}}
+            @if($listRows->isNotEmpty() || $totalClassesCountVal === 0)
             <section class="tf-card tf-schedule-card" aria-labelledby="teacherTodayHeading">
                 <div class="tf-sched-header">
                     <div class="tf-sched-header-top">
                         <div class="tf-sched-title-wrap">
-                            <h2 id="teacherTodayHeading" tabindex="-1" class="tf-card-title">Teaching Schedule</h2>
-                            @if($totalClassesCountVal > 0)
-                                <span class="tf-rail-pill tf-mono">{{ $targetCarbon->format('D, M j') }}</span>
-                            @endif
+                            <h2 id="teacherTodayHeading" tabindex="-1" class="tf-card-title">{{ $shownAbove ? 'Other classes' : 'Classes' }}</h2>
                         </div>
-                        <a href="{{ route('teacher.classroom.index') }}" class="tf-link-accent">All classes &rarr;</a>
+                        <a href="{{ route('teacher.classroom.index') }}" class="tf-link-accent">Manage classes</a>
                     </div>
 
                     @if($totalClassesCountVal > 0)
@@ -612,32 +381,25 @@
                                         role="tab"
                                         aria-selected="{{ $defaultScheduleTab === 'today' ? 'true' : 'false' }}"
                                         data-sched-tab="today">
-                                    Today ({{ $todayCountVal }})
-                                </button>
-                                <button type="button"
-                                        class="tf-sched-tab"
-                                        role="tab"
-                                        aria-selected="false"
-                                        data-sched-tab="upcoming">
-                                    Upcoming ({{ $upcomingCountVal }})
+                                    Today ({{ $listTodayCount }})
                                 </button>
                                 <button type="button"
                                         class="tf-sched-tab {{ $defaultScheduleTab === 'all' ? 'is-active' : '' }}"
                                         role="tab"
                                         aria-selected="{{ $defaultScheduleTab === 'all' ? 'true' : 'false' }}"
                                         data-sched-tab="all">
-                                    All ({{ $totalClassesCountVal }})
+                                    All ({{ $listRows->count() }})
                                 </button>
                             </div>
 
-                            @if($totalClassesCountVal > 6)
+                            @if($listRows->count() > 6)
                                 <div class="tf-sched-search-wrap">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                                     <input type="search"
                                            id="dashScheduleSearch"
                                            class="tf-sched-search-input"
-                                           placeholder="Filter classes..."
-                                           aria-label="Filter classes by code, name, or room"
+                                           placeholder="Find a class"
+                                           aria-label="Find a class by code, name or room"
                                            autocomplete="off">
                                 </div>
                             @endif
@@ -645,10 +407,10 @@
                     @endif
                 </div>
 
-                @if($orderedAllRowsList->isNotEmpty())
+                @if($listRows->isNotEmpty())
                     @php $initialShownIndex = 0; @endphp
                     <div class="tf-schedule-list" id="dashScheduleRows">
-                        @foreach($orderedAllRowsList as $row)
+                        @foreach($listRows as $row)
                             @php
                                 $cls = $row->subject;
                                 $rowGroup = $row->isToday ? 'today' : 'upcoming';
@@ -659,12 +421,7 @@
                                     $initialShownIndex++;
                                 }
 
-                                $avgTone = $row->avgRate === null
-                                    ? 'muted'
-                                    : ($row->avgRate >= 80 ? 'emerald' : ($row->avgRate >= 65 ? 'amber' : 'danger'));
-
                                 $rowModifier = match ($row->stateKey) {
-                                    'qr_live' => 'is-live-row',
                                     'needs_attendance_now' => 'is-needs-roll-row',
                                     'missed_roll' => 'is-missed-row',
                                     default => '',
@@ -680,6 +437,13 @@
                                     $timePrimary = $row->nextTimeLabel;
                                     $timeSecondary = $row->daysLabel !== $row->nextTimeLabel ? $row->daysLabel : '';
                                 }
+
+                                // One button, and only when there is something to do in this class.
+                                $rowAction = match ($row->stateKey) {
+                                    'needs_attendance_now' => 'Take attendance',
+                                    'missed_roll' => 'records',
+                                    default => null,
+                                };
 
                                 $searchIndex = strtolower(trim(implode(' ', array_filter([
                                     $cls->code,
@@ -704,24 +468,16 @@
                                 <div class="tf-schedule-info">
                                     <div class="tf-schedule-top">
                                         <span class="tf-code-pill">{{ $cls->code }}</span>
-                                        @if($row->stateKey === 'qr_live')
-                                            @php
-                                                $liveDenom = max($row->liveSession->checked_in_count, $row->rosterCount);
-                                            @endphp
-                                            <span class="tf-mini-badge is-live tf-mono">
-                                                <span class="tf-pulse-dot" aria-hidden="true"></span>
-                                                Live QR &middot; {{ $row->liveSession->checked_in_count }}@if($liveDenom > 0)/{{ $liveDenom }}@endif
-                                            </span>
-                                        @elseif($row->stateKey === 'holiday')
+                                        @if($row->stateKey === 'holiday')
                                             <span class="tf-mini-badge is-teal">Holiday</span>
                                         @elseif($row->stateKey === 'completed')
                                             <span class="tf-mini-badge is-emerald tf-mono">
                                                 Recorded &middot; {{ $row->todayAttended }}/{{ max($row->todayTotal, $row->rosterCount) }}
                                             </span>
                                         @elseif($row->stateKey === 'needs_attendance_now')
-                                            <span class="tf-mini-badge is-amber">In Progress &middot; Record Now</span>
+                                            <span class="tf-mini-badge is-amber">Now &middot; no attendance yet</span>
                                         @elseif($row->stateKey === 'missed_roll')
-                                            <span class="tf-mini-badge is-danger">Ended &middot; Not Recorded</span>
+                                            <span class="tf-mini-badge is-danger">Ended &middot; no attendance yet</span>
                                         @elseif($row->stateKey === 'no_students')
                                             <span class="tf-mini-badge">No students yet</span>
                                         @endif
@@ -729,49 +485,34 @@
 
                                     <a href="{{ route('teacher.classroom.show', $cls->code) }}" class="tf-schedule-name tf-schedule-name-link">{{ $cls->name }}</a>
                                     <div class="tf-schedule-meta">
-                                        <span>{{ $row->room }}</span>
-                                        @if(!empty($cls->section))
-                                            <span class="sep" aria-hidden="true">&middot;</span>
-                                            <span>Sec {{ $cls->section }}</span>
-                                        @endif
-                                        <span class="sep" aria-hidden="true">&middot;</span>
-                                        <span>{{ $row->rosterCount }} {{ \Illuminate\Support\Str::plural('student', $row->rosterCount) }}</span>
-                                        <span class="sep" aria-hidden="true">&middot;</span>
-                                        @if($row->avgRate !== null)
-                                            <span class="tf-sched-rate is-{{ $avgTone }} tf-mono">{{ $row->avgRate }}% avg</span>
-                                        @else
-                                            <span class="tf-sched-rate is-muted">No logs</span>
-                                        @endif
-                                        @if($row->stateKey === 'completed' && $row->todayAbsent > 0)
-                                            <span class="sep" aria-hidden="true">&middot;</span>
-                                            <span class="tf-sched-absent tf-mono">{{ $row->todayAbsent }} absent</span>
-                                        @endif
-                                        @if($row->extraTodaySlots > 0)
-                                            <span class="sep" aria-hidden="true">&middot;</span>
-                                            <span class="tf-sched-extra-slots">+{{ $row->extraTodaySlots }} more today</span>
-                                        @endif
+                                        {{ implode(' · ', array_filter([
+                                            $row->room,
+                                            $cls->section ? 'Section ' . $cls->section : null,
+                                            $row->rosterCount . ' ' . \Illuminate\Support\Str::plural('student', $row->rosterCount),
+                                            $row->stateKey === 'completed' && $row->todayAbsent > 0 ? $row->todayAbsent . ' absent' : null,
+                                            $row->extraTodaySlots > 0 ? $row->extraTodaySlots . ' more today' : null,
+                                        ])) }}
                                     </div>
-                                    {{ app(\App\Services\AttendanceWindow::class)->reason($cls->code) }}
+                                    @if($rowAction !== null && $rowAction !== 'records')
+                                        {{ app(\App\Services\AttendanceWindow::class)->reason($cls->code) }}
+                                    @endif
                                 </div>
 
-                                <div class="tf-schedule-actions" role="group" aria-label="{{ $cls->code }} attendance actions">
-                                    <a href="{{ route('teacher.classroom.show', ['subjectCode' => $cls->code, 'tab' => 'records', 'date' => $targetDateStr]) }}"
-                                       class="tf-btn tf-btn-ghost tf-btn-sm">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-                                        <span>Records</span>
-                                    </a>
-                                    <a {{ app(\App\Services\AttendanceWindow::class)->link($cls->code, route('teacher.qr', $cls->code)) }}
-                                       class="tf-btn {{ $row->stateKey === 'qr_live' ? 'tf-btn-emerald' : ($row->stateKey === 'needs_attendance_now' ? 'tf-btn-primary' : 'tf-btn-ghost') }} tf-btn-sm">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
-                                        <span>{{ $row->stateKey === 'qr_live' ? 'Open Live QR' : 'Take Attendance' }}</span>
-                                    </a>
-                                </div>
+                                @if($rowAction !== null)
+                                    <div class="tf-schedule-actions">
+                                        @if($rowAction === 'records')
+                                            <a href="{{ route('teacher.classroom.show', ['subjectCode' => $cls->code, 'tab' => 'records', 'date' => $targetDateStr]) }}" class="tf-btn tf-btn-ghost tf-btn-sm">Enter attendance<span class="visually-hidden"> for {{ $cls->code }}</span></a>
+                                        @else
+                                            <a {{ app(\App\Services\AttendanceWindow::class)->link($cls->code, route('teacher.qr', $cls->code)) }} class="tf-btn tf-btn-ghost tf-btn-sm">{{ $rowAction }}<span class="visually-hidden"> for {{ $cls->code }}</span></a>
+                                        @endif
+                                    </div>
+                                @endif
                             </div>
                         @endforeach
 
                         <div class="tf-sched-tab-empty" id="dashScheduleEmpty" hidden>
-                            <p id="dashScheduleEmptyMsg" role="status">No classes scheduled in this view.</p>
-                            <button type="button" class="tf-link-accent tf-btn-link" id="dashScheduleEmptyAction" data-sched-tab="all">Show all {{ $totalClassesCountVal }} classes</button>
+                            <p id="dashScheduleEmptyMsg" role="status">No classes here.</p>
+                            <button type="button" class="tf-link-accent tf-btn-link" id="dashScheduleEmptyAction" data-sched-tab="all">Show all {{ $listRows->count() }} classes</button>
                         </div>
                     </div>
 
@@ -786,53 +527,27 @@
                 @else
                     <div class="empty-state">
                         <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
-                        <h3>No classes assigned yet</h3>
-                        <p class="tf-empty-copy">Create your first assigned class to unlock live QR attendance sessions, student rosters, and attendance analytics.</p>
-
+                        <h3>No classes yet</h3>
+                        <p class="tf-empty-copy">Add a class to take attendance and see its students.</p>
                     </div>
                 @endif
 
-                <div class="tf-stage-foot">
-                    <div class="tf-stage-links">
-                        @if($totalClassesCountVal > 0)
-                        <a href="{{ route('teacher.subjects.create') }}" class="tf-stage-link">
-                            <i class="bi bi-plus-circle" aria-hidden="true"></i> Add Class
-                        </a>
-                        @endif
-                        <a href="{{ route('teacher.classroom.index', ['task' => 'records']) }}" class="tf-stage-link">
-                            <i class="bi bi-clipboard-check" aria-hidden="true"></i> Class Records
-                        </a>
-                        <a href="{{ route('teacher.students') }}" class="tf-stage-link">
-                            <i class="bi bi-people" aria-hidden="true"></i> Student Record
-                        </a>
-                    </div>
-                    <span class="tf-mono tf-stage-total">
-                        {{ $totalClassesCountVal }} {{ \Illuminate\Support\Str::plural('class', $totalClassesCountVal) }} &middot; {{ $totalStudentsVal }} {{ \Illuminate\Support\Str::plural('student', $totalStudentsVal) }}
-                    </span>
-                </div>
             </section>
+            @endif
 
             {{-- 5B. Conditional Classes Below 80% Watchlist --}}
             @if($lowClassesList->isNotEmpty())
                 <section class="tf-card tf-health-card" id="classesBelowThresholdCard" tabindex="-1" aria-labelledby="classesBelowThresholdHeading">
                     <div class="tf-rail-head">
-                        <div class="d-flex align-items-center gap-2">
-                            <h2 id="classesBelowThresholdHeading" class="tf-rail-title">Classes Below 80%</h2>
-                            <span class="tf-oc-badge">{{ $lowClassesList->count() }}</span>
-                            @if($lowClassesList->count() > 4)
-                                <span class="tf-rail-pill">Lowest 4</span>
-                            @endif
-                        </div>
-                        <a href="{{ route('teacher.reports') }}" class="tf-link-accent">Full reports &rarr;</a>
+                        <h2 id="classesBelowThresholdHeading" class="tf-rail-title">Classes under {{ \App\Support\AttendanceRate::GOOD }}% attendance</h2>
+                        <a href="{{ route('teacher.reports') }}" class="tf-link-accent">Reports</a>
                     </div>
                     <div class="tf-health-grid">
                         @foreach($lowClassesList->take(4) as $lowCls)
                             @php
                                 $lowRate = max(0, min(100, (int) $lowCls['overall_rate']));
-                                $lowTone = $lowRate < 65 ? 'danger' : 'amber';
+                                $lowTone = $lowRate < \App\Support\AttendanceRate::LIMIT ? 'danger' : 'amber';
                                 $lowAbsences = (int) ($lowCls['unexcused_absent'] ?? 0);
-                                $lowRoster = (int) ($lowCls['roster_count'] ?? 0);
-                                $lowLogs = (int) ($lowCls['recorded_logs'] ?? 0);
                             @endphp
                             <a href="{{ route('teacher.classroom.show', ['subjectCode' => $lowCls['code'], 'tab' => 'records']) }}" class="tf-health-tile is-{{ $lowTone }}">
                                 <div class="tf-health-tile-top">
@@ -846,12 +561,6 @@
                                 </div>
                                 <div class="tf-health-meta">
                                     <span>{{ $lowAbsences }} {{ \Illuminate\Support\Str::plural('absence', $lowAbsences) }}</span>
-                                    <span aria-hidden="true">&middot;</span>
-                                    @if($lowRoster === 0 && $lowLogs > 0)
-                                        <span>{{ $lowLogs }} {{ \Illuminate\Support\Str::plural('log', $lowLogs) }}</span>
-                                    @else
-                                        <span>{{ $lowRoster }} {{ \Illuminate\Support\Str::plural('student', $lowRoster) }}</span>
-                                    @endif
                                 </div>
                             </a>
                         @endforeach
@@ -861,7 +570,7 @@
         </div>
 
         {{-- Teaching priorities and updates --}}
-        <aside class="tf-dash-rail {{ $totalPendingVal ? 'has-reviews' : '' }}" aria-label="Teaching priorities and updates">
+        <aside class="tf-dash-rail {{ $totalPendingVal ? 'has-reviews' : '' }}" aria-label="Things to check">
             {{-- 5C. Student Follow-Up --}}
             <section class="tf-card tf-rail-card" id="studentConcernsCard" tabindex="-1" aria-labelledby="studentConcernsHeading">
                 @if($concernsList->isEmpty())
@@ -871,20 +580,21 @@
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
                             </span>
                             <div>
-                                <h2 id="studentConcernsHeading" class="tf-caughtup-title">Student Attendance Concerns</h2>
-                                <div class="tf-caughtup-sub">All enrolled students are within attendance thresholds</div>
+                                <h2 id="studentConcernsHeading" class="tf-caughtup-title">Students to follow up</h2>
+                                <div class="tf-caughtup-sub">No student needs a follow-up</div>
                             </div>
                         </div>
-                        <a href="{{ route('teacher.students') }}" class="tf-link-accent">Roster &rarr;</a>
+                        <a href="{{ route('teacher.students') }}" class="tf-link-accent">All students</a>
                     </div>
                 @else
                     <div class="tf-rail-head">
                         <div class="d-flex align-items-center gap-2">
-                            <h2 id="studentConcernsHeading" class="tf-rail-title">Student Follow-Up</h2>
-                            <span class="tf-oc-badge {{ $criticalConcernsVal > 0 ? 'is-danger' : 'is-amber' }}">{{ $concernsCountVal }} {{ Str::plural('student', $concernsCountVal) }}</span>
+                            <h2 id="studentConcernsHeading" class="tf-rail-title">Students to follow up</h2>
+                            <span class="tf-oc-badge {{ $criticalConcernsVal > 0 ? 'is-danger' : 'is-amber' }}">{{ $concernsCountVal }}</span>
                         </div>
-                        <a href="{{ route('teacher.students') }}" class="tf-link-accent">Directory &rarr;</a>
+                        <a href="{{ route('teacher.students') }}" class="tf-link-accent">All students</a>
                     </div>
+                    <p class="tf-concern-why">They missed 2 or more classes, are under 80%, or were late 3 or more times.@if($concernsCountVal > $concernsList->count()) These {{ $concernsList->count() }} come first.@endif</p>
                     <div class="tf-concern-list">
                         @foreach($concernsList as $concern)
                             @php
@@ -893,9 +603,6 @@
                                     'warning' => 'amber',
                                     default => 'muted',
                                 };
-                                $cSevTag = $concern->is_consecutive_3
-                                    ? 'OSAS'
-                                    : ($concern->severity === 'critical' ? 'Critical' : ($concern->severity === 'warning' ? 'Watch' : 'Late'));
                                 $cParts = preg_split('/\s+/', trim((string) ($concern->student_name ?? 'ST'))) ?: ['S'];
                                 $cInitials = mb_strtoupper(mb_substr($cParts[0], 0, 1) . (count($cParts) > 1 ? mb_substr(end($cParts), 0, 1) : ''));
                             @endphp
@@ -907,17 +614,13 @@
                                         <span class="tf-code-pill">{{ $concern->subject_code }}</span>
                                     </div>
                                     <div class="tf-concern-reason">
-                                        <span>{{ $concern->reason_label }}</span>
-                                        @if($concern->is_consecutive_3 || $concern->severity === 'caution')
-                                            <span>{{ $concern->rate }}% attendance</span>
-                                        @endif
-                                        @if($concern->has_warning)
-                                            <span aria-hidden="true">&middot;</span>
-                                            <span class="tf-concern-warned">Warned</span>
-                                        @endif
+                                        {{ implode(' · ', array_filter([
+                                            $concern->reason_label,
+                                            $concern->is_consecutive_3 || $concern->severity === 'caution' ? $concern->rate . '% attendance' : null,
+                                            $concern->has_warning ? 'Warning sent' : null,
+                                        ])) }}
                                     </div>
                                 </div>
-                                <span class="tf-mini-badge is-{{ $cSevTone }}">{{ $cSevTag }}</span>
                             </a>
                         @endforeach
                     </div>
@@ -933,31 +636,23 @@
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
                             </span>
                             <div>
-                                <h2 id="teacherExcuseQueueHeading" class="tf-caughtup-title">Pending Reviews</h2>
-                                <div class="tf-caughtup-sub">All caught up &middot; <span id="kpiPendingReq">0</span> pending</div>
+                                <h2 id="teacherExcuseQueueHeading" class="tf-caughtup-title">Requests to review</h2>
+                                <div class="tf-caughtup-sub">Nothing to review</div>
                             </div>
                         </div>
-                        <a href="{{ route('teacher.excuse.reviews') }}" class="tf-link-accent">View all &rarr;</a>
+                        <a href="{{ route('teacher.excuse.reviews') }}" class="tf-link-accent">Open requests</a>
                     </div>
                 @else
                     <div class="tf-rail-head">
                         <div class="d-flex align-items-center gap-2">
-                            <h2 id="teacherExcuseQueueHeading" class="tf-rail-title">Pending Reviews</h2>
-                            <span id="kpiPendingReq" class="tf-oc-badge is-amber" aria-label="{{ $totalPendingVal }} awaiting">{{ $totalPendingVal }}</span>
+                            <h2 id="teacherExcuseQueueHeading" class="tf-rail-title">Requests to review</h2>
+                            <span class="tf-oc-badge is-amber">{{ $totalPendingVal }}</span>
                         </div>
-                        <a href="{{ $pendingRoute }}" class="tf-link-accent">Review all &rarr;</a>
+                        <a href="{{ $pendingRoute }}" class="tf-link-accent">See all</a>
                     </div>
 
-                    @if($showBothReviewTabs)
-                        <div class="tf-seg-bar" role="tablist" aria-label="Filter pending reviews">
-                            <button type="button" class="tf-seg-btn is-active" role="tab" aria-selected="true" data-review-tab="all">All</button>
-                            <button type="button" class="tf-seg-btn" role="tab" aria-selected="false" data-review-tab="excuses">Excuses ({{ $pendingExcusesVal }})</button>
-                            <button type="button" class="tf-seg-btn" role="tab" aria-selected="false" data-review-tab="corrections">Corrections ({{ $pendingCorrectionsVal }})</button>
-                        </div>
-                    @endif
-
                     @if($pendingExcuseList->isNotEmpty())
-                        <div class="tf-excuse-queue" id="dashExcuseQueue" data-review-panel="excuses">
+                        <div class="tf-excuse-queue" id="dashExcuseQueue">
                             @foreach($pendingExcuseList as $ex)
                                 @php
                                     $exCode = $ex->attendance?->subject_code ?? 'CLASS';
@@ -991,10 +686,10 @@
                     @endif
 
                     @if($pendingCorrectionList->isNotEmpty())
-                        <div class="tf-corrections-sublist" data-review-panel="corrections">
+                        <div class="tf-corrections-sublist">
                             <div class="tf-sublist-label">
-                                <span>Attendance Corrections ({{ $pendingCorrectionsVal }})</span>
-                                <a href="{{ route('teacher.corrections', ['status' => 'pending']) }}" class="tf-link-accent">Review &rarr;</a>
+                                <span>Correction requests ({{ $pendingCorrectionsVal }})</span>
+                                <a href="{{ route('teacher.corrections', ['status' => 'pending']) }}" class="tf-link-accent">See all</a>
                             </div>
                             @foreach($pendingCorrectionList as $corr)
                                 @php
@@ -1010,15 +705,7 @@
                                             <span class="tf-code-pill">{{ $corrCode }}</span>
                                         </div>
                                         <div class="tf-correction-meta">
-                                            <span>{{ $corrStatus }}</span>
-                                            @if($corrReason !== '')
-                                                <span aria-hidden="true">&middot;</span>
-                                                <span>{{ $corrReason }}</span>
-                                            @endif
-                                            @if($corrDate !== '')
-                                                <span aria-hidden="true">&middot;</span>
-                                                <span class="tf-mono">{{ $corrDate }}</span>
-                                            @endif
+                                            {{ implode(' · ', array_filter([$corrStatus, $corrReason, $corrDate])) }}
                                         </div>
                                     </div>
                                     <i class="bi bi-chevron-right tf-row-chevron" aria-hidden="true"></i>
@@ -1028,12 +715,12 @@
                     @endif
 
                     @if($pendingAssistantVal > 0 && $pendingAssistantCode)
-                        <a href="{{ route('teacher.classroom.assistant-attendance.index', $pendingAssistantCode) }}" class="tf-assistant-alert-row" data-review-panel="assistant">
+                        <a href="{{ route('teacher.classroom.assistant-attendance.index', $pendingAssistantCode) }}" class="tf-assistant-alert-row">
                             <div>
-                                <div class="tf-assistant-alert-title">{{ $pendingAssistantVal }} Student Assistant {{ \Illuminate\Support\Str::plural('Report', $pendingAssistantVal) }}</div>
-                                <div class="tf-assistant-alert-sub">Pending your confirmation in {{ $pendingAssistantCode }}</div>
+                                <div class="tf-assistant-alert-title">{{ $pendingAssistantVal }} {{ \Illuminate\Support\Str::plural('list', $pendingAssistantVal) }} from your student assistant</div>
+                                <div class="tf-assistant-alert-sub">Waiting for your check in {{ $pendingAssistantCode }}</div>
                             </div>
-                            <span class="tf-link-accent">Open &rarr;</span>
+                            <span class="tf-link-accent">Open</span>
                         </a>
                     @endif
                 @endif
@@ -1043,16 +730,16 @@
             @if(!$hasAnnouncements)
                 <section class="tf-card tf-rail-card is-quiet" aria-labelledby="upcomingCalendarHeading">
                     <div class="tf-rail-head">
-                        <h2 id="upcomingCalendarHeading" class="tf-rail-title">Upcoming Events &amp; Meetings</h2>
-                        <a href="{{ route('teacher.calendar') }}" class="tf-link-accent">Calendar &rarr;</a>
+                        <h2 id="upcomingCalendarHeading" class="tf-rail-title">Coming up</h2>
+                        <a href="{{ route('teacher.calendar') }}" class="tf-link-accent">Calendar</a>
                     </div>
                     @include('teacher.dashboard-events')
                 </section>
             @else
                 <section class="tf-card tf-rail-card is-quiet" aria-labelledby="updatesCardHeading">
-                    <h2 id="updatesCardHeading" class="visually-hidden">Upcoming Events and Announcements</h2>
+                    <h2 id="updatesCardHeading" class="visually-hidden">Coming up and announcements</h2>
                     <div class="tf-rail-head">
-                        <div class="tf-seg-inline" role="tablist" aria-label="Upcoming events and notices">
+                        <div class="tf-seg-inline" role="tablist" aria-label="Coming up and announcements">
                             <button type="button"
                                     class="tf-seg-tab {{ $defaultUpdatesTab === 'events' ? 'is-active' : '' }}"
                                     role="tab"
@@ -1060,7 +747,7 @@
                                     aria-selected="{{ $defaultUpdatesTab === 'events' ? 'true' : 'false' }}"
                                     aria-controls="updatesEventsPanel"
                                     data-updates-tab="events">
-                                Upcoming ({{ $upcomingEventsList->count() }})
+                                Coming up ({{ $upcomingEventsList->count() }})
                             </button>
                             <button type="button"
                                     class="tf-seg-tab {{ $defaultUpdatesTab === 'announcements' ? 'is-active' : '' }}"
@@ -1069,17 +756,17 @@
                                     aria-selected="{{ $defaultUpdatesTab === 'announcements' ? 'true' : 'false' }}"
                                     aria-controls="updatesNoticesPanel"
                                     data-updates-tab="announcements">
-                                Notices ({{ $announcementsList->count() }})
+                                Announcements ({{ $announcementsList->count() }})
                             </button>
                         </div>
                         <a href="{{ route('teacher.calendar') }}"
                            class="tf-link-accent"
                            data-updates-link="events"
-                           @if($defaultUpdatesTab !== 'events') hidden @endif>Calendar &rarr;</a>
+                           @if($defaultUpdatesTab !== 'events') hidden @endif>Calendar</a>
                         <a href="{{ route('teacher.notifications') }}"
                            class="tf-link-accent"
                            data-updates-link="announcements"
-                           @if($defaultUpdatesTab !== 'announcements') hidden @endif>Updates &rarr;</a>
+                           @if($defaultUpdatesTab !== 'announcements') hidden @endif>All alerts</a>
                     </div>
 
                     <div id="updatesEventsPanel"
@@ -1099,10 +786,10 @@
                             @foreach($announcementsList as $ann)
                                 @php
                                     $audLabel = match ((string) ($ann->target_audience ?? 'All')) {
-                                        'Teacher' => 'Faculty',
-                                        'Department' => 'Dept',
+                                        'Teacher' => 'Teachers',
+                                        'Department' => 'Department',
                                         'Subject' => $subjectsCollection->firstWhere('id', (int) ($ann->target_id ?? 0))?->code ?? 'Class',
-                                        default => 'Campus',
+                                        default => 'Everyone',
                                     };
                                 @endphp
                                 <article class="tf-announce-item">
@@ -1131,23 +818,6 @@
 
 @section('scripts')
 <script @cspNonce>
-// Real-time campus clock (paused when tab is backgrounded)
-(function () {
-    const clockEl = document.getElementById('teacherClock');
-    if (!clockEl) return;
-    function tick() {
-        if (document.hidden) return;
-        const now = new Date();
-        let h = now.getHours(), m = now.getMinutes();
-        const ampm = h >= 12 ? 'PM' : 'AM';
-        h = h % 12 || 12;
-        clockEl.textContent = h + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
-    }
-    setInterval(tick, 1000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-    tick();
-})();
-
 // Live QR session countdown timers
 (function () {
     const nodes = document.querySelectorAll('[data-qr-countdown-ms]');
@@ -1160,7 +830,7 @@
             const endsLabel = (el.dataset.endsLabel || '').trim();
             const diffSec = Math.max(0, Math.floor((endsMs - nowMs) / 1000));
             if (diffSec <= 0) {
-                el.textContent = endsLabel ? `Closing soon (ended ${endsLabel})` : 'Closing soon';
+                el.textContent = endsLabel ? `Closed at ${endsLabel}` : 'Closed';
                 return;
             }
             const h = Math.floor(diffSec / 3600);
@@ -1168,7 +838,7 @@
             const s = diffSec % 60;
             const remain = h > 0 ? `${h}h ${m}m` : `${m}:${s < 10 ? '0' : ''}${s}`;
             el.textContent = endsLabel
-                ? `Closes in ${remain} (ends ${endsLabel})`
+                ? `Closes in ${remain}`
                 : `Closes in ${remain}`;
         });
     }
@@ -1246,11 +916,11 @@
             emptyEl.hidden = matching.length > 0;
             if (matching.length === 0 && emptyMsg && emptyAction) {
                 if (isSearching) {
-                    emptyMsg.textContent = 'No classes match your filter.';
-                    emptyAction.textContent = 'Clear filter';
+                    emptyMsg.textContent = 'No class matches.';
+                    emptyAction.textContent = 'Clear search';
                     emptyAction.dataset.emptyAction = 'clear';
                 } else {
-                    emptyMsg.textContent = 'No classes scheduled in this view.';
+                    emptyMsg.textContent = 'No classes here.';
                     emptyAction.textContent = `Show all ${totalCount} ${totalCount === 1 ? 'class' : 'classes'}`;
                     emptyAction.dataset.emptyAction = 'all';
                 }
@@ -1303,35 +973,6 @@
     }
 })();
 
-// Pending Reviews compact filter (All / Excuses / Corrections)
-(function () {
-    const btns = Array.from(document.querySelectorAll('[data-review-tab]'));
-    const panels = Array.from(document.querySelectorAll('[data-review-panel]'));
-    if (!btns.length || !panels.length) return;
-
-    function applyReviewTab(target) {
-        btns.forEach((btn) => {
-            const active = btn.dataset.reviewTab === target;
-            btn.classList.toggle('is-active', active);
-            btn.setAttribute('aria-selected', active ? 'true' : 'false');
-        });
-        panels.forEach((panel) => {
-            panel.hidden = !(target === 'all' || panel.dataset.reviewPanel === target);
-        });
-    }
-
-    btns.forEach((btn, idx) => {
-        btn.addEventListener('click', () => applyReviewTab(btn.dataset.reviewTab || 'all'));
-        btn.addEventListener('keydown', (e) => {
-            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-            e.preventDefault();
-            const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length;
-            btns[nextIdx].focus();
-            applyReviewTab(btns[nextIdx].dataset.reviewTab || 'all');
-        });
-    });
-})();
-
 // Unified Updates Card switcher (Upcoming Events / Notices)
 (function () {
     const tabs = Array.from(document.querySelectorAll('[data-updates-tab]'));
@@ -1382,17 +1023,17 @@
 
             if (typeof window.tfConfirm === 'function') {
                 const res = await window.tfConfirm({
-                    title: isDecline ? 'Decline Excuse Submission' : 'Approve Excuse Submission',
+                    title: isDecline ? 'Decline this excuse?' : 'Approve this excuse?',
                     subtitle: `${student} · ${subject}`,
                     message: isDecline
-                        ? 'Declining will keep this absence unexcused. Provide a brief reason so the student knows why.'
-                        : 'Approving will mark this student’s absence as excused.',
-                    confirmText: isDecline ? 'Decline Excuse' : 'Approve Excuse',
+                        ? 'The absence stays unexcused. Write a short reason so the student knows why.'
+                        : 'The absence will count as excused.',
+                    confirmText: isDecline ? 'Decline' : 'Approve',
                     tone: isDecline ? 'danger' : 'approve',
                     showNote: isDecline,
                     requireNote: isDecline,
-                    noteLabel: 'Reason for Declining *',
-                    notePlaceholder: 'Explain why this excuse cannot be approved...',
+                    noteLabel: 'Reason *',
+                    notePlaceholder: 'Why can it not be approved?',
                 });
                 if (!res.confirmed) return;
                 const noteField = form.querySelector('input[name="admin_notes"]');
@@ -1425,14 +1066,14 @@
                     window.Motion.reload(data.message || (isDecline ? 'Excuse declined.' : 'Excuse approved.'));
                 } else {
                     if (typeof window.showToast === 'function') {
-                        window.showToast(data.message || 'Unable to process excuse right now. Please try again.', 'error', 4000);
+                        window.showToast(data.message || 'This did not work. Please try again.', 'error', 4000);
                     }
                     form.dataset.submitting = 'false';
                     window.Motion.idle(btn);
                 }
             } catch {
                 if (typeof window.showToast === 'function') {
-                    window.showToast('Network error while updating excuse. Please retry.', 'error', 4000);
+                    window.showToast('No connection. Please try again.', 'error', 4000);
                 }
                 form.dataset.submitting = 'false';
                 window.Motion.idle(btn);

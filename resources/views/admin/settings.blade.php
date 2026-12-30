@@ -85,7 +85,7 @@
 
             <div class="admin-settings-fields" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:20px;">
                 <div class="saas-form-group">
-                    <span class="saas-label">QR and Attendance Code</span>
+                    <span class="saas-label">QR code and check-in code</span>
                     <p class="saas-input" style="margin:0;">New code every {{ \App\Http\Controllers\QrAttendanceController::QR_TTL_SECONDS }} seconds</p>
                     <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Fixed for every class, so an old photo of a code cannot be used.</p>
                 </div>

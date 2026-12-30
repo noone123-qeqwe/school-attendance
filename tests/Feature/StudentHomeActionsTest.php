@@ -131,7 +131,7 @@ class StudentHomeActionsTest extends TestCase
         $this->actingAs($student)->get(route('home'))->assertOk()
             ->assertViewHas('alreadyClockedIn', true)
             ->assertViewHas('heroSlot', fn ($slot) => $slot->code === 'CS102' && !$slot->is_checked_in)
-            ->assertSee('Attendance open')->assertSee('Scan QR')->assertSee('Enter PIN');
+            ->assertSee('Attendance open')->assertSee('Scan QR')->assertSee('Enter code');
     }
 
     public function test_recent_record_links_filter_calendar_to_the_record_subject_and_date(): void

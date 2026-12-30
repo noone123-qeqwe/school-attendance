@@ -34,7 +34,7 @@
         <section class="pf-card">
             <div class="pf-empty">
                 <h2 class="pf-empty-title">Connect your student</h2>
-                <p class="pf-empty-text">Link a student account to view their weekly class timetable, rooms, and assigned instructors.</p>
+                <p class="pf-empty-text">Link a student account to view their weekly class timetable, rooms, and assigned teachers.</p>
                 <a class="pf-btn pf-btn-primary" href="{{ route('parent.link.form') }}">Link Student</a>
             </div>
         </section>
@@ -96,7 +96,7 @@
                                     $endStr = $endCarbon ? $endCarbon->format('g:i A') : '';
                                     $timeLabel = $endStr ? ($startStr . ' – ' . $endStr) : $startStr;
                                     $roomLabel = trim((string) ($slot->room ?? $subj?->room ?? '')) ?: 'Room TBA';
-                                    $instructor = $subj?->instructorUser?->name ?? $subj?->instructor ?? 'Faculty TBA';
+                                    $instructor = $subj?->instructorUser?->name ?? $subj?->instructor ?? 'No teacher yet';
 
                                     $slotState = '';
                                     if ($isToday && !$closedToday && $startCarbon && $endCarbon) {

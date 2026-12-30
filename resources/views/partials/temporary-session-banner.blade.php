@@ -2,11 +2,11 @@
 <div class="temp-session-banner" id="temporarySessionBanner" role="status">
     <details open>
         <summary><i class="bi bi-shield-exclamation" aria-hidden="true"></i><strong>Temporary Session Active</strong><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
-        <p>This device is not registered under your account. Your access will end when you log out or your temporary session expires.</p>
+        <p>This device is not registered under your account. Your access will end when you sign out or your temporary session expires.</p>
     </details>
     <form action="{{ route('logout') }}" method="POST">
         @csrf
-        <button type="submit">Log Out</button>
+        <button type="submit">Sign out</button>
     </form>
     <button type="button" class="temp-session-close" aria-label="Close this notice" title="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
 </div>

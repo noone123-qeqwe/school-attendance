@@ -11,7 +11,7 @@
             <i class="bi bi-journal-bookmark-fill" style="color:var(--portal-gold);font-size:1rem;" aria-hidden="true"></i>
         </div>
         <div class="tch-stat-val" style="color: var(--portal-gold);">{{ $teacherSubjects->count() }}</div>
-        <div class="tch-stat-lbl">My Subjects</div>
+        <div class="tch-stat-lbl">My Classes</div>
     </div>
     <div class="tch-stat">
         <div style="width:38px;height:38px;border-radius:10px;background:rgba(251,191,36,0.12);display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
@@ -36,7 +36,7 @@
                 <i class="bi bi-person-x-fill" aria-hidden="true"></i>
             </div>
             <div>
-                <div>Absent Students Report (My Subjects)</div>
+                <div>Absent Students Report (My Classes)</div>
                 <div style="font-size: 0.78rem; font-weight: 500; color: var(--tf-text-secondary);">
                     Track missed classes, excuse absences, or send early attendance warnings
                 </div>
@@ -99,7 +99,7 @@
             <thead>
                 <tr>
                     <th>Student</th>
-                    <th>Subject</th>
+                    <th>Class</th>
                     <th>Course &amp; Year</th>
                     <th>Time Marked</th>
                     <th>Status</th>
@@ -136,7 +136,7 @@
                                 </div>
                             @endif
                         </td>
-                        <td data-label="Subject">
+                        <td data-label="Class">
                             <div class="subject-meta">
                                 <div class="title">{{ $record->subject_code }}</div>
                                 <div class="subtext">{{ $record->subject->name ?? 'N/A' }}</div>
@@ -197,7 +197,7 @@
                         <td colspan="6" class="empty-state">
                             <i class="bi bi-calendar-check" aria-hidden="true"></i>
                             <div>No absent records found for {{ \Carbon\Carbon::parse($absentDate)->format('F j, Y') }}</div>
-                            <div style="font-size: 0.8rem; margin-top: 4px;">{{ $attendanceTakenOnDate ? 'No one was marked absent in your subjects.' : 'No attendance was taken in your subjects that day.' }}</div>
+                            <div style="font-size: 0.8rem; margin-top: 4px;">{{ $attendanceTakenOnDate ? 'No one was marked absent in your classes.' : 'No attendance was taken in your classes that day.' }}</div>
                         </td>
                     </tr>
                 @endforelse
@@ -256,7 +256,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: var(--portal-text-soft);">Subject</label>
+                        <label class="form-label" style="font-weight: 600; color: var(--portal-text-soft);">Class</label>
                         <input type="hidden" name="subject_code" id="absentWarnSubjectCode">
                         <div id="absentWarnSubjectName" style="padding: 8px 12px; background: var(--portal-canvas); border: 1px solid var(--portal-border-subtle); border-radius: 8px; color: var(--portal-text);"></div>
                     </div>

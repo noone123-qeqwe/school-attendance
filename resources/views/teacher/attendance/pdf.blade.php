@@ -24,7 +24,7 @@
             </div>
             @endif
             <div>
-                <strong style="color: #800000;">Total Subjects:</strong> {{ $teacherSubjects->count() }}
+                <strong style="color: #800000;">Total Classes:</strong> {{ $teacherSubjects->count() }}
             </div>
         </div>
     </div>
@@ -51,7 +51,7 @@
                 <div class="filter-tag"><strong>Status:</strong> {{ $filters['status'] }}</div>
             @endif
             @if(!empty($filters['subject']))
-                <div class="filter-tag"><strong>Subject:</strong> {{ $filters['subject'] }}</div>
+                <div class="filter-tag"><strong>Class:</strong> {{ $filters['subject'] }}</div>
             @endif
             @if(!empty($filters['session_id']))
                 <div class="filter-tag"><strong>Session:</strong> {{ $filters['session_id'] === 'manual' ? 'Manual / Unlinked' : '#' . $filters['session_id'] }}</div>
@@ -99,7 +99,7 @@
             <tr>
                 <th style="width: 5%;">#</th>
                 <th style="width: 25%;">Student Information</th>
-                <th style="width: 25%;">Subject</th>
+                <th style="width: 25%;">Class</th>
                 <th style="width: 12%;">Date</th>
                 <th style="width: 10%;">Status</th>
                 <th style="width: 10%;">Time In</th>
@@ -163,7 +163,7 @@
         $subjectStats = $attendanceRecords->groupBy('subject.name');
     @endphp
     <div class="info-section">
-        <div class="info-title">Subject Distribution</div>
+        <div class="info-title">Class Distribution</div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px;">
             @foreach($subjectStats as $subjectName => $subjectRecords)
                 <div class="stat-card" style="padding: 15px;">
@@ -179,7 +179,7 @@
     <!-- No Data -->
     <div class="no-data">
         <h3>No Attendance Records Found</h3>
-        <p>No attendance records match the selected filters for your subjects. Please adjust your filters and try again.</p>
+        <p>No attendance records match the selected filters for your classes. Please adjust your filters and try again.</p>
     </div>
     @endif
 @endsection

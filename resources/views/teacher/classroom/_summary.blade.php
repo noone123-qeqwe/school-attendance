@@ -49,11 +49,11 @@
             <div class="tf-mc-kpi">
                 <span class="tf-mc-kpi-top">
                     <span class="tf-mc-kpi-label">Overall Rate</span>
-                    <span class="tf-mc-kpi-ico {{ $summary['overall_rate'] !== null ? ($summary['overall_rate'] >= 85 ? 'is-emerald' : ($summary['overall_rate'] >= 75 ? 'is-amber' : 'is-danger')) : '' }}">
+                    <span class="tf-mc-kpi-ico {{ \App\Support\AttendanceRate::pick($summary['overall_rate'], 'is-emerald', 'is-amber', 'is-danger') }}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
                     </span>
                 </span>
-                <span class="tf-mc-kpi-val tf-mono {{ $summary['overall_rate'] !== null ? ($summary['overall_rate'] >= 85 ? 'is-emerald' : ($summary['overall_rate'] >= 75 ? 'is-amber' : 'is-danger')) : '' }}">
+                <span class="tf-mc-kpi-val tf-mono {{ \App\Support\AttendanceRate::pick($summary['overall_rate'], 'is-emerald', 'is-amber', 'is-danger') }}">
                     {{ $summary['overall_rate'] !== null ? $summary['overall_rate'] . '%' : '—' }}
                 </span>
                 <span class="tf-mc-kpi-sub">

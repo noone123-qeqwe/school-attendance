@@ -53,7 +53,7 @@
                 <div>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
                         <div>
-                            <label class="sf-label" style="margin-bottom:2px;">Choose Subjects <span class="sf-required" aria-hidden="true">*</span></label>
+                            <label class="sf-label" style="margin-bottom:2px;">Choose Classes <span class="sf-required" aria-hidden="true">*</span></label>
                             <div style="font-size:0.75rem;color:var(--sf-text-muted);">Select one or more enrolled classes missed on this date</div>
                         </div>
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -65,8 +65,8 @@
 
                     @if($subjects->isEmpty())
                         <div class="sf-empty-state" style="padding:24px;border:1px dashed var(--sf-border-strong);border-radius:12px;">
-                            <h3>No enrolled subjects found</h3>
-                            <p>Enrolled subjects for this semester will appear here once assigned.</p>
+                            <h3>No enrolled classes found</h3>
+                            <p>Enrolled classes for this semester will appear here once assigned.</p>
                         </div>
                     @else
                         <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(230px, 1fr));gap:10px;" id="subjectsGrid">
@@ -77,7 +77,7 @@
                     @endif
 
                     <div id="subjectError" role="alert" style="display:none;color:var(--sf-danger);font-size:0.75rem;margin-top:8px;font-weight:600;">
-                        Please select at least one subject to submit your excuse letter.
+                        Please select at least one class to submit your excuse letter.
                     </div>
                 </div>
 
@@ -102,7 +102,7 @@
                 </div>
             </div>
 
-            <div class="stick-actions" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 16px;border-top:1px solid var(--sf-border);background:var(--sf-surface-2);border-radius:0 0 14px 14px;">
+            <div class="form-end-actions" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 16px;border-top:1px solid var(--sf-border);background:var(--sf-surface-2);border-radius:0 0 14px 14px;">
                 <a href="{{ route('excuses') }}" class="sf-btn sf-btn-ghost">Cancel</a>
                 <button type="submit" id="submitBtn" class="sf-btn sf-btn-primary">Submit Excuse Letter</button>
             </div>

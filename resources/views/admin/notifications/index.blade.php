@@ -68,23 +68,25 @@
         @else
             <ol class="admin-inbox">
                 @foreach($notifications as $notification)
-                    <li data-row @class(['is-unread' => !$notification->is_read])>
+                    @php $isUnread = (int) $notification->user_id === (int) auth()->id() && !$notification->is_read; @endphp
+                    <li data-row @class(['is-unread' => $isUnread])>
                         <i class="bi {{ $notification->type === 'announcement' ? 'bi-megaphone-fill' : ($notification->type === 'excuse' ? 'bi-envelope-paper' : 'bi-bell') }}" aria-hidden="true"></i>
                         <div class="admin-inbox-message">
                             <div class="admin-inbox-title">
+                                @if($isUnread)<span class="admin-unread-dot"><span class="visually-hidden">Unread</span></span>@endif
+                                <strong>{{ $types[$notification->type] ?? Str::headline($notification->type ?: 'Notification') }}</strong>
                                 <x-notification-level :type="$notification->type" />
-                                <strong>{{ $types[$notification->type] ?? 'Notification' }}</strong>
-                                @unless($notification->is_read)<small>Unread</small>@endunless
                             </div>
                             <p>{{ $notification->message }}</p>
                             <time datetime="{{ $notification->created_at->toAtomString() }}">{{ $notification->created_at->format('M j, Y · g:i A') }}</time>
+                            <small class="admin-inbox-to">To {{ $notification->sent_to === 'You' ? 'you' : $notification->sent_to }}</small>
                         </div>
                         <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $types[$notification->type] ?? 'notification' }}, {{ $notification->created_at->format('M j, g:i A') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                         <div class="admin-inbox-actions">
                             @if($notification->type === 'excuse')
                                 <a href="{{ route('admin.excuses') }}" class="admin-panel-link">Review request</a>
                             @endif
-                            @if(!$isAuditor && !$notification->is_read)
+                            @if(!$isAuditor && $isUnread)
                                 <form method="POST" action="{{ route('admin.notifications.markRead', $notification) }}">
                                     @csrf
                                     <button type="submit" class="saas-btn saas-btn-secondary" aria-label="Mark notification from {{ $notification->created_at->format('M j, g:i A') }} as read">Mark as read</button>

@@ -275,7 +275,7 @@ class ClassScheduleController extends Controller
         $subject = Subject::findOrFail((int) $request->subject_id);
         $teacherId = (int) $request->teacher_id;
         if ($subject->instructor_id !== null && (int) $subject->instructor_id !== $teacherId) {
-            throw ValidationException::withMessages(['teacher_id' => 'This subject is assigned to another instructor. Update the subject assignment first.']);
+            throw ValidationException::withMessages(['teacher_id' => 'This subject is assigned to another teacher. Update the subject assignment first.']);
         }
 
         $differentTeacherAssigned = ClassSchedule::query()
@@ -284,7 +284,7 @@ class ClassScheduleController extends Controller
             ->where('teacher_id', '!=', $teacherId)
             ->exists();
         if ($differentTeacherAssigned) {
-            throw ValidationException::withMessages(['teacher_id' => 'All schedules for a subject must use the same instructor.']);
+            throw ValidationException::withMessages(['teacher_id' => 'All schedules for a subject must use the same teacher.']);
         }
 
         $section = Section::with('course')->findOrFail((int) $request->section_id);

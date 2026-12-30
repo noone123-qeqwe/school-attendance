@@ -810,8 +810,8 @@ async function loadDevices() {
             emptyDiv.className = 'pk-empty';
             emptyDiv.innerHTML =
                 '<span class="pk-empty-icon"><i class="bi bi-fingerprint" aria-hidden="true"></i></span>' +
-                '<div class="pk-empty-title">No biometric sign-in registered yet</div>' +
-                '<div class="pk-empty-sub">Register this device to use its fingerprint or face recognition when signing in.</div>';
+                '<div class="pk-empty-title">No fingerprint or face saved yet</div>' +
+                '<div class="pk-empty-sub">Add this device to sign in with your fingerprint or face.</div>';
             list.appendChild(emptyDiv);
         }
     } catch (err) {

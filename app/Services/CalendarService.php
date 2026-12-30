@@ -305,7 +305,7 @@ class CalendarService
         $subjectCode = $attendance->subject_code;
         $subject = $attendance->subject;
         $subjectName = $subject ? ($subject->name ?? $subjectCode) : $subjectCode;
-        $instructorName = $subject && $subject->instructorUser ? $subject->instructorUser->name : ($subject->instructor ?? 'Unknown Instructor');
+        $instructorName = $subject && $subject->instructorUser ? $subject->instructorUser->name : ($subject->instructor ?? 'Unknown Teacher');
         
         $dayName = $attendance->date->format('l'); // e.g., 'Monday'
         $schedule = $subject ? $subject->schedules->where('day', $dayName)->first() : null;

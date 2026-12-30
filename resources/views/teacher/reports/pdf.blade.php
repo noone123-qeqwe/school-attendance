@@ -129,9 +129,9 @@ Student Attendance Percentage Report
                     <td>
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <div style="width: 60px; height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden;">
-                                <div style="height: 100%; width: {{ $row['rate'] }}%; background: {{ $row['rate'] >= 75 ? '#16a34a' : '#dc2626' }}; border-radius: 4px;"></div>
+                                <div style="height: 100%; width: {{ $row['rate'] }}%; background: {{ \App\Support\AttendanceRate::pick($row['rate'], '#16a34a', '#d97706', '#dc2626') }}; border-radius: 4px;"></div>
                             </div>
-                            <span style="font-weight: bold; color: {{ $row['rate'] >= 75 ? '#16a34a' : '#dc2626' }}; font-size: 11px;">
+                            <span style="font-weight: bold; color: {{ \App\Support\AttendanceRate::pick($row['rate'], '#16a34a', '#d97706', '#dc2626') }}; font-size: 11px;">
                                 {{ $row['rate'] }}%
                             </span>
                         </div>
@@ -193,7 +193,7 @@ Student Attendance Percentage Report
                 <tr>
                     <th style="width: 5%;">#</th>
                     <th style="width: 25%;">Student Information</th>
-                    <th style="width: 25%;">Subject</th>
+                    <th style="width: 25%;">Class</th>
                     <th style="width: 15%;">Date</th>
                     <th style="width: 15%;">Status</th>
                     <th style="width: 15%;">Time In</th>

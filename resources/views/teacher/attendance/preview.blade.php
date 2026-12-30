@@ -60,7 +60,7 @@
             @endif
             @if($filters['subject'] ?? false)
             <span style="background:#fef7ff;color:#a855f7;padding:4px 10px;border-radius:99px;font-size:0.75rem;font-weight:600;border:1px solid #e9d5ff;">
-                Subject: {{ $filters['subject'] }}
+                Class: {{ $filters['subject'] }}
             </span>
             @endif
             @if($filters['student_name'] ?? false)
@@ -125,7 +125,7 @@
                         <tr style="background:#f1f5f9;border-bottom:2px solid #e2e8f0;">
                             <th style="padding:8px;text-align:left;font-weight:700;color:#374151;">#</th>
                             <th style="padding:8px;text-align:left;font-weight:700;color:#374151;">Student</th>
-                            <th style="padding:8px;text-align:left;font-weight:700;color:#374151;">Subject</th>
+                            <th style="padding:8px;text-align:left;font-weight:700;color:#374151;">Class</th>
                             <th style="padding:8px;text-align:left;font-weight:700;color:#374151;">Date</th>
                             <th style="padding:8px;text-align:left;font-weight:700;color:#374151;">Status</th>
                             <th style="padding:8px;text-align:left;font-weight:700;color:#374151;">Time In</th>

@@ -64,7 +64,7 @@ class AttendanceController extends Controller
                 'code' => $record->subject_code ?? $record->subject->code ?? '',
                 'instructor' => $record->subject->instructorUser->name
                     ?? $record->subject->instructor
-                    ?? 'Instructor TBA',
+                    ?? 'No teacher yet',
                 'schedule' => ($scheduleStart && $scheduleEnd) ? "{$scheduleStart} – {$scheduleEnd}" : 'Schedule TBA',
                 'status' => $status,
                 'status_lower' => strtolower($status),

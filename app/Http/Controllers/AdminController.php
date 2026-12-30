@@ -1355,7 +1355,7 @@ class AdminController extends Controller
                 foreach (['code', 'year_level', 'semester', 'course', 'section', 'instructor_id'] as $field) {
                     if (array_key_exists($field, $data) && (string) ($data[$field] ?? '') !== (string) ($subject->{$field} ?? '')) {
                         throw ValidationException::withMessages([
-                            $field => 'Remove or update this subject\'s class schedules before changing its code, cohort, or instructor.',
+                            $field => 'Remove or update this subject\'s class schedules before changing its code, cohort, or teacher.',
                         ]);
                     }
                 }
@@ -1733,7 +1733,7 @@ class AdminController extends Controller
             $query->whereLike('message', "%{$escaped}%");
         }
 
-        $notifications = $query->paginate(20)->withQueryString();
+        $notifications = \App\Support\NotificationGroups::paginate($query, (int) $actor->id);
 
         return view('admin.notifications.index', compact('notifications'));
     }

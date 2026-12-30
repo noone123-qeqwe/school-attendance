@@ -35,7 +35,7 @@
     {{-- Main Split Workspace: Precision Monthly Matrix + Balanced Day Agenda & Schedule --}}
     <div class="tf-cal-layout">
         {{-- Left: Integrated Command Header + Filter Rail + 1px Hairline Calendar Matrix --}}
-        <section class="tf-card tf-cal-card" id="tfCalSwipeArea" aria-label="Monthly faculty calendar">
+        <section class="tf-card tf-cal-card" id="tfCalSwipeArea" aria-label="Monthly teacher calendar">
             <div class="tf-cal-head">
                 <div class="tf-cal-month-group">
                     <h2 class="tf-cal-month-title" id="tfCalMonthLabel" aria-live="polite">

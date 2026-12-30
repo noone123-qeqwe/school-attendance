@@ -43,8 +43,7 @@ body.admin-portal #mainContent > .admin-section-masthead p {
 body.sf-body .sf-settings-root :is(.sf-card, .sf-bio-card),
 body.tf-body .teacher-settings :is(.ts-card, .ts-profile-hero, .ts-account-shortcut),
 body.pf-body .pf-settings-shell .pf-card,
-body.admin-portal .admin-settings-page :is(.admin-settings-form, .admin-settings-aside .saas-card),
-body.admin-portal #mainContent :is(.adm-profile-header, .adm-info-card) {
+body.admin-portal .admin-settings-page :is(.admin-settings-form, .admin-settings-aside .saas-card) {
     min-width: 0;
     overflow-wrap: anywhere;
 }
@@ -53,7 +52,6 @@ body.sf-body .sf-settings-root :is(.sf-input, select.sf-input, textarea.sf-input
 body.tf-body .teacher-settings :is(.tf-input, .ts-input),
 body.pf-body .pf-settings-shell .pf-input,
 body.admin-portal .admin-settings-page .saas-input,
-body.admin-portal #mainContent .adm-security-card :is(.adm-input, .adm-form-input),
 body:not(.af-body) .sp :is(.si, input, select, textarea) {
     min-height: 44px;
     max-width: 100%;
@@ -62,7 +60,7 @@ body:not(.af-body) .sp :is(.si, input, select, textarea) {
 body.sf-body .sf-settings-root button[type="submit"],
 body.tf-body .teacher-settings button[type="submit"],
 body.pf-body .pf-settings-shell button[type="submit"],
-body.admin-portal #mainContent :is(.saas-btn, .adm-save-btn) {
+body.admin-portal #mainContent .saas-btn {
     min-height: 44px;
 }
 
@@ -77,7 +75,6 @@ body.admin-portal #mainContent :is(a, button, input:not([type="checkbox"]):not([
 body.sf-body .sf-mobile-settings-row,
 body.tf-body .settings-mobile-pill,
 body.pf-body .pf-hub-row,
-body.admin-portal .adm-settings-nav a,
 body.admin-portal .admin-settings-section > summary {
     min-height: 44px;
 }

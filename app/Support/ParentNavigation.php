@@ -30,7 +30,7 @@ class ParentNavigation
         return [
             ['Home', 'parent.dashboard', 'bi-house-door', ['parent.dashboard'], 'gold', 'Choose a child and see the most important updates'],
             ['Attendance & school calendar', 'parent.calendar', 'bi-calendar-check', ['parent.calendar*', 'parent.attendance.calendar', 'parent.child', 'parent.child.warnings'], 'green', 'View attendance, school events, holidays, and important dates'],
-            ['Class schedule', 'parent.schedule', 'bi-clock', ['parent.schedule'], 'purple', 'See class times, rooms, and instructors'],
+            ['Class schedule', 'parent.schedule', 'bi-clock', ['parent.schedule'], 'purple', 'See class times, rooms, and teachers'],
             ['Excuse requests', 'parent.excuses', 'bi-file-earmark-text', ['parent.excuses*', 'parent.excuse*', 'parent.child.excuse'], 'red', 'Submit an excuse or check its status'],
             ['Alerts', 'parent.notifications', 'bi-bell', ['parent.notifications*'], 'amber', 'Read attendance alerts and school messages'],
             ['My children', 'parent.link.form', 'bi-people', ['parent.link*'], 'green', 'Link a student or manage connections'],
@@ -132,7 +132,7 @@ class ParentNavigation
             $text = (string) preg_replace('/^You have\b/i', $subjectName . ' has', $text);
             $text = (string) preg_replace('/^Your\b/i', $subjectName . '\'s', $text);
             $text = (string) preg_replace('/\bIf you attended\b/i', 'If ' . $subjectName . ' attended', $text);
-            $text = (string) preg_replace('/\bcontact your instructor\b/i', 'contact the instructor', $text);
+            $text = (string) preg_replace('/\bcontact your (?:instructor|teacher)\b/i', 'contact the teacher', $text);
         }
 
         return $text;

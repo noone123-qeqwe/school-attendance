@@ -19,7 +19,7 @@ class AdminNavigation
         $groups = [
             ['label' => 'Workspace', 'icon' => 'bi-grid', 'description' => 'Daily operations and reports', 'items' => [
                 ['Dashboard', 'admin.dashboard', 'bi-grid', ['admin.dashboard'], 'Attendance trends, priorities and live sessions'],
-                ['Academic Management', 'admin.academic.overview', 'bi-mortarboard', $academicRoutes, 'Students, teachers, instructors, classes, sections, schedules, enrollment and attendance'],
+                ['Academic Management', 'admin.academic.overview', 'bi-mortarboard', $academicRoutes, 'Students, teachers, teachers, classes, sections, schedules, enrollment and attendance'],
                 ['Reports & analytics', 'admin.reports', 'bi-bar-chart', ['admin.reports*'], 'Analytics, summaries and downloads'],
             ]],
             ['label' => 'School operations', 'icon' => 'bi-building', 'description' => 'Calendar, families and communications', 'items' => [
@@ -76,11 +76,11 @@ class AdminNavigation
                 ['Students', 'admin.students', 'bi-person', ['admin.students*', 'admin.student', 'admin.student.*']],
             ]],
             ['label' => 'Teachers', 'items' => [
-                ['Teachers', 'admin.teachers', 'bi-person-badge', ['admin.teachers*', 'admin.teacher.*'], 'Instructors and faculty accounts'],
+                ['Teachers', 'admin.teachers', 'bi-person-badge', ['admin.teachers*', 'admin.teacher.*'], 'Teachers and their accounts'],
             ]],
             ['label' => 'Classes & Sections', 'items' => [
                 ['Class schedules', 'admin.class-schedules.index', 'bi-clock', ['admin.class-schedules*'], 'Timetable, rooms and publishing'],
-                ['Subjects & enrollment', 'admin.subjects', 'bi-journal-bookmark', ['admin.subjects*', 'admin.enrollments*'], 'Subjects, instructors and class rosters'],
+                ['Subjects & enrollment', 'admin.subjects', 'bi-journal-bookmark', ['admin.subjects*', 'admin.enrollments*'], 'Subjects, teachers and class rosters'],
                 ['Class sections', 'admin.sections.index', 'bi-diagram-3', ['admin.sections*']],
                 ['Academic terms', 'admin.academic-years.index', 'bi-calendar3', ['admin.academic-years*', 'admin.class-terms*']],
                 ['Departments', 'admin.departments.index', 'bi-building', ['admin.departments*']],

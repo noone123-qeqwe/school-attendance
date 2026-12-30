@@ -247,7 +247,7 @@
                 @endif
 
                 <div style="padding:10px 12px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);font-size:0.75rem;color:var(--sf-text-secondary);line-height:1.5;">
-                    <strong style="color:var(--sf-text);">Privacy safeguard:</strong> Guardians can view attendance and subject summaries. Students cannot remove a guardian link; a guardian or school administrator can manage it.
+                    <strong style="color:var(--sf-text);">Privacy safeguard:</strong> Guardians can view attendance and class summaries. Students cannot remove a guardian link; a guardian or school administrator can manage it.
                 </div>
             </div>
         </div>

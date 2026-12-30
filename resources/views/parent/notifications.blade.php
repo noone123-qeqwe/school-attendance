@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Attendance Alerts')
+@section('page-title', 'Alerts')
 
 @section('content')
 @php
@@ -46,7 +46,7 @@
                         <input type="hidden" name="unread" value="1">
                     @endif
                     <select name="child_id" class="pf-select pf-filter-select" data-auto-submit aria-label="Filter alerts by child">
-                        <option value="">All Children</option>
+                        <option value="">All children</option>
                         @foreach($children as $childOpt)
                             <option value="{{ $childOpt->id }}" @selected((string) $childOpt->id === $activeChild)>{{ $childOpt->name }}</option>
                         @endforeach

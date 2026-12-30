@@ -23,11 +23,11 @@
         {{-- 6-Digit Attendance Code Box --}}
         <div id="attendanceCodeSection" class="lam-qr-modal-pin" style="display: none;">
             <div class="lam-qr-modal-pin-label">
-                <i class="bi bi-key-fill me-1" aria-hidden="true"></i> Class Attendance Code
+                <i class="bi bi-key-fill me-1" aria-hidden="true"></i> Check-in code
             </div>
             <div class="lam-qr-modal-pin-row">
                 <div id="displaySessionCode" class="lam-qr-modal-pin-code lam-mono">------</div>
-                <button type="button" id="copyCodeBtn" class="lam-btn" style="min-height: 30px; padding: 4px 10px; font-size: 0.75rem;" title="Copy 6-digit attendance code">
+                <button type="button" id="copyCodeBtn" class="lam-btn" style="min-height: 30px; padding: 4px 10px; font-size: 0.75rem;" title="Copy the check-in code">
                     <i class="bi bi-copy" aria-hidden="true"></i>
                     <span>Copy</span>
                 </button>

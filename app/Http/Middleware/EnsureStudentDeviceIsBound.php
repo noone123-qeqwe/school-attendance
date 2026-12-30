@@ -62,7 +62,7 @@ class EnsureStudentDeviceIsBound
             ]);
 
             $boundDeviceName = $user->deviceBinding?->device_name ?: 'your registered device';
-            $errorMsg = "Unrecognized device. Attendance is restricted to {$boundDeviceName}. Please sign in from your bound device or request a reset from your instructor.";
+            $errorMsg = "Unrecognized device. Attendance is restricted to {$boundDeviceName}. Please sign in from your bound device or request a reset from your teacher.";
 
             // For AJAX/JSON requests (e.g., QR attendance confirmation)
             if ($request->expectsJson() || $request->ajax()) {

@@ -32,7 +32,7 @@
                 </p>
             </div>
             
-            <p>If you believe this is an error, please reach out to your instructor immediately or submit a formal excuse letter via the student portal.</p>
+            <p>If you believe this is an error, please reach out to your teacher immediately or submit a formal excuse letter via the student portal.</p>
             
             <p>Best regards,<br>School Administration</p>
         </div>

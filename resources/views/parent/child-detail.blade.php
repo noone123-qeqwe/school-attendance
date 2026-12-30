@@ -41,9 +41,9 @@
             <input type="hidden" name="tab" value="records">
 
             <div>
-                <label class="pf-label" for="parentRecordSubject">Subject</label>
+                <label class="pf-label" for="parentRecordSubject">Class</label>
                 <select name="subject" id="parentRecordSubject" class="pf-select">
-                    <option value="">All Subjects</option>
+                    <option value="">All Classes</option>
                     @foreach($subjects as $subj)
                         <option value="{{ $subj->code }}" @selected(($filters['subject'] ?? '') === $subj->code)>{{ $subj->code }} — {{ $subj->name }}</option>
                     @endforeach

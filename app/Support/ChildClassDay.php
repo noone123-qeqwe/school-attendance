@@ -94,7 +94,7 @@ final readonly class ChildClassDay
                         'start' => $start,
                         'end' => $end && $end->lt($start) ? $end->addDay() : $end,
                         'room' => trim((string) ($slot->room ?? $subject->room ?? '')) ?: 'Room TBA',
-                        'instructor' => (string) ($subject->instructorUser?->name ?? $subject->instructor ?? 'Faculty TBA'),
+                        'instructor' => (string) ($subject->instructorUser?->name ?? $subject->instructor ?? 'Teacher TBA'),
                         'in_term' => $subject->runsOn($date),
                     ];
                 }))

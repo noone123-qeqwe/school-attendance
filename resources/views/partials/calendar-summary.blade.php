@@ -3,7 +3,7 @@
     <div>
         <div class="ac-rate-top">
             <span class="ac-rate-val" id="{{ $ids['rate'] }}">—</span>
-            <span class="ac-rate-lbl">attendance in <span id="{{ $ids['period'] }}">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}</span>@isset($who) · {{ $who }}@endisset</span>
+            <span class="ac-rate-lbl">attended in <span id="{{ $ids['period'] }}">{{ \Carbon\Carbon::create($year, $month, 1)->format('F Y') }}</span>@isset($who) · {{ $who }}@endisset</span>
         </div>
         <div class="ac-bar" id="{{ $ids['bar'] }}" aria-hidden="true"></div>
     </div>

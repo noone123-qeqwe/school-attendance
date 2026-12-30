@@ -195,7 +195,7 @@ class RecordQrAttendanceAction
                     || $lockedSession->classroom_lng === null
                     || LocationIntegrityService::isNullIsland((float) $lockedSession->classroom_lat, (float) $lockedSession->classroom_lng)) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
-                        'qr' => 'The session location center is not set. Please ask your instructor to update the location.',
+                        'qr' => 'The session location center is not set. Please ask your teacher to update the location.',
                     ]);
                 }
                 if ($normalizedLat === null || $normalizedLng === null || $clampedAccuracy === null || $clampedAccuracy <= 0 || $clampedAccuracy > $maxAccuracy) {
@@ -212,7 +212,7 @@ class RecordQrAttendanceAction
                     );
                 } catch (\InvalidArgumentException) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
-                        'qr' => 'Invalid classroom location center. Please ask your instructor to refresh the session location.',
+                        'qr' => 'Invalid classroom location center. Please ask your teacher to refresh the session location.',
                     ]);
                 }
                 if ($integrity->isUncertainBoundary($recomputedDistance, $lockedRadius, $clampedAccuracy) || $recomputedDistance > $lockedRadius) {

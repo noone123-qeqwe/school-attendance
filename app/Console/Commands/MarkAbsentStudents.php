@@ -275,7 +275,7 @@ class MarkAbsentStudents extends Command
     {
         $dateFormatted = $date->format('M j, Y');
         
-        $message = "📋 You were marked absent in {$subject->name} ({$subject->code}) on {$dateFormatted}. If you attended this class, please contact your instructor immediately.";
+        $message = "📋 You were marked absent in {$subject->name} ({$subject->code}) on {$dateFormatted}. If you attended this class, please contact your teacher immediately.";
 
         try {
             broadcast(new NotificationSent(

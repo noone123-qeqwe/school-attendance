@@ -64,7 +64,7 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('Attendance trend', $html);
         $this->assertStringContainsString('afAttendanceRange', $html);
         $this->assertStringContainsString('Live QR sessions', $html);
-        $this->assertStringContainsString('Recent faculty excuse requests', $html);
+        $this->assertStringContainsString('Recent teacher excuse requests', $html);
         $this->assertStringContainsString('Recent audit activity', $html);
 
         // Notification dropdown must be mounted outside .af-topbar to prevent backdrop-filter trapping on mobile.

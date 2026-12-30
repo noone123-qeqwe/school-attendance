@@ -76,7 +76,7 @@
         </div>
 
         <div class="af-directory">
-            @foreach([['students', 'Active students', 'people', 'activeStudents'], ['teachers', 'Active faculty', 'person-workspace', 'activeTeachers']] as [$key, $label, $icon, $active])
+            @foreach([['students', 'Active students', 'people', 'activeStudents'], ['teachers', 'Active teachers', 'person-workspace', 'activeTeachers']] as [$key, $label, $icon, $active])
                 <a href="{{ route('admin.' . $key) }}">
                     <i class="bi bi-{{ $icon }}" aria-hidden="true"></i>
                     <span>{{ $label }}<strong>{{ number_format($kpi[$active]) }} <small>of {{ number_format($kpi[$key]) }}</small></strong></span>
@@ -165,14 +165,14 @@
                 <p id="afDayDetail" class="af-card-sub" aria-live="polite" @if(!$totalRecorded7d) hidden @endif>Select a day for the breakdown. Excused records count as attended.</p>
             </section>
 
-            <section class="af-card" aria-label="Recent faculty excuse requests">
+            <section class="af-card" aria-label="Recent teacher excuse requests">
                 <div class="af-card-head">
                     <div>
-                        <h2 class="af-card-title">Recent faculty excuse requests</h2>
+                        <h2 class="af-card-title">Recent teacher excuse requests</h2>
                     </div>
                     <a href="{{ route('admin.excuses') }}" class="af-link">Full queue &rarr;</a>
                     @if($teacherFeed->isNotEmpty())
-                    <div class="af-filter-pills" role="group" aria-label="Filter the six most recent faculty requests, pending first">
+                    <div class="af-filter-pills" role="group" aria-label="Filter the six most recent teacher requests, pending first">
                         @foreach(['all' => 'Recent', 'pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Declined'] as $filter => $label)
                             <button type="button" aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
                                     @class(['af-filter-pill', 'active' => $loop->first]) data-af-ta-filter="{{ $filter }}">
@@ -184,7 +184,7 @@
                 </div>
 
                 @if($teacherFeed->isEmpty())
-                    <div class="af-empty-box">No faculty requests to review.</div>
+                    <div class="af-empty-box">No teacher requests to review.</div>
                 @else
                     <div class="af-feed-list" id="afTeacherAbsenceList">
                         @foreach($teacherFeed as $item)
@@ -196,7 +196,7 @@
                             <div class="af-feed-row" data-af-ta-status="{{ $st }}">
                                 <div class="af-feed-main">
                                     <div class="af-feed-title">
-                                        {{ $item->user?->name ?? 'Faculty Member' }}
+                                        {{ $item->user?->name ?? 'Teacher' }}
                                         @if($item->user?->course)
                                             <span class="af-feed-code">{{ $item->user->course }}</span>
                                         @endif
@@ -215,8 +215,8 @@
                                         <form method="POST"
                                               action="{{ route('admin.excuse.approve', $item) }}"
                                               style="margin:0;"
-                                              data-af-confirm="Approve this faculty excuse notice for {{ $item->user?->name ?? 'this faculty member' }}?"
-                                              data-af-confirm-title="Approve faculty excuse"
+                                              data-af-confirm="Approve this teacher excuse notice for {{ $item->user?->name ?? 'this teacher' }}?"
+                                              data-af-confirm-title="Approve teacher excuse"
                                               data-af-confirm-label="Approve"
                                               data-af-confirm-tone="emerald"
                                               data-af-single-submit>
@@ -230,7 +230,7 @@
                             </div>
                         @endforeach
                     </div>
-                    <div class="af-empty-box" id="afTeacherAbsenceFilterEmpty" role="status" hidden>No recent faculty requests match this filter.</div>
+                    <div class="af-empty-box" id="afTeacherAbsenceFilterEmpty" role="status" hidden>No recent teacher requests match this filter.</div>
                 @endif
             </section>
 
@@ -328,7 +328,7 @@
             @foreach($yearLevels as $yl)
                 @php
                     $rate = $yl['rate'];
-                    $tone = $rate !== null && $rate >= 94 ? 'is-good' : ($rate !== null && $rate < 80 ? 'is-warn' : '');
+                    $tone = \App\Support\AttendanceRate::pick($rate, 'is-good', 'is-warn', 'is-warn');
                 @endphp
                 <div class="af-year-tile">
                     <div class="af-year-head">

@@ -156,8 +156,8 @@ class SidebarComposer
             'pendingRequestsCount' => 0,
             'unreadNotificationsCount' => 0,
             'initials' => 'FC',
-            'shortName' => 'Faculty',
-            'department' => 'Faculty',
+            'shortName' => 'Teacher',
+            'department' => 'Teacher',
             'position' => 'Instructor',
             'employeeId' => '',
             'subjectsQuickList' => [],
@@ -185,10 +185,10 @@ class SidebarComposer
         if (count($nameParts) >= 2) {
             $shortName = $nameParts[0] . ' ' . $nameParts[count($nameParts) - 1];
         } else {
-            $shortName = (string) ($teacher->name ?: 'Faculty');
+            $shortName = (string) ($teacher->name ?: 'Teacher');
         }
 
-        $department = trim((string) ($teacher->department ?: 'Faculty'));
+        $department = trim((string) ($teacher->department ?: 'Teacher'));
         $position = trim((string) ($teacher->position ?: 'Faculty Member'));
         $employeeId = trim((string) ($teacher->employee_id ?: ''));
 
@@ -414,7 +414,7 @@ class SidebarComposer
                         'code' => (string) $subject->code,
                         'name' => (string) $subject->name,
                         'room' => ($room !== '' && strtoupper($room) !== 'TBA') ? $room : 'Room TBA',
-                        'instructor' => (string) ($subject->instructorUser?->name ?? $subject->instructor ?? 'Instructor TBA'),
+                        'instructor' => (string) ($subject->instructorUser?->name ?? $subject->instructor ?? 'No teacher yet'),
                     ];
                 })->values()->all();
 

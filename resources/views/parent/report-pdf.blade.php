@@ -76,7 +76,7 @@
         <thead>
             <tr>
                 <th width="20%">Date</th>
-                <th width="25%">Subject</th>
+                <th width="25%">Class</th>
                 <th width="55%">Message</th>
             </tr>
         </thead>
@@ -98,7 +98,7 @@
         <thead>
             <tr>
                 <th width="20%">Date</th>
-                <th width="35%">Subject</th>
+                <th width="35%">Class</th>
                 <th width="20%">Status</th>
                 <th width="25%">Time In</th>
             </tr>

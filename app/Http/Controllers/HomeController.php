@@ -192,7 +192,7 @@ class HomeController extends Controller
                 'code' => $record->subject_code ?? $record->subject->code ?? '',
                 'instructor' => $record->subject->instructorUser->name
                     ?? $record->subject->instructor
-                    ?? 'Instructor TBA',
+                    ?? 'No teacher yet',
                 'schedule' => ($scheduleStart && $scheduleEnd) ? "{$scheduleStart} – {$scheduleEnd}" : 'Schedule TBA',
                 'schedule_start' => $scheduleStart,
                 'schedule_end' => $scheduleEnd,
@@ -830,7 +830,7 @@ class HomeController extends Controller
         }
 
         if (empty($selectedCodes)) {
-            return redirect()->back()->with('error', 'Please select at least one subject to submit your excuse letter for.')->withInput();
+            return redirect()->back()->with('error', 'Please select at least one class to submit your excuse letter for.')->withInput();
         }
 
         // Batch-fetch all eligible unexcused absences BEFORE storing uploaded files to prevent orphans
@@ -846,7 +846,7 @@ class HomeController extends Controller
             ->keyBy('subject_code');
 
         if ($eligibleAttendancesByCode->isEmpty()) {
-            return redirect()->route('excuses')->with('error', 'No unexcused absence record was found for the selected subjects and date.');
+            return redirect()->route('excuses')->with('error', 'No unexcused absence record was found for the selected classes and date.');
         }
 
         $attachmentPaths = [];
@@ -941,7 +941,7 @@ class HomeController extends Controller
 
             if ($submittedCount === 0) {
                 $cleanupAttachments($attachmentPaths);
-                return redirect()->route('excuses')->with('error', 'No unexcused absence record was found for the selected subjects and date.');
+                return redirect()->route('excuses')->with('error', 'No unexcused absence record was found for the selected classes and date.');
             }
         } catch (\Throwable $e) {
             if (($submittedCount ?? 0) === 0) {
@@ -956,8 +956,8 @@ class HomeController extends Controller
         }
 
         $msg = $submittedCount > 1 
-            ? "Excuse letters submitted successfully for {$submittedCount} subjects! They will be reviewed by your instructors."
-            : "Excuse letter submitted successfully! It will be reviewed by your instructor.";
+            ? "Excuse letters submitted successfully for {$submittedCount} classes! They will be reviewed by your teachers."
+            : "Excuse letter submitted successfully! It will be reviewed by your teacher.";
 
         return redirect()->route('excuses')->with('success', $msg);
     }
@@ -1146,8 +1146,8 @@ class HomeController extends Controller
         }
 
         $msg = $count > 1 
-            ? "Excuse letters submitted successfully for {$count} subjects! They will be reviewed by your instructors."
-            : "Excuse letter submitted successfully! It will be reviewed by your instructor.";
+            ? "Excuse letters submitted successfully for {$count} classes! They will be reviewed by your teachers."
+            : "Excuse letter submitted successfully! It will be reviewed by your teacher.";
 
         return redirect()->route('excuses')->with('success', $msg);
     }
@@ -1277,7 +1277,7 @@ class HomeController extends Controller
             if (!$out) {
                 return;
             }
-            fputcsv($out, ['Date', 'Subject Code', 'Subject Name', 'Instructor', 'Clock In', 'Clock Out', 'Method', 'Status', 'Remarks']);
+            fputcsv($out, ['Date', 'Subject Code', 'Subject Name', 'Teacher', 'Clock In', 'Clock Out', 'Method', 'Status', 'Remarks']);
             foreach ($records as $record) {
                 $status = ($record->excused || strcasecmp((string) $record->status, 'Excused') === 0)
                     ? 'Excused'

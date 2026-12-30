@@ -325,9 +325,9 @@ class TeacherDashboardService
         $greetHour = $nowManila->hour;
         $greeting = $greetHour < 12 ? 'Good morning' : ($greetHour < 17 ? 'Good afternoon' : 'Good evening');
 
-        $rawNameParts = preg_split('/\s+/', trim((string) ($teacher->name ?? 'Faculty'))) ?: [];
+        $rawNameParts = preg_split('/\s+/', trim((string) ($teacher->name ?? 'Teacher'))) ?: [];
         $honorifics = ['prof.', 'prof', 'dr.', 'dr', 'mr.', 'mr', 'ms.', 'ms', 'mrs.', 'mrs', 'engr.', 'engr'];
-        $firstName = $rawNameParts[0] ?? 'Faculty';
+        $firstName = $rawNameParts[0] ?? 'Teacher';
         if (in_array(strtolower($firstName), $honorifics, true) && isset($rawNameParts[1])) {
             $firstName = $rawNameParts[1];
         }
@@ -345,25 +345,22 @@ class TeacherDashboardService
             : max(0, $todayCount - $recordedTodayCount);
 
         $statusSegments = [];
-        if ($activeSessions->isNotEmpty()) {
-            $firstLive = $activeSessions->first();
-            $statusSegments[] = $firstLive->subject_code . ' live QR session active (' . $firstLive->checked_in_count . '/' . max($firstLive->checked_in_count, $firstLive->roster_count) . ' checked in)';
-        } elseif ($todayHoliday) {
-            $statusSegments[] = $todayHoliday->name . ' — no regular classes today';
+        if ($todayHoliday) {
+            $statusSegments[] = $todayHoliday->name . ': no regular classes today';
         } elseif ($todayCount > 0) {
-            $statusSegments[] = $todayCount . ' ' . \Illuminate\Support\Str::plural('class', $todayCount) . ' scheduled today';
+            $statusSegments[] = $todayCount . ' ' . \Illuminate\Support\Str::plural('class', $todayCount) . ' today';
         } else {
-            $statusSegments[] = $teacherSubjects->count() . ' assigned ' . \Illuminate\Support\Str::plural('class', $teacherSubjects->count());
+            $statusSegments[] = $teacherSubjects->count() . ' ' . \Illuminate\Support\Str::plural('class', $teacherSubjects->count());
         }
 
         if ($needsAttendanceTodayCount > 0) {
-            $statusSegments[] = $needsAttendanceTodayCount . ' ' . \Illuminate\Support\Str::plural('class', $needsAttendanceTodayCount) . ' awaiting attendance';
+            $statusSegments[] = $needsAttendanceTodayCount . ' ' . \Illuminate\Support\Str::plural('class', $needsAttendanceTodayCount) . ' without attendance yet';
         } elseif ($pendingQueues['totalPending'] > 0) {
-            $statusSegments[] = $pendingQueues['totalPending'] . ' pending ' . \Illuminate\Support\Str::plural('review', $pendingQueues['totalPending']);
+            $statusSegments[] = $pendingQueues['totalPending'] . ' ' . \Illuminate\Support\Str::plural('request', $pendingQueues['totalPending']) . ' to review';
         } elseif ($studentConcernsData['totalCount'] > 0) {
-            $statusSegments[] = $studentConcernsData['totalCount'] . ' ' . \Illuminate\Support\Str::plural('student', $studentConcernsData['totalCount']) . ' flagged for follow-up';
+            $statusSegments[] = $studentConcernsData['totalCount'] . ' ' . \Illuminate\Support\Str::plural('student', $studentConcernsData['totalCount']) . ' to follow up';
         } else {
-            $statusSegments[] = 'All classes and reviews are on track';
+            $statusSegments[] = 'Nothing to review';
         }
 
         return [
@@ -1074,7 +1071,7 @@ class TeacherDashboardService
             if ($isConsecutive3) {
                 $severity = 'critical';
                 $severityRank = 0;
-                $reasonLabel = '3+ consecutive absences (OSAS)';
+                $reasonLabel = 'Absent 3 or more times in a row (OSAS)';
             } elseif ($rate < 65 || $absences >= 3) {
                 $severity = 'critical';
                 $severityRank = 1;
@@ -1086,7 +1083,7 @@ class TeacherDashboardService
             } else {
                 $severity = 'caution';
                 $severityRank = 3;
-                $reasonLabel = $lates . ' late ' . \Illuminate\Support\Str::plural('arrival', $lates);
+                $reasonLabel = 'Late ' . $lates . ' times';
             }
 
             return (object) [

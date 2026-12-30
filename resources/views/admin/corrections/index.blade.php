@@ -34,10 +34,10 @@
         </form>
         @if($corrections->contains('status', 'pending'))
         <div class="ac-bulk">
-            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.approve') }}', this)" class="ac-act is-emerald">
+            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.approve') }}', this)" data-bulk-action disabled class="ac-act is-emerald">
                 <i class="bi bi-check2-all" aria-hidden="true"></i> Approve selected
             </button>
-            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.reject') }}', this)" class="ac-act is-danger">
+            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.reject') }}', this)" data-bulk-action disabled class="ac-act is-danger">
                 <i class="bi bi-x-lg" aria-hidden="true"></i> Decline selected
             </button>
             <label>
@@ -48,7 +48,7 @@
         @endif
 
         <div class="ac-flush">
-            <table class="adm-table ac-table">
+            <table class="adm-table ac-table is-review">
                 <thead>
                     <tr>
                         @if($canMutate)
@@ -92,11 +92,11 @@
                         <td data-label="Subject">
                             {{ $correction->attendance?->subject?->name ?? $correction->attendance?->subject_code ?? '—' }}
                         </td>
-                        <td data-label="Date">
+                        <td data-label="Date" class="ac-date">
                             {{ $correction->attendance?->date ? \Carbon\Carbon::parse($correction->attendance->date)->format('M d, Y') : '—' }}
                         </td>
                         <td data-label="Reason" class="ac-reason">
-                            <span class="ac-clip" style="display:block;" title="{{ $correction->reason }}">{{ $correction->reason ?: '—' }}</span>
+                            <span class="ac-clip">{{ $correction->reason ?: '—' }}</span>
                         </td>
                         <td data-label="Status">
                             @if($correction->status === 'pending')
@@ -156,9 +156,15 @@
 
 @if($canMutate)
 <script @cspNonce>
+function syncBulk() {
+    const none = !document.querySelector('.correction-cb:checked');
+    document.querySelectorAll('[data-bulk-action]').forEach(button => { button.disabled = none; });
+}
 function toggleAll(cb) {
     document.querySelectorAll('.correction-cb').forEach(el => el.checked = cb.checked);
+    syncBulk();
 }
+document.addEventListener('change', event => { if (event.target.matches('.correction-cb')) syncBulk(); });
 function submitBulk(url, button) {
     const checked = document.querySelectorAll('.correction-cb:checked');
     if (checked.length === 0) { window.showAfToast?.('Select at least one pending correction.', 'warning'); return; }

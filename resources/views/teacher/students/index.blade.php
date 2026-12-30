@@ -1,11 +1,11 @@
 @extends('layouts.app')
-@section('page-title', 'Student Record')
+@section('page-title', 'Students')
 
 @section('content')
 <div class="tf-page-head">
     <div>
-        <h1 data-same-title>Student Record</h1>
-        <p>Filter enrolled students by course, year level, semester, or attendance standing.</p>
+        <h1 data-same-title>Students</h1>
+        <p>Find a student by course, year, semester or attendance.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <x-action-menu label="Export the student list" text="Export">
@@ -25,7 +25,7 @@
         <span class="tc-stat-value tf-mono">{{ $students->count() }}</span>
     </div>
     <div class="tc-stat-chip">
-        <span class="tc-stat-label">My Subjects</span>
+        <span class="tc-stat-label">My Classes</span>
         <span class="tc-stat-value tf-mono">{{ $teacherSubjects->count() }}</span>
     </div>
     <div class="tc-stat-chip">
@@ -106,10 +106,8 @@
                         $total = $student->attendances->count();
                         $creditable = $student->attendances->where('excused', true)->count()
                             + $student->attendances->where('excused', false)->whereIn('status', ['Present', 'Late'])->count();
-                        $rate = isset($student->attendance_rate)
-                            ? (int) $student->attendance_rate
-                            : ($total > 0 ? round(($creditable / $total) * 100) : 0);
-                        $rateColor = $rate >= 90 ? 'var(--tf-emerald)' : ($rate >= 75 ? 'var(--tf-amber-text)' : 'var(--tf-danger)');
+                        $rate = \App\Support\AttendanceRate::of($creditable, $total);
+                        $rateColor = \App\Support\AttendanceRate::pick($rate, 'var(--tf-emerald)', 'var(--tf-amber-text)', 'var(--tf-danger)', 'var(--tf-text-muted)');
                         $semesterValue = $student->semester;
                         if (is_numeric($semesterValue)) {
                             $semesterLabel = (int) $semesterValue === 1 ? '1st' : ((int) $semesterValue === 2 ? '2nd' : ((int) $semesterValue === 3 ? 'Summer' : $semesterValue . 'th'));
@@ -127,7 +125,7 @@
                                     <div style="font-weight:650;color:var(--tf-text);">{{ $student->name }}</div>
                                     <div class="tf-mono" style="font-size:0.75rem;color:var(--tf-text-muted);">{{ $student->student_number ?: '—' }}</div>
                                 </div>
-                                <span class="row-brief tf-mono" style="font-size:0.8125rem;font-weight:700;color:{{ $rateColor }};"><span class="visually-hidden">Attendance rate </span>{{ $rate }}%</span>
+                                <span class="row-brief tf-mono" style="font-size:0.8125rem;font-weight:700;color:{{ $rateColor }};">@if($rate === null)No records yet@else<span class="visually-hidden">Attendance rate </span>{{ $rate }}%@endif</span>
                                 <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $student->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                             </div>
                         </td>
@@ -139,12 +137,16 @@
                         </td>
                         <td data-label="Semester" style="color:var(--tf-text-secondary);">{{ $semesterLabel }}</td>
                         <td data-label="Attendance Rate" style="min-width:130px;">
+                            @if($rate === null)
+                            <span style="font-size:0.75rem;color:var(--tf-text-muted);">No records yet</span>
+                            @else
                             <div class="d-flex align-items-center gap-2">
                                 <div style="flex:1;height:6px;background:var(--tf-surface-2);border-radius:999px;overflow:hidden;max-width:78px;">
                                     <div style="width:{{ $rate }}%;height:100%;background:{{ $rateColor }};border-radius:999px;"></div>
                                 </div>
                                 <span class="tf-mono" style="font-size:0.75rem;font-weight:700;color:{{ $rateColor }};">{{ $rate }}%</span>
                             </div>
+                            @endif
                         </td>
                         <td data-label="Total Records" class="tf-mono">{{ $total }} <span style="font-family:var(--tf-font-sans);font-size:0.75rem;color:var(--tf-text-muted);">records</span></td>
                         <td data-label="Actions" class="text-end">
@@ -191,9 +193,9 @@
                         <div id="studentName" class="tf-input" style="background:var(--tf-surface-2);"></div>
                     </div>
                     <div class="mb-3">
-                        <label class="tf-label" for="warnSubjectSelect">Subject</label>
+                        <label class="tf-label" for="warnSubjectSelect">Class</label>
                         <select name="subject_code" id="warnSubjectSelect" class="tf-select" required>
-                            <option value="">Select Subject</option>
+                            <option value="">Select Class</option>
                             @foreach($teacherSubjects as $subject)
                                 <option value="{{ $subject->code }}">{{ $subject->code }} — {{ $subject->name }}</option>
                             @endforeach

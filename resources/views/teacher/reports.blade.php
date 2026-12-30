@@ -86,9 +86,9 @@
             @endif
 
             <div style="min-width:210px;flex:1 1 200px;max-width:280px;">
-                <label class="tf-label" for="teacherReportSubject">Subject</label>
+                <label class="tf-label" for="teacherReportSubject">Class</label>
                 <select name="subject" id="teacherReportSubject" class="tf-select">
-                    <option value="">All My Subjects</option>
+                    <option value="">All My Classes</option>
                     @foreach($teacherSubjects as $ts)
                         <option value="{{ $ts->code }}" {{ request('subject') == $ts->code ? 'selected' : '' }}>{{ $ts->code }} — {{ $ts->name }}</option>
                     @endforeach
@@ -154,7 +154,7 @@
                 <tbody>
                     @forelse($percentageData as $i => $row)
                         @php
-                            $rateColor = $row['rate'] >= 80 ? 'var(--tf-emerald)' : ($row['rate'] >= 70 ? 'var(--tf-amber-text)' : 'var(--tf-danger)');
+                            $rateColor = \App\Support\AttendanceRate::pick($row['rate'], 'var(--tf-emerald)', 'var(--tf-amber-text)', 'var(--tf-danger)');
                         @endphp
                         <tr>
                             <td data-label="#" class="tf-mono" style="color:var(--tf-text-muted);">{{ $i + 1 }}</td>
@@ -181,7 +181,7 @@
                         <tr>
                             <td colspan="9" class="empty-state">
                                 <i class="bi bi-bar-chart" aria-hidden="true"></i>
-                                <div>No student attendance records found for your subjects.</div>
+                                <div>No student attendance records found for your classes.</div>
                             </td>
                         </tr>
                     @endforelse
@@ -196,7 +196,7 @@
                         <th>Time In</th>
                         <th>Student Name</th>
                         <th>Student ID</th>
-                        <th>Subject</th>
+                        <th>Class</th>
                         <th>Status</th>
                     </tr>
                 </thead>
@@ -208,7 +208,7 @@
                             <td data-label="Time In" class="tf-mono" style="color:var(--tf-rose);">{{ $att->time_in ? \Carbon\Carbon::parse($att->time_in)->format('g:i A') : '—' }}</td>
                             <td data-label="Student Name" style="font-weight:650;">{{ $att->user->name ?? 'Unknown' }}</td>
                             <td data-label="Student ID"><span class="tf-pill tf-pill-muted tf-mono">{{ $att->user->student_number ?? 'N/A' }}</span></td>
-                            <td data-label="Subject"><span class="tf-code-pill">{{ $att->subject_code }}</span></td>
+                            <td data-label="Class"><span class="tf-code-pill">{{ $att->subject_code }}</span></td>
                             <td data-label="Status">
                                 @if($att->excused)
                                     <span class="tf-pill tf-pill-sky">Excused</span>

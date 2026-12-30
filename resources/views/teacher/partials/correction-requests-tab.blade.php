@@ -53,7 +53,7 @@
                                 </div>
                             </div>
                         </td>
-                        <td data-label="Reason" style="max-width: 300px;">
+                        <td data-label="Reason" style="max-width: 420px;">
                             <div class="excuse-summary">
                                 <div class="reason" style="font-weight: 500;">{{ $c->reason }}</div>
                                 @if($c->teacher_notes)
@@ -77,21 +77,19 @@
                                         @csrf
                                         <input type="hidden" name="action" value="approve">
                                         <input type="hidden" name="notes" value="">
-                                        <button type="submit" class="action-approve" title="Approve">
-                                            <i class="bi bi-check-lg" aria-hidden="true"></i><span class="act-word">Approve</span>
+                                        <button type="submit" class="action-approve">Approve
                                         </button>
                                     </form>
                                     <form action="{{ route('teacher.corrections.update', $c) }}" method="POST" class="d-inline" data-correction-form="reject" data-student-name="{{ $c->student->name ?? 'Student' }}">
                                         @csrf
                                         <input type="hidden" name="action" value="reject">
                                         <input type="hidden" name="notes" value="">
-                                        <button type="submit" class="action-reject" title="Decline">
-                                            <i class="bi bi-x-lg" aria-hidden="true"></i><span class="act-word">Decline</span>
+                                        <button type="submit" class="action-reject">Decline
                                         </button>
                                     </form>
                                 </div>
                             @else
-                                <span style="font-size: 0.8rem; color: var(--tf-text-secondary);">Processed</span>
+                                <span style="font-size: 0.8rem; color: var(--tf-text-secondary);">Reviewed</span>
                             @endif
                         </td>
                     </tr>
@@ -141,7 +139,7 @@
                     tone: isReject ? 'danger' : 'approve',
                     showNote: true,
                     requireNote: isReject,
-                    noteLabel: isReject ? 'Reason for Declining *' : 'Instructor Note (Optional)',
+                    noteLabel: isReject ? 'Reason for Declining *' : 'Teacher Note (Optional)',
                     notePlaceholder: isReject ? 'Provide a clear reason for declining this request...' : 'Optional verification note...',
                 });
                 if (!res.confirmed) return;

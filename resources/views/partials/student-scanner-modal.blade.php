@@ -1,4 +1,4 @@
-<!-- Student QR & 6-Digit PIN Attendance Scanner -->
+<!-- Student QR & check-in code Attendance Scanner -->
 @php($scannerPage = request()->routeIs('mobile.scan'))
 @php($checkIn = app(\App\Services\AttendanceWindow::class)->payload(Auth::user()))
 <div id="studentScannerModal"
@@ -8,10 +8,7 @@
 
     {{-- Top Floating Bar --}}
     <div class="sf-scanner-topbar">
-        <span class="sf-live-scanner-pill" id="sfScannerTopPill">
-            <span style="width:6px;height:6px;border-radius:50%;background:var(--sf-rose-bright);display:inline-block;"></span>
-            <span id="sfScannerPillLabel">LIVE QR SCANNER</span>
-        </span>
+        <span aria-hidden="true"></span>
 
         <div style="display:flex;align-items:center;gap:8px;">
             <button type="button" id="torchCameraBtn" data-action="toggle-torch" class="sf-icon-btn" title="Flashlight" aria-label="Flashlight" aria-pressed="false" style="display:none;border-radius:50%;">
@@ -35,7 +32,7 @@
             Scan QR
         </button>
         <button type="button" id="tabCodeMode" class="sf-segmented-btn" data-action="switch-code" aria-pressed="false" aria-controls="scannerCodeView">
-            Enter PIN
+            Enter code
         </button>
     </div>
 
@@ -57,7 +54,7 @@
         {{-- Mode 1: Camera QR Scanner --}}
         <div id="scannerActiveView" style="width:100%;display:flex;flex-direction:column;align-items:center;">
             <h2 style="margin:0 0 4px;font-size:1.25rem;font-weight:700;color:var(--sf-text);">Scan Classroom QR</h2>
-            <p class="sf-scanner-sub">Align the instructor's rotating QR code inside the frame</p>
+            <p class="sf-scanner-sub">Point the camera at your teacher's QR code</p>
 
             <div id="scannerVideoContainer" class="sf-viewfinder">
                 <div id="reader"></div>
@@ -87,7 +84,7 @@
                             <span id="retryCameraBtnText">Allow Camera</span>
                         </button>
                         <button type="button" class="sf-btn sf-btn-secondary sf-btn-block" data-action="switch-code">
-                            Enter 6-Digit PIN Instead
+                            Enter the code instead
                         </button>
                     </div>
                 </div>
@@ -104,19 +101,19 @@
 
             <div style="display:flex;flex-direction:column;gap:8px;width:100%;max-width:310px;margin-top:14px;">
                 <button type="button" class="sf-btn sf-btn-secondary sf-btn-block" data-action="paste-copied-code" id="cameraPasteBtn">
-                    Paste Copied Code
+                    Paste code
                 </button>
             </div>
         </div>
 
-        {{-- Mode 2: 6-Digit Instructor PIN View --}}
+        {{-- Mode 2: check-in code view --}}
         <div id="scannerCodeView" style="display:none;width:100%;">
             <div class="sf-card" style="padding:22px 20px;text-align:left;">
-                <h2 style="margin:0 0 3px;font-size:1.0625rem;font-weight:700;color:var(--sf-text);">Enter Instructor PIN</h2>
-                <p style="margin:0 0 14px;font-size:0.75rem;color:var(--sf-text-muted);">Type the 6-digit session code shown by your instructor</p>
+                <h2 style="margin:0 0 3px;font-size:1.0625rem;font-weight:700;color:var(--sf-text);">Enter the check-in code</h2>
+                <p style="margin:0 0 14px;font-size:0.75rem;color:var(--sf-text-muted);">Type the 6 numbers your teacher shows in class</p>
 
-                <label class="sf-label" for="sfPinBox0">6-Digit Session PIN</label>
-                <div class="sf-otp-row" role="group" aria-label="6-digit attendance PIN">
+                <label class="sf-label" for="sfPinBox0">Check-in code</label>
+                <div class="sf-otp-row" role="group" aria-label="6-digit check-in code">
                     @for($p = 0; $p < 6; $p++)
                         <input type="text"
                                id="sfPinBox{{ $p }}"
@@ -130,10 +127,10 @@
                 </div>
 
                 {{-- Backing input kept synchronized for full token paste & existing logic --}}
-                <input type="text" id="directSessionCodeInput" class="sf-sr-only" maxlength="500" autocomplete="off" aria-label="Attendance code">
+                <input type="text" id="directSessionCodeInput" class="sf-sr-only" maxlength="500" autocomplete="off" aria-label="Check-in code">
 
                 <div id="codeEntryHint" style="font-size:0.75rem;color:var(--sf-text-muted);margin-bottom:10px;" aria-live="polite">
-                    6-digit session PIN or copied QR token
+                    You can also paste a copied code
                 </div>
 
                 <div id="scannerCodeGpsBadge" class="sf-pill" data-gps-state="searching" role="status" aria-live="polite" style="margin-bottom:16px;max-width:310px;height:auto;white-space:normal;line-height:1.4;text-align:left;border-radius:14px;">
@@ -147,13 +144,13 @@
 
                 <div style="display:flex;flex-direction:column;gap:8px;">
                     <button type="button" id="codeSubmitBtn" class="sf-btn sf-btn-primary sf-btn-lg sf-btn-block" data-action="submit-code">
-                        Verify &amp; Record Attendance
+                        Check in
                     </button>
                     <button type="button" id="pasteClipboardBtn" class="sf-btn sf-btn-secondary sf-btn-block" data-action="paste-copied-code">
-                        Paste Copied Code
+                        Paste code
                     </button>
                     <button type="button" id="switchToCameraBtn" class="sf-btn sf-btn-ghost sf-btn-block" data-action="switch-scan">
-                        Switch to Camera Scan
+                        Use the camera
                     </button>
                 </div>
             </div>
@@ -172,11 +169,11 @@
                         <span id="resultBadge" class="sf-pill"></span>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-                        <span style="color:var(--sf-text-muted);">Subject</span>
+                        <span style="color:var(--sf-text-muted);">Class</span>
                         <strong id="resultSubject" style="color:var(--sf-text);text-align:right;"></strong>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-                        <span style="color:var(--sf-text-muted);">Instructor</span>
+                        <span style="color:var(--sf-text-muted);">Teacher</span>
                         <span id="resultInstructor" style="color:var(--sf-text-soft);text-align:right;"></span>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
@@ -199,16 +196,13 @@
                 </div>
 
                 <div style="display:flex;gap:8px;">
-                    <button type="button" id="resultRetryBtn" data-action="result-retry" class="sf-btn sf-btn-secondary" style="flex:1;display:none;">Try Again</button>
+                    <button type="button" id="resultRetryBtn" data-action="result-retry" class="sf-btn sf-btn-primary" style="flex:1;display:none;">Try Again</button>
                     <button type="button" id="resultDoneBtn" data-action="result-done" class="sf-btn sf-btn-primary" style="flex:1;">Done</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div style="font-size:0.75rem;color:var(--sf-text-muted);text-align:center;">
-        Protected by campus geofencing &amp; bound device verification
-    </div>
 </div>
 
 {{-- Outside Classroom Range Popup Modal --}}
@@ -618,7 +612,6 @@ function switchScannerMode(mode) {
     const codeView = document.getElementById('scannerCodeView');
     const resultView = document.getElementById('scannerResultView');
     const torchBtn = document.getElementById('torchCameraBtn');
-    const pillLabel = document.getElementById('sfScannerPillLabel');
     const codeBtn = document.getElementById('codeSubmitBtn');
     const hint = document.getElementById('codeEntryHint');
 
@@ -629,19 +622,17 @@ function switchScannerMode(mode) {
     if (resultView) resultView.style.display = 'none';
 
     if (mode === 'scan') {
-        if (pillLabel) pillLabel.textContent = 'LIVE QR SCANNER';
         if (scanView) scanView.style.display = 'flex';
         if (codeView) codeView.style.display = 'none';
         startHtml5Scanner();
     } else {
-        if (pillLabel) pillLabel.textContent = 'SESSION PIN ENTRY';
         if (scanView) scanView.style.display = 'none';
         if (codeView) codeView.style.display = 'block';
         if (torchBtn) torchBtn.style.display = 'none';
         const flipBtn = document.getElementById('flipCameraBtn');
         if (flipBtn) flipBtn.style.display = 'none';
-        if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Verify & Record Attendance'; }
-        if (hint) { hint.style.color = 'var(--sf-text-muted)'; hint.textContent = '6-digit session PIN or copied QR token'; }
+        if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Check in'; }
+        if (hint) { hint.style.color = 'var(--sf-text-muted)'; hint.textContent = 'You can also paste a copied code'; }
         safeStopScanner();
         setTimeout(() => focusPinBox(0), 60);
     }
@@ -662,7 +653,7 @@ function handleCopiedCodeInput(rawText) {
         const c = parsed.code.toUpperCase();
         if (input) input.value = c.substring(0, 3) + ' ' + c.substring(3);
         syncPinBoxesFromBacking();
-        if (hint) { hint.style.color = 'var(--sf-emerald)'; hint.textContent = 'Copied code accepted: ' + c; }
+        if (hint) { hint.style.color = 'var(--sf-emerald)'; hint.textContent = 'Code found: ' + c; }
         window.triggerHaptic?.('success');
         setTimeout(() => submitDirectCode(), 250);
         return;
@@ -670,13 +661,13 @@ function handleCopiedCodeInput(rawText) {
 
     if (parsed.token || (parsed.code && parsed.code.length >= 4)) {
         if (input) input.value = parsed.token || parsed.code;
-        if (hint) { hint.style.color = 'var(--sf-emerald)'; hint.textContent = 'Copied attendance token detected!'; }
+        if (hint) { hint.style.color = 'var(--sf-emerald)'; hint.textContent = 'Code found.'; }
         window.triggerHaptic?.('success');
         setTimeout(() => onQrScanSuccess(parsed.token || parsed.code, 'code'), 250);
         return;
     }
 
-    if (hint) { hint.style.color = 'var(--sf-amber-text)'; hint.textContent = 'Check that your copied text contains a valid 6-digit PIN.'; }
+    if (hint) { hint.style.color = 'var(--sf-amber-text)'; hint.textContent = 'No 6-digit code in what you copied.'; }
 }
 
 async function pasteCopiedCodeFromClipboard() {
@@ -692,7 +683,7 @@ async function pasteCopiedCodeFromClipboard() {
         switchScannerMode('code');
         focusPinBox(0);
         const hint = document.getElementById('codeEntryHint');
-        if (hint) { hint.style.color = 'var(--sf-amber-text)'; hint.textContent = 'Paste your copied code directly (Ctrl+V or long-press).'; }
+        if (hint) { hint.style.color = 'var(--sf-amber-text)'; hint.textContent = 'Paste the code into the first box.'; }
     }
 }
 
@@ -706,7 +697,7 @@ function submitDirectCode() {
     const tokenVal = parsed.token;
 
     if (!codeVal && !tokenVal) {
-        if (hint) { hint.style.color = 'var(--sf-danger)'; hint.textContent = 'Please enter the 6-digit attendance PIN.'; }
+        if (hint) { hint.style.color = 'var(--sf-danger)'; hint.textContent = 'Please enter all 6 numbers.'; }
         focusPinBox(0);
         window.triggerHaptic?.('error');
         return;
@@ -714,7 +705,7 @@ function submitDirectCode() {
 
     if (hint) { hint.style.color = 'var(--sf-rose)'; hint.textContent = 'Verifying code...'; }
     const codeBtn = document.getElementById('codeSubmitBtn');
-    if (codeBtn) { codeBtn.disabled = true; codeBtn.textContent = 'Verifying PIN...'; }
+    if (codeBtn) { codeBtn.disabled = true; codeBtn.textContent = 'Checking code…'; }
     onQrScanSuccess(tokenVal || codeVal, 'code');
 }
 
@@ -729,7 +720,6 @@ function showScannerClosed(closed) {
     document.getElementById('scannerClosedView').style.display = closed ? 'block' : 'none';
     document.getElementById('mobileModeSwitcher').style.display = closed ? 'none' : '';
     if (!closed) return;
-    document.getElementById('sfScannerPillLabel').textContent = 'CHECK-IN CLOSED';
     ['scannerActiveView', 'scannerCodeView', 'scannerResultView', 'torchCameraBtn', 'flipCameraBtn'].forEach((id) => {
         document.getElementById(id).style.display = 'none';
     });
@@ -855,12 +845,12 @@ async function startHtml5Scanner() {
 
     if (!window.isSecureContext && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
         if (loadingOverlay) loadingOverlay.style.display = 'none';
-        showCameraError("unsupported", "Camera access requires HTTPS or localhost. Switch to 6-digit PIN entry.");
+        showCameraError("unsupported", "The camera does not work on this address. Enter the code instead.");
         return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         if (loadingOverlay) loadingOverlay.style.display = 'none';
-        showCameraError("unsupported", "Camera scanning is unavailable on this browser. Use the 6-digit PIN instead.");
+        showCameraError("unsupported", "The camera does not work in this browser. Enter the code instead.");
         return;
     }
 
@@ -974,8 +964,8 @@ async function startHtml5Scanner() {
         if (currentScannerMode === 'scan') {
             const errName = err ? (err.name || '') : '';
             if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') showCameraError('permission_denied');
-            else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') showCameraError('camera_unavailable', 'No camera detected. Switch to 6-digit PIN entry.');
-            else showCameraError('camera_unavailable', 'Unable to access your camera. You can enter the 6-digit PIN instead.');
+            else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') showCameraError('camera_unavailable', 'No camera found. Enter the code instead.');
+            else showCameraError('camera_unavailable', 'The camera did not open. You can enter the code instead.');
         }
     }
 }
@@ -1011,7 +1001,7 @@ function showCameraError(type = 'init_failed', customMsg = null) {
     if (loadingOverlay) loadingOverlay.style.display = 'none';
     if (laser) laser.style.display = 'none';
     if (title) title.textContent = type === 'permission_denied' ? 'Camera Permission Denied' : (type === 'unsupported' ? 'Camera Not Supported' : 'Camera Unavailable');
-    if (text) text.textContent = customMsg || 'Please allow camera access in your browser settings or enter the 6-digit PIN instead.';
+    if (text) text.textContent = customMsg || 'Please allow camera access in your browser settings or enter the code instead.';
     if (retryBtn) retryBtn.style.display = type === 'unsupported' ? 'none' : 'inline-flex';
     if (notice) notice.style.display = 'flex';
 }
@@ -1157,7 +1147,7 @@ async function onQrScanSuccess(decodedText, method = 'qr', locationWaited = fals
     const hint = document.getElementById('codeEntryHint');
 
     if (method === 'code' || currentScannerMode === 'code') {
-        if (codeBtn) { codeBtn.disabled = true; codeBtn.textContent = 'Verifying PIN...'; }
+        if (codeBtn) { codeBtn.disabled = true; codeBtn.textContent = 'Checking code…'; }
         if (hint) { hint.style.color = 'var(--sf-rose)'; hint.textContent = 'Verifying code...'; }
     } else {
         if (overlay) overlay.style.display = 'flex';
@@ -1233,7 +1223,7 @@ async function onQrScanSuccess(decodedText, method = 'qr', locationWaited = fals
             const destination = new URL(data.verification_url, window.location.origin);
             if (destination.origin === window.location.origin && destination.pathname.startsWith('/qr/scan/')) {
                 isScanInFlight = false;
-                if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Verify & Record Attendance'; }
+                if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Check in'; }
                 window.location.assign(destination.href);
                 return;
             }
@@ -1274,7 +1264,7 @@ async function onQrScanSuccess(decodedText, method = 'qr', locationWaited = fals
 function renderScanSuccess(data) {
     clearAutoCloseTimer();
     const codeBtn = document.getElementById('codeSubmitBtn');
-    if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Verify & Record Attendance'; }
+    if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Check in'; }
 
     document.getElementById('scannerActiveView').style.display = 'none';
     document.getElementById('scannerCodeView').style.display = 'none';
@@ -1289,6 +1279,7 @@ function renderScanSuccess(data) {
     const detailsBox = document.getElementById('resultDetailsBox');
     if (detailsBox) detailsBox.style.display = 'flex';
     if (retryBtn) retryBtn.style.display = 'none';
+    setDoneButton('Done', true);
 
     if (data.already_clocked_in) {
         iconBox.style.background = 'var(--sf-sky-bg)';
@@ -1329,17 +1320,26 @@ function renderScanSuccess(data) {
 
     try { sessionStorage.removeItem('sf_presence_none_until'); } catch (_) {}
     window.studentPresenceGuardian?.syncActiveSession(true);
-    document.getElementById('resultSubject').textContent = (data.subject || 'Subject') + (data.subject_code ? ' (' + data.subject_code + ')' : '');
-    document.getElementById('resultInstructor').textContent = data.instructor || 'Instructor';
+    document.getElementById('resultSubject').textContent = (data.subject || 'Class') + (data.subject_code ? ' (' + data.subject_code + ')' : '');
+    document.getElementById('resultInstructor').textContent = data.instructor || 'Teacher';
     document.getElementById('resultSection').textContent = data.section || 'Regular';
     document.getElementById('resultTimestamp').textContent = (data.date || '') + (data.time ? ' · ' + data.time : '');
+}
+
+// After a failed try, trying again is the main button; Close is the quiet one.
+function setDoneButton(label, isMain) {
+    const button = document.getElementById('resultDoneBtn');
+    if (!button) return;
+    button.textContent = label;
+    button.classList.toggle('sf-btn-primary', isMain);
+    button.classList.toggle('sf-btn-secondary', !isMain);
 }
 
 function renderScanError(data) {
     clearAutoCloseTimer();
     isScanInFlight = false;
     const codeBtn = document.getElementById('codeSubmitBtn');
-    if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Verify & Record Attendance'; }
+    if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Check in'; }
 
     document.getElementById('scannerActiveView').style.display = 'none';
     document.getElementById('scannerCodeView').style.display = 'none';
@@ -1365,7 +1365,7 @@ function renderScanError(data) {
         session_expired: 'Session Expired',
         session_inactive: 'Session Ended',
         session_closed: 'Session Ended',
-        invalid_code: 'Invalid PIN Code',
+        invalid_code: 'Wrong code',
         invalid_token: 'Invalid QR Code',
         location_required: 'Location Required',
         unreliable_gps: 'Weak GPS Signal',
@@ -1378,9 +1378,13 @@ function renderScanError(data) {
         outside_schedule: 'Attendance Closed',
     };
     title.textContent = titleMap[errDetail] || titleMap[errType] || 'Unable to Record Attendance';
-    subtitle.textContent = data.message || 'Please check with your instructor and try again.';
+    const reason = data.message || 'Please ask your teacher for help and try again.';
+    // Say so only when it is certain: a lost connection or a closed record can still have a check-in.
+    const notCheckedIn = errType !== '' && ![errType, errDetail].includes('attendance_finalized');
+    subtitle.textContent = notCheckedIn ? `You are not checked in yet. ${reason}` : reason;
     document.getElementById('resultDetailsBox').style.display = 'none';
     if (retryBtn) retryBtn.style.display = 'inline-flex';
+    setDoneButton('Close', false);
     if (errType === 'outside_classroom') showOutsideRangePopup(data);
     if (errType === 'outside_schedule') window.AttendanceWindow?.refresh();
     window.triggerHaptic?.('error');
@@ -1532,7 +1536,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const overlay = document.getElementById('scannerProcessingOverlay');
         if (overlay) overlay.style.display = 'none';
         const codeBtn = document.getElementById('codeSubmitBtn');
-        if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Verify & Record Attendance'; }
+        if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Check in'; }
         const modal = document.getElementById('studentScannerModal');
         const resultView = document.getElementById('scannerResultView');
         const showingResult = resultView && resultView.style.display !== 'none';

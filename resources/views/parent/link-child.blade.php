@@ -12,7 +12,7 @@
         <section class="pf-card pf-stack" style="gap:12px;">
             <div class="pf-card-head" style="margin-bottom:2px;">
                 <div>
-                    <h2 class="pf-card-title" style="font-size:0.9375rem;">Linked Students ({{ $linkedChildren->count() }})</h2>
+                    <h2 class="pf-card-title" style="font-size:0.9375rem;">My Children ({{ $linkedChildren->count() }})</h2>
                     <p class="pf-card-sub" style="margin:3px 0 0;">Connected student accounts monitored by your guardian profile.</p>
                 </div>
             </div>

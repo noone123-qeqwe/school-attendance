@@ -34,7 +34,7 @@
         if (array_intersect(['Saturday', 'Sunday'], $rawDays)) {
             $hasWeekend = true;
         }
-        $instructor = $subject->instructorUser?->name ?? $subject->instructor ?? 'Instructor TBA';
+        $instructor = $subject->instructorUser?->name ?? $subject->instructor ?? 'No teacher yet';
         $units = (float) ($subject->units ?: 3.0);
         $unitsText = fmod($units, 1.0) === 0.0 ? (string) (int) $units : number_format($units, 1);
         $attInfo = ($subjectAttendanceMap ?? [])[$subject->code] ?? ['count' => 0, 'total' => 0, 'recent' => []];
@@ -178,7 +178,7 @@
     {{-- View, day and search --}}
     <div class="sf-toolbar sf-classes-toolbar">
         <div class="sf-segmented" role="group" aria-label="Classes layout mode">
-            <button type="button" class="sf-segmented-btn active" id="sfClassesViewListBtn" data-classes-view="list" aria-pressed="true">Courses</button>
+            <button type="button" class="sf-segmented-btn active" id="sfClassesViewListBtn" data-classes-view="list" aria-pressed="true">Classes</button>
             <button type="button" class="sf-segmented-btn" id="sfClassesViewGridBtn" data-classes-view="weekly" aria-pressed="false">Weekly</button>
         </div>
         <div class="sf-filter-pills" role="group" aria-label="Filter by day">
@@ -189,19 +189,19 @@
         </div>
         <div class="sf-search-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input type="search" id="scheduleSearchInput" class="sf-input" placeholder="Search course, teacher or room" aria-label="Search course, teacher or room">
+            <input type="search" id="scheduleSearchInput" class="sf-input" placeholder="Search class, teacher or room" aria-label="Search class, teacher or room">
         </div>
     </div>
 
     <div class="sf-classes-section-head">
         <h2>My classes</h2>
         <span class="sf-classes-result-count" id="sfClassesResultCount" role="status" aria-live="polite" aria-atomic="true">
-            {{ count($coursesData) }} {{ count($coursesData) === 1 ? 'course' : 'courses' }}
+            {{ count($coursesData) }} {{ count($coursesData) === 1 ? 'class' : 'classes' }}
         </span>
     </div>
 
     {{-- Course cards: the same on phones and computers --}}
-    <section class="sf-course-cards" id="sfClassesListPanel" aria-label="Enrolled courses list">
+    <section class="sf-course-cards" id="sfClassesListPanel" aria-label="Enrolled classes list">
         @forelse($coursesData as $course)
             @php
                 $attTotal = $course['attendance_record_count'];
@@ -232,7 +232,7 @@
                 </span>
                 <span class="sf-course-attendance">
                     @if($attTotal > 0)
-                        <span class="sf-course-attendance-bar" aria-hidden="true"><span style="width:{{ $attShare }}%"></span></span>
+                        <span class="sf-course-attendance-bar" aria-hidden="true"><span class="{{ \App\Support\AttendanceRate::pick($attShare, '', 'is-warn', 'is-bad') }}" style="width:{{ $attShare }}%"></span></span>
                         <span>{{ $course['credited_count'] }} of {{ $attTotal }} attended or excused</span>
                     @else
                         <span>No attendance yet</span>
@@ -241,13 +241,13 @@
             </button>
         @empty
             <div class="sf-card sf-empty-state">
-                <h3>No enrolled courses</h3>
-                <p>You are currently not registered for any subjects this semester.</p>
+                <h3>No enrolled classes</h3>
+                <p>You are currently not registered for any classes this semester.</p>
             </div>
         @endforelse
         <div class="sf-card sf-empty-state" id="sfListFilterEmpty" hidden>
-            <h3>No matching courses</h3>
-            <p>Try another day, or search for another code, room, or instructor.</p>
+            <h3>No matching classes</h3>
+            <p>Try another day, or search for another code, room, or teacher.</p>
         </div>
     </section>
 
@@ -304,11 +304,11 @@
         @endforeach
         <div class="sf-card sf-empty-state" id="sfWeeklyFilterEmpty" hidden>
             <h3>No matching classes in weekly grid</h3>
-            <p>Try another day, or search for another code, room, or instructor.</p>
+            <p>Try another day, or search for another code, room, or teacher.</p>
         </div>
         <div class="sf-card sf-empty-state" id="sfWeeklyNoSchedule" hidden>
             <h3>No scheduled meeting times yet</h3>
-            <p>Courses with a confirmed timetable will appear here.</p>
+            <p>Classes with a confirmed timetable will appear here.</p>
         </div>
     </section>
 </div>
@@ -321,14 +321,14 @@
             <span class="sf-code-chip is-rose" id="sfDrawerCode">CODE</span>
             <span class="sf-pill" id="sfDrawerUnits">3 units</span>
         </div>
-        <button type="button" class="sf-modal-close" id="sfDrawerCloseBtn" aria-label="Close course details">
+        <button type="button" class="sf-modal-close" id="sfDrawerCloseBtn" aria-label="Close class details">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
     </div>
     <div class="sf-drawer-body">
         <div>
-            <h2 id="sfDrawerTitle" style="margin:0 0 4px;font-size:1.125rem;font-weight:700;color:var(--sf-text);">Course Title</h2>
-            <div id="sfDrawerInstructor" style="font-size:0.78125rem;color:var(--sf-text-secondary);">Instructor</div>
+            <h2 id="sfDrawerTitle" style="margin:0 0 4px;font-size:1.125rem;font-weight:700;color:var(--sf-text);">Class Title</h2>
+            <div id="sfDrawerInstructor" style="font-size:0.78125rem;color:var(--sf-text-secondary);">Teacher</div>
         </div>
 
         <div class="sf-drawer-info-grid">
@@ -350,7 +350,7 @@
             </a>
             <a data-course-checkin {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_code' => 1])) }} class="sf-btn sf-btn-secondary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
-                <span>Enter PIN</span>
+                <span>Enter code</span>
             </a>
         </div>
         <p class="aw-reason" data-course-checkin data-aw-reason="*"></p>
@@ -374,8 +374,8 @@
                     <span class="sf-code-chip is-rose" id="sfMobCourseCode">CODE</span>
                     <span class="sf-pill" id="sfMobCourseUnits">3 units</span>
                 </div>
-                <h3 id="sfMobCourseTitle">Course Title</h3>
-                <p id="sfMobCourseInstructor">Instructor</p>
+                <h3 id="sfMobCourseTitle">Class Title</h3>
+                <p id="sfMobCourseInstructor">Teacher</p>
             </div>
         </div>
         <div class="sf-modal-body" style="display:flex;flex-direction:column;gap:12px;">
@@ -392,7 +392,7 @@
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <a data-course-checkin {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_scanner' => 1])) }} class="sf-btn sf-btn-primary">Scan QR</a>
-                <a data-course-checkin {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_code' => 1])) }} class="sf-btn sf-btn-secondary">Enter PIN</a>
+                <a data-course-checkin {{ app(\App\Services\AttendanceWindow::class)->link('*', route('mobile.scan', ['open_code' => 1])) }} class="sf-btn sf-btn-secondary">Enter code</a>
             </div>
             <p class="aw-reason" data-course-checkin data-aw-reason="*"></p>
             <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -402,7 +402,7 @@
             <div id="sfMobCourseLogs" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
     </div>
-    <button type="button" class="sf-modal-circle-close" data-close-modal="sfMobileCourseModal" aria-label="Close course details">
+    <button type="button" class="sf-modal-circle-close" data-close-modal="sfMobileCourseModal" aria-label="Close class details">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
     </button>
 </div>
@@ -498,8 +498,8 @@
 
         const useWeeklyCount = weeklyPanel && !weeklyPanel.hidden;
         const visibleCount = useWeeklyCount ? weekVisible : listVisible;
-        const noun = useWeeklyCount ? 'meeting' : 'course';
-        if (resultCount) resultCount.textContent = visibleCount + ' ' + noun + (visibleCount === 1 ? '' : 's');
+        const noun = useWeeklyCount ? ['meeting', 'meetings'] : ['class', 'classes'];
+        if (resultCount) resultCount.textContent = visibleCount + ' ' + noun[visibleCount === 1 ? 0 : 1];
     }
 
     dayBtns.forEach((btn) => {
@@ -548,7 +548,7 @@
         if (!records || !records.length) {
             const empty = document.createElement('div');
             empty.style.cssText = 'padding:14px;border-radius:10px;border:1px dashed var(--sf-border-strong);color:var(--sf-text-muted);font-size:0.75rem;text-align:center;';
-            empty.textContent = 'No check-ins recorded for this course yet.';
+            empty.textContent = 'No check-ins recorded for this class yet.';
             container.appendChild(empty);
             return;
         }

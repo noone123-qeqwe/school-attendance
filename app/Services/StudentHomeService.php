@@ -733,7 +733,7 @@ class StudentHomeService
                 'additional_open_count' => max(0, $openUncheckedSessions->count() - 1),
                 'show_primary_checkin' => true,
                 'confirmation_text' => null,
-                'helper_text' => 'Session closes at ' . $primarySession->ends_at->format('g:i A') . '. Scan the classroom QR or enter the 6-digit PIN.',
+                'helper_text' => 'Attendance closes at ' . $primarySession->ends_at->format('g:i A') . '. Scan the QR code or enter the check-in code.',
                 'next_slot' => null,
             ];
         }
@@ -789,7 +789,7 @@ class StudentHomeService
                 'additional_open_count' => 0,
                 'show_primary_checkin' => true,
                 'confirmation_text' => null,
-                'helper_text' => 'Check in with the QR code or 6-digit PIN once your instructor opens attendance.',
+                'helper_text' => 'Check in with the QR code or check-in code once your teacher opens attendance.',
                 'next_slot' => $nextToday,
             ];
         }
@@ -832,7 +832,7 @@ class StudentHomeService
                 : 'No further classes scheduled for ' . $now->format('l') . '.';
         } elseif ($subjects->isEmpty()) {
             $title = 'Free schedule today';
-            $helper = 'Your classes will appear after enrollment. Contact the registrar if your subjects are missing.';
+            $helper = 'Your classes will appear after enrollment. Contact the registrar if your classes are missing.';
         } else {
             $title = 'Free schedule today';
             $helper = $upcomingClass === null

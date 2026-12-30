@@ -240,7 +240,7 @@
                     <i class="bi bi-check-lg"></i>
                 </div>
                 <h1 class="result-title">Excuse Submitted</h1>
-                <p class="result-desc">Your official excuse letter has been recorded in the attendance system and forwarded to the assigned class instructor.</p>
+                <p class="result-desc">Your official excuse letter has been recorded in the attendance system and forwarded to the assigned class teacher.</p>
 
                 @if(isset($attendance))
                     <div class="summary-box">
@@ -253,7 +253,7 @@
                             <span class="summary-val">{{ $attendance->user->name ?? 'N/A' }}</span>
                         </div>
                         <div class="summary-row">
-                            <span class="summary-label">Subject</span>
+                            <span class="summary-label">Class</span>
                             <span class="summary-val">{{ $attendance->subject_code }}</span>
                         </div>
                         <div class="summary-row">
@@ -282,7 +282,7 @@
                 <div class="timeline-box">
                     <i class="bi bi-bell-fill timeline-icon"></i>
                     <div class="timeline-text">
-                        The instructor has received an urgent in-app notification. Once they inspect your reason and medical certificate, the attendance status will automatically update.
+                        The teacher has received an urgent in-app notification. Once they inspect your reason and medical certificate, the attendance status will automatically update.
                     </div>
                 </div>
             @else
@@ -299,7 +299,7 @@
                             <span class="summary-val">{{ $attendance->user->name ?? 'N/A' }}</span>
                         </div>
                         <div class="summary-row">
-                            <span class="summary-label">Subject</span>
+                            <span class="summary-label">Class</span>
                             <span class="summary-val">{{ $attendance->subject_code }}</span>
                         </div>
                         <div class="summary-row">
@@ -341,7 +341,7 @@
                 <div class="timeline-box">
                     <i class="bi bi-question-circle-fill timeline-icon"></i>
                     <div class="timeline-text">
-                        If you need to submit additional medical records or update your justification, please contact the instructor directly or log in to your Parent Dashboard.
+                        If you need to submit additional medical records or update your justification, please contact the teacher directly or log in to your Parent Dashboard.
                     </div>
                 </div>
             @endif

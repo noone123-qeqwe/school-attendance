@@ -82,7 +82,7 @@ class BorrowedDeviceAuthorizationController extends Controller
             return $this->json([
                 'success' => false,
                 'code' => 'VERIFICATION_SERVICE_UNAVAILABLE',
-                'message' => 'Verification service unavailable. Please try again later or ask your instructor for help.',
+                'message' => 'Verification service unavailable. Please try again later or ask your teacher for help.',
             ], 503);
         }
 
@@ -198,7 +198,7 @@ class BorrowedDeviceAuthorizationController extends Controller
             return $this->json([
                 'success' => false,
                 'code' => 'VERIFICATION_SERVICE_UNAVAILABLE',
-                'message' => 'Verification service unavailable. Please try again later or ask your instructor for help.',
+                'message' => 'Verification service unavailable. Please try again later or ask your teacher for help.',
             ], 503);
         }
 
@@ -465,7 +465,7 @@ class BorrowedDeviceAuthorizationController extends Controller
             'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_LIGHTING', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_OBSTRUCTED', 'LIVE_IMAGE_UNREADABLE', 'INVALID_LIVE_FRAME' =>
                 $fallback !== '' ? $fallback : 'Face image quality insufficient. Ensure good lighting, steady focus, and keep your eyes, nose, and mouth visible.',
             'HEAD_TURN_FAILED', 'HEAD_TURN_REQUIRED' => $fallback,
-            'MATCHER_UNAVAILABLE' => 'Verification service unavailable. Please try again shortly or ask your instructor for help.',
+            'MATCHER_UNAVAILABLE' => 'Verification service unavailable. Please try again shortly or ask your teacher for help.',
             default => $fallback !== '' ? $fallback : 'Authorization failed. Please try face verification again.',
         };
     }

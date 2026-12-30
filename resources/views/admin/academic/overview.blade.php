@@ -48,7 +48,7 @@
             </div>
             <div class="af-kpi-bottom">
                 <span class="af-kpi-val">{{ number_format($directoryCounts['teachers']) }}</span>
-                <span class="af-kpi-meta">Faculty &rarr;</span>
+                <span class="af-kpi-meta">Teacher &rarr;</span>
             </div>
         </a>
         <a href="{{ route('admin.class-schedules.index') }}" class="af-kpi-card">

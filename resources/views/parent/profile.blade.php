@@ -160,7 +160,7 @@
 
         <button type="button" class="pf-btn pf-btn-danger pf-btn-full is-lg" data-trigger-logout>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-            <span>Sign Out</span>
+            <span>Sign out</span>
         </button>
     </div>
 
@@ -216,7 +216,7 @@
                 <div class="pf-stack" style="gap:12px;">
                     <div class="pf-card is-tight">
                         <div class="pf-card-head">
-                            <h3 class="pf-card-title">Connected Students ({{ $linkedChildren->count() }})</h3>
+                            <h3 class="pf-card-title">My Children ({{ $linkedChildren->count() }})</h3>
                             <a href="{{ route('parent.link.form') }}" class="pf-link">Manage &rarr;</a>
                         </div>
                         @if($linkedChildren->isNotEmpty())
@@ -237,7 +237,7 @@
                                                 <div class="pf-mono pf-card-sub" style="font-size:0.75rem;">{{ $lc->student_number ?: 'Student' }}@if($lc->course) · {{ $lc->course }}@endif</div>
                                             </div>
                                         </div>
-                                        <span class="pf-mono" style="font-size:0.75rem;font-weight:600;color:{{ $lcRate === null ? 'var(--pf-text-muted)' : ($lcRate >= 90 ? 'var(--pf-emerald)' : ($lcRate >= 75 ? 'var(--pf-amber-text)' : 'var(--pf-danger)')) }};">
+                                        <span class="pf-mono" style="font-size:0.75rem;font-weight:600;color:{{ \App\Support\AttendanceRate::pick($lcRate, 'var(--pf-emerald)', 'var(--pf-amber-text)', 'var(--pf-danger)', 'var(--pf-text-muted)') }};">
                                             {{ $lcRate === null ? '—' : $lcRate . '%' }}
                                         </span>
                                     </div>
@@ -494,7 +494,7 @@
 
                 <x-more class="pf-card is-tight" label="How alerts work">
                     <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
-                        <p style="margin:0;">Absence notifications and consecutive-absence warnings are delivered automatically when instructors finalize attendance.</p>
+                        <p style="margin:0;">Absence notifications and consecutive-absence warnings are delivered automatically when teachers finalize attendance.</p>
                         <p style="margin:0;">Keep email notifications enabled to receive daily digests and instant excuse submission links.</p>
                     </div>
                 </x-more>

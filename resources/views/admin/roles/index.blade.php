@@ -17,7 +17,7 @@
     <div class="admin-page-actions">
         <details class="admin-action-menu"><summary><i class="bi bi-person-plus" aria-hidden="true"></i> Add user <i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div class="admin-action-menu-items">
             <a class="btn" href="{{ route('admin.student.create') }}">Student</a>
-            <a class="btn" href="{{ route('admin.teacher.create') }}">Instructor</a>
+            <a class="btn" href="{{ route('admin.teacher.create') }}">Teacher</a>
             <a class="btn" href="{{ route('admin.admin.create') }}">Administrator</a>
             <a class="btn" href="{{ route('admin.parents.index') }}">Parent or guardian</a>
         </div></details>
@@ -35,7 +35,7 @@
             <select name="role" aria-label="Role" class="saas-input saas-select" style="width:160px; padding:6px 30px 6px 12px;">
                 <option value="">All Roles</option>
                 <option value="admin" {{ request('role')=='admin'?'selected':'' }}>Administrator</option>
-                <option value="teacher" {{ request('role')=='teacher'?'selected':'' }}>Instructor</option>
+                <option value="teacher" {{ request('role')=='teacher'?'selected':'' }}>Teacher</option>
                 <option value="student" {{ request('role')=='student'?'selected':'' }}>Student</option>
                 <option value="parent" {{ request('role')=='parent'?'selected':'' }}>Parent</option>
             </select>
@@ -80,7 +80,7 @@
                             <div>
                                 <div style="font-weight:600;font-size:0.875rem;">{{ $user->name }}</div>
                                 <div class="saas-text-muted row-more" style="font-size:0.75rem;">{{ $user->email }}</div>
-                                <div class="ac-sub row-brief">{{ $user->role === 'admin' ? ($user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR ? 'Auditor' : 'Administrator') : ['teacher' => 'Instructor', 'student' => 'Student'][$user->role] ?? 'Parent' }}@unless($user->isActive()) · <span class="is-danger">Inactive</span>@endunless</div>
+                                <div class="ac-sub row-brief">{{ $user->role === 'admin' ? ($user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR ? 'Auditor' : 'Administrator') : ['teacher' => 'Teacher', 'student' => 'Student'][$user->role] ?? 'Parent' }}@unless($user->isActive()) · <span class="is-danger">Inactive</span>@endunless</div>
                             </div>
                             <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $user->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                         </div>
@@ -101,7 +101,7 @@
                                 <span class="saas-badge" style="background:var(--saas-border); color:var(--saas-text);">Auditor</span>
                             @endif
                         @elseif($user->role === 'teacher')
-                            <span class="saas-badge saas-badge-info"><i class="bi bi-person-workspace" style="margin-right:4px;"></i> Instructor</span>
+                            <span class="saas-badge saas-badge-info"><i class="bi bi-person-workspace" style="margin-right:4px;"></i> Teacher</span>
                         @elseif($user->role === 'student')
                             <span class="saas-badge saas-badge-success"><i class="bi bi-mortarboard" style="margin-right:4px;"></i> Student</span>
                         @else
@@ -173,7 +173,7 @@
                     <label class="saas-label">System Role</label>
                     <select name="role" id="editRoleSelect" class="saas-input saas-select" onchange="toggleSubRole(this.value)">
                         <option value="admin">Administrator</option>
-                        <option value="teacher">Instructor</option>
+                        <option value="teacher">Teacher</option>
                         <option value="student">Student</option>
                         <option value="parent">Parent</option>
                     </select>

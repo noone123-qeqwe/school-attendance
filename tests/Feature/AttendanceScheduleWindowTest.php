@@ -145,7 +145,7 @@ class AttendanceScheduleWindowTest extends TestCase
             $this->periodAt('2027-01-11 11:00:00')->fullMessage()
         );
         $this->assertSame(
-            'This subject is not scheduled today. Next: Tomorrow, 8:00 AM to 10:00 AM.',
+            'This class is not scheduled today. Next: Tomorrow, 8:00 AM to 10:00 AM.',
             $this->periodAt('2027-01-10 09:00:00')->fullMessage()
         );
         $this->assertSame(

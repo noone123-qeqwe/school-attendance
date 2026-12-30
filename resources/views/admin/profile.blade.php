@@ -3,200 +3,38 @@
 
 @section('content')
 <style>
-    /* Profile header */
-    .adm-profile-header {
-        display: flex;
-        align-items: center;
-        gap: 18px;
-        background: var(--af-surface-card);
-        border: 1px solid var(--af-border);
-        border-radius: 16px;
-        padding: 18px 22px;
-        margin-bottom: 18px;
-        box-shadow: var(--af-shadow-card);
-    }
-
-    /* Avatar */
-    .adm-profile-avatar {
-        position: relative;
-        width: 96px;
-        height: 96px;
-        border-radius: 50%;
-        border: 3px solid var(--af-border-strong);
-        box-shadow: var(--af-shadow-card);
-        background: var(--af-surface-2);
-        overflow: hidden;
-        cursor: pointer;
-        transition: transform 0.25s ease, box-shadow 0.25s ease;
-        flex-shrink: 0;
-    }
-    .adm-profile-avatar:hover { transform: scale(1.04); }
-    .adm-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .adm-avatar-overlay {
-        position: absolute; inset: 0;
-        background: rgba(0, 0, 0, 0.5);
-        display: flex; flex-direction: column;
-        align-items: center; justify-content: center;
-        opacity: 0; transition: opacity 0.2s ease;
-        border-radius: 50%; color: #ffffff;
-        font-size: 0.75rem; font-weight: 600; gap: 3px;
-    }
-    .adm-profile-avatar:hover .adm-avatar-overlay { opacity: 1; }
-
-    /* Meta row */
-    .adm-profile-meta {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 10px;
-    }
-    .adm-profile-name { font-size: 1.25rem; font-weight: 700; color: var(--af-text); letter-spacing: -0.02em; }
-    .adm-profile-email { font-size: 0.82rem; color: var(--af-text-secondary); margin-top: 2px; }
-    .adm-role-badge {
-        display: inline-flex; align-items: center; gap: 6px;
-        background: var(--af-brand-pill-bg); color: var(--af-rose);
-        font-size: 0.75rem; font-weight: 700;
-        padding: 5px 13px; border-radius: 999px;
-        border: 1px solid var(--af-brand-pill-border);
-    }
-
-    /* Info card */
-    .adm-info-card {
-        background: var(--af-surface-card);
-        border-radius: 14px;
-        border: 1px solid var(--af-border);
-        box-shadow: var(--af-shadow-card);
-        overflow: hidden;
-        margin-bottom: 16px;
-    }
-    .adm-info-card-head {
-        padding: 15px 20px;
-        border-bottom: 1px solid var(--af-border);
-        display: flex; align-items: center; gap: 11px;
-    }
-    .adm-info-card-icon {
-        width: 34px; height: 34px; border-radius: 9px;
-        display: flex; align-items: center; justify-content: center; font-size: 0.95rem;
-        background: var(--af-brand-pill-bg);
-        border: 1px solid var(--af-brand-pill-border);
-        color: var(--af-rose);
-        flex-shrink: 0;
-    }
-    .adm-info-card-title { font-size: 0.9rem; font-weight: 700; color: var(--af-text); }
-    .adm-info-card-sub { font-size: 0.76rem; color: var(--af-text-muted); margin-top: 1px; }
-    .adm-info-card-body { padding: 8px 20px 18px; }
-
-    .adm-info-row {
-        display: flex; align-items: center; gap: 13px;
-        padding: 12px 0; border-bottom: 1px solid var(--af-border);
-    }
-    .adm-info-row:last-child { border-bottom: none; }
-    .adm-info-icon {
-        width: 34px; height: 34px; border-radius: 9px;
-        background: var(--af-surface-2); border: 1px solid var(--af-border);
-        display: flex; align-items: center; justify-content: center;
-        color: var(--af-rose); font-size: 0.9rem; flex-shrink: 0;
-    }
-    .adm-info-lbl { font-size: 0.75rem; font-weight: 600; color: var(--af-text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .adm-info-val { font-size: 0.88rem; font-weight: 600; color: var(--af-text); margin-top: 2px; }
-
-    /* Form inputs */
-    .adm-form-label {
-        font-size: 0.75rem; font-weight: 700; color: var(--af-text-muted);
-        text-transform: uppercase; letter-spacing: 0.05em;
-        display: block; margin-bottom: 6px;
-    }
-    .adm-form-input,
-    .adm-input {
-        width: 100%; padding: 10px 13px;
-        border-radius: 10px; border: 1px solid var(--af-border);
-        font-size: 0.86rem; font-family: var(--af-font-sans);
-        background: var(--af-input-bg); color: var(--af-text);
-        transition: border-color 0.16s ease, box-shadow 0.16s ease; outline: none;
-    }
-    .adm-form-input:focus,
-    .adm-input:focus {
-        border-color: var(--af-rose);
-        box-shadow: 0 0 0 2px rgba(216, 190, 196, 0.18);
-    }
+    .acct-head { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 14px; }
+    .acct-head h2 { margin: 0; font-size: 1.125rem; font-weight: 700; color: var(--af-text); overflow-wrap: anywhere; }
+    .acct-head p { margin: 2px 0 0; font-size: 0.8125rem; color: var(--af-text-secondary); }
+    .acct-list { padding: 0; margin-bottom: 14px; overflow: hidden; }
+    .acct-row + .acct-row { border-top: 1px solid var(--af-border); }
+    .acct-row > summary { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; min-height: 56px; padding: 10px 18px; cursor: pointer; list-style: none; }
+    .acct-row > summary::-webkit-details-marker { display: none; }
+    .acct-row > summary:focus-visible { outline: 2px solid var(--af-rose); outline-offset: -2px; }
+    .acct-row h3 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--af-text); }
+    .acct-value { min-width: 0; font-size: 0.875rem; color: var(--af-text-secondary); overflow-wrap: anywhere; }
+    .acct-change { font-size: 0.8125rem; font-weight: 600; color: var(--af-rose); }
+    .acct-row[open] .acct-change-open, .acct-row:not([open]) .acct-change-close { display: none; }
+    .acct-body { max-width: 520px; padding: 2px 18px 20px; font-size: 0.875rem; color: var(--af-text-secondary); }
+    .acct-body p { margin: 0 0 12px; line-height: 1.5; }
+    .acct-field { margin-bottom: 14px; }
+    .acct-hint { margin: 6px 0 0 !important; font-size: 0.8125rem; color: var(--af-text-muted); }
+    .acct-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .acct-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .acct-digits input { width: 100%; height: 48px; border: 1px solid var(--af-border-strong); border-radius: 9px; background: var(--af-input-bg); color: var(--af-text); font-size: 1.15rem; font-weight: 700; text-align: center; }
+    .acct-digits input:focus { outline: 2px solid var(--af-rose); outline-offset: 1px; }
     .pw-wrap { position: relative; }
-    .pw-wrap .adm-form-input { padding-right: 44px; }
-    .eye-btn {
-        position: absolute; right: 12px; top: 50%;
-        transform: translateY(-50%);
-        color: var(--af-text-muted); font-size: 1rem;
-        cursor: pointer; background: none; border: none; padding: 0;
-        transition: color 0.16s ease; line-height: 1;
-    }
-    .eye-btn:hover { color: var(--af-text); }
-
-    .adm-save-btn {
-        padding: 10px 22px;
-        background: var(--af-brand-grad);
-        color: #ffffff; font-weight: 600; font-size: 0.84rem;
-        border: 1px solid rgba(216, 190, 196, 0.38); border-radius: 10px; cursor: pointer;
-        box-shadow: 0 3px 12px rgba(78, 28, 40, 0.32);
-        transition: filter 0.16s ease, transform 0.12s ease;
-    }
-    .adm-save-btn:hover { filter: brightness(1.08); }
-    .adm-save-btn:active { transform: scale(0.98); }
-
-    .adm-otp-grid {
-        display: grid;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-        gap: 8px;
-        margin-bottom: 14px;
-    }
-    .adm-otp-digit,
-    .adm-email-otp-digit {
-        width: 100%; height: 48px; border-radius: 9px;
-        border: 1px solid var(--af-border-strong);
-        font-size: 1.15rem; font-weight: 700; text-align: center;
-        color: var(--af-text); background: var(--af-input-bg); outline: none;
-        transition: border-color 0.16s ease;
-    }
-    .adm-otp-digit:focus,
-    .adm-email-otp-digit:focus {
-        border-color: var(--af-rose);
-    }
-
-    .flash-ok {
-        background: var(--af-emerald-bg); border: 1px solid var(--af-emerald-border); color: var(--af-emerald);
-        border-radius: 12px; padding: 12px 16px; font-size: 0.86rem;
-        margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
-    }
-    .flash-err {
-        background: var(--af-danger-bg); border: 1px solid var(--af-danger-border); color: var(--af-danger);
-        border-radius: 12px; padding: 12px 16px; font-size: 0.86rem;
-        margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
-    }
-    .adm-sec-block {
-        margin-bottom: 22px;
-        padding-bottom: 22px;
-        border-bottom: 1px solid var(--af-border);
-    }
-    .adm-sec-heading {
-        font-size: 0.75rem; font-weight: 700; color: var(--af-text-muted);
-        text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;
-    }
-    .adm-sec-help { font-size: 0.83rem; color: var(--af-text-secondary); margin-bottom: 12px; }
-    .adm-email-chip {
-        display: flex; align-items: center; gap: 10px; padding: 10px 14px;
-        background: var(--af-surface-2); border-radius: 10px; border: 1px solid var(--af-border);
-        margin-bottom: 12px; color: var(--af-text); font-size: 0.86rem; font-weight: 600;
-    }
-    .adm-otp-notice {
-        background: var(--af-brand-pill-bg); border: 1px solid var(--af-brand-pill-border);
-        color: var(--af-rose); border-radius: 10px; padding: 10px 14px;
-        font-size: 0.82rem; margin-bottom: 14px;
-    }
-    .adm-cancel-btn {
-        padding: 10px 18px; background: var(--af-surface-2); color: var(--af-text-soft);
-        border: 1px solid var(--af-border); border-radius: 10px; font-weight: 600;
-        font-size: 0.84rem; cursor: pointer;
+    .pw-wrap input { padding-right: 48px; }
+    .eye-btn { position: absolute; inset: 0 0 0 auto; width: 44px; padding: 0; border: 0; background: none; color: var(--af-text-muted); cursor: pointer; }
+    .acct-codes { margin-top: 14px; }
+    .acct-codes p { color: var(--af-danger); font-weight: 600; }
+    .flash-err { margin-bottom: 14px; padding: 12px 16px; border: 1px solid var(--af-danger-border); border-radius: 12px; background: var(--af-danger-bg); color: var(--af-danger); font-size: 0.875rem; }
+    @media (max-width: 575.98px) {
+        .acct-row > summary { grid-template-columns: minmax(0, 1fr) auto; }
+        .acct-row h3 { grid-column: 1; }
+        .acct-value { grid-area: 2 / 1; }
+        .acct-change { grid-area: 1 / 2 / span 2; }
+        .acct-body .acct-buttons > * { flex: 1 1 auto; }
     }
 </style>
 
@@ -205,204 +43,152 @@
 @endphp
 
 @if($errors->any())
-<div class="flash-err" role="alert"><i class="bi bi-exclamation-circle-fill fs-5" aria-hidden="true"></i><span>{{ $errors->first() }}</span></div>
+<div class="flash-err" role="alert">{{ $errors->first() }}</div>
 @endif
 
 <header class="admin-section-masthead">
     <div>
         <h1 data-same-title>Account settings</h1>
-        <p>Manage your profile details, sign-in methods, and account security.</p>
+        <p>Your photo, contact details and ways to sign in.</p>
     </div>
 </header>
-<section class="adm-profile-header" id="admProfileSection" aria-label="Profile">
-    <div class="adm-avatar-wrapper">
-        <x-profile-photo-manager :user="$user" :size="96" avatar-id="adminAvatarDisplay" />
-    </div>
-
-    <!-- Name + role -->
-    <div class="adm-profile-meta">
-        <div>
-            <div class="adm-profile-name">{{ $user->name }}</div>
-            <div class="adm-profile-email">{{ $user->email }}</div>
-            <div class="adm-profile-member">Member since {{ $user->created_at->format('F j, Y') }}</div>
-        </div>
-        <div class="adm-role-badge">
-            <i class="bi bi-shield-fill" aria-hidden="true"></i> {{ $adminRoleLabel }}
-        </div>
+<section class="saas-card acct-head" id="admProfileSection" aria-label="Profile">
+    <x-profile-photo-manager :user="$user" :size="72" avatar-id="adminAvatarDisplay" />
+    <div>
+        <h2>{{ $user->name }}</h2>
+        <p>{{ $adminRoleLabel }} · Member since {{ $user->created_at->format('F Y') }}</p>
     </div>
 </section>
 
-<nav class="adm-settings-nav" aria-label="Account settings sections">
-    <a href="#admProfileSection"><i class="bi bi-person-circle" aria-hidden="true"></i><span>Profile</span></a>
-    <a href="#admEmailSection"><i class="bi bi-envelope" aria-hidden="true"></i><span>Email</span></a>
-    <a href="#admPhoneSection"><i class="bi bi-telephone" aria-hidden="true"></i><span>Phone</span></a>
-    <a href="#admPasswordSection"><i class="bi bi-key" aria-hidden="true"></i><span>Password</span></a>
-    <a href="#admPasskeysSection"><i class="bi bi-fingerprint" aria-hidden="true"></i><span>Biometrics</span></a>
-    <a href="#admRecoverySection"><i class="bi bi-shield-check" aria-hidden="true"></i><span>Recovery codes</span></a>
-</nav>
-
+<section class="saas-card acct-list" id="admSecuritySection" aria-label="Email, phone &amp; password">
+    <details class="acct-row" id="admEmailSection" @if($errors->hasAny(['new_email', 'current_password'])) open @endif>
+        <summary>
+            <h3>Email</h3>
+            <span class="acct-value">{{ $user->email }}</span>
+            <span class="acct-change"><span class="acct-change-open">Change</span><span class="acct-change-close">Close</span></span>
+        </summary>
+        <div class="acct-body">
+            <div id="admEmailStep1">
+                <div class="acct-field">
+                    <label class="saas-label" for="admInputNewEmail">New email</label>
+                    <input type="email" id="admInputNewEmail" class="saas-input" autocomplete="email" placeholder="name@gmail.com">
+                    <p class="acct-hint">We send a 6-digit code to the new email to check that it is yours.</p>
+                </div>
+                <button type="button" onclick="admRequestEmailOtp()" id="admSendEmailOtpBtn" class="saas-btn saas-btn-primary">Send code</button>
+            </div>
+            <div id="admEmailStep2" style="display:none;">
+                <p role="status" aria-live="polite">We sent a code to <strong id="admEmailSentDest">{{ $user->email }}</strong>.</p>
+                <form action="{{ route('otp.email.change') }}" method="POST">
+                    @csrf
+                    <div class="acct-field">
+                    <label class="saas-label" for="aed1">6-digit code</label>
+                    <div class="acct-digits" role="group" aria-label="Code from your new email">
+                        @for($j = 1; $j <= 6; $j++)
+                        <input type="text" class="adm-email-otp-digit" maxlength="{{ $j === 1 ? 6 : 1 }}" inputmode="numeric" autocomplete="{{ $j === 1 ? 'one-time-code' : 'off' }}" id="aed{{ $j }}" aria-label="Digit {{ $j }} of 6">
+                        @endfor
+                    </div>
+                    </div>
+                    <input type="hidden" name="otp" id="admEmailOtpHidden">
+                    <input type="hidden" name="new_email" id="admConfirmNewEmailInput">
+                    <div class="acct-field">
+                        <label class="saas-label" for="admEmailCurrentPassword">Current password</label>
+                        <input type="password" name="current_password" id="admEmailCurrentPassword" class="saas-input" autocomplete="current-password" required>
+                    </div>
+                    <div class="acct-buttons">
+                        <button type="submit" class="saas-btn saas-btn-primary" onclick="admCollectEmailOtp()">Change email</button>
+                        <button type="button" onclick="admCancelEmailOtp()" class="saas-btn saas-btn-secondary">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </details>
+    <details class="acct-row" id="admPhoneSection" @if($errors->has('phone')) open @endif>
+        <summary>
+            <h3>Phone</h3>
+            <span class="acct-value">{{ $user->phone ?: 'Not added' }}</span>
+            <span class="acct-change"><span class="acct-change-open">{{ $user->phone ? 'Change' : 'Add' }}</span><span class="acct-change-close">Close</span></span>
+        </summary>
+        <div class="acct-body">
+            @include('partials.phone-number-form', ['labelClass' => 'visually-hidden', 'inputClass' => 'saas-input', 'buttonClass' => 'saas-btn saas-btn-primary'])
+        </div>
+    </details>
+    <details class="acct-row" id="admPasswordSection" @if($errors->has('password')) open @endif>
+        <summary>
+            <h3>Password</h3>
+            <span class="acct-value">Not shown</span>
+            <span class="acct-change"><span class="acct-change-open">Change</span><span class="acct-change-close">Close</span></span>
+        </summary>
+        <div class="acct-body">
+            <div id="admOtpStep1">
+                <p>We send a 6-digit code to {{ $user->email }} first, to check that it is you.</p>
+                <button type="button" onclick="admRequestOtp()" id="admSendOtpBtn" class="saas-btn saas-btn-primary">Send code</button>
+            </div>
+            <div id="admOtpStep2" style="display:none;">
+                <p role="status" aria-live="polite">We sent a code to <strong>{{ $user->email }}</strong>.</p>
+                <form action="{{ route('otp.change') }}" method="POST">
+                    @csrf
+                    <div class="acct-field">
+                    <label class="saas-label" for="ad1">6-digit code</label>
+                    <div class="acct-digits" role="group" aria-label="Code from your email">
+                        @for($i = 1; $i <= 6; $i++)
+                        <input type="text" class="adm-otp-digit" maxlength="{{ $i === 1 ? 6 : 1 }}" inputmode="numeric" autocomplete="{{ $i === 1 ? 'one-time-code' : 'off' }}" id="ad{{ $i }}" aria-label="Digit {{ $i }} of 6">
+                        @endfor
+                    </div>
+                    </div>
+                    <input type="hidden" name="otp" id="admOtpHidden">
+                    <div class="acct-field">
+                        <label class="saas-label" for="apw1">New password</label>
+                        <div class="pw-wrap">
+                            <input type="password" name="password" id="apw1" class="saas-input" autocomplete="new-password" minlength="12" required>
+                            <button type="button" class="eye-btn" onclick="togglePw('apw1',this,event)" data-toggle-password="apw1" aria-controls="apw1" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash" aria-hidden="true"></i></button>
+                        </div>
+                        <p class="acct-hint">At least 12 characters, with big and small letters, a number and a symbol.</p>
+                    </div>
+                    <div class="acct-field">
+                        <label class="saas-label" for="apw2">New password again</label>
+                        <div class="pw-wrap">
+                            <input type="password" name="password_confirmation" id="apw2" class="saas-input" autocomplete="new-password" minlength="12" required>
+                            <button type="button" class="eye-btn" onclick="togglePw('apw2',this,event)" data-toggle-password="apw2" aria-controls="apw2" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash" aria-hidden="true"></i></button>
+                        </div>
+                    </div>
+                    <div class="acct-buttons">
+                        <button type="submit" class="saas-btn saas-btn-primary" onclick="admCollectOtp()">Change password</button>
+                        <button type="button" onclick="admCancelOtp()" class="saas-btn saas-btn-secondary">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </details>
+    <details class="acct-row" id="admPasskeysSection">
+        <summary>
+            <h3>Fingerprint or face</h3>
+            <span class="acct-value">Sign in with this device</span>
+            <span class="acct-change"><span class="acct-change-open">Manage</span><span class="acct-change-close">Close</span></span>
+        </summary>
+        <div class="acct-body">
+            <p id="webauthnUnsupported" role="status" style="display:none;"><span id="webauthnUnsupportedMsg">Fingerprint or face sign-in is unavailable on this device.</span></p>
+            <div id="deviceList" class="acct-field"><div id="noDevices">No fingerprint or face saved yet.</div></div>
+            <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="saas-btn saas-btn-primary">Add this device</button>
+            <div id="fpMessage" style="margin-top:12px;display:none;"></div>
+        </div>
+    </details>
+    <details class="acct-row" id="admRecoverySection">
+        <summary>
+            <h3>Recovery codes</h3>
+            <span class="acct-value">For when you cannot sign in</span>
+            <span class="acct-change"><span class="acct-change-open">Make new</span><span class="acct-change-close">Close</span></span>
+        </summary>
+        <div class="acct-body">
+            <p>Use one of these codes to sign in if you cannot use your email or your device. New codes replace the old ones.</p>
+            <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="saas-btn saas-btn-primary">Make new codes</button>
+            <div id="recoveryCodesList" class="acct-codes" style="display:none;">
+                <p role="alert" data-alert-required>Save these codes in a safe place. They will not be shown again.</p>
+                <div id="codesContainer" class="acct-buttons"></div>
+            </div>
+        </div>
+    </details>
+</section>
 @include('partials.device-usage-settings')
-<section class="adm-info-card adm-security-card" id="admSecuritySection" aria-labelledby="admSecuritySectionTitle">
-            <div class="adm-info-card-head">
-                <div class="adm-info-card-icon"><i class="bi bi-shield-lock-fill"></i></div>
-                <div><h2 class="adm-info-card-title" id="admSecuritySectionTitle">Email, phone &amp; password</h2><div class="adm-info-card-sub">Update your contact details, sign-in, and recovery methods</div></div>
-            </div>
-            <div class="adm-info-card-body adm-security-card-grid">
-
-                <!-- Change Email via OTP -->
-                <section class="adm-sec-block" id="admEmailSection" aria-labelledby="admEmailSectionTitle">
-                    <h3 class="adm-sec-heading" id="admEmailSectionTitle">Email address</h3>
-
-                    <div id="admEmailStep1">
-                        <div class="adm-email-chip">
-                            <i class="bi bi-envelope-fill" style="color:var(--af-rose);"></i>
-                            <span>{{ $user->email }}</span>
-                        </div>
-                        <div style="margin-bottom:12px;">
-                            <label class="adm-form-label" for="admInputNewEmail">New Email Address (where OTP will be sent)</label>
-                            <input type="email" id="admInputNewEmail" class="adm-input" placeholder="Enter new email (e.g. yourname@gmail.com)">
-                        </div>
-                        <p class="adm-sec-help">
-                            A 6-digit security code will be sent to this email address to verify ownership before updating.
-                        </p>
-                        <button type="button" onclick="admRequestEmailOtp()" id="admSendEmailOtpBtn" class="adm-save-btn">
-                            <i class="bi bi-send-fill me-2"></i>Send Verification OTP
-                        </button>
-                    </div>
-
-                    <div id="admEmailStep2" style="display:none;">
-                        <div class="adm-otp-notice" role="status" aria-live="polite">
-                            <i class="bi bi-envelope-check me-2"></i>OTP sent to <strong id="admEmailSentDest">{{ $user->email }}</strong>
-                        </div>
-                        <form action="{{ route('otp.email.change') }}" method="POST">
-                            @csrf
-                            <label class="adm-form-label" for="aed1">Enter 6-digit code</label>
-                            <div class="adm-otp-grid" role="group" aria-label="Email verification code">
-                                @for($j=1;$j<=6;$j++)
-                                <input type="text" class="adm-email-otp-digit" maxlength="{{ $j === 1 ? 6 : 1 }}" inputmode="numeric" autocomplete="{{ $j === 1 ? 'one-time-code' : 'off' }}" id="aed{{$j}}" aria-label="Email verification code digit {{$j}}">
-                                @endfor
-                            </div>
-                            <p class="adm-field-hint">Enter the code from your email. You can paste all 6 digits.</p>
-                            <input type="hidden" name="otp" id="admEmailOtpHidden">
-                            <div class="mb-3">
-                                <label class="adm-form-label" for="admConfirmNewEmailInput">New Email Address</label>
-                                <input type="email" name="new_email" id="admConfirmNewEmailInput" class="adm-input" placeholder="name@gmail.com" required>
-                            </div>
-                            <div class="mb-3">
-                                <label class="adm-form-label" for="admEmailCurrentPassword">Current Password</label>
-                                <input type="password" name="current_password" id="admEmailCurrentPassword" class="adm-input" placeholder="Enter your current password to confirm" autocomplete="current-password" required>
-                            </div>
-                            <div style="display:flex;gap:10px;">
-                                <button type="button" onclick="admCancelEmailOtp()" class="adm-cancel-btn">Cancel</button>
-                                <button type="submit" class="adm-save-btn" style="flex:1;" onclick="admCollectEmailOtp()"><i class="bi bi-check2 me-2"></i>Change Email</button>
-                            </div>
-                        </form>
-                    </div>
-                </section>
-
-                <!-- OTP Password Change -->
-                <section class="adm-sec-block" id="admPhoneSection" aria-labelledby="admPhoneSectionTitle">
-                    <h3 class="adm-sec-heading" id="admPhoneSectionTitle">Phone number</h3>
-                    @include('partials.phone-number-form', ['labelClass' => 'adm-form-label', 'inputClass' => 'adm-input', 'buttonClass' => 'adm-save-btn'])
-                </section>
-
-                <section class="adm-sec-block" id="admPasswordSection" aria-labelledby="admPasswordSectionTitle">
-                    <h3 class="adm-sec-heading" id="admPasswordSectionTitle">Password</h3>
-                    <div id="admOtpStep1">
-                        <p class="adm-sec-help">
-                            We'll send a 6-digit OTP to <strong>{{ $user->email }}</strong> to verify it's you.
-                        </p>
-                        <button type="button" onclick="admRequestOtp()" id="admSendOtpBtn" class="adm-save-btn">
-                            <i class="bi bi-send-fill me-2"></i>Send OTP to Email
-                        </button>
-                    </div>
-                    <div id="admOtpStep2" style="display:none;">
-                        <div class="adm-otp-notice" role="status" aria-live="polite">
-                            <i class="bi bi-check-circle me-2" aria-hidden="true"></i>OTP sent to {{ $user->email }}
-                        </div>
-                        <form action="{{ route('otp.change') }}" method="POST">
-                            @csrf
-                            <label class="adm-form-label" for="ad1">Enter 6-digit code</label>
-                            <div class="adm-otp-grid" role="group" aria-label="Password verification code">
-                                @for($i=1;$i<=6;$i++)
-                                <input type="text" class="adm-otp-digit" maxlength="{{ $i === 1 ? 6 : 1 }}" inputmode="numeric" autocomplete="{{ $i === 1 ? 'one-time-code' : 'off' }}" id="ad{{$i}}" aria-label="Password verification code digit {{$i}}">
-                                @endfor
-                            </div>
-                            <p class="adm-field-hint">Enter the code from your email. You can paste all 6 digits.</p>
-                            <input type="hidden" name="otp" id="admOtpHidden">
-                            <div class="mb-3">
-                                <label class="adm-form-label" for="apw1">New Password</label>
-                                <div class="pw-wrap">
-                                    <input type="password" name="password" id="apw1" class="adm-form-input" placeholder="12+ chars, mixed case, number, symbol" minlength="12" required>
-                                    <button type="button" class="eye-btn" onclick="togglePw('apw1',this,event)" data-toggle-password="apw1" aria-controls="apw1" aria-label="Show password" title="Show password" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
-                                </div>
-                                <p class="adm-field-hint">Use at least 12 characters, including uppercase and lowercase letters, a number, and a symbol.</p>
-                            </div>
-                            <div class="mb-4">
-                                <label class="adm-form-label" for="apw2">Confirm Password</label>
-                                <div class="pw-wrap">
-                                    <input type="password" name="password_confirmation" id="apw2" class="adm-form-input" placeholder="Repeat new password" minlength="12" required>
-                                    <button type="button" class="eye-btn" onclick="togglePw('apw2',this,event)" data-toggle-password="apw2" aria-controls="apw2" aria-label="Show password confirmation" title="Show password confirmation" aria-pressed="false"><i class="bi bi-eye-slash"></i></button>
-                                </div>
-                            </div>
-                            <div style="display:flex;gap:10px;">
-                                <button type="button" onclick="admCancelOtp()" class="adm-cancel-btn">Cancel</button>
-                                <button type="submit" class="adm-save-btn" style="flex:1;" onclick="admCollectOtp()"><i class="bi bi-check2 me-2"></i>Change Password</button>
-                            </div>
-                        </form>
-                    </div>
-                </section>
-
-                <!-- Device biometrics -->
-                <section class="adm-sec-block" id="admPasskeysSection" aria-labelledby="admPasskeysSectionTitle">
-                    <h3 class="adm-sec-heading" id="admPasskeysSectionTitle">Fingerprint &amp; face registration</h3>
-
-                    <div id="webauthnUnsupported" role="status" style="display:none;background:var(--af-danger-bg);border:1px solid var(--af-danger-border);color:var(--af-danger);border-radius:12px;padding:13px 16px;font-size:.84rem;margin-bottom:14px;">
-                        <div style="display:flex;align-items:flex-start;gap:10px;">
-                            <i class="bi bi-exclamation-triangle" style="font-size:1.1rem;flex-shrink:0;margin-top:2px;"></i>
-                            <div id="webauthnUnsupportedMsg" style="font-size:.8rem;line-height:1.4;">
-                                Fingerprint or face sign-in is unavailable on this device.
-                            </div>
-                        </div>
-                    </div>
-
-                    <div style="margin-bottom:14px;">
-                        <div id="deviceList">
-                            <div style="text-align:center;padding:16px;color:var(--af-text-muted);font-size:.84rem;background:var(--af-surface-2);border-radius:10px;border:1px dashed var(--af-border-strong);" id="noDevices">
-                                <i class="bi bi-shield-lock" style="font-size:1.7rem;display:block;margin-bottom:6px;opacity:.55;color:var(--af-rose);"></i>
-                                No biometric sign-in registered yet.
-                            </div>
-                        </div>
-                    </div>
-
-                    <button type="button" onclick="registerDevicePasskey()" id="registerFpBtn" disabled class="adm-save-btn" style="background:linear-gradient(135deg,#059669,#10b981);border-color:rgba(52,211,153,0.4);color:#ffffff;">
-                        <i class="bi bi-shield-lock me-2"></i>Register device biometrics
-                    </button>
-                    <div id="fpMessage" style="margin-top:12px;font-size:.82rem;display:none;"></div>
-                </section>
-
-                <!-- Recovery Codes -->
-                <section class="adm-sec-block adm-recovery-settings-card" id="admRecoverySection" aria-labelledby="admRecoverySectionTitle">
-                    <h3 class="adm-sec-heading" id="admRecoverySectionTitle">Recovery codes</h3>
-                    <p class="adm-sec-help">
-                        Recovery codes can be used to log in if you lose access to your email or device biometrics.
-                    </p>
-                    <button type="button" onclick="generateRecoveryCodes()" id="generateCodesBtn" class="adm-save-btn" style="background:linear-gradient(135deg,#b45309,#92400e);border-color:rgba(251,191,36,0.4);color:#ffffff;">
-                        <i class="bi bi-key-fill me-2"></i>Generate Recovery Codes
-                    </button>
-
-                    <div id="recoveryCodesList" style="display:none;margin-top:14px;background:var(--af-surface-2);border:1px solid var(--af-border);border-radius:10px;padding:14px;">
-                        <div style="font-size:.85rem;font-weight:600;color:var(--af-danger);margin-bottom:10px;">
-                            <i class="bi bi-exclamation-triangle-fill me-2"></i>Save these codes in a safe place. They will not be shown again.
-                        </div>
-                        <div id="codesContainer" style="display:flex;flex-wrap:wrap;gap:8px;">
-                            <!-- Codes will be injected here -->
-                        </div>
-                    </div>
-                </section>
-
-            </div>
-        </section>
 
 @include('partials.profile-device-passkey-capability')
 <script @cspNonce>
@@ -504,11 +290,11 @@ function admRequestOtp() {
             }
             if (admDigits[0]) admDigits[0].focus();
         } else {
-            window.showAfToast?.(data.message || 'Failed to send OTP.', 'error');
+            window.showAfToast?.(data.message || 'The code could not be sent.', 'error');
         }
     }).catch(() => {
         resetBtn();
-        window.showAfToast?.('Network error while sending OTP. Please try again.', 'error');
+        window.showAfToast?.('No connection. Please try again.', 'error');
     });
 }
 
@@ -557,11 +343,11 @@ function admRequestEmailOtp() {
             }
             if (admEmailDigits[0]) admEmailDigits[0].focus();
         } else {
-            window.showAfToast?.(data.message || 'Failed to send OTP.', 'error');
+            window.showAfToast?.(data.message || 'The code could not be sent.', 'error');
         }
     }).catch(() => {
         resetEmailBtn();
-        window.showAfToast?.('Network error. Please try again.', 'error');
+        window.showAfToast?.('No connection. Please try again.', 'error');
     });
 }
 
@@ -573,9 +359,9 @@ function admCancelEmailOtp() {
 
 async function generateRecoveryCodes() {
     const confirmed = await (window.afConfirm
-        ? window.afConfirm('Generating new recovery codes will invalidate all your existing codes.', {
-            title: 'Generate recovery codes',
-            confirmLabel: 'Generate codes',
+        ? window.afConfirm('New codes replace the old ones. The old codes will stop working.', {
+            title: 'Make new recovery codes?',
+            confirmLabel: 'Make new codes',
             tone: 'primary',
         })
         : Promise.resolve(true));
@@ -586,7 +372,7 @@ async function generateRecoveryCodes() {
     const btn = document.getElementById('generateCodesBtn');
     const originalText = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating...';
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Making codes…';
 
     fetch('{{ route("recovery.generate") }}', {
         method: 'POST',
@@ -612,17 +398,25 @@ async function generateRecoveryCodes() {
                 container.appendChild(codeEl);
             });
             document.getElementById('recoveryCodesList').style.display = 'block';
-            window.showAfToast?.('New recovery codes generated. Save them in a safe place now.', 'success', 5500);
+            window.showAfToast?.('New codes are ready. Save them in a safe place now.', 'success', 5500);
         } else {
-            window.showAfToast?.(data.message || 'Failed to generate recovery codes.', 'error');
+            window.showAfToast?.(data.message || 'The codes could not be made.', 'error');
         }
     })
     .catch(() => {
         btn.disabled = false;
         btn.innerHTML = originalText;
-        window.showAfToast?.('Network error. Please try again.', 'error');
+        window.showAfToast?.('No connection. Please try again.', 'error');
     });
 }
+
+// A link such as #admPhoneSection opens that row.
+function admOpenLinkedRow() {
+    const row = document.getElementById(window.location.hash.slice(1));
+    if (row?.matches('details.acct-row')) row.open = true;
+}
+window.addEventListener('hashchange', admOpenLinkedRow);
+admOpenLinkedRow();
 
 // Passkey device loading & revocation handled centrally by partials.profile-device-passkey-capability.
 </script>

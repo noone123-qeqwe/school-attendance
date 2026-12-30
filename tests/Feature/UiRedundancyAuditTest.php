@@ -415,7 +415,7 @@ class UiRedundancyAuditTest extends TestCase
         // 3. Excuse form prioritizes Date & Reason before subject checklist
         $excuseFormHtml = $this->actingAs($student)->get(route('excuses.create_general'))->assertOk()->getContent();
         $this->assertLessThan(
-            strpos($excuseFormHtml, 'Choose Subjects'),
+            strpos($excuseFormHtml, 'Choose Classes'),
             strpos($excuseFormHtml, 'Absence Date'),
             'Date & Reason should precede the subject checklist on the general excuse form.'
         );

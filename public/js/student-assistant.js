@@ -33,10 +33,10 @@
     let tickTimer;
 
     const states = {
-        connecting: ['Connecting', 'pending', 'Getting the current attendance code…'],
+        connecting: ['Connecting', 'pending', 'Getting the check-in code…'],
         updating: ['Refreshing', 'pending', 'Preparing a new code…'],
         ready: ['Ready to scan', 'approved', 'Ask classmates to scan this QR with their own device.'],
-        offline: ['Offline', 'pending', 'Reconnect to the internet to display an attendance code.'],
+        offline: ['Offline', 'pending', 'Reconnect to the internet to show the check-in code.'],
         unavailable: ['Connection issue', 'pending', 'The attendance service is unavailable. Try again.'],
         ended: ['Session ended', 'dismissed', 'Return to Assigned classes to find another session.'],
         denied: ['Access ended', 'dismissed', 'Your access to this session has ended. Return to Assigned classes.'],

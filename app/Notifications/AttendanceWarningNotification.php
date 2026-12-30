@@ -45,7 +45,7 @@ class AttendanceWarningNotification extends Notification implements ShouldQueue
             ->line('Message: ' . $this->warning->message)
             ->line('Please review your attendance records and submit an excuse if applicable.')
             ->action('View Dashboard', url('/home'))
-            ->line('If you have any questions, please contact your instructor or the administration.');
+            ->line('If you have any questions, please contact your teacher or the administration.');
     }
 
     /**

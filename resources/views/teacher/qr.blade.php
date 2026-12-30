@@ -399,8 +399,8 @@ html.projector-open, html.projector-open body { overflow: hidden; }
 
         <div id="projectorCodeSection" style="background: rgba(255,255,255,0.06); border: 1.5px solid rgba(207,164,111,0.4); border-radius: 22px; padding: 14px 28px; max-width: 480px; margin: 0 auto;">
             <div style="display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.82rem; text-transform: uppercase; font-weight: 800; color: #b39b82; letter-spacing: 1.5px; margin-bottom: 2px;">
-                <span><i class="bi bi-key-fill text-warning me-1" aria-hidden="true"></i> Attendance Code / PIN</span>
-                <button type="button" id="copyCodeBtn" class="btn btn-sm btn-outline-light rounded-pill px-2 py-0" style="font-size: 0.75rem; letter-spacing: 0.02em; text-transform: none;" title="Copy 6-digit attendance code">
+                <span><i class="bi bi-key-fill text-warning me-1" aria-hidden="true"></i> Check-in code</span>
+                <button type="button" id="copyCodeBtn" class="btn btn-sm btn-outline-light rounded-pill px-2 py-0" style="font-size: 0.75rem; letter-spacing: 0.02em; text-transform: none;" title="Copy the check-in code">
                     <i class="bi bi-copy me-1" aria-hidden="true"></i>Copy
                 </button>
             </div>
@@ -930,11 +930,11 @@ function playClockInChime() {
 
 function copySessionCode(event) {
     if (!currentSession || !currentSession.session_code) {
-        showTeacherToast('No active attendance code to copy', 'error');
+        showTeacherToast('There is no check-in code to copy', 'error');
         return;
     }
     const cleanCode = currentSession.session_code;
-    window.Motion.copy(cleanCode, event?.currentTarget, { done: `Attendance code ${cleanCode} copied.`, failed: `Attendance code: ${cleanCode}` });
+    window.Motion.copy(cleanCode, event?.currentTarget, { done: `Check-in code ${cleanCode} copied.`, failed: `Check-in code: ${cleanCode}` });
 }
 
 function openProjectorMode() {

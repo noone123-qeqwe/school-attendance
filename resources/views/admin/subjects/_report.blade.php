@@ -80,7 +80,7 @@
                             <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:8%;">Year</th>
                             <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:10%;">Semester</th>
                             <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:8%;">Units</th>
-                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:17%;">Instructor</th>
+                            <th style="padding:15px 12px;text-align:left;font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;width:17%;">Teacher</th>
                         </tr>
                     </thead>
                     <tbody>

@@ -35,7 +35,7 @@
                         <input type="hidden" name="status" value="{{ $activeStatus }}">
                     @endif
                     <select name="child_id" class="pf-select pf-filter-select" data-auto-submit aria-label="Filter by student">
-                        <option value="">All Children</option>
+                        <option value="">All children</option>
                         @foreach($children as $childOpt)
                             <option value="{{ $childOpt->id }}" @selected((string) $childOpt->id === $activeChild)>{{ $childOpt->name }}</option>
                         @endforeach
@@ -53,7 +53,7 @@
                     $pillCls = $status === 'approved' ? 'pf-pill-emerald' : ($status === 'rejected' ? 'pf-pill-rose' : 'pf-pill-amber');
                     $statusLabel = $status === 'rejected' ? 'Declined' : ucfirst($status);
                     $subjectCode = $excuse->attendance->subject->code ?? $excuse->attendance->subject_code ?? 'CLASS';
-                    $subjectName = $excuse->attendance->subject->name ?? $excuse->attendance->subject_code ?? 'Subject';
+                    $subjectName = $excuse->attendance->subject->name ?? $excuse->attendance->subject_code ?? 'Class';
                     $dateStr = $excuse->attendance?->date ? \Carbon\Carbon::parse($excuse->attendance->date)->format('M d, Y') : $excuse->created_at->format('M d, Y');
                 @endphp
                 <a href="{{ route('parent.excuse.show', $excuse->id) }}" class="pf-excuse-row">

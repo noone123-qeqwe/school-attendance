@@ -14,7 +14,7 @@
             @foreach($childrenData as $summary)
             @php
                 $summaryRate = (int) $summary->rate;
-                $summaryTone = $summary->total === 0 ? '' : ($summaryRate >= 90 ? 'is-emerald' : ($summaryRate >= 75 ? 'is-amber' : 'is-danger'));
+                $summaryTone = \App\Support\AttendanceRate::pick($summary->total === 0 ? null : $summaryRate, 'is-emerald', 'is-amber', 'is-danger');
                 $summarySelected = $selectedChild?->id === $summary->child->id;
             @endphp
             <button type="button" role="tab" id="childTab_{{ $summary->child->id }}" class="pf-child-tab {{ $summarySelected ? 'active' : '' }}"
@@ -49,7 +49,7 @@
                 $child->semester ? 'Sem ' . $child->semester : null,
             ])->filter()->implode(' · ');
             $rateVal = (int) $data->rate;
-            $rateTone = $data->total === 0 ? '' : ($rateVal >= 90 ? 'is-emerald' : ($rateVal >= 75 ? 'is-amber' : 'is-danger'));
+            $rateTone = \App\Support\AttendanceRate::pick($data->total === 0 ? null : $rateVal, 'is-emerald', 'is-amber', 'is-danger');
             $counts = ['present' => $data->present, 'late' => $data->late, 'excused' => $data->excused, 'absent' => $data->absent];
             $missedSessions = (int) ($data->missedSessions ?? 0);
             $subjectStats = $data->subjectStats ?? collect();
@@ -265,7 +265,7 @@
                     <section class="pf-card is-tight">
                         <div class="pf-card-head">
                             <div class="pf-card-title-group">
-                                <h3 class="pf-card-title">Attendance by subject</h3>
+                                <h3 class="pf-card-title">Attendance by class</h3>
                                 <span class="pf-card-sub">Recorded classes only</span>
                             </div>
                         </div>
@@ -275,7 +275,7 @@
                                 @foreach($subjectStats as $sub)
                                     @php
                                         $hasLogs = (int) ($sub->total ?? 0) > 0 && $sub->rate !== null;
-                                        $barTone = !$hasLogs ? '' : ($sub->rate >= 90 ? 'is-emerald' : ($sub->rate >= 75 ? 'is-amber' : 'is-danger'));
+                                        $barTone = \App\Support\AttendanceRate::pick($hasLogs ? $sub->rate : null, 'is-emerald', 'is-amber', 'is-danger');
                                         $barWidth = $hasLogs ? max(0, min(100, (int) $sub->rate)) : 0;
                                         $subCounts = collect(['present', 'late', 'absent', 'excused'])
                                             ->filter(fn ($key) => (int) $sub->{$key} > 0)
@@ -293,8 +293,8 @@
                             </div>
                         @else
                             <div class="pf-empty" style="padding:24px 12px;">
-                                <p class="pf-empty-title" style="font-size:0.8125rem;">No subject records yet</p>
-                                <p class="pf-empty-text">Subject attendance rates will appear here once classes and sessions are recorded.</p>
+                                <p class="pf-empty-title" style="font-size:0.8125rem;">No class records yet</p>
+                                <p class="pf-empty-text">Class attendance rates will appear here once classes and sessions are recorded.</p>
                             </div>
                         @endif
                     </section>

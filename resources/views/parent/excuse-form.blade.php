@@ -30,7 +30,7 @@
                     <strong style="font-size:0.78125rem;">{{ $child->name }}</strong>
                 </div>
                 <div class="pf-list-row">
-                    <span class="pf-card-sub">Subject</span>
+                    <span class="pf-card-sub">Class</span>
                     <strong style="font-size:0.78125rem;text-align:right;">{{ $attendance->subject->name ?? $attendance->subject_code }}</strong>
                 </div>
                 <div class="pf-list-row">
@@ -97,7 +97,7 @@
                     </div>
                 </div>
 
-                <div class="pf-form-actions stick-actions">
+                <div class="pf-form-actions form-end-actions">
                     <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-btn pf-btn-ghost">Cancel</a>
                     <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit Excuse Letter</button>
                 </div>

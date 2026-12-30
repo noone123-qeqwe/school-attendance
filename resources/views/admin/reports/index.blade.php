@@ -29,7 +29,7 @@
     // Without dates the report by student counts every record, so no dates are shown either.
     $allTime = $type === 'percentage' && !($text('start_date') !== '' && $text('end_date') !== '');
     $isRecords = in_array($type, ['daily', 'weekly', 'monthly', 'range', 'late', 'absent'], true);
-    $rateTone = fn ($rate) => $rate >= 80 ? 'is-good' : ($rate >= 70 ? 'is-warn' : 'is-bad');
+    $rateTone = fn ($rate) => \App\Support\AttendanceRate::pick($rate, 'is-good', 'is-warn', 'is-bad');
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
@@ -148,7 +148,7 @@
                 <td data-label="Excused">{{ number_format($row['excused']) }}</td>
                 <td data-label="Attendance">
                     @if($row['total'] === 0)<span class="ac-none">No records yet</span>
-                    @else<span class="pg-rate {{ $rateTone($row['rate']) }}"><b>{{ $row['rate'] }}%</b><small>{{ $row['rate'] >= 80 ? 'Good' : ($row['rate'] >= 70 ? 'At risk' : 'Critical') }}</small></span>@endif
+                    @else<span class="pg-rate {{ $rateTone($row['rate']) }}"><b>{{ $row['rate'] }}%</b><small>{{ \App\Support\AttendanceRate::pick($row['rate'], 'Good', 'At risk', 'Critical') }}</small></span>@endif
                 </td>
             </tr>
             @endforeach

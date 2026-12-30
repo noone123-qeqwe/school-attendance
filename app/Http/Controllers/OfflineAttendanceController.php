@@ -87,7 +87,7 @@ class OfflineAttendanceController extends Controller
                 $failed[] = [
                     'index'    => $index,
                     'local_id' => $record['local_id'] ?? null,
-                    'reason'   => "You are not the instructor for subject '{$subjectCode}'.",
+                    'reason'   => "You are not the teacher for subject '{$subjectCode}'.",
                     'retryable' => false,
                 ];
                 continue;

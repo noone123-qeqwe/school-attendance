@@ -145,15 +145,15 @@
         if (state === 'IDLE') return;
         if (state !== 'FAILED' && state !== 'LOCKED' && state !== 'EXPIRED') setState(status === 429 ? 'LOCKED' : status === 410 ? 'EXPIRED' : 'FAILED');
         reset();
-        formMessage.textContent = 'You can retry this classmate or ask your instructor for a manual attendance check.';
+        formMessage.textContent = 'You can retry this classmate or ask your teacher for a manual attendance check.';
         showResult(status === 429 ? 'Temporarily locked' : status === 410 ? 'Session expired' : 'Verification could not finish', message, 'error');
     }
     function cameraError(error) {
-        if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error.name)) return 'Camera access was denied. Allow it in browser settings and retry, or ask your instructor for a manual attendance check.';
-        if (['NotFoundError', 'DevicesNotFoundError'].includes(error.name)) return 'No camera is available. Ask your instructor for a manual attendance check.';
+        if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error.name)) return 'Camera access was denied. Allow it in browser settings and retry, or ask your teacher for a manual attendance check.';
+        if (['NotFoundError', 'DevicesNotFoundError'].includes(error.name)) return 'No camera is available. Ask your teacher for a manual attendance check.';
         if (['NotReadableError', 'TrackStartError', 'AbortError'].includes(error.name)) return 'The camera could not start or stopped working. Close other camera apps, then retry.';
-        if (['OverconstrainedError', 'ConstraintNotSatisfiedError'].includes(error.name)) return 'This camera cannot use the requested settings. Try another browser or ask your instructor for help.';
-        return error.message || 'The camera could not start. Retry or ask your instructor for help.';
+        if (['OverconstrainedError', 'ConstraintNotSatisfiedError'].includes(error.name)) return 'This camera cannot use the requested settings. Try another browser or ask your teacher for help.';
+        return error.message || 'The camera could not start. Retry or ask your teacher for help.';
     }
     async function jsonResponse(response) {
         const body = await response.json().catch(() => ({}));
@@ -176,8 +176,8 @@
             const body = await jsonResponse(await fetch(sessionsUrl, {headers:{Accept:'application/json'}, credentials:'same-origin'}));
             if (id !== sessionLoadId) return;
             sessionSelect.replaceChildren();
-            if (!body.available) { sessionSelect.add(new Option('Peer verification is not available yet', '')); formMessage.textContent = 'Ask your instructor for a manual attendance check.'; retrySessionsButton.hidden = false; return; }
-            if (!Array.isArray(body.sessions) || !body.sessions.length) { sessionSelect.add(new Option('No eligible active class sessions', '')); formMessage.textContent = 'No class is available right now. Refresh or ask your instructor for help.'; retrySessionsButton.hidden = false; return; }
+            if (!body.available) { sessionSelect.add(new Option('Peer verification is not available yet', '')); formMessage.textContent = 'Ask your teacher for a manual attendance check.'; retrySessionsButton.hidden = false; return; }
+            if (!Array.isArray(body.sessions) || !body.sessions.length) { sessionSelect.add(new Option('No eligible active class sessions', '')); formMessage.textContent = 'No class is available right now. Refresh or ask your teacher for help.'; retrySessionsButton.hidden = false; return; }
             sessionSelect.add(new Option('Choose a session', ''));
             body.sessions.forEach(s => sessionSelect.add(new Option(`${s.subject_code} · ${s.subject_name || 'Class'} · ${s.remaining_vouches} remaining`, s.id)));
             if (body.sessions.some(s => String(s.id) === selected)) sessionSelect.value = selected;
@@ -186,15 +186,15 @@
             if (id !== sessionLoadId) return;
             let message = 'Could not connect to load classes. Check your connection, then refresh the list.';
             if (error.errorType === 'device_mismatch') {
-                message = error.serverMessage || 'Use your registered device to continue, or ask your instructor to reset the device binding.';
+                message = error.serverMessage || 'Use your registered device to continue, or ask your teacher to reset the device binding.';
             } else if (error.status === 401) {
                 message = 'Your sign-in has expired. Sign in again, then return to this page.';
             } else if (error.status === 403) {
-                message = error.serverMessage || 'Peer verification is unavailable for this account or device. Ask your instructor for help.';
+                message = error.serverMessage || 'Peer verification is unavailable for this account or device. Ask your teacher for help.';
             } else if (error.status === 429) {
                 message = 'Too many refresh requests. Wait a moment, then try again.';
             } else if (error.status >= 500) {
-                message = 'The server could not load classes. Please try again shortly or ask your instructor for help.';
+                message = 'The server could not load classes. Please try again shortly or ask your teacher for help.';
             } else if (error.status) {
                 message = error.message;
             }
@@ -208,7 +208,7 @@
     async function start() {
         if (state !== 'IDLE' || !sessionSelect.value || !studentInput.value.trim()) return;
         if (window.isSecureContext === false || !navigator.mediaDevices?.getUserMedia) {
-            showResult('Camera unavailable', 'Use an updated browser over HTTPS, or ask your instructor for a manual attendance check.', 'error');
+            showResult('Camera unavailable', 'Use an updated browser over HTTPS, or ask your teacher for a manual attendance check.', 'error');
             return;
         }
         const id = ++flowId;
@@ -281,7 +281,7 @@
         try {
             if (lighting) await lighting.settle();
             if (!isCurrent(id)) return;
-            if (!context || typeof canvas.toBlob !== 'function') { const error = new Error('This browser cannot capture camera frames. Try an updated browser or ask your instructor for help.'); error.fatal = true; throw error; }
+            if (!context || typeof canvas.toBlob !== 'function') { const error = new Error('This browser cannot capture camera frames. Try an updated browser or ask your teacher for help.'); error.fatal = true; throw error; }
             const data = new FormData(); data.append('verification_id',ticket.verification_id); data.append('nonce',ticket.nonce);
             if (ticket.challenge === 'front') {
                 setState('LIVENESS_CHECK');
@@ -347,7 +347,7 @@
             } finally {
                 clearTimeout(timeout);
             }
-            if (body.status !== 'Present' || !Number.isSafeInteger(Number(body.attendance_id))) throw new Error('The server did not confirm attendance. Ask your instructor to check the result.');
+            if (body.status !== 'Present' || !Number.isSafeInteger(Number(body.attendance_id))) throw new Error('The server did not confirm attendance. Ask your teacher to check the result.');
             markPending(false);
             if (!isCurrent(id)) return;
             setState('SUCCESS'); studentInput.value = ''; reset();
@@ -357,7 +357,7 @@
             if (!isCurrent(id)) return;
             if (state === 'FACE_SEARCH' && !error.status && !error.fatal) { guidance.textContent = error.message; captureButton.disabled = false; return; }
             const uncertain = state === 'MATCHING' && (!error.status || error.status >= 500);
-            fail(uncertain ? 'The final result could not be confirmed. Ask your instructor to check attendance before trying this classmate again.' : (error.message || 'Verification failed. Please try again.'), error.status);
+            fail(uncertain ? 'The final result could not be confirmed. Ask your teacher to check attendance before trying this classmate again.' : (error.message || 'Verification failed. Please try again.'), error.status);
         } finally { lighting?.lock(false); canvas.width = 0; canvas.height = 0; }
     }
     $('peerStartForm').addEventListener('submit', e => { e.preventDefault(); start(); });
@@ -371,12 +371,12 @@
     window.addEventListener('pageshow',() => {
         if (!interruptedOnPagehide) return;
         interruptedOnPagehide = false; markPending(false);
-        showResult('Check the previous result', 'The page was left after a check-in was submitted. Ask your instructor to check attendance before trying that classmate again.', 'error');
+        showResult('Check the previous result', 'The page was left after a check-in was submitted. Ask your teacher to check attendance before trying that classmate again.', 'error');
         loadSessions();
     });
     document.addEventListener('visibilitychange',() => { if (document.hidden && state !== 'IDLE' && state !== 'MATCHING') { reset(); showResult('Verification paused', 'The camera was released when you left this page. Start again to continue.', 'error'); } });
     window.addEventListener('online',() => { if (state === 'IDLE') loadSessions(); });
-    if (wasPending()) { markPending(false); showResult('Check the previous result', 'A previous check-in was interrupted after submission. Ask your instructor to check attendance before trying that classmate again.', 'error'); }
+    if (wasPending()) { markPending(false); showResult('Check the previous result', 'A previous check-in was interrupted after submission. Ask your teacher to check attendance before trying that classmate again.', 'error'); }
     loadSessions();
 })();
 </script>

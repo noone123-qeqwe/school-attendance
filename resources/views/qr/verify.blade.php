@@ -38,7 +38,7 @@
         <div class="step-row" aria-label="Verification progress">
             <div class="step-item">
                 <div class="sdot done" id="dot1"><i class="bi bi-check2" aria-hidden="true"></i></div>
-                <span class="step-caption">QR / PIN</span>
+                <span class="step-caption">Code</span>
             </div>
             <div class="sline {{ $isVerifySetup ? '' : 'done' }}" id="line1"></div>
             <div class="step-item">
@@ -227,7 +227,7 @@
         <!-- Proximity Guidance -->
         <div class="outside-range-tip-box">
             <i class="bi bi-info-circle-fill text-warning me-2" style="font-size: 1.1rem; flex-shrink: 0;"></i>
-            <span>Please step into the classroom or move closer to the instructor's display and try verifying again.</span>
+            <span>Please step into the classroom or move closer to your teacher's screen and try verifying again.</span>
         </div>
 
         <!-- Action Buttons -->

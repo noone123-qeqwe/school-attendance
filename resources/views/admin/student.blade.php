@@ -40,7 +40,7 @@
             <div class="is-present"><dt>Present</dt><dd>{{ $totalPresent }}</dd></div>
             <div class="is-late"><dt>Late</dt><dd>{{ $totalLate }}</dd></div>
             <div class="is-absent"><dt>Absent</dt><dd>{{ $totalAbsent }}</dd></div>
-            <div class="{{ $rate >= 75 ? 'is-present' : 'is-absent' }}"><dt>Rate</dt><dd>{{ $rate }}%</dd></div>
+            <div class="{{ \App\Support\AttendanceRate::pick($total > 0 ? $rate : null, 'is-present', 'is-late', 'is-absent') }}"><dt>Rate</dt><dd>{{ $total > 0 ? $rate . '%' : '—' }}</dd></div>
         </dl>
         @if($canMutate)
         <!-- Warning Button -->
@@ -332,7 +332,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                 <tr @if($i >= 10) hidden @endif>
                     <td data-label="#" style="color:#cbd5e1;font-size:.78rem;">{{ $i + 1 }}</td>
                     <td data-label="Date">
-                        <div class="attendance-date">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</div>
+                        <div class="attendance-date" style="white-space:nowrap;">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</div>
                         <div class="attendance-day">{{ \Carbon\Carbon::parse($record->date)->format('l') }}</div>
                     </td>
                     <td data-label="Subject" class="attendance-subject">{{ $record->subject->name ?? $record->subject_code }}</td>

@@ -3937,22 +3937,6 @@ body.sf-gate-mode .sf-main-wrap {
     gap: 10px;
 }
 
-.sf-live-scanner-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 12px;
-    border-radius: 999px;
-    background: var(--sf-brand-soft);
-    border: 1px solid var(--sf-border-accent);
-    color: var(--sf-rose-bright);
-    font-family: var(--sf-font-mono);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
 .sf-scanner-center {
     width: 100%;
     max-width: 420px;

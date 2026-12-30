@@ -107,9 +107,9 @@
                 </div>
 
                 <div class="col-md-6">
-                    <label class="adm-form-label">Instructor</label>
+                    <label class="adm-form-label">Teacher</label>
                     <select name="instructor_id" class="adm-input" style="width:100%;" @disabled($hasClassSchedules)>
-                        <option value="">Select Instructor</option>
+                        <option value="">Select Teacher</option>
                         @foreach($teachers as $teacher)
                             <option value="{{ $teacher->id }}" {{ old('instructor_id', $subject->instructor_id) == $teacher->id ? 'selected' : '' }}>
                                 {{ $teacher->name }}
@@ -131,7 +131,7 @@
                     </div>
                 @elseif($hasClassSchedules)
                     <div class="col-12" style="color:var(--af-text-secondary);font-size:.85rem;">
-                        Instructor, cohort, code, and meeting times are fixed while class schedules exist. Edit or remove those schedules before changing these details.
+                        Teacher, cohort, code, and meeting times are fixed while class schedules exist. Edit or remove those schedules before changing these details.
                     </div>
                 @endif
 

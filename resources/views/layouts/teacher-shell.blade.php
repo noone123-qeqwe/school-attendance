@@ -6,9 +6,9 @@
         'pendingRequestsCount' => (int) (($pendingExcusesCount ?? 0) + ($pendingCorrectionsCount ?? 0)),
         'unreadNotificationsCount' => 0,
         'initials' => 'FC',
-        'shortName' => $teacherUser?->name ?? 'Faculty',
-        'department' => $teacherUser?->department ?: 'Faculty',
-        'position' => $teacherUser?->position ?: 'Faculty Member',
+        'shortName' => $teacherUser?->name ?? 'Teacher',
+        'department' => $teacherUser?->department ?: 'Teacher',
+        'position' => $teacherUser?->position ?: 'Teacher',
         'employeeId' => $teacherUser?->employee_id ?: '',
         'subjectsQuickList' => [],
     ];
@@ -35,7 +35,7 @@
         ],
         [
             'label' => 'Go to Dashboard',
-            'hint' => 'Faculty overview, schedule, and pending excuse queue',
+            'hint' => 'Teacher overview, schedule, and pending excuse queue',
             'keywords' => 'home dashboard overview faculty',
             'url' => route('teacher.dashboard'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
@@ -69,7 +69,7 @@
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/></svg>',
         ],
         [
-            'label' => 'Student Record',
+            'label' => 'Students',
             'hint' => 'Search enrolled students, standing, and warnings',
             'keywords' => 'students roster directory search standing',
             'url' => route('teacher.students'),
@@ -97,7 +97,7 @@
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>',
         ],
         [
-            'label' => 'Submit Faculty Excuse',
+            'label' => 'Send my own excuse',
             'hint' => 'File an absence notice for one of your classes',
             'keywords' => 'submit faculty excuse absence form',
             'url' => route('teacher.excuses.create'),
@@ -111,7 +111,7 @@
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
         ],
         [
-            'label' => 'Open Faculty Settings',
+            'label' => 'Settings',
             'hint' => 'Profile photo, password, email, passkeys, recovery codes',
             'keywords' => 'settings profile security password email passkeys recovery preferences',
             'url' => route('teacher.profile'),
@@ -234,9 +234,9 @@
             @include('layouts.sidebars.partials.account-footer', [
                 'prefix' => 'tf',
                 'popoverId' => 'tfAccountPopover',
-                'popoverLabel' => 'Faculty account options',
+                'popoverLabel' => 'Teacher account options',
                 'triggerId' => 'tfSidebarAccountBtn',
-                'triggerLabel' => 'Open faculty account menu',
+                'triggerLabel' => 'Open teacher account menu',
                 'fullName' => $teacherUser->name,
                 'shortName' => $shell['shortName'],
                 'identitySub' => $shell['employeeId'] ?: $teacherUser->email,
@@ -319,7 +319,7 @@
                         </button>
                     </div>
 
-                    <button type="button" class="tf-mobile-avatar-btn" id="tfMobileAvatarBtn" aria-label="Open faculty menu for {{ $teacherUser->name }}">
+                    <button type="button" class="tf-mobile-avatar-btn" id="tfMobileAvatarBtn" aria-label="Open teacher menu for {{ $teacherUser->name }}">
                         <span class="tf-avatar">
                             @if($hasCustomAvatar)
                                 <img src="{{ $avatarUrl }}" class="user-avatar-img" alt="{{ $teacherUser->name }}">
@@ -409,7 +409,7 @@
     </nav>
 
     {{-- Mobile Centered Floating Faculty Menu Modal --}}
-    <div class="tf-modal-backdrop" id="tfMobileAccountModal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Faculty account menu">
+    <div class="tf-modal-backdrop" id="tfMobileAccountModal" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Teacher account menu">
         <div class="tf-modal-card is-sm">
             <div class="tf-mobile-acc-head">
                 <span class="tf-avatar is-lg">
@@ -427,7 +427,7 @@
             <div class="tf-mobile-acc-list">
                 <a href="{{ route('teacher.profile') }}" class="tf-popover-item is-lg">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-                    <span>Faculty Settings</span>
+                    <span>Settings</span>
                 </a>
                 <a href="{{ route('teacher.reports') }}" class="tf-popover-item is-lg">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
@@ -440,11 +440,11 @@
                 <div class="tf-popover-divider"></div>
                 <button type="button" class="tf-popover-item is-lg is-danger" data-trigger-logout>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-                    <span>Log out</span>
+                    <span>Sign out</span>
                 </button>
             </div>
         </div>
-        <button type="button" class="tf-modal-circle-close" data-close-modal="tfMobileAccountModal" aria-label="Close faculty menu">
+        <button type="button" class="tf-modal-circle-close" data-close-modal="tfMobileAccountModal" aria-label="Close teacher menu">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
     </div>
@@ -457,19 +457,19 @@
         <div class="tf-modal-card is-sm">
             <div class="tf-modal-head">
                 <div>
-                    <h3 id="logoutConfirmTitle">Confirm Log Out</h3>
-                    <p>End your current Smart Attendance faculty session</p>
+                    <h3 id="logoutConfirmTitle">Sign out?</h3>
+                    <p>End your current Smart Attendance teacher session</p>
                 </div>
                 <button type="button" class="tf-modal-close" data-close-modal="logoutConfirmModal" aria-label="Close">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                 </button>
             </div>
             <div class="tf-modal-body">
-                <p style="margin:0;color:var(--tf-text-secondary);font-size:0.8125rem;">Are you sure you want to log out of the Teacher Portal?</p>
+                <p style="margin:0;color:var(--tf-text-secondary);font-size:0.8125rem;">Are you sure you want to sign out of the Teacher Portal?</p>
             </div>
             <div class="tf-modal-foot">
                 <button type="button" class="tf-btn tf-btn-ghost" data-close-modal="logoutConfirmModal">Cancel</button>
-                <button type="button" class="tf-btn tf-btn-danger" id="confirmLogoutModalBtn">Log Out</button>
+                <button type="button" class="tf-btn tf-btn-danger" id="confirmLogoutModalBtn">Sign out</button>
             </div>
         </div>
     </div>
@@ -506,7 +506,7 @@
         <div class="tf-cmd-card">
             <div class="tf-cmd-input-row">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <input type="text" id="cmdPaletteInput" class="tf-cmd-input" aria-label="Search classes, students or actions" placeholder="Search classes, students, or faculty actions..." autocomplete="off" spellcheck="false">
+                <input type="text" id="cmdPaletteInput" class="tf-cmd-input" aria-label="Search classes, students or actions" placeholder="Search classes, students, or teacher actions..." autocomplete="off" spellcheck="false">
                 <kbd class="tf-kbd d-none d-md-inline-flex">ESC</kbd>
                 <button type="button" class="nav-search-close" data-close-cmd-palette aria-label="Close search" title="Close search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
             </div>
