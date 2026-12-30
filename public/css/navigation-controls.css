@@ -76,7 +76,7 @@
     .log-row .row-toggle { position: absolute; top: 0; right: 0; width: 100%; height: 64px; margin: 0; justify-content: end; padding-right: 14px; }
     .log-row .row-toggle .bi { justify-self: end; }
     .log-row:not(.is-open) .log-brief { display: block; margin-top: 2px; font-size: 0.78125rem; color: var(--oc-text-muted); }
-    table.ac-log.ac-log.ac-log .log-row:not(.is-open) > td:not([data-label="Student"], [data-label="Status"], [data-label="Subject"]:first-child, [data-label="Attendance Rate"]),
+    table.ac-log.ac-log.ac-log .log-row:not(.is-open) > td:not([data-label="Student"], [data-label="Status"], [data-label="Class"]:first-child, [data-label="Attendance Rate"]),
     .log-row:not(.is-open) td[data-label="Student"] > div:nth-child(2) { display: none; }
 
     /* Admin inbox: two lines of each message, the rest on request. */

@@ -27,11 +27,17 @@ class AcademicYear extends Model
 
     public function getSemesterLabelAttribute(): string
     {
-        return match ((int) $this->semester) {
+        return self::semesterName($this->semester) ?? "Semester {$this->semester}";
+    }
+
+    /** "1st Semester", "2nd Semester" or "Summer Term"; null when no real term is set. */
+    public static function semesterName(mixed $semester): ?string
+    {
+        return match (Subject::normalizeSemesterValue($semester)) {
             1 => '1st Semester',
             2 => '2nd Semester',
             3 => 'Summer Term',
-            default => "Semester {$this->semester}",
+            default => null,
         };
     }
 

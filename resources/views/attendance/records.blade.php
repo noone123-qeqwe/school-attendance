@@ -88,16 +88,7 @@
                 $clockInText = $clockInTime ?? ($missedClass ? 'No check-in' : '—');
                 $instName = $record->subject?->instructorUser?->name ?? $record->subject?->instructor ?? 'No teacher yet';
                 // A missed class has no check-in, so it has no check-in method either.
-                $rawMethod = $clockInTime === null && $missedClass ? '' : strtolower(trim((string) ($record->method ?? '')));
-                $methodLabel = match ($rawMethod) {
-                    'qr', 'qr_code', 'qr_scan' => 'QR scan',
-                    'code', 'pin', 'session_code' => 'Check-in code',
-                    'manual_gps', 'gps' => 'GPS check-in',
-                    'manual', 'teacher' => 'Teacher verified',
-                    'peer', 'peer_snap' => 'Peer check-in',
-                    '' => null,
-                    default => \Illuminate\Support\Str::headline($rawMethod),
-                };
+                $methodLabel = $clockInTime === null && $missedClass ? null : $record->methodLabel();
                 $displayStatus = ($record->excused || $record->status === 'Excused') ? 'Excused' : $record->status;
                 $statusSlug = match (strtolower((string) $displayStatus)) {
                     'present' => 'present',

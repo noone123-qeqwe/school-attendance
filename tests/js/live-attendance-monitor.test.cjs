@@ -243,7 +243,7 @@ test('the teacher is asked about a dismissal when half of the watched students a
     assert.equal(banner.hidden, true);
 });
 
-test('setEndedState preserves rendered cards while switching badge to Session Ended', () => {
+test('setEndedState preserves rendered cards while switching badge to Ended', () => {
     const root = createMockRoot();
     const monitor = new LiveAttendanceMonitor(root);
     monitor.isRunning = true;
@@ -251,7 +251,7 @@ test('setEndedState preserves rendered cards while switching badge to Session En
 
     assert.equal(monitor.isRunning, false);
     assert.equal(root.hidden, false);
-    assert.equal(root._map['[data-lam-session-status]'].textContent, 'Session Ended');
+    assert.equal(root._map['[data-lam-session-status]'].textContent, 'Ended');
     assert.equal(root._map['[data-lam-session-pill]'].classList.contains('is-ended'), true);
 });
 
@@ -290,7 +290,7 @@ test('non-blocking QR side-dock auto-opens on desktop, stays closed on mobile, a
     }
 });
 
-test('tracks Absent KPI, separates explicit Absent vs Not Checked In, and renders Absent badge & manual modal', () => {
+test('separates explicit Absent vs Not Checked In, and renders Absent badge & manual modal', () => {
     const root = createMockRoot();
     const monitor = new LiveAttendanceMonitor(root);
 
@@ -304,21 +304,18 @@ test('tracks Absent KPI, separates explicit Absent vs Not Checked In, and render
         ],
     });
 
-    assert.equal(root._map['[data-lam-kpi-absent]'].textContent, '2');
-    assert.equal(root._map['[data-lam-kpi-absent-sub]'].textContent, '1 marked · 1 pending');
-
-    // Absent tab includes both explicitly marked Absent (first) and pending Not Checked In
+    // Nobody is counted absent just because they have not checked in yet.
     monitor.setFilter('absent');
     const absentList = monitor.getFilteredStudents();
-    assert.deepEqual(absentList.map((s) => s.id), [3, 4]);
+    assert.deepEqual(absentList.map((s) => s.id), [3]);
     const absentHtml = root._map['[data-lam-feed]'].innerHTML;
     assert.ok(absentHtml.includes('is-absent'), 'Must render Absent status styling');
     assert.ok(absentHtml.includes('>Absent<'), 'Must render explicit Absent badge text');
-    assert.ok(absentHtml.includes('>Not Checked In<'), 'Must render Not Checked In badge for unmarked students');
 
     // Not Checked In tab only shows unmarked students (not explicitly marked Absent)
     monitor.setFilter('unmarked');
     assert.deepEqual(monitor.getFilteredStudents().map((s) => s.id), [4]);
+    assert.ok(root._map['[data-lam-feed]'].innerHTML.includes('>Not checked in<'), 'Must render the badge for unmarked students');
 
     // Manual check-in modal renders pending/absent students with Present, Late, Absent buttons
     monitor.openManualModal();

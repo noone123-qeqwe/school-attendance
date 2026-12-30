@@ -241,7 +241,8 @@ class WeakSignalPresenceTest extends TestCase
         $this->roster()->assertJsonPath('clockins.0.status', 'Escaped');
         $this->assertSame(['geofence_left', 'geofence_escaped'], $this->alerts());
         $this->flushSession();
-        $this->actingAs($this->student)->get(route('notifications'))->assertOk()->assertSee('Classroom area');
+        $this->actingAs($this->student)->get(route('notifications'))->assertOk()->assertSee('Urgent')
+            ->assertSee(\App\Models\Notification::where('user_id', $this->student->id)->where('type', 'geofence_escaped')->value('message'));
     }
 
     public function test_walking_along_the_edge_does_not_flood_the_phone_but_a_later_exit_alerts_again(): void

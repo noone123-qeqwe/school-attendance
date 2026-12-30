@@ -442,3 +442,57 @@ body.af-body .admin-inbox-actions :is(.saas-btn, a) { min-height: 32px; padding-
     :root #mainContent .lam-btn { min-height: 44px; }
     :root #mainContent .lam-breadcrumb-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* The reason is what the teacher reads, so it keeps a readable width; "View" has the whole letter. */
+@media screen and (min-width: 1100px) {
+    .tf-review-list td[data-label="Reason"] .excuse-summary { min-width: 170px; }
+    .tf-review-list .excuse-summary .description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+    body.tf-body .tf-content .tf-review-list :is(th, td) { padding-inline: 10px; }
+    .tf-review-list .action-group button { padding-inline: 10px; }
+    .tf-review-list td[data-label="Actions"] .action-group { flex-wrap: nowrap; }
+}
+/* Smaller laptops: the buttons stack, so none of them ends up outside the table. */
+@media screen and (min-width: 1100px) and (max-width: 1439.98px) {
+    .tf-review-list .student-info .tf-avatar { display: none; }
+    .tf-review-list td[data-label="Actions"] .excuse-actions { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }
+    .tf-review-list .excuse-actions button { width: 100%; padding-inline: 8px; }
+    .tf-review-list .excuse-summary { min-width: 0; }
+    .tf-review-list .excuse-actions .action-view, .tf-review-list .excuse-actions .attachment-badge { grid-column: 1 / -1; }
+}
+@media screen and (min-width: 1100px) and (max-width: 1239.98px) {
+    .tf-review-list td[data-label="Reason"] .excuse-summary { min-width: 130px; }
+    .tf-review-list td[data-label="Actions"] .excuse-actions { grid-template-columns: max-content; }
+    body.tf-body .tf-content .tf-review-list :is(th, td) { padding-inline: 7px; }
+}
+
+/* ── Requests waiting for a teacher: name, class and date, reason, then the two decisions ── */
+@media screen and (max-width: 1099.98px) {
+    body.tf-body .tf-content .tf-review-list tbody tr:not(.row-compact):not(:has(> td[colspan])) {
+        display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 6px 8px; padding: 12px 14px;
+    }
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) > td[data-label][data-label] { box-sizing: border-box; display: block; grid-column: 1 / -1; padding: 0; border: 0; }
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) > td[data-label][data-label]::before { content: none !important; }
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) > td[data-label="Select"][data-label] { grid-area: 1 / 1; justify-self: start; align-self: center; text-align: left !important; z-index: 1; }
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) > td[data-label="Student"][data-label] { grid-row: 1; grid-column: 1 / 5; align-self: center; }
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) > td[data-label="Select"] + td[data-label="Student"] { padding-left: 34px; }
+    .tf-review-list tr:not(.row-compact) > td[data-label="Student"] :is(.tf-avatar, .subtext) { display: none; }
+    .tf-review-list tr:not(.row-compact) > td[data-label="Student"] .name { overflow-wrap: anywhere; white-space: normal; }
+    .tf-review-list tr:not(.row-compact) .subject-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+    .tf-review-list tr:not(.row-compact) .subject-meta .subtext { margin: 0; }
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) > td[data-label="Class"][data-label] { grid-column: 1 / 4; }
+    .tf-review-list tr:not(.row-compact) > td[data-label="Class"] .subtext { display: none; }
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) > td[data-label="Absent on"][data-label] { grid-column: 4 / -1; white-space: nowrap; text-align: right !important; font-size: 0.8125rem; }
+    .tf-review-list tr:not(.row-compact) > td[data-label="Absent on"] .subtext { display: none; }
+    /* Waiting is clear from the buttons; a decided request shows its result beside the name. */
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) > td[data-label="Status"][data-label] { grid-row: 1; grid-column: 5 / -1; justify-self: end; }
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact):has(.action-approve) > td[data-label="Status"][data-label] { display: none; }
+    .tf-review-list tr:not(.row-compact) .tf-review-done { display: none !important; }
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) > td[data-label="Actions"][data-label],
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) .action-group,
+    body.tf-body .tf-content .tf-review-list tr:not(.row-compact) .action-group form { display: contents !important; }
+    .tf-review-list tr:not(.row-compact) .action-group :is(.action-approve, .action-reject) { min-height: 44px; width: 100%; margin-top: 4px; }
+    .tf-review-list tr:not(.row-compact) .action-approve { grid-column: 1 / 4; }
+    .tf-review-list tr:not(.row-compact) .action-reject { grid-column: 4 / -1; }
+    .tf-review-list tr:not(.row-compact) .action-view.action-view.action-view { grid-row: 1; grid-column: 5 / -1; justify-self: end; align-self: center; width: auto; min-height: 44px; }
+    .tf-review-list tr:not(.row-compact) .attachment-badge { grid-column: 1 / -1; justify-self: start; }
+}

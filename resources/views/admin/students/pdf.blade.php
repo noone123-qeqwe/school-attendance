@@ -22,7 +22,7 @@
                 <div class="filter-tag"><strong>Year:</strong> {{ $filters['year_level'] }}</div>
             @endif
             @if(!empty($filters['semester']))
-                <div class="filter-tag"><strong>Semester:</strong> {{ $filters['semester'] == '1' ? '1st' : '2nd' }}</div>
+                <div class="filter-tag"><strong>Semester:</strong> {{ \App\Models\AcademicYear::semesterName($filters['semester']) ?? $filters['semester'] }}</div>
             @endif
         </div>
     </div>
@@ -90,7 +90,7 @@
                     <span class="badge badge-year">Year {{ $student->year_level }}</span>
                 </td>
                 <td>
-                    <span class="badge badge-semester">{{ $student->semester }}{{ (int)$student->semester === 1 ? 'st' : 'nd' }}</span>
+                    <span class="badge badge-semester">{{ \App\Models\AcademicYear::semesterName($student->semester) ?? 'None yet' }}</span>
                 </td>
                 <td class="text-center">
                     @if($absences > 0)

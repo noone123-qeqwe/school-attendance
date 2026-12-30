@@ -932,7 +932,8 @@ class ParentController extends Controller
             if ($cleanType === 'absence') {
                 $query->whereIn('type', ['absence', 'absence_alert', 'absent_alert']);
             } elseif ($cleanType === 'warning') {
-                $query->whereLike('type', 'warning%', caseSensitive: false);
+                $query->where(fn ($warnings) => $warnings->whereLike('type', 'warning%', caseSensitive: false)
+                    ->orWhereIn('type', ['chronic_absenteeism', 'system_absence_threshold', 'early_warning_flag']));
             } elseif ($cleanType === 'late') {
                 $query->whereIn('type', ['late', 'late_alert']);
             } elseif ($cleanType === 'excuse') {

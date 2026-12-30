@@ -213,7 +213,7 @@ class MisClassListsTest extends TestCase
         $this->assertContains('2421002', $this->classList());
 
         $this->flushSession();
-        $this->actingAs($carla)->get(route('notifications'))->assertOk()->assertSee('You were added to WPD-1404')->assertSee('New class')->assertSee('See schedule');
+        $this->actingAs($carla)->get(route('notifications'))->assertOk()->assertSee('You were added to WPD-1404')->assertSee('See schedule');
         $this->flushSession();
         $this->actingAs($this->teacher)->get(route('teacher.notifications'))->assertOk()->assertDontSee('You were added to WPD-1404');
 

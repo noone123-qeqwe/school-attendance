@@ -26,7 +26,7 @@
     </div>
 
     <div style="overflow-x: auto;">
-        <table class="adm-table">
+        <table class="adm-table tf-review-list">
             <thead>
                 <tr>
                     <th>Student</th>
@@ -89,7 +89,7 @@
                                     </form>
                                 </div>
                             @else
-                                <span style="font-size: 0.8rem; color: var(--tf-text-secondary);">Reviewed</span>
+                                <span class="tf-review-done" style="font-size: 0.8rem; color: var(--tf-text-secondary);">Reviewed</span>
                             @endif
                         </td>
                     </tr>

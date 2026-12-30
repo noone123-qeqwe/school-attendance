@@ -11,7 +11,7 @@
     <div class="tc-panel-head">
         <div>
             <h2 class="tc-panel-title">Attendance Records</h2>
-            <p class="tc-panel-sub">Complete class-scoped attendance log for {{ $subject->code }} &mdash; {{ $subject->name }}.</p>
+            <p class="tc-panel-sub">Everyone's attendance in this class, newest first.</p>
         </div>
         <div class="tc-actions-bar">
             <x-action-menu label="Export these records" text="Export">
@@ -95,7 +95,7 @@
                 <label class="ds-label" for="tcFilterSession">Session</label>
                 <select id="tcFilterSession" name="session_id" class="ds-select">
                     <option value="">All Sessions</option>
-                    <option value="manual" @selected(($recordFilters['session_id'] ?? '') === 'manual')>Manual / Unlinked</option>
+                    <option value="manual" @selected(($recordFilters['session_id'] ?? '') === 'manual')>Marked by teacher</option>
                     @foreach($attendanceSessions as $sess)
                         <option value="{{ $sess->id }}" @selected((string) ($recordFilters['session_id'] ?? '') === (string) $sess->id)>
                             {{ $sess->created_at?->format('M d, Y g:i A') ?? 'Session' }} ({{ $sess->session_code ?: '#' . $sess->id }})
@@ -143,10 +143,10 @@
                         <tr>
                             <th>Date</th>
                             <th>Student</th>
-                            <th>Session / Method</th>
+                            <th>How</th>
                             <th>Time In</th>
                             <th>Status</th>
-                            <th>Excused / Notes</th>
+                            <th>Note</th>
                             <th class="text-end">Actions</th>
                         </tr>
                     </thead>
@@ -179,14 +179,10 @@
                                         <span class="text-muted">Unknown Student</span>
                                     @endif
                                 </td>
-                                <td data-label="Session / Method">
+                                <td data-label="How">
+                                    <span>{{ $record->methodLabel() ?? 'No check-in' }}</span>
                                     @if($linkedSession)
-                                        <div class="portal-mono" style="font-size: 0.78rem; color: var(--tf-rose); font-weight: 700;">
-                                            {{ $linkedSession->session_code ?: 'Session #' . $linkedSession->id }}
-                                        </div>
-                                        <div style="font-size: 0.75rem; color: var(--tf-text-secondary);">{{ $linkedSession->created_at?->format('M d, g:i A') }}</div>
-                                    @else
-                                        <span class="tc-method-tag">{{ ucfirst(str_replace('_', ' ', (string) ($record->method ?: 'manual'))) }}</span>
+                                        <div style="font-size: 0.75rem; color: var(--tf-text-secondary);">Session {{ $linkedSession->created_at?->format('M j, g:i A') }}</div>
                                     @endif
                                 </td>
                                 <td data-label="Time In" class="portal-mono">
@@ -211,14 +207,9 @@
                                         </ul>
                                     </div>
                                 </td>
-                                <td data-label="Excused / Notes" id="excuseCell_{{ $record->id }}">
-                                    @if($record->excused)
-                                        <span class="text-success" style="font-size: 0.82rem; font-weight: 700;"><i class="bi bi-check-lg" aria-hidden="true"></i> Excused</span>
-                                        @if($record->excuse_note)
-                                            <div style="font-size: 0.75rem; color: var(--tf-text-soft); margin-top: 2px;">{{ $record->excuse_note }}</div>
-                                        @endif
-                                    @else
-                                        <span style="color: var(--tf-text-muted);">—</span>
+                                <td data-label="Note" id="excuseCell_{{ $record->id }}" @class(['is-blank' => !$record->excused || !$record->excuse_note])>
+                                    @if($record->excused && $record->excuse_note)
+                                        <span style="font-size: 0.8125rem; color: var(--tf-text-soft);">{{ $record->excuse_note }}</span>
                                     @endif
                                 </td>
                                 <td data-label="Actions" class="text-end">

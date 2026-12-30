@@ -649,6 +649,9 @@ html.oc-vh-locked body.biometric-flow-page {
     }
     .face-camera-stage, .bio-sensor-stage { min-height: 0; height: clamp(148px, 21svh, 206px); }
     .bio-illustration { width: clamp(134px, 19svh, 188px); }
+    /* Before the scan the picture says nothing, so the button gets its room. */
+    #cameraFaceEnrollment[data-phase="idle"] .face-camera-stage,
+    #bioDeviceSetup:not([data-view="bioScanningView"], [data-view="bioSuccessView"]) .bio-sensor-stage { display: none; }
     .bio-steps { padding: 14px clamp(14px, 5vw, 32px); }
     .bio-steps span { width: 22px; font-size: 0.75rem; }
     .bio-steps [data-complete="true"] span { font-size: 0; }

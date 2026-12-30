@@ -2134,15 +2134,9 @@ body.tf-body .tch-filter-actions { display: flex; gap: 8px; align-items: center;
 body.tf-body .tc-table-scroll { width: 100%; overflow-x: auto; }
 body.tf-body .tc-student-link { color: var(--tf-text); font-weight: 650; }
 body.tf-body .tc-student-link:hover { color: var(--tf-rose); }
-body.tf-body .tc-method-tag {
-    font-family: var(--tf-font-mono);
-    font-size: 0.75rem;
-    padding: 2px 8px;
-    border-radius: 6px;
-    background: var(--tf-surface-2);
-    border: 1px solid var(--tf-border);
-    color: var(--tf-text-secondary);
-}
+/* A clear arrow: the status can be changed here. */
+body.tf-body .tc-status-dropdown-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--tf-text-secondary); }
+body.tf-body .tc-status-dropdown-btn::after { margin: 0; border: 0; font-family: "bootstrap-icons"; font-size: 0.75rem; line-height: 1; content: "\F282"; }
 body.tf-body .tc-inline-feedback {
     padding: 10px 14px;
     border-radius: 10px;
@@ -2277,6 +2271,14 @@ body.tf-body .form-select:focus {
     border-color: var(--tf-rose);
     color: var(--tf-text);
     box-shadow: 0 0 0 3px rgba(78, 28, 40, 0.22);
+}
+/* The input background above removes the arrow that shows this is a list. */
+body.tf-body .form-select:not([multiple]) {
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23B8AEAE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 13px;
 }
 body.tf-body select option { background: var(--tf-surface); color: var(--tf-text); }
 body.tf-body .ds-label,
@@ -3911,6 +3913,11 @@ body.tf-body .fc .fc-day-today .fc-daygrid-day-frame {
     body.tf-body .tf-content table:has(td.empty-state):not(:has(td[data-label])) thead { display: none; }
     body.tf-body .tf-content table:has(td.empty-state):not(:has(td[data-label])) :is(td.empty-state, tbody, tr) { display: block; }
     body.tf-body .tf-content table:has(td.empty-state):not(:has(td[data-label])) { display: block; min-width: 0; }
+}
+
+/* A card has no room for an empty line. */
+@media screen and (max-width: 1099.98px) {
+    body.tf-body .tf-content .tc-records-table.tc-records-table tbody td[data-label].is-blank { display: none; }
 }
 
 /* Beside the sidebar: room for each filter. */

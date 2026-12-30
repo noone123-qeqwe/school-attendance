@@ -72,7 +72,10 @@
             @foreach($notifications as $notif)
                 @php
                     $t = strtolower((string) ($notif->type ?? 'info'));
-                    $isWarning = str_starts_with($t, 'warning');
+                    // Every alert that asks for attention gets the warning sign, never a tick.
+                    $isWarning = str_contains($t, 'warning')
+                        || in_array($t, ['chronic_absenteeism', 'system_absence_threshold', 'early_warning_flag'], true);
+                    $isUrgent = \App\Support\NotificationLevel::for($t) !== \App\Support\NotificationLevel::Info;
                     $isAbsence = in_array($t, ['absence', 'absence_alert', 'absent_alert'], true);
                     $isLate = in_array($t, ['late', 'late_alert'], true);
                     $isExcuseApproved = $t === 'excuse_approved';
@@ -90,6 +93,7 @@
                         $isExcuseRejected => 'is-excuse-no',
                         $isExcuse => 'is-excuse',
                         $isCheckin => 'is-checkin',
+                        $isUrgent => 'is-warning',
                         default => 'is-info',
                     };
 
@@ -133,7 +137,7 @@
                 <article class="pf-alert-card" data-parent-alert-unread="{{ $notif->is_read ? 'false' : 'true' }}">
                     <div class="pf-alert-body">
                         <div class="pf-alert-icon {{ $iconTone }}">
-                            @if($isWarning)
+                            @if($iconTone === 'is-warning')
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
                             @elseif($isAbsence)
                                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m14 14-4 4"/><path d="m10 14 4 4"/></svg>

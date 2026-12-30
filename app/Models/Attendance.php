@@ -91,6 +91,33 @@ class Attendance extends Model
         return $value ? ucfirst(strtolower(trim($value))) : 'Absent';
     }
 
+    /** How this attendance was taken, in words people use. */
+    public function methodLabel(): ?string
+    {
+        $method = strtolower(trim((string) $this->method));
+
+        // Somebody absent did not check in at all, whatever the row was created with.
+        if (in_array($this->status, ['Absent', 'Escaped'], true) && !$this->time_in && !$this->checked_in_at && !in_array($method, ['manual', 'teacher', 'override'], true)) {
+            return null;
+        }
+
+        if (str_starts_with($method, 'qr_face')) {
+            $method = 'qr';
+        }
+
+        return match ($method) {
+            '' => null,
+            'qr', 'qr_code', 'qr_scan', 'web' => 'Scanned QR',
+            'code', 'pin', 'session_code', 'web_pin' => 'Typed the code',
+            'manual_gps', 'gps' => 'Location check',
+            'manual', 'teacher', 'override' => 'Marked by teacher',
+            'offline_sync' => 'Scanned QR while offline',
+            'peer', 'peer_snap', 'peer_biometric' => 'Helped by a classmate',
+            'webauthn' => 'Fingerprint or face',
+            default => \Illuminate\Support\Str::ucfirst(str_replace('_', ' ', $method)),
+        };
+    }
+
     /**
      * Arrival time for a record marked Present or Late by hand. A real check-in time is kept.
      * For an earlier day nobody knows the time, so it stays blank instead of showing when it was reviewed.

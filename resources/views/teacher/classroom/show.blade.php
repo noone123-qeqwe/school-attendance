@@ -531,23 +531,14 @@
 
         const excuseCell = document.getElementById('excuseCell_' + recordId);
         if (excuseCell) {
-            if (resolved === 'Excused') {
-                const label = document.createElement('span');
-                label.className = 'text-success';
-                label.style.cssText = 'font-size:0.82rem;font-weight:700;';
-                label.innerHTML = '<i class="bi bi-check-lg" aria-hidden="true"></i> Excused';
-                excuseCell.replaceChildren(label);
-                if (data.excuse_note) {
-                    const noteDiv = document.createElement('div');
-                    noteDiv.style.cssText = 'font-size:0.75rem;color:var(--tf-text-soft);margin-top:2px;';
-                    noteDiv.textContent = data.excuse_note;
-                    excuseCell.appendChild(noteDiv);
-                }
-            } else {
-                const muted = document.createElement('span');
-                muted.style.color = 'var(--tf-text-muted)';
-                muted.textContent = '—';
-                excuseCell.replaceChildren(muted);
+            const note = resolved === 'Excused' ? (data.excuse_note || '') : '';
+            excuseCell.replaceChildren();
+            excuseCell.classList.toggle('is-blank', !note);
+            if (note) {
+                const text = document.createElement('span');
+                text.style.cssText = 'font-size:0.8125rem;color:var(--tf-text-soft);';
+                text.textContent = note;
+                excuseCell.appendChild(text);
             }
         }
 

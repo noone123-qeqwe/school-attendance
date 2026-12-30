@@ -84,7 +84,7 @@ class AttendanceOpenAlertTest extends TestCase
         $this->assertFalse(Str::is(config('phone_notifications.quiet_types'), AttendanceOpenAlert::TYPE));
 
         $this->flushSession();
-        $this->actingAs($this->students[0])->get(route('notifications'))->assertOk()->assertSee('Attendance open')->assertSee($alerts[0]->message);
+        $this->actingAs($this->students[0])->get(route('notifications'))->assertOk()->assertSee($alerts[0]->message);
     }
 
     public function test_a_quick_restart_does_not_alert_twice_but_a_later_one_does(): void

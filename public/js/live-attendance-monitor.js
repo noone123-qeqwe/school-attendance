@@ -67,7 +67,7 @@
             case 'Escaped':
                 return { cls: 'is-escaped', icon: 'bi-person-x-fill', label: 'Escaped' };
             default:
-                return { cls: 'is-unmarked', icon: 'bi-dash-circle', label: 'Not Checked In' };
+                return { cls: 'is-unmarked', icon: 'bi-dash-circle', label: 'Not checked in' };
         }
     }
 
@@ -137,11 +137,6 @@
                 remaining: rootEl.querySelector('[data-lam-remaining]'),
                 presentCount: rootEl.querySelector('[data-lam-present-count]'),
                 totalCount: rootEl.querySelector('[data-lam-total-count]'),
-                kpiPresent: rootEl.querySelector('[data-lam-kpi-present]'),
-                kpiLate: rootEl.querySelector('[data-lam-kpi-late]'),
-                kpiAbsent: rootEl.querySelector('[data-lam-kpi-absent]'),
-                kpiAbsentSub: rootEl.querySelector('[data-lam-kpi-absent-sub]'),
-                progressPct: rootEl.querySelector('[data-lam-progress-pct]'),
                 barPresent: rootEl.querySelector('[data-lam-bar-present]'),
                 barLate: rootEl.querySelector('[data-lam-bar-late]'),
                 connPill: rootEl.querySelector('[data-lam-conn-pill]'),
@@ -150,6 +145,7 @@
                 leavingText: rootEl.querySelector('[data-lam-leaving-text]'),
                 syncBanner: rootEl.querySelector('[data-lam-sync-banner]'),
                 syncErrorText: rootEl.querySelector('[data-lam-sync-error-text]'),
+                absentTab: rootEl.querySelector('[data-lam-absent-tab]'),
                 alertsTab: rootEl.querySelector('[data-lam-alerts-tab]'),
                 lightbox: rootEl.querySelector('[data-lam-lightbox]'),
                 lbImg: rootEl.querySelector('[data-lam-lb-img]'),
@@ -235,12 +231,6 @@
                     return;
                 }
 
-                const kpiFilterCard = e.target.closest('[data-lam-kpi-filter]');
-                if (kpiFilterCard && !e.target.closest('button')) {
-                    self.setFilter(kpiFilterCard.dataset.lamKpiFilter);
-                    return;
-                }
-
                 const filterBtn = e.target.closest('[data-lam-filter]');
                 if (filterBtn) {
                     self.setFilter(filterBtn.dataset.lamFilter);
@@ -270,15 +260,6 @@
                     if (student && student.selfie_url) {
                         self.openLightbox(student);
                     }
-                }
-            });
-
-            this.root.addEventListener('keydown', function (e) {
-                if (e.key !== 'Enter' && e.key !== ' ') return;
-                const kpiFilterCard = e.target.closest('[data-lam-kpi-filter]');
-                if (kpiFilterCard && e.target === kpiFilterCard) {
-                    e.preventDefault();
-                    self.setFilter(kpiFilterCard.dataset.lamKpiFilter);
                 }
             });
 
@@ -495,9 +476,6 @@
                 btn.classList.toggle('is-active', active);
                 btn.setAttribute('aria-selected', active ? 'true' : 'false');
             });
-            this.root.querySelectorAll('[data-lam-kpi-filter]').forEach(function (card) {
-                card.classList.toggle('is-selected', card.dataset.lamKpiFilter === filter);
-            });
             this.renderFeed();
         }
 
@@ -509,7 +487,9 @@
             } else if (state === 'offline') {
                 this.els.connPill.classList.add('is-offline');
             }
-            this.els.connText.textContent = label || 'Live Sync';
+            // Only trouble is worth a badge; "Live" already says the rest.
+            this.els.connPill.hidden = state === 'live';
+            this.els.connText.textContent = label || '';
         }
 
         showSyncBanner(message) {
@@ -558,11 +538,11 @@
             this.isRunning = true;
             this.root.hidden = false;
             if (this.els.sessionPill) this.els.sessionPill.classList.remove('is-ended');
-            if (this.els.sessionStatus) this.els.sessionStatus.textContent = 'Session Active';
+            if (this.els.sessionStatus) this.els.sessionStatus.textContent = 'Live';
             this.leavingHidden = false;
             if (this.els.leavingBanner) this.els.leavingBanner.hidden = true;
             this.hideSyncBanner();
-            this.setConnectionState(navigator.onLine ? 'live' : 'offline', navigator.onLine ? 'Live Sync' : 'Offline');
+            this.setConnectionState(navigator.onLine ? 'live' : 'offline', navigator.onLine ? '' : 'Offline');
 
             // Auto-open non-blocking QR side-dock on desktop (>= 1024px) when enabled; stay closed on mobile
             if (this.els.qrDock) {
@@ -613,9 +593,9 @@
         setEndedState(message) {
             this.stop({ keepVisible: true });
             if (this.els.sessionPill) this.els.sessionPill.classList.add('is-ended');
-            if (this.els.sessionStatus) this.els.sessionStatus.textContent = 'Session Ended';
+            if (this.els.sessionStatus) this.els.sessionStatus.textContent = 'Ended';
             if (this.els.leavingBanner) this.els.leavingBanner.hidden = true;
-            this.setConnectionState('offline', 'Ended');
+            this.setConnectionState('live');
             if (message) this.showSyncBanner(message);
         }
 
@@ -719,7 +699,7 @@
                 this.consecutiveFailures = 0;
                 this.pausedUntil = 0;
                 this.hideSyncBanner();
-                this.setConnectionState('live', 'Live Sync');
+                this.setConnectionState('live');
                 this.applyPayload(payload);
             } catch (err) {
                 if (err && err.name === 'AbortError') return;
@@ -862,7 +842,6 @@
                 ? allStudents.filter(function (s) { return !s.is_checked_in && s.status !== 'Absent'; }).length
                 : absentTotal;
 
-            const pct = total > 0 ? Math.min(100, Math.round((clockedIn / total) * 100)) : 0;
             const presentPct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0;
             const latePct = total > 0 ? Math.min(100 - presentPct, Math.round((late / total) * 100)) : 0;
             const alertsCount = outside + escaped + Number(stats.needs_check || 0);
@@ -881,19 +860,6 @@
 
             if (this.els.presentCount) this.els.presentCount.textContent = String(clockedIn);
             if (this.els.totalCount) this.els.totalCount.textContent = String(total);
-            if (this.els.kpiPresent) this.els.kpiPresent.textContent = String(present);
-            if (this.els.kpiLate) this.els.kpiLate.textContent = String(late);
-            if (this.els.kpiAbsent) this.els.kpiAbsent.textContent = String(absentTotal);
-            if (this.els.kpiAbsentSub) {
-                if (explicitAbsent > 0 && pendingUnmarked > 0) {
-                    this.els.kpiAbsentSub.textContent = explicitAbsent + ' marked · ' + pendingUnmarked + ' pending';
-                } else if (explicitAbsent > 0) {
-                    this.els.kpiAbsentSub.textContent = 'Marked absent';
-                } else {
-                    this.els.kpiAbsentSub.textContent = 'Not checked in';
-                }
-            }
-            if (this.els.progressPct) this.els.progressPct.textContent = pct + '%';
             if (this.els.barPresent) this.els.barPresent.style.width = presentPct + '%';
             if (this.els.barLate) this.els.barLate.style.width = latePct + '%';
 
@@ -901,7 +867,7 @@
                 checked_in: clockedIn,
                 present: present,
                 late: late,
-                absent: absentTotal,
+                absent: explicitAbsent,
                 alerts: alertsCount,
                 unmarked: pendingUnmarked,
                 all: total,
@@ -910,6 +876,9 @@
                 const key = el.dataset.lamCount;
                 if (key in countMap) el.textContent = String(countMap[key]);
             });
+            if (this.els.absentTab) {
+                this.els.absentTab.hidden = explicitAbsent <= 0 && this.activeFilter !== 'absent';
+            }
             if (this.els.alertsTab) {
                 this.els.alertsTab.hidden = alertsCount <= 0 && this.activeFilter !== 'alerts';
             }
@@ -926,7 +895,7 @@
             } else if (this.activeFilter === 'late') {
                 list = all.filter(function (s) { return s.status === 'Late'; });
             } else if (this.activeFilter === 'absent') {
-                list = all.filter(function (s) { return !s.is_checked_in; });
+                list = all.filter(function (s) { return s.status === 'Absent'; });
             } else if (this.activeFilter === 'alerts') {
                 list = all.filter(function (s) { return s.status === 'Outside Area' || s.status === 'Escaped' || s.needs_check; });
             } else if (this.activeFilter === 'unmarked') {
@@ -967,8 +936,7 @@
                 this.els.feed.innerHTML =
                     '<div class="lam-empty">'
                     + '<div class="lam-loading-spinner" role="status" aria-label="Loading live attendance"></div>'
-                    + '<h2 class="lam-empty-title">Starting Live Monitor…</h2>'
-                    + '<p class="lam-empty-sub">Synchronizing the class student list and real-time student check-ins.</p>'
+                    + '<h2 class="lam-empty-title">Getting the student list…</h2>'
                     + '</div>';
                 return;
             }
@@ -978,26 +946,18 @@
             if (list.length === 0) {
                 const isWaitingEmpty = this.activeFilter === 'checked_in' && !this.searchQuery;
                 const title = this.searchQuery
-                    ? 'No Matching Students'
-                    : (isWaitingEmpty ? 'Waiting for Students' : 'No Students in This Filter');
+                    ? 'No matching students'
+                    : (isWaitingEmpty ? 'Waiting for students' : 'No students in this list');
                 const sub = this.searchQuery
-                    ? 'Try searching by another full name or Student ID.'
+                    ? 'Try another name or student number.'
                     : (isWaitingEmpty
                         ? (this.isQrDockOpen
-                            ? 'Students scanning the Live QR panel on the right will appear here automatically with their verified check-in.'
-                            : 'Students appear here automatically as soon as they scan the QR code or enter the check-in code.')
-                        : 'Switch filter tabs above to inspect other students in this session.');
+                            ? 'Students show here as soon as they scan the QR code.'
+                            : 'Students show here as soon as they scan the QR code or enter the check-in code.')
+                        : 'Choose another list above.');
 
                 const secondaryAction = (isWaitingEmpty && !this.isQrDockOpen)
                     ? '<button type="button" class="lam-btn mt-1" data-lam-action="show-qr"><i class="bi bi-qr-code" aria-hidden="true"></i><span>Show QR Code</span></button>'
-                    : '';
-
-                const readinessRow = isWaitingEmpty
-                    ? '<div class="lam-empty-checks">'
-                        + '<span><i class="bi bi-broadcast" aria-hidden="true"></i>Real-time sync active</span>'
-                        + '<span><i class="bi bi-shield-check" aria-hidden="true"></i>Duplicate prevention on</span>'
-                        + '<span><i class="bi bi-camera-fill" aria-hidden="true"></i>Verified selfies enabled</span>'
-                        + '</div>'
                     : '';
 
                 this.els.feed.innerHTML =
@@ -1006,7 +966,6 @@
                     + '<h2 class="lam-empty-title">' + escapeHtml(title) + '</h2>'
                     + '<p class="lam-empty-sub">' + escapeHtml(sub) + '</p>'
                     + secondaryAction
-                    + readinessRow
                     + '</div>';
                 return;
             }

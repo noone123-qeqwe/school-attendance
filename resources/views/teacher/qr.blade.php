@@ -150,7 +150,7 @@
 #projectorModal { display: none; position: fixed; inset: 0; z-index: 99999; flex-direction: column; gap: 20px; padding: 24px; background: #0c0a09; color: white; text-align: center; overflow-y: auto; }
 /* The page behind must not scroll or show its scrollbar. */
 html.projector-open, html.projector-open body { overflow: hidden; }
-/* Dismiss asks for a yes on top of the full-screen QR. */
+/* End class asks for a yes on top of the full-screen QR. */
 #tfConfirmModal { z-index: 100000; }
 .projector-head { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .projector-title { min-width: 0; text-align: left; }
@@ -162,6 +162,8 @@ html.projector-open, html.projector-open body { overflow: hidden; }
 .projector-code { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
 .projector-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .projector-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.projector-stats:has(> [hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 359.98px) { #closeProjectorBtn, #dismissClassBtn { padding-inline: 10px !important; font-size: 0.875rem; white-space: nowrap; } }
 .projector-stats > div { padding: 12px 8px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; background: rgba(255, 255, 255, 0.06); }
 .projector-stats .is-label { font-size: clamp(0.8rem, 1vw, 1rem); font-weight: 700; color: #b39b82; }
 .projector-stats .is-value { font-size: clamp(1.5rem, 2.2vw, 2.4rem); font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -383,10 +385,10 @@ html.projector-open, html.projector-open body { overflow: hidden; }
         </div>
         <div class="projector-actions">
             <button type="button" id="closeProjectorBtn" class="btn btn-outline-light rounded-pill px-3">
-                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back
+                <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Close this view
             </button>
             <button type="button" id="dismissClassBtn" class="btn btn-outline-warning rounded-pill px-3">
-                <i class="bi bi-door-open me-1" aria-hidden="true"></i> Dismiss
+                <i class="bi bi-door-open me-1" aria-hidden="true"></i> End class
             </button>
         </div>
     </div>
@@ -416,7 +418,7 @@ html.projector-open, html.projector-open body { overflow: hidden; }
     <div class="projector-side">
         <div class="projector-stats">
             <div><div class="is-label">Checked in</div><div class="is-value" id="projectorCount" style="color: #4ade80;">0 / 0</div></div>
-            <div><div class="is-label">New code in</div><div class="is-value" id="projectorCountdown" style="color: #fbbf24;">15s</div></div>
+            <div id="projectorCountdownBox"><div class="is-label">New code in</div><div class="is-value" id="projectorCountdown" style="color: #fbbf24;">15s</div></div>
             <div><div class="is-label">Time left</div><div class="is-value" id="projectorSessionRemaining" style="color: #60a5fa;">--:--</div></div>
         </div>
         <section class="projector-live" aria-label="Live student check-ins">
@@ -749,7 +751,7 @@ function updateHeaderCodeRing(remainingSecs, totalTtl) {
     const ttlEl = monitorRoot?.querySelector('[data-lam-header-code-ttl]');
     const ringFg = monitorRoot?.querySelector('[data-lam-code-ring-fg]');
     const formatted = formatTtlCountdown(remainingSecs);
-    if (ttlEl) ttlEl.textContent = `(${formatted})`;
+    if (ttlEl) ttlEl.textContent = remainingSecs > 300 ? '' : `(${formatted})`;
     if (ringFg) {
         const circumference = 2 * Math.PI * 7.5;
         const ratio = Math.max(0, Math.min(1, remainingSecs / Math.max(1, totalTtl)));
@@ -858,7 +860,7 @@ startBtn.addEventListener('click', async () => {
             enterActiveMonitorState(data);
 
             const startToastMsg = !GPS_VERIFICATION_ENABLED || DEFAULT_GPS_RADIUS <= 0
-                ? 'Live Attendance Monitor is active.'
+                ? 'Attendance is open.'
                 : (selectedRadius <= 0
                     ? 'No room location is saved. Students can check in from anywhere until you turn it on. Tap "Turn on" to mark the room, or open this class on your phone in the room.'
                     : (selectedLocationSource === 'saved'
@@ -970,8 +972,6 @@ function closeProjectorMode() {
 
 function formatTtlCountdown(totalSecs) {
     if (totalSecs < 0) totalSecs = 0;
-    // Test classes only: their code stays until the session ends.
-    if (totalSecs > 300) return 'No limit';
     const s = Math.floor(totalSecs);
     return `${s < 10 ? '0' : ''}${s}s`;
 }
@@ -988,6 +988,8 @@ function resetRefreshTimers(initialSecs = null) {
     }
 
     const formatted = formatTtlCountdown(refreshCountdownSeconds);
+    // Test classes keep one code until the session ends, so there is nothing to count down.
+    document.getElementById('projectorCountdownBox').hidden = refreshCountdownSeconds > 300;
     const cdText = document.getElementById('refreshCountdownText');
     if (cdText) cdText.textContent = formatted;
     const projCountdown = document.getElementById('projectorCountdown');
@@ -1167,9 +1169,9 @@ async function stopCurrentSession(options = {}) {
 
     if (!options.skipConfirm && typeof window.tfConfirm === 'function') {
         const res = await window.tfConfirm({
-            title: options.dismiss ? 'Dismiss the class?' : 'End Live Attendance Session',
-            message: (options.dismiss ? 'This ends attendance and stops the location checks, so students can leave. ' : '') + 'Students will no longer be able to scan the QR code or enter the code. All recorded attendance and selfies will be preserved.',
-            confirmText: options.dismiss ? 'Dismiss' : 'End Session',
+            title: options.dismiss ? 'End the class?' : 'End attendance?',
+            message: (options.dismiss ? 'This ends attendance and stops the location checks, so students can leave. ' : '') + 'Students can no longer check in. Attendance so far is saved.',
+            confirmText: options.dismiss ? 'End class' : 'End Session',
             tone: 'danger',
         });
         if (!res.confirmed || !currentSession) return;
@@ -1433,7 +1435,7 @@ function subscribeToTeacherAttendanceUpdates() {
             if (reconnectTimer) clearTimeout(reconnectTimer);
             reconnectTimer = null;
             reconnectDelay = 1000;
-            liveMonitor?.setConnectionState('live', 'Live Stream');
+            liveMonitor?.setConnectionState('live');
             if (currentSession && currentSession.active !== false) {
                 performAutoRefresh();
                 liveMonitor?.fetchNow();
@@ -1444,10 +1446,10 @@ function subscribeToTeacherAttendanceUpdates() {
             scheduleReconnect();
         });
         connection?.bind('unavailable', () => {
-            liveMonitor?.setConnectionState('reconnecting', 'Polling Fallback');
+            liveMonitor?.setConnectionState('live');
             scheduleReconnect();
         });
-        liveMonitor?.setConnectionState('live', 'Live Stream');
+        liveMonitor?.setConnectionState('live');
     } catch (e) {
         console.warn('[Realtime] WebSocket subscribe error:', e);
     }

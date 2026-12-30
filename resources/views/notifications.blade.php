@@ -4,36 +4,7 @@
 
 @section('content')
 @php
-    $getVisual = function (string $type): array {
-        if ($type === 'system_update') {
-            return ['pill' => 'is-emerald', 'label' => 'System Update'];
-        }
-        if ($type === 'announcement') {
-            return ['pill' => 'is-sky', 'label' => 'Announcement'];
-        }
-        if ($type === 'warning_3' || $type === 'warning_consecutive_3') {
-            return ['pill' => 'is-danger', 'label' => 'Critical Warning'];
-        }
-        if ($type === 'warning_2' || str_contains($type, 'warning')) {
-            return ['pill' => 'is-amber', 'label' => 'Attendance Warning'];
-        }
-        if (in_array($type, ['absence', 'absence_alert'], true)) {
-            return ['pill' => 'is-danger', 'label' => 'Absence Recorded'];
-        }
-        if (str_contains($type, 'excuse')) {
-            return ['pill' => 'is-sky', 'label' => 'Excuse Update'];
-        }
-        if ($type === 'class_added') {
-            return ['pill' => 'is-emerald', 'label' => 'New class'];
-        }
-        if (str_starts_with($type, 'geofence_')) {
-            return ['pill' => 'is-danger', 'label' => 'Classroom area'];
-        }
-        if ($type === \App\Services\AttendanceOpenAlert::TYPE) {
-            return ['pill' => 'is-emerald', 'label' => 'Attendance open'];
-        }
-        return ['pill' => 'is-rose', 'label' => 'Notice'];
-    };
+    use App\Support\NotificationLevel;
 @endphp
 
 <div>
@@ -103,7 +74,7 @@
     <section class="sf-card" id="notifListContainer" aria-label="Notifications list">
         @forelse($notifications as $notification)
             @php
-                $vis = $getVisual((string) $notification->type);
+                $level = NotificationLevel::for($notification->type);
                 $isArchived = $notification->isArchived();
                 $isUnread = !$notification->is_read;
             @endphp
@@ -115,27 +86,18 @@
                      style="{{ $isUnread ? 'background:var(--sf-brand-soft);' : '' }}">
                 <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                     <div style="flex:1 1 260px;min-width:0;">
-                        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px;">
-                            <x-notification-level :type="$notification->type" />
-                            <span class="sf-pill {{ $vis['pill'] }}">{{ $vis['label'] }}</span>
+                        <p class="notif-text">
                             @if($isUnread)
-                                <span class="sf-pill is-rose" id="itemUnreadBadge_{{ $notification->id }}">Unread</span>
+                                <span class="notif-new" id="itemUnreadBadge_{{ $notification->id }}"><span class="visually-hidden">Unread.</span></span>
                             @endif
-                            @if($notification->subject_code)
-                                <span class="sf-code-chip">{{ $notification->subject_code }}</span>
-                            @endif
-                            <span class="sf-mono" style="font-size:0.75rem;color:var(--sf-text-muted);">
-                                {{ $notification->created_at->diffForHumans() }} · {{ $notification->created_at->format('M j, g:i A') }}
-                            </span>
-                        </div>
-                        <div style="font-size:0.8125rem;color:var(--sf-text);line-height:1.45;">
                             {{ $notification->message }}
-                        </div>
-                        @if($notification->subject || $notification->sender)
-                            <div style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:5px;">
-                                {{ collect([$notification->subject?->name, $notification->sender ? 'From ' . $notification->sender->name : null])->filter()->implode(' · ') }}
-                            </div>
-                        @endif
+                        </p>
+                        <p class="notif-meta">
+                            @if($level !== NotificationLevel::Info)
+                                <x-notification-level :type="$notification->type" />
+                            @endif
+                            <span>{{ collect([$notification->subject_code ?: ($notification->sender ? 'From ' . $notification->sender->name : null), $notification->created_at->diffForHumans()])->filter()->implode(' · ') }}</span>
+                        </p>
                     </div>
 
                     <div class="sf-notif-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">

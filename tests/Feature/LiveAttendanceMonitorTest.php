@@ -338,14 +338,19 @@ class LiveAttendanceMonitorTest extends TestCase
             $qrToken = (string) $startRes->json('token');
             $this->assertNotEmpty($startRes->json('session_started_at'));
 
-            // 5. STATE B: Reopening Teacher QR page shows Live Attendance Monitor immediately (not hidden), idle stage hidden
+            // 5. STATE B: Reopening Teacher QR page shows the live student list immediately (not hidden), idle stage hidden
             $activeHtml = $this->actingAs($teacher)
                 ->get(route('teacher.qr', $subject->code))
                 ->assertOk()
                 ->getContent();
             $this->assertMatchesRegularExpression('/<div id="idleQrStage"[^>]*\bhidden\b/', $activeHtml);
             $this->assertDoesNotMatchRegularExpression('/<section id="liveAttendanceMonitor"[^>]*\bhidden\b/', $activeHtml);
-            $this->assertStringContainsString('Live Attendance Monitor', $activeHtml);
+            $this->assertStringContainsString('aria-label="Live attendance"', $activeHtml);
+            // Nobody is called absent while they can still check in.
+            $this->assertStringContainsString('data-lam-filter="unmarked"', $activeHtml);
+            $this->assertMatchesRegularExpression('/data-lam-absent-tab hidden/', $activeHtml);
+            $this->assertStringContainsString('Close this view', $activeHtml);
+            $this->assertStringContainsString('End class', $activeHtml);
             // The teacher can always see whether students must be in the room, and can switch the check on.
             $this->assertStringContainsString('id="locationCheckOn"', $activeHtml);
             $this->assertStringContainsString('id="locationCheckOff"', $activeHtml);

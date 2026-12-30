@@ -404,14 +404,14 @@
 
         const connection = echo.connector?.pusher?.connection;
         connection?.bind('connected', () => {
-            liveMonitor?.setConnectionState('live', 'Live Stream');
+            liveMonitor?.setConnectionState('live');
             liveMonitor?.fetchNow();
         });
         connection?.bind('disconnected', () => {
             liveMonitor?.setConnectionState('reconnecting', 'Reconnecting…');
         });
         connection?.bind('unavailable', () => {
-            liveMonitor?.setConnectionState('reconnecting', 'Polling Fallback');
+            liveMonitor?.setConnectionState('live');
         });
     }
 

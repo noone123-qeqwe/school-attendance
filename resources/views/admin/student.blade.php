@@ -27,7 +27,7 @@
                 <span class="af-pill af-pill-sky">{{ $student->course }}</span>
                 <span class="af-pill af-pill-brand">Year {{ $student->year_level }}</span>
                 <span class="af-pill af-pill-muted">
-                    {{ $student->semester }}{{ (int)$student->semester===1?'st':'nd' }} Semester
+                    {{ \App\Models\AcademicYear::semesterName($student->semester) ?? 'No semester yet' }}
                 </span>
                 <span class="af-pill af-pill-muted" style="font-family:var(--af-font-mono);">
                     {{ $student->student_number }}

@@ -68,8 +68,8 @@
             </select>
             @endif
 
-            <select name="subject" aria-label="Subject" class="form-select" style="width:150px;">
-                <option value="">All subjects</option>
+            <select name="subject" aria-label="Class" class="form-select" style="width:150px;">
+                <option value="">All classes</option>
                 @foreach($subjects as $s)
                     <option value="{{ $s->code }}" {{ request('subject')==$s->code?'selected':'' }}>{{ $s->code }}</option>
                 @endforeach
@@ -92,7 +92,7 @@
         $canMutate = auth()->user()->canMutateAsAdmin();
     @endphp
     <!-- INDIVIDUAL RECORDS TABLE -->
-    <x-data-table class="ac-log is-records" :headers="$canMutate ? ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status', 'Actions'] : ['Date & Time', 'Student', 'Student Number', 'Subject', 'Method', 'Status']">
+    <x-data-table class="ac-log is-records" :headers="$canMutate ? ['Date & Time', 'Student', 'Student Number', 'Class', 'Method', 'Status', 'Actions'] : ['Date & Time', 'Student', 'Student Number', 'Class', 'Method', 'Status']">
         @forelse($records as $rec)
         <tr class="log-row">
             <td data-label="Date & Time">
@@ -108,14 +108,14 @@
             <td data-label="Student Number">
                 <span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $rec->user?->student_number ?? 'N/A' }}</span>
             </td>
-            <td data-label="Subject">
+            <td data-label="Class">
                 <span style="font-weight:700; color:#60a5fa;">{{ $rec->subject_code }}</span>
                 <div style="font-size:0.75rem; color:#b39b82;">{{ $rec->subject?->name ?? '' }}</div>
             </td>
             <td data-label="Method">
                 <span class="saas-badge saas-badge-default" style="font-size:0.75rem;">
                     <i class="bi bi-{{ ($rec->method === 'code') ? 'keyboard' : 'qr-code-scan' }} me-1"></i>
-                    {{ strtoupper(str_replace('_', ' ', $rec->method ?? 'QR')) }}
+                    {{ $rec->methodLabel() ?? 'No check-in' }}
                 </span>
             </td>
             <td data-label="Status">
@@ -181,7 +181,7 @@
 
     @else
     <!-- CLASS SUMMARIES TABLE -->
-    <x-data-table class="ac-log is-summary" :headers="['Subject', 'Total Logs', 'Present', 'Late', 'Absent', 'Excused', 'Attendance Rate']">
+    <x-data-table class="ac-log is-summary" :headers="['Class', 'Total Logs', 'Present', 'Late', 'Absent', 'Excused', 'Attendance Rate']">
         @php $currentDate = null; @endphp
         @forelse($logs as $log)
         @php
@@ -198,9 +198,9 @@
             </tr>
         @endif
         <tr class="log-row">
-            <td data-label="Subject">
+            <td data-label="Class">
                 <span style="font-family:monospace; font-size:0.9rem; color: #60a5fa; font-weight: 600;">{{ $log->subject_code }}</span>
-                <div style="font-size:0.75rem; margin-top:4px; color: #b39b82;">{{ $log->subject->name ?? 'Unknown Subject' }}</div>
+                <div style="font-size:0.75rem; margin-top:4px; color: #b39b82;">{{ $log->subject->name ?? 'Unknown class' }}</div>
                 <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $log->subject_code }}, {{ $logDateFormatted }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
             </td>
             <td data-label="Total Logs">

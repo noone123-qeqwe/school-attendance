@@ -102,6 +102,8 @@
     gap: 10px 14px;
     z-index: 1060;
 }
+/* The pop-up asks about the same excuses, so the bar steps aside. */
+body:has(.modal.show) .bulk-action-bar { display: none; }
 .parent-pill {
     background: var(--tf-sky-bg);
     color: var(--tf-sky);
@@ -267,7 +269,7 @@
 
     <!-- Excuse Submissions Table -->
     <div style="overflow-x: auto;">
-        <table class="adm-table">
+        <table class="adm-table tf-review-list">
             <thead>
                 <tr>
                     <th style="width: 44px; text-align: center;">
@@ -420,20 +422,19 @@
             <form id="approveExcuseForm" method="POST">
                 @csrf
                 <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
-                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">Are you sure you want to approve this excuse? This will update the attendance record.</p>
+                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">The attendance record is updated right away.</p>
                     
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Attendance Status Action</label>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">After approval, mark as</label>
                         <select name="status_override" class="form-select tch-input">
-                            <option value="keep" selected>Keep current status &amp; mark as Excused</option>
-                            <option value="Excused">Change status to "Excused"</option>
-                            <option value="Present">Override status to "Present"</option>
+                            <option value="keep" selected>Excused</option>
+                            <option value="Present">Present</option>
                         </select>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Approval Note (Optional)</label>
-                        <textarea name="admin_notes" class="tch-input" rows="3" placeholder="Add approval remarks or audit trail note..."></textarea>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Note (optional)</label>
+                        <textarea name="admin_notes" class="tch-input" rows="3"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer" style="padding: 16px 20px;">
@@ -453,31 +454,30 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
-                    <i class="bi bi-check2-all" style="color: var(--tf-emerald);" aria-hidden="true"></i> Bulk Approve Excuses
+                    <i class="bi bi-check2-all" style="color: var(--tf-emerald);" aria-hidden="true"></i> Approve excuses
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="bulkApproveForm">
                 @csrf
                 <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
-                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are about to approve <strong id="bulkApproveCountText" style="color: var(--tf-text);">0</strong> pending excuse letters.</p>
+                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are approving <strong id="bulkApproveCountText" style="color: var(--tf-text);">0</strong> pending excuse letters.</p>
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Attendance Status Action</label>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">After approval, mark as</label>
                         <select name="status_override" class="form-select tch-input">
-                            <option value="keep" selected>Keep current status &amp; mark as Excused</option>
-                            <option value="Excused">Change status to "Excused"</option>
-                            <option value="Present">Override status to "Present"</option>
+                            <option value="keep" selected>Excused</option>
+                            <option value="Present">Present</option>
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Approval Note (Optional)</label>
-                        <textarea name="admin_notes" class="tch-input" rows="3" placeholder="Add approval remarks or audit trail note..."></textarea>
+                        <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Note (optional)</label>
+                        <textarea name="admin_notes" class="tch-input" rows="3"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer" style="padding: 16px 20px;">
                     <button type="button" class="tch-btn tch-btn-ghost" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="tf-btn tf-btn-approve">
-                        <i class="bi bi-check-lg" aria-hidden="true"></i> Confirm Bulk Approval
+                        <i class="bi bi-check-lg" aria-hidden="true"></i> Approve Excuses
                     </button>
                 </div>
             </form>
@@ -491,7 +491,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
-                    <i class="bi bi-x-circle" style="color: var(--tf-danger);" aria-hidden="true"></i> Bulk Decline Excuses
+                    <i class="bi bi-x-circle" style="color: var(--tf-danger);" aria-hidden="true"></i> Decline excuses
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -501,7 +501,7 @@
                     <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are declining <strong id="bulkRejectCountText" style="color: var(--tf-text);">0</strong> pending excuse letters.</p>
                     <div class="mb-3">
                         <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Reason for Declining *</label>
-                        <textarea name="admin_notes" class="tch-input" rows="4" placeholder="Please provide specific justification for declining these excuses..." required></textarea>
+                        <textarea name="admin_notes" class="tch-input" rows="4" placeholder="Tell the students why" required></textarea>
                     </div>
                 </div>
                 <div class="modal-footer" style="padding: 16px 20px;">
@@ -519,14 +519,13 @@
 <div id="bulkActionBar" class="bulk-action-bar d-none">
     <div class="d-flex align-items-center gap-2">
         <span class="tf-oc-badge" id="selectedCountBadge" style="font-size: 0.8rem; padding: 4px 10px;">0 selected</span>
-        <span style="font-weight: 600; font-size: 0.85rem; color: var(--tf-text);">Excuses Selected</span>
     </div>
     <div class="d-flex align-items-center flex-wrap gap-2">
         <button type="button" id="openBulkApproveModalBtn" class="tf-btn tf-btn-approve tf-btn-sm">
-            <i class="bi bi-check2-all" aria-hidden="true"></i> Bulk Approve
+            <i class="bi bi-check2-all" aria-hidden="true"></i> Approve
         </button>
         <button type="button" id="openBulkRejectModalBtn" class="tf-btn tf-btn-danger tf-btn-sm">
-            <i class="bi bi-x-circle" aria-hidden="true"></i> Bulk Decline
+            <i class="bi bi-x-circle" aria-hidden="true"></i> Decline
         </button>
         <button type="button" id="clearSelectionBtn" class="tf-btn tf-btn-ghost tf-btn-sm">
             Clear

@@ -35,7 +35,7 @@
                     @endif
                     @if($filters['semester'] ?? false)
                     <span style="background:white;border:1px solid #e5e7eb;padding:6px 12px;border-radius:20px;font-size:0.75rem;color:#374151;font-weight:500;">
-                        <strong>Semester:</strong> {{ $filters['semester'] }}{{ (int)$filters['semester'] === 1 ? 'st' : 'nd' }}
+                        <strong>Semester:</strong> {{ \App\Models\AcademicYear::semesterName($filters['semester']) ?? $filters['semester'] }}
                     </span>
                     @endif
                 </div>
@@ -91,7 +91,7 @@
                             <td style="padding:12px;color:#111827;font-weight:700;">{{ $subject->name }}</td>
                             <td style="padding:12px;color:#111827;font-weight:600;">{{ $subject->course ?? 'N/A' }}</td>
                             <td style="padding:12px;color:#111827;font-weight:600;">Year {{ $subject->year_level }}</td>
-                            <td style="padding:12px;color:#111827;font-weight:600;">{{ $subject->semester }}{{ (int)$subject->semester === 1 ? 'st' : 'nd' }} Sem</td>
+                            <td style="padding:12px;color:#111827;font-weight:600;">{{ \App\Models\AcademicYear::semesterName($subject->semester) ?? 'None yet' }}</td>
                             <td style="padding:12px;text-align:center;color:#111827;font-weight:600;">{{ $subject->units ?? '—' }}</td>
                             <td style="padding:12px;color:#111827;">{{ $subject->instructorUser->name ?? 'TBA' }}</td>
                         </tr>

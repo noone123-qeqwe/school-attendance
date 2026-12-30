@@ -222,14 +222,6 @@
     gap: 9px;
 }
 
-.lam-kicker {
-    font-size: 0.75rem;
-    font-weight: 780;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--tf-rose, var(--sf-rose, #D8BEC4));
-}
-
 .lam-live-pill {
     display: inline-flex;
     align-items: center;
@@ -284,6 +276,9 @@
     font-weight: 640;
     white-space: nowrap;
 }
+
+/* Shown only when something is wrong. */
+.lam-conn-pill[hidden] { display: none; }
 
 .lam-conn-dot {
     width: 6px;
@@ -429,7 +424,7 @@
 }
 
 /* Counts use the normal letters: the coding font crosses out every zero. */
-:is(.lam-tab-count, .lam-kpi-pct).lam-mono,
+.lam-tab-count.lam-mono,
 .lam-kpi-of .lam-mono {
     font-family: inherit;
 }
@@ -506,20 +501,16 @@
     color: #FFFFFF;
 }
 
-/* Bold Crimson End Session Button harmonized with Nocturne Oxblood Danger Hue */
+/* Ending is one tap away but quieter than showing the QR code. */
 .lam-btn-danger {
-    background: linear-gradient(180deg, #C83E54 0%, #AD3044 100%);
-    border-color: rgba(240, 113, 132, 0.48);
-    color: #FFF7F8;
-    font-weight: 680;
-    box-shadow: 0 3px 12px rgba(173, 48, 68, 0.32);
+    border-color: var(--oc-danger-border, rgba(240, 113, 132, 0.30));
+    color: var(--oc-danger, #F07184);
 }
 
 .lam-btn-danger:hover {
-    background: linear-gradient(180deg, #D9485F 0%, #BD374D 100%);
-    border-color: rgba(240, 113, 132, 0.72);
-    color: #FFFFFF;
-    transform: translateY(-1px);
+    background: var(--oc-danger-bg, rgba(240, 113, 132, 0.14));
+    border-color: var(--oc-danger-border, rgba(240, 113, 132, 0.30));
+    color: var(--oc-danger, #F07184);
 }
 
 .lam-stop-ico {
@@ -527,11 +518,11 @@
     line-height: 1;
 }
 
-/* ── 3. Dedicated 5-Card Live Telemetry Strip (Includes Absent) ──────────── */
+/* ── 3. Checked in and time left ──────────── */
 /* One joined strip with hairlines, like the counters on the other pages. */
 .lam-kpi-strip {
     display: grid;
-    grid-template-columns: minmax(0, 1.52fr) repeat(3, minmax(0, 0.86fr)) minmax(0, 1.05fr);
+    grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
     gap: 1px;
     overflow: hidden;
     border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
@@ -558,25 +549,6 @@
 
 .lam-kpi-card--progress .lam-progress-track {
     margin-top: 5px;
-}
-
-.lam-kpi-card[data-lam-kpi-filter] {
-    cursor: pointer;
-}
-
-.lam-kpi-card[data-lam-kpi-filter]:hover .lam-kpi-label,
-.lam-kpi-card.is-selected .lam-kpi-label {
-    color: var(--oc-text, #F3F0EC);
-}
-
-.lam-kpi-card[data-lam-kpi-filter]:focus-visible {
-    outline: 2px solid var(--oc-accent, #D8BEC4);
-    outline-offset: -2px;
-}
-
-/* The chosen list below, marked the way its tab is: with a line under it. */
-.lam-kpi-strip .lam-kpi-card--stat.is-selected {
-    box-shadow: inset 0 -2px 0 var(--oc-accent, #D8BEC4);
 }
 
 .lam-kpi-top {
@@ -644,13 +616,6 @@
 
 .lam-kpi-of {
     font-size: 0.8125rem;
-    color: var(--oc-text-secondary, #B8AEAE);
-    white-space: nowrap;
-}
-
-.lam-kpi-pct {
-    font-size: 0.8125rem;
-    font-weight: 600;
     color: var(--oc-text-secondary, #B8AEAE);
     white-space: nowrap;
 }
@@ -987,6 +952,22 @@
 
 .lam-stage.has-qr-open .lam-student-row.has-actions {
     grid-template-columns: minmax(150px, 1.30fr) minmax(110px, 0.85fr) minmax(72px, 0.56fr) minmax(155px, 1.22fr) 118px 28px;
+}
+
+/* Beside the QR code a laptop has no room for five columns: how they checked in goes under the name. */
+@media (min-width: 1024px) and (max-width: 1439.98px) {
+    .lam-stage.has-qr-open .lam-student-row { grid-template-columns: minmax(0, 1fr) 106px 70px 118px; row-gap: 4px; }
+    .lam-stage.has-qr-open .lam-student-row.has-actions { grid-template-columns: minmax(0, 1fr) 106px 70px 118px 28px; }
+    .lam-stage.has-qr-open .lam-row-verify { grid-row: 2; grid-column: 1 / -1; padding-left: 46px; }
+    .lam-stage.has-qr-open .lam-tabs { flex-wrap: wrap; overflow: visible; }
+}
+@media (min-width: 1024px) and (max-width: 1219.98px) {
+    .lam-stage.has-qr-open .lam-student-row { grid-template-columns: auto minmax(0, 1fr) 118px; }
+    .lam-stage.has-qr-open .lam-student-row.has-actions { grid-template-columns: auto minmax(0, 1fr) 118px 28px; }
+    .lam-stage.has-qr-open .lam-row-identity { grid-column: 1 / 3; }
+    .lam-stage.has-qr-open .lam-row-id { grid-row: 2; grid-column: 1; padding-left: 46px; }
+    .lam-stage.has-qr-open .lam-row-time { grid-row: 2; grid-column: 2; }
+    .lam-stage.has-qr-open .lam-row-verify { grid-row: 3; }
 }
 
 /* Row Column 1: Circular Avatar + Student Name */
@@ -1393,29 +1374,6 @@
     font-size: 0.8125rem;
     color: var(--oc-text-secondary, #B8AEAE);
     line-height: 1.55;
-}
-
-.lam-empty-checks {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px 18px;
-    margin-top: 6px;
-    padding-top: 14px;
-    border-top: 1px solid rgba(219, 207, 207, 0.08);
-    font-size: 0.75rem;
-    color: var(--oc-text-muted, #A39698);
-}
-
-.lam-empty-checks span {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.lam-empty-checks i {
-    color: var(--oc-emerald, #45C997);
-    font-size: 0.75rem;
 }
 
 .lam-loading-spinner {
@@ -1936,16 +1894,6 @@
     }
 }
 
-@media (max-width: 1180px) {
-    /* Symmetrical 6-column tablet grid: Row 1 = Checked In + Timer; Row 2 = Present + Late + Absent */
-    .lam-kpi-strip {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-    .lam-kpi-card--progress { grid-column: span 3; }
-    .lam-kpi-card--timer { grid-column: span 3; order: 2; }
-    .lam-kpi-card--stat { grid-column: span 2; order: 3; }
-}
-
 @media (max-width: 1023.98px) {
     .lam-stage.has-qr-open {
         grid-template-columns: minmax(0, 1fr);
@@ -2060,9 +2008,9 @@
         grid-column: 1 / -1;
     }
 
-    /* Phones: checked in, then the three counts side by side, then the time on one line. */
+    /* Phones: checked in, then the time on one line. */
     .lam-kpi-strip {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .lam-kpi-strip .lam-kpi-card {
@@ -2070,21 +2018,7 @@
         gap: 4px;
     }
 
-    .lam-kpi-card--progress,
-    .lam-kpi-card--timer {
-        grid-column: 1 / -1;
-    }
-
-    .lam-kpi-card--progress { order: 1; }
-
-    .lam-kpi-strip .lam-kpi-card--stat {
-        grid-column: auto;
-        order: 2;
-        justify-content: flex-start;
-    }
-
     .lam-kpi-strip .lam-kpi-card--timer {
-        order: 3;
         flex-direction: row;
         align-items: center;
         justify-content: space-between;
@@ -2093,9 +2027,6 @@
     .lam-kpi-foot { display: none; }
     .lam-kpi-card--timer .lam-kpi-num { font-size: 1.125rem; }
     .lam-kpi-num { font-size: 1.5rem; }
-
-    /* Present, Late and Absent are chosen with the cards above, so the tabs keep only the other lists. */
-    .lam-tab:is([data-lam-filter="present"], [data-lam-filter="late"], [data-lam-filter="absent"]) { display: none; }
 
     .lam-tabs {
         flex-wrap: wrap;
@@ -2136,12 +2067,6 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-}
-
-@media (max-width: 520px) {
-    .lam-kicker {
-        width: 100%;
-    }
 }
 
 /* The smallest phones: both button labels stay inside their buttons. */

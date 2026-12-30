@@ -528,7 +528,7 @@
 
     /* Admin class summaries. */
     table.ac-log.ac-log.is-summary tbody tr { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    table.ac-log.ac-log.is-summary td[data-label="Subject"] { grid-area: 1 / 1 / auto / span 3; }
+    table.ac-log.ac-log.is-summary td[data-label="Class"] { grid-area: 1 / 1 / auto / span 3; }
     table.ac-log.ac-log.is-summary td[data-label="Attendance Rate"] { grid-area: 1 / 4 / auto / span 2; justify-self: stretch; }
     table.ac-log.ac-log.is-summary td[data-label="Total Logs"] > div + div { display: none; }
 
@@ -536,7 +536,7 @@
     table.ac-log.ac-log.is-records tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
     table.ac-log.ac-log.is-records td[data-label="Student"] { grid-area: 1 / 1; }
     table.ac-log.ac-log.is-records td[data-label="Status"] { grid-area: 1 / 2; }
-    table.ac-log.ac-log.is-records td[data-label="Subject"] { grid-area: 2 / 1; }
+    table.ac-log.ac-log.is-records td[data-label="Class"] { grid-area: 2 / 1; }
     table.ac-log.ac-log.is-records td[data-label="Method"] { grid-area: 2 / 2; }
     table.ac-log.ac-log.is-records td[data-label="Date & Time"] { grid-area: 3 / 1; }
     table.ac-log.ac-log.is-records td[data-label="Student Number"] { grid-area: 3 / 2; justify-self: end; }
