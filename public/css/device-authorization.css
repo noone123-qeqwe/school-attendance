@@ -308,13 +308,15 @@ body.device-auth-page {
 
 .da-camera-box {
     position: relative;
-    width: 100%;
-    height: clamp(320px, 50svh, 460px);
+    /* Takes the camera's shape (js/face-camera-capture.js fitPreview), so the picture fills it. */
+    --camera-stage-h: clamp(230px, 72svh, 640px);
+    width: min(100%, calc(var(--camera-stage-h) * var(--camera-aspect, 0.75)));
+    aspect-ratio: var(--camera-aspect, 0.75);
     border-radius: 18px;
     overflow: hidden;
     background: #070305;
     border: 1px solid rgba(255, 255, 255, 0.2);
-    margin-bottom: 12px;
+    margin: 0 auto 12px;
     display: flex;
     align-items: center;
     justify-content: center;

@@ -474,6 +474,16 @@
         return { width, height, longSide, shortSide, frameRate, fixedFocus, resolutionTier, fpsTier };
     }
 
+    // Give the preview box the camera's own shape, so no empty bars show beside the picture. Also after the phone is turned.
+    function fitPreview(video) {
+        const fit = () => {
+            const ratio = video?.videoWidth / video?.videoHeight;
+            if (ratio > 0 && Number.isFinite(ratio)) video.parentElement?.style?.setProperty('--camera-aspect', String(Math.min(16 / 9, Math.max(9 / 16, ratio))));
+        };
+        fit();
+        if (video) video.onresize = fit;
+    }
+
     globalScope.FaceCameraCapture = Object.freeze({
         constraints,
         open,
@@ -484,6 +494,7 @@
         stopStream,
         stopAll,
         requestContinuousAutofocus,
+        fitPreview,
         preferSmoothVideo,
         inspectCameraTrack,
         diagnostics: () => lastCamera && { ...lastCamera },

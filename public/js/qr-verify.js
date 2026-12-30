@@ -1083,6 +1083,7 @@ async function startFaceScan() {
             if (!signal.aborted) handleFaceError('The camera was disconnected. Try again or use device verification.');
         }, { once: true }));
         await Promise.all([video.play(), window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0])]);
+        window.FaceCameraCapture.fitPreview?.(video);
         signal.throwIfAborted();
         faceLighting?.start(stream);
         setCameraStatus('Preparing face detection…', 'searching');
