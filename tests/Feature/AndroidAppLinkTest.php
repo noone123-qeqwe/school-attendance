@@ -39,6 +39,17 @@ class AndroidAppLinkTest extends TestCase
         $this->assertStringNotContainsString('androidAppCard', $this->settings('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0'));
     }
 
+    public function test_new_people_can_get_the_app_before_signing_in(): void
+    {
+        foreach (['login', 'register'] as $page) {
+            $html = (string) $this->withHeader('User-Agent', self::CHROME)->get(route($page))->assertOk()->getContent();
+            $this->assertMatchesRegularExpression('#<a href="/download/apk" class="pwa-install-trigger"#', $html, $page);
+
+            $app = (string) $this->withHeader('User-Agent', self::CHROME . ' SmartAttendanceApp/9.1.28 (Android Native)')->get(route($page))->assertOk()->getContent();
+            $this->assertStringNotContainsString('smartAppDownloadRow', $app, $page);
+        }
+    }
+
     public function test_other_roles_get_it_from_the_shared_device_settings(): void
     {
         $this->app['request']->headers->set('User-Agent', self::CHROME);

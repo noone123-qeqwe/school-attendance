@@ -29,7 +29,7 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="stylesheet" href="/student.css"><div class="sf-toast-container" id="toastContainer"></div><script src="/student.js"></script><link rel="stylesheet" href="/pwa.css"><link rel="stylesheet" href="/alerts.css">
-        ${markup}<script>window.__PWA_CONFIG__ = {};</script><script src="/runtime.js"></script>`);
+        <div id="smartAppDownloadRow"><a href="/download/apk" class="pwa-install-trigger" data-display="inline">Get the app</a></div>${markup}<script>window.__PWA_CONFIG__ = {};</script><script src="/runtime.js"></script>`);
 });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(read) {
@@ -71,7 +71,7 @@ try {
         await evaluate("showToast('Device preference updated.')");
         assert.ok(await evaluate("document.querySelector('.sf-toast').getAnimations({subtree:true}).length === 0 && !document.querySelector('.sf-toast-bar')"));
         await evaluate("document.querySelector('.sf-toast').click()");
-        assert.ok(await evaluate("!document.querySelector('.sf-toast')"));
+        await waitFor(() => evaluate("!document.querySelector('.sf-toast')"));
         await waitFor(() => evaluate("getComputedStyle(document.querySelector('#pwaInstallBanner')).display === 'flex'"));
         assert.equal(await evaluate("document.querySelectorAll('.pwa-banner-actions > *').length"), 1);
         await evaluate("document.querySelector('#pwaBannerInstallBtn').click()");
@@ -81,7 +81,13 @@ try {
         assert.ok(await evaluate("document.querySelector('.pwa-ios-sheet').scrollWidth <= innerWidth"));
         await evaluate("document.querySelector('#pwaModalCloseIcon').click()");
         assert.equal(await evaluate("getComputedStyle(document.querySelector('#pwaInstallBanner')).display"), 'none');
-        await evaluate("sessionStorage.removeItem('pwa_banner_dismissed')");
+        // Someone who had the app and deleted it: the old saved note must not hide the ways to get it back.
+        await evaluate("sessionStorage.clear(); localStorage.clear(); localStorage.setItem('pwa_app_installed', 'true'); localStorage.setItem('pwa_apk_downloaded', 'true'); location.href = '/?again=${width}'".replace('${width}', width));
+        await waitFor(() => evaluate(`location.search === '?again=${width}' && document.readyState === 'complete' && getComputedStyle(document.querySelector('#pwaInstallBanner')).display === 'flex'`));
+        assert.ok(await evaluate("document.querySelector('#smartAppDownloadRow a').offsetWidth > 0"));
+        await evaluate("document.querySelector('#smartAppDownloadRow a').click()");
+        assert.ok(await evaluate("location.pathname === '/' && document.querySelector('#pwaModalDownloadApkBtn').dataset.action === 'download' && document.querySelector('#pwaModalDownloadApkBtn').offsetWidth > 0"));
+        await evaluate("sessionStorage.clear(); localStorage.clear()");
         console.log(`Install guide and banner passed at ${width}px`);
     }
 } finally {

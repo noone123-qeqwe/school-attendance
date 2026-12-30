@@ -386,6 +386,7 @@
                     <div class="auth-links" id="auth-links">
                         Already have an account? <a href="{{ route('login') }}">Sign in</a>
                     </div>
+                    @include('partials.get-app-link', ['class' => 'auth-links'])
 
                     <div class="reg-legal-footer">
                         <a href="{{ route('privacy') }}">Privacy Policy</a>

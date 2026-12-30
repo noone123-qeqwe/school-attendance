@@ -2229,21 +2229,22 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
     // ── 3. Standalone State & Universal Install Display Logic ──
 
+    // A browser is never told that the app was deleted, so "installed" is checked on every visit and never saved.
+    let appInstalledNow = false;
+    try {
+        ['pwa_app_installed', 'pwa_apk_downloaded'].forEach(key => localStorage.removeItem(key));
+    } catch (e) {}
+
     async function checkIsAppInstalled() {
         if (checkIsStandalone()) return true;
-        if (localStorage.getItem('pwa_apk_downloaded') === 'true') return true;
         if ('getInstalledRelatedApps' in navigator) {
             try {
                 const related = await navigator.getInstalledRelatedApps();
                 if (related && related.length > 0) {
-                    localStorage.setItem('pwa_app_installed', 'true');
+                    appInstalledNow = true;
                     return true;
                 }
             } catch(e) {}
-        }
-        if (deferredPrompt) {
-            localStorage.removeItem('pwa_app_installed');
-            return false;
         }
         return false;
     }
@@ -2253,16 +2254,14 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             // Suppress install banner and prompts completely on authenticated dashboard/portal
             return;
         }
-        if (checkIsStandalone()) return;
-        if (localStorage.getItem('pwa_app_installed') === 'true' || localStorage.getItem('pwa_apk_downloaded') === 'true') return;
+        if (checkIsStandalone() || appInstalledNow) return;
         if (sessionStorage.getItem('pwa_banner_dismissed') === 'true') return;
         const dismissedUntil = localStorage.getItem('pwa_banner_dismissed_until');
         if (dismissedUntil && Date.now() < parseInt(dismissedUntil, 10)) return;
 
         setTimeout(() => {
-            if (checkIsStandalone()) return;
+            if (checkIsStandalone() || appInstalledNow) return;
             if (document.body.classList.contains('pwa-guide-open') || sessionStorage.getItem('pwa_banner_dismissed') === 'true') return;
-            if (localStorage.getItem('pwa_app_installed') === 'true' || localStorage.getItem('pwa_apk_downloaded') === 'true') return;
             const banner = document.getElementById('pwaInstallBanner');
             if (banner && banner.style.display !== 'flex') {
                 banner.style.display = 'flex';
@@ -2290,8 +2289,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         if (downloadRow) downloadRow.style.display = 'none';
         } else {
         const standalone = checkIsStandalone();
-        const installedFlag = localStorage.getItem('pwa_app_installed') === 'true' || localStorage.getItem('pwa_apk_downloaded') === 'true';
-        if (standalone || installedFlag) {
+        if (standalone || appInstalledNow) {
             triggers.forEach(el => { el.style.setProperty('display', 'none', 'important'); el.style.visibility = 'hidden'; });
             if (banner) banner.style.display = 'none';
             if (downloadRow) downloadRow.style.display = 'none';
@@ -2301,7 +2299,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         if ('getInstalledRelatedApps' in navigator) {
             navigator.getInstalledRelatedApps().then(related => {
                 if (related && related.length > 0) {
-                    localStorage.setItem('pwa_app_installed', 'true');
+                    appInstalledNow = true;
                     triggers.forEach(el => { el.style.setProperty('display', 'none', 'important'); el.style.visibility = 'hidden'; });
                     if (banner) banner.style.display = 'none';
                     if (downloadRow) downloadRow.style.display = 'none';
@@ -2331,9 +2329,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredPrompt = e;
-        if (!checkIsStandalone() && localStorage.getItem('pwa_apk_downloaded') !== 'true') {
-            localStorage.removeItem('pwa_app_installed');
-        }
+        // The browser offers this only when its own version is not installed.
+        appInstalledNow = false;
         console.log('[PWA] Native install prompt captured and ready.');
         syncPwaInstallVisibility();
     });
@@ -2847,6 +2844,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     // ── 6. Universal Trigger Install Handler ──
     async function triggerPwaInstall(triggerEl) {
         if (window.__pwaActionInProgress) return;
+        const ua = (window.navigator.userAgent || '').toLowerCase();
+        const isIos = /iphone|ipad|ipod/.test(ua);
         window.__pwaActionInProgress = true;
         setTimeout(() => { window.__pwaActionInProgress = false; }, 1500);
 
@@ -2874,7 +2873,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                 if (triggerEl) triggerEl.classList.remove('pwa-btn-loading');
                 
                 if (choice && choice.outcome === 'accepted') {
-                    localStorage.setItem('pwa_app_installed', 'true');
+                    appInstalledNow = true;
                     hideInstallBanner(30);
                     const isAndroidDevice = /android/.test(ua);
                     if (isAndroidDevice) {
@@ -2897,8 +2896,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         }
 
         // 4. If deferredPrompt not yet available, wait briefly in case beforeinstallprompt is in flight
-        const ua = (window.navigator.userAgent || '').toLowerCase();
-        const isIos = /iphone|ipad|ipod/.test(ua);
         if (!deferredPrompt && !isIos && isSecure && !window.__pwaWaitedBeforePrompt) {
             window.__pwaWaitedBeforePrompt = true;
             if (triggerEl) {
@@ -2927,7 +2924,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                         await promptEvent.prompt();
                         const choice = await promptEvent.userChoice;
                         if (choice && choice.outcome === 'accepted') {
-                            localStorage.setItem('pwa_app_installed', 'true');
+                            appInstalledNow = true;
                             hideInstallBanner(30);
                             showNetworkToast('Smart Attendance installed', 'online', 'Check your App Drawer (swipe up) or Home screen.', 5500);
                             syncPwaInstallVisibility();
@@ -2967,7 +2964,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         if (installTrigger) {
             e.preventDefault();
             e.stopPropagation();
-            if (installTrigger.id === 'pwaBannerInstallBtn' && /android/i.test(navigator.userAgent)) {
+            // Android gets the real app (the APK), not the browser's shortcut.
+            if (/android/i.test(navigator.userAgent)) {
                 showPwaGuideModal();
             } else {
                 triggerPwaInstall(installTrigger);
@@ -2980,18 +2978,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         if (closeBannerTrigger) {
             e.preventDefault();
             hideInstallBanner(3);
-            return;
-        }
-
-        // Direct APK download links (login page)
-        const apkDirectLink = target.closest('a[download="SmartAttendance.apk"]');
-        if (apkDirectLink) {
-            try {
-                localStorage.setItem('pwa_apk_downloaded', 'true');
-                localStorage.setItem('pwa_app_installed', 'true');
-            } catch (err) {}
-            hideInstallBanner(30);
-            syncPwaInstallVisibility();
             return;
         }
 
@@ -3073,7 +3059,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         document.body.classList.remove('pwa-guide-open');
         if (downloadRow) downloadRow.style.display = 'none';
         localStorage.setItem('pwa_prompt_dismissed', 'true');
-        localStorage.setItem('pwa_app_installed', 'true');
+        appInstalledNow = true;
         document.querySelectorAll('.pwa-install-trigger').forEach(el => {
             el.style.display = 'none';
         });

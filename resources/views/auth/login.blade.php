@@ -464,6 +464,7 @@ if (document.readyState === 'loading') {
         <div class="glass-link-row">
             Don’t have an account? <a href="{{ route('register') }}">Register here</a>
         </div>
+        @include('partials.get-app-link')
         </div>
     </div>
 </main>

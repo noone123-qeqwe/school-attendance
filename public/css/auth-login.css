@@ -536,6 +536,7 @@
             font-size: 0.84375rem;
             color: rgba(255, 255, 255, 0.90);
         }
+        .glass-link-row + .glass-link-row { margin-top: 0; padding-top: 0; border-top: 0; }
         .glass-link-row a {
             margin-inline-start: 4px;
             display: inline-flex;
