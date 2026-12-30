@@ -302,6 +302,30 @@
         return { buffer: trimmed, estimate, accepted: true };
     }
 
+    /**
+     * What to do about a location that is far too rough, for the kind of device in use. Phones that share
+     * only an "approximate" location report a kilometre or more. Null when waiting may still help.
+     */
+    function locationAdvice(accuracy, env) {
+        const acc = Number(accuracy);
+        if (!Number.isFinite(acc) || acc <= 50) return null;
+        const nav = (env && env.navigator) || (typeof navigator !== 'undefined' ? navigator : {});
+        const inApp = env && env.inApp !== undefined ? env.inApp
+            : typeof window !== 'undefined' && Boolean(window.AndroidBridge || window.AndroidDeviceBridge);
+        const agent = String(nav.userAgent || '');
+        const apple = /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && Number(nav.maxTouchPoints) > 1);
+        const android = inApp || /Android/.test(agent);
+        if (!apple && !android) {
+            return 'This computer can only guess where it is. Use a phone with location turned on.';
+        }
+        if (acc < 500) return null;
+        if (apple) {
+            return 'Your device shares only an approximate location. Open Settings, Privacy & Security, Location Services, choose your browser, and turn on Precise Location. Then try again.';
+        }
+        return 'Your phone shares only an approximate location. Open phone settings, Apps, '
+            + (inApp ? 'this app' : 'your browser') + ', Permissions, Location, and turn on Use precise location. Then try again.';
+    }
+
     function capturePosition(options) {
         const opts = options || {};
         const geo = opts.geolocation || (typeof navigator !== 'undefined' ? navigator.geolocation : null);
@@ -333,6 +357,7 @@
         return new Promise((resolve) => {
             let finished = false;
             let watchId = null;
+            let networkWatchId = null;
             let timeoutTimer = null;
             let settleTimer = null;
             let bestRawAccuracy = Infinity;
@@ -437,6 +462,10 @@
                     try {
                         geo.clearWatch(idToClear);
                     } catch (_) {}
+                }
+                if (networkWatchId !== null && typeof geo.clearWatch === 'function') {
+                    try { geo.clearWatch(networkWatchId); } catch (_) {}
+                    networkWatchId = null;
                 }
                 resolve(outcome);
             };
@@ -563,6 +592,14 @@
                         reason: 'permission_denied',
                         error: err,
                     });
+                    return;
+                }
+                // Tablets and laptops without GPS can refuse the exact request but still know their place from Wi-Fi.
+                if (!finished && networkWatchId === null && acceptableReadings.length === 0 && typeof geo.watchPosition === 'function') {
+                    networkWatchId = geo.watchPosition(handlePosition, () => {}, { enableHighAccuracy: false, timeout: timeoutMs, maximumAge: 0 });
+                    if (finished && networkWatchId !== null) {
+                        try { geo.clearWatch(networkWatchId); } catch (_) {}
+                    }
                 }
             };
 
@@ -625,5 +662,6 @@
         shouldReplaceContinuousFix,
         mergeContinuousSamples,
         capturePosition,
+        locationAdvice,
     };
 });

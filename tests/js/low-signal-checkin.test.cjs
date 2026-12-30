@@ -160,6 +160,74 @@ test('a scan made while the first fix is still loading gets its own full locatio
     assert.ok(waited <= 6.1, `waited ${waited}s`);
 });
 
+function openCamera(sensor) {
+    const world = openScanner(sensor);
+    vm.runInContext(`
+        var isScanInFlight = false, currentScannerMode = 'scan', sent = null;
+        async function onQrScanSuccess(text, method, waited) {
+            isScanInFlight = true;
+            const codeAt = Date.now();
+            const location = await acquireScanLocation(waited);
+            sent = { text, location, waitedAfterCode: (Date.now() - codeAt) / 1000 };
+        }
+    `, world.sandbox);
+    return world;
+}
+
+// The camera reads a code ten times a second from one moment on, for as long as it is in view.
+async function pointCameraAt(world, from, seconds = 20) {
+    await world.run(from * 1000);
+    for (let i = 0; i < seconds * 10 && !world.sandbox.isScanInFlight; i++) {
+        world.sandbox.onCameraCode(`code-${Math.floor(world.elapsed() / 15)}`);
+        await world.run(100);
+    }
+    await world.run(20000, () => world.sandbox.sent);
+    return world.sandbox.sent;
+}
+
+test('the camera keeps reading until the location is good and sends the newest code', async () => {
+    const world = openCamera((elapsed) => ({ delay: 1, north: 5, acc: Math.max(8, 60 - elapsed * 3.2) }));
+    const result = await pointCameraAt(world, 9);
+    assert.ok(result.location.acc <= 12, `used ${result.location.acc} m`);
+    assert.equal(result.text, `code-${Math.floor(world.elapsed() / 15)}`);
+    assert.equal(result.waitedAfterCode, 0);
+});
+
+test('a phone that stops improving or loses the code does not wait for long', async () => {
+    const stuck = openCamera(() => ({ delay: 1, north: 5, acc: 22 }));
+    const result = await pointCameraAt(stuck, 3);
+    assert.equal(result.location.acc >= 22, true);
+    assert.ok(stuck.elapsed() - 3 < 5, `took ${stuck.elapsed() - 3}s`);
+    const moved = openCamera((elapsed) => ({ delay: 1, north: 5, acc: Math.max(8, 60 - elapsed * 3) }));
+    const once = await pointCameraAt(moved, 5, 0.2);
+    assert.equal(once.text, 'code-0');
+    assert.ok(moved.elapsed() <= 9.5, `took ${moved.elapsed()}s`);
+});
+
+test('a location that is already good is sent with the first code', async () => {
+    const world = openCamera(() => ({ delay: 1, north: 5, acc: 8 }));
+    await pointCameraAt(world, 6);
+    assert.ok(world.elapsed() <= 6.2);
+});
+
+test('a typed code waits for a better reading, but never long enough to expire', async () => {
+    // The phone warms up from 40 m to 8 m; a 40 m reading can never fit in a 25 m area.
+    const warmingUp = (elapsed) => ({ delay: 1, north: 5, acc: Math.max(8, 40 - elapsed * 5) });
+    for (const seconds of [2, 4]) {
+        const { location, waited } = await scanAt(openScanner(warmingUp), seconds);
+        assert.ok(location.acc < 40 - seconds * 5, `typed at ${seconds}s used a ${location.acc} m reading`);
+        assert.ok(waited <= 4.1, `waited ${waited}s`);
+    }
+});
+
+test('a good reading is used at once, and a phone that never gets better still finishes', async () => {
+    const good = await scanAt(openScanner(() => ({ delay: 1, north: 5, acc: 8 })), 6);
+    assert.equal(good.waited, 0);
+    const weak = await scanAt(openScanner(() => ({ delay: 1, north: 5, acc: 30 })), 6);
+    assert.equal(weak.location.acc >= 30, true);
+    assert.ok(weak.waited <= 5.1, `waited ${weak.waited}s`);
+});
+
 test('a scan with no location signal at all still fails within a bounded time', async () => {
     const { location, waited } = await scanAt(openScanner(() => null), 4);
     assert.equal(location, null);
@@ -169,4 +237,26 @@ test('a scan with no location signal at all still fails within a bounded time', 
 test('the scan request cannot hang forever on a stalled connection', () => {
     const scanRequest = scannerBlade.slice(scannerBlade.indexOf('route("qr.scan.process")'), scannerBlade.indexOf('function renderScanSuccess'));
     assert.match(scanRequest, /signal: scanRequestController\.signal/);
+});
+
+test('the class center is averaged from several readings, and a silent phone still finishes', async () => {
+    const page = read('resources/views/teacher/qr.blade.php');
+    const options = page.slice(page.indexOf('return window.GpsSampler.capturePosition({'), page.indexOf('}).then(async (result) => {'))
+        .replace('return window.GpsSampler.capturePosition(', '').replace(/signal:.*\n/, '') + '}';
+    assert.doesNotMatch(options, /singleImmediateAccuracy/);
+    const capture = async (sensor) => {
+        const world = createWorld(sensor);
+        let outcome = null;
+        vm.runInContext(`(() => { const patient = true, TEACHER_MAX_INDOOR_ACCURACY_METERS = 250; return GpsSampler.capturePosition(${options}); })()`, world.sandbox)
+            .then((value) => { outcome = value; });
+        await world.run(20000, () => outcome);
+        return { outcome, waited: world.elapsed() };
+    };
+    // The first reading claims 3 m but is 12 m off; the rest are right.
+    const jumpy = await capture((_, index) => ({ delay: 1, north: index === 0 ? 12 : 0, acc: index === 0 ? 3 : 5 }));
+    assert.ok(jumpy.outcome.fix.sampleCount >= 7);
+    assert.ok(Math.abs(jumpy.outcome.fix.lat - LAT) * METERS_PER_DEGREE < 3);
+    const silent = await capture((_, index) => (index === 0 ? { delay: 1, north: 0, acc: 6 } : null));
+    assert.equal(silent.outcome.ok, true);
+    assert.ok(silent.waited <= 9.1);
 });

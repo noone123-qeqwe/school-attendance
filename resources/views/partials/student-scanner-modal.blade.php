@@ -93,8 +93,8 @@
                 </div>
             </div>
 
-            <div id="scannerGpsBadge" class="sf-pill" data-gps-state="searching" role="status" aria-live="polite" style="margin-top:16px;">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <div id="scannerGpsBadge" class="sf-pill" data-gps-state="searching" role="status" aria-live="polite" style="margin-top:16px;max-width:310px;height:auto;white-space:normal;line-height:1.4;text-align:left;border-radius:14px;">
+                <svg style="flex-shrink:0;" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                 <span class="scanner-gps-text">Acquiring GPS location...</span>
             </div>
             <div data-gps-help hidden style="width:100%;max-width:310px;margin:10px auto 0;">
@@ -136,8 +136,8 @@
                     6-digit session PIN or copied QR token
                 </div>
 
-                <div id="scannerCodeGpsBadge" class="sf-pill" data-gps-state="searching" role="status" aria-live="polite" style="margin-bottom:16px;">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                <div id="scannerCodeGpsBadge" class="sf-pill" data-gps-state="searching" role="status" aria-live="polite" style="margin-bottom:16px;max-width:310px;height:auto;white-space:normal;line-height:1.4;text-align:left;border-radius:14px;">
+                    <svg style="flex-shrink:0;" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                     <span class="scanner-gps-text">Acquiring GPS location...</span>
                 </div>
             <div data-gps-help hidden style="width:100%;max-width:none;margin:0 0 14px;">
@@ -419,6 +419,10 @@ function stopContinuousLocationWatch() {
     studentGeoPromise = null;
 }
 
+// A reading this exact is used at once. A weaker one is only used when nothing better comes in time:
+// it would mostly be refused, because distance and uncertainty together must fit in the class area.
+const STUDENT_GOOD_ACCURACY_METERS = 12;
+
 function refreshStudentLocation(force = false) {
     if (!scannerGpsVerificationEnabled || !navigator.geolocation) return Promise.resolve(null);
     const now = Date.now();
@@ -427,7 +431,7 @@ function refreshStudentLocation(force = false) {
         studentGeoTimestamp = 0;
         studentGeoSamples = [];
         lastStudentGpsError = null;
-    } else if (studentGeoCoords && (now - studentGeoTimestamp < 5500) && (studentGeoCoords.acc <= 50)) {
+    } else if (studentGeoCoords && (now - studentGeoTimestamp < 5500) && (studentGeoCoords.acc <= STUDENT_GOOD_ACCURACY_METERS)) {
         return Promise.resolve(studentGeoCoords);
     }
 
@@ -475,7 +479,7 @@ function refreshStudentLocation(force = false) {
     const requestSerial = ++studentGeoRequestSerial;
     studentGeoPromise = window.GpsSampler.capturePosition({
         signal: controller ? controller.signal : undefined,
-        timeoutMs: 5000, settleMs: 1800, maxAgeMs: 10000, targetAccuracy: 15, maxAcceptableAccuracy: 50,
+        timeoutMs: 5000, settleMs: 4000, maxAgeMs: 10000, targetAccuracy: STUDENT_GOOD_ACCURACY_METERS, maxAcceptableAccuracy: 50,
         minClusterSamples: 2, allowSingleFallback: true, requireClusterIfDisagreeing: true,
         fallbackToBestCoarse: true, maxSamples: 5, maxSpreadMeters: 60,
         onSample: ({ estimate, bestRawAccuracy, sampleCount }) => {
@@ -489,7 +493,10 @@ function refreshStudentLocation(force = false) {
         if (studentGeoAbortController === controller) studentGeoAbortController = null;
         if (result.reason === 'aborted') return null;
 
-        if (result.ok && result.fix && result.fix.acc <= 100) {
+        // The watch kept running meanwhile. Never swap its better reading for a weaker one.
+        const watchIsBetter = !force && studentGeoCoords && result.reason !== 'unstable' && result.reason !== 'permission_denied'
+            && Date.now() - studentGeoTimestamp < 5500 && studentGeoCoords.acc < (result.fix?.acc ?? Infinity);
+        if (!watchIsBetter && result.ok && result.fix && result.fix.acc <= 100) {
             const coords = { lat: result.fix.lat, lng: result.fix.lng, acc: result.fix.acc, timestamp: result.fix.timestamp };
             studentGeoCoords = coords;
             studentGeoTimestamp = coords.timestamp;
@@ -524,9 +531,10 @@ function refreshStudentLocation(force = false) {
             studentGeoCoords = null;
             studentGeoTimestamp = 0;
         }
+        const advice = window.GpsSampler.locationAdvice(result.bestRawAccuracy);
         const accMsg = result.reason === 'permission_denied'
             ? 'Location is off. It is needed to check in.'
-            : (result.reason === 'unstable'
+            : advice || (result.reason === 'unstable'
                 ? 'GPS unstable indoors — hold steady near window'
                 : (Number.isFinite(result.bestRawAccuracy)
                     ? `GPS signal weak (±${Math.round(result.bestRawAccuracy)}m) — move near window`
@@ -538,12 +546,66 @@ function refreshStudentLocation(force = false) {
 }
 
 // A scan that joins a capture already in progress only gets what is left of its 5 s.
-// Give it one full capture of its own before reporting that there is no location.
-async function acquireScanLocation() {
+// Give it one full capture of its own before settling for a weak location or none.
+async function acquireScanLocation(alreadyWaited = false) {
+    const usable = () => (studentGeoCoords && Date.now() - studentGeoTimestamp < 10000 && studentGeoCoords.acc <= 100 ? studentGeoCoords : null);
+    if (alreadyWaited && usable()) return usable();
+    // A code can stop working 5 s after it was read, so a usable location is sent before that.
+    const full = captureScanLocation();
+    const capped = await Promise.race([full, new Promise((resolve) => setTimeout(() => resolve('late'), 4000))]);
+    return capped === 'late' ? (usable() || full) : capped;
+}
+
+async function captureScanLocation() {
     const joinedEarlierCapture = studentGeoPromise !== null;
     const location = await refreshStudentLocation(false);
-    if (location || !joinedEarlierCapture || studentLocationWatchId === null || lastStudentGpsError?.reason === 'permission_denied') return location;
-    return refreshStudentLocation(false);
+    const goodEnough = location && location.acc <= STUDENT_GOOD_ACCURACY_METERS;
+    if (goodEnough || !joinedEarlierCapture || studentLocationWatchId === null || lastStudentGpsError?.reason === 'permission_denied') return location;
+    return (await refreshStudentLocation(false)) || location;
+}
+
+// While the location is still getting better, the camera keeps reading and the newest code is used. The
+// teacher's code changes every 15 s, so waiting with an old one would only make it expire.
+const CODE_HOLD_MAX_MS = 9000;
+const CODE_HOLD_NO_PROGRESS_MS = 3500;
+const CODE_LAST_SEEN_MS = 3000;
+let heldCode = null;
+
+function locationMayStillImprove(now) {
+    if (!scannerGpsVerificationEnabled || studentLocationWatchId === null || lastStudentGpsError?.reason === 'permission_denied') return false;
+    const fresh = studentGeoCoords && now - studentGeoTimestamp < 5500;
+    if (fresh && studentGeoCoords.acc <= STUDENT_GOOD_ACCURACY_METERS) return false;
+    if (now - heldCode.since > CODE_HOLD_MAX_MS) return false;
+    if (fresh && studentGeoCoords.acc < heldCode.bestAcc * 0.9) {
+        heldCode.bestAcc = studentGeoCoords.acc;
+        heldCode.progressAt = now;
+    }
+    return now - heldCode.progressAt < CODE_HOLD_NO_PROGRESS_MS;
+}
+
+function onCameraCode(text) {
+    if (isScanInFlight) return;
+    const now = Date.now();
+    if (!heldCode) heldCode = { since: now, progressAt: now, bestAcc: Infinity, timer: null };
+    clearTimeout(heldCode.timer);
+    if (locationMayStillImprove(now)) {
+        updateScannerGpsStatus('searching', 'Code found. Hold still while your location gets exact...');
+        // The phone was moved away from the code: send it while it still works.
+        heldCode.timer = setTimeout(() => sendHeldCode(text), CODE_LAST_SEEN_MS);
+        return;
+    }
+    sendHeldCode(text);
+}
+
+function sendHeldCode(text) {
+    const waited = Boolean(heldCode) && Date.now() - heldCode.since > 1000;
+    dropHeldCode();
+    if (currentScannerMode === 'scan') onQrScanSuccess(text, 'qr', waited);
+}
+
+function dropHeldCode() {
+    clearTimeout(heldCode?.timer);
+    heldCode = null;
 }
 
 // Location watch starts cleanly inside openStudentScanner() on DOMContentLoaded
@@ -722,6 +784,7 @@ function openStudentScanner(initialMode = 'scan', autoPaste = false) {
 let isNavigatingAwayFromScanner = false;
 
 function stopCameraStreamsNow(resetStarting = true) {
+    dropHeldCode();
     isScannerRunning = false;
     if (resetStarting) {
         scannerStartSerial++;
@@ -739,6 +802,7 @@ function stopCameraStreamsNow(resetStarting = true) {
 }
 
 async function safeStopScanner(resetStarting = true) {
+    dropHeldCode();
     if (html5QrScanner) {
         try {
             const state = typeof html5QrScanner.getState === 'function' ? html5QrScanner.getState() : null;
@@ -840,7 +904,7 @@ async function startHtml5Scanner() {
         let started = false;
         let lastError = null;
         try {
-            await html5QrScanner.start({ facingMode: currentFacingMode }, qrConfig, onQrScanSuccess);
+            await html5QrScanner.start({ facingMode: currentFacingMode }, qrConfig, onCameraCode);
             started = true;
         } catch (err1) {
             lastError = err1;
@@ -875,7 +939,7 @@ async function startHtml5Scanner() {
                         const frontCam = cameras.find(c => /front|user|face/i.test(c.label));
                         if (frontCam) sel = frontCam;
                     }
-                    await html5QrScanner.start(sel.id, qrConfig, onQrScanSuccess);
+                    await html5QrScanner.start(sel.id, qrConfig, onCameraCode);
                     started = true;
                 }
             } catch (err2) {
@@ -891,7 +955,7 @@ async function startHtml5Scanner() {
         }
 
         if (!started && !isSuperseded()) {
-            await html5QrScanner.start({ facingMode: { ideal: currentFacingMode } }, qrConfig, onQrScanSuccess);
+            await html5QrScanner.start({ facingMode: { ideal: currentFacingMode } }, qrConfig, onCameraCode);
             started = true;
         }
 
@@ -1083,7 +1147,7 @@ function extractQrToken(raw) {
     return { token: token.trim(), code: code.trim() };
 }
 
-async function onQrScanSuccess(decodedText, method = 'qr') {
+async function onQrScanSuccess(decodedText, method = 'qr', locationWaited = false) {
     if (isScanInFlight) return;
     isScanInFlight = true;
     safeStopScanner();
@@ -1110,7 +1174,7 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
     if (scannerGpsVerificationEnabled) {
         if (processingText) processingText.textContent = 'Checking location...';
         if (hint) hint.textContent = 'Checking location...';
-        try { scanLocation = await acquireScanLocation(); } catch (e) {}
+        try { scanLocation = await acquireScanLocation(locationWaited); } catch (e) {}
         if (!isScanInFlight || thisAttempt !== scanAttemptSerial) return;
         if (!scanLocation) {
             localGpsFailed = true;
@@ -1188,7 +1252,7 @@ async function onQrScanSuccess(decodedText, method = 'qr') {
                 } else if (gpsErr.reason === 'unstable') {
                     localMsg = 'GPS readings were inconsistent indoors. Hold steady near a window and try again.';
                 } else if (Number.isFinite(gpsErr.bestRawAccuracy)) {
-                    localMsg = `GPS signal accuracy is too low (±${Math.round(gpsErr.bestRawAccuracy)}m). Move near a window, enable High Accuracy GPS, and try again.`;
+                    localMsg = window.GpsSampler?.locationAdvice(gpsErr.bestRawAccuracy) || `GPS signal accuracy is too low (±${Math.round(gpsErr.bestRawAccuracy)}m). Move near a window, enable High Accuracy GPS, and try again.`;
                 }
                 data = {
                     ...data,

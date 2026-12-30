@@ -404,3 +404,37 @@ test('teacher automatic geofence capture accepts ±132m indoor Wi-Fi fix, locks 
     assert.equal(ipRes.ok, false);
     assert.equal(ipRes.reason, 'low_accuracy');
 });
+
+test('a device whose exact request fails uses its Wi-Fi location, and every watch is stopped', async () => {
+    const open = new Set();
+    let next = 1;
+    const geolocation = {
+        watchPosition(onSuccess, onError, options) {
+            const id = next++;
+            open.add(id);
+            setTimeout(() => (options.enableHighAccuracy
+                ? onError({ code: 2 })
+                : onSuccess({ coords: { latitude: 12.37186, longitude: 123.62011, accuracy: 28 }, timestamp: Date.now() })), 5);
+            return id;
+        },
+        clearWatch(id) { open.delete(id); },
+    };
+    const result = await GpsSampler.capturePosition({ geolocation, timeoutMs: 500, settleMs: 30 });
+    assert.equal(result.ok, true);
+    assert.equal(result.fix.acc, 28);
+    assert.equal(open.size, 0);
+});
+
+test('locationAdvice names the right setting for each kind of device', () => {
+    const advice = (userAgent, accuracy, inApp = false, maxTouchPoints = 5) => GpsSampler.locationAdvice(accuracy, { inApp, navigator: { userAgent, maxTouchPoints } });
+    const android = 'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile';
+    assert.match(advice(android, 2000, true), /this app, Permissions, Location, and turn on Use precise location/);
+    assert.match(advice(android, 2000), /your browser, Permissions/);
+    assert.match(advice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari', 4000), /Precise Location/);
+    assert.match(advice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Safari', 4000), /Precise Location/);
+    assert.match(advice('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Safari', 126, false, 0), /computer/);
+    assert.match(advice('Mozilla/5.0 (Windows NT 10.0) Chrome/130', 126, false, 0), /Use a phone/);
+    assert.equal(advice(android, 80), null);
+    assert.equal(advice('Mozilla/5.0 (Windows NT 10.0) Chrome/130', 30, false, 0), null);
+    assert.equal(advice(android, null), null);
+});

@@ -373,8 +373,8 @@
                     const maxAcc = this.maxAcceptableAccuracyForRadius(this.activeSession?.radius);
                     const result = await window.GpsSampler.capturePosition({
                         timeoutMs: 8000,
-                        settleMs: 2200,
-                        targetAccuracy: 20,
+                        settleMs: 4000,
+                        targetAccuracy: 12,
                         maxAcceptableAccuracy: maxAcc,
                         maxSpreadMeters: Math.max(60, maxAcc),
                         maxSamples: 4,
@@ -419,7 +419,7 @@
                             status: this.activeSession?.status || 'Present',
                             monitoring_status: 'unreliable_gps',
                             message: Number.isFinite(result.bestRawAccuracy)
-                                ? `Weak GPS signal (±${Math.round(result.bestRawAccuracy)}m). Retrying on next check.`
+                                ? window.GpsSampler.locationAdvice(result.bestRawAccuracy) || `Weak GPS signal (±${Math.round(result.bestRawAccuracy)}m). Retrying on next check.`
                                 : 'GPS signal temporarily unstable. Retrying on next check.',
                         });
                     }

@@ -1636,7 +1636,11 @@ function captureStandardWifiFallback(signal) {
     });
 }
 
-/** Patient waits longer for satellites. It is used when the teacher asks for it, not while a session starts. */
+/**
+ * Phones often claim to be more exact than they are, so the center is an average of several readings,
+ * never the first one. A phone that stays silent after one reading still finishes.
+ * Patient waits longer for satellites. It is used when the teacher asks for it, not while a session starts.
+ */
 function captureTeacherLocation({ patient = false } = {}) {
     if (!navigator.geolocation || !window.GpsSampler) {
         teacherLocation = null;
@@ -1656,12 +1660,11 @@ function captureTeacherLocation({ patient = false } = {}) {
         timeoutMs: patient ? 15000 : 8000,
         settleMs: patient ? 8000 : 3000,
         targetAccuracy: 10,
-        singleImmediateAccuracy: 6,
         maxAcceptableAccuracy: TEACHER_MAX_INDOOR_ACCURACY_METERS,
-        minClusterSamples: 2,
+        minClusterSamples: patient ? 8 : 3,
         allowSingleFallback: true,
         requireClusterIfDisagreeing: false,
-        maxSamples: 5,
+        maxSamples: patient ? 10 : 5,
     }).then(async (result) => {
         if (requestSerial !== locationRequestSerial || result.reason === 'aborted') return null;
 

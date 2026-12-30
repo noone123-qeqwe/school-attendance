@@ -263,7 +263,7 @@ async function getFreshStablePosition(signal, options) {
     var result = await window.GpsSampler.capturePosition({
         signal: signal,
         timeoutMs: 10000,
-        settleMs: 2400,
+        settleMs: 4500,
         maxAgeMs: maxAgeMs,
         targetAccuracy: GPS_QUICK_ACCEPT,
         maxAcceptableAccuracy: GPS_MAX_ACCEPTABLE_ACCURACY,
@@ -1368,6 +1368,9 @@ function showWeakGpsError(acc, customMessage) {
     setIcon('#fef2f2', 'bi bi-geo', '#dc2626');
     document.getElementById('vTitle').textContent = 'Location Signal Unreliable';
     var numericAcc = Number(acc);
+    if (!customMessage && window.GpsSampler && window.GpsSampler.locationAdvice) {
+        customMessage = window.GpsSampler.locationAdvice(numericAcc) || undefined;
+    }
     var accMsg = (Number.isFinite(numericAcc) && numericAcc > 0)
         ? ' (±' + Math.round(numericAcc) + 'm; needs ±' + Math.round(GPS_MAX_ACCEPTABLE_ACCURACY) + 'm or better)'
         : '';
