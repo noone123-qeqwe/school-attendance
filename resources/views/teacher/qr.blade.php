@@ -146,42 +146,51 @@
 .status-late { background: var(--tf-amber-bg); color: var(--tf-amber-text); border: 1px solid var(--tf-amber-border); }
 .status-absent, .status-escaped { background: var(--tf-danger-bg); color: var(--tf-danger); border: 1px solid var(--tf-danger-border); }
 
-.projector-ticker-container {
+/* Full-screen QR: the code on the left, who has checked in on the right. */
+#projectorModal { display: none; position: fixed; inset: 0; z-index: 99999; flex-direction: column; gap: 20px; padding: 24px; background: #0c0a09; color: white; text-align: center; overflow-y: auto; }
+/* Dismiss asks for a yes on top of the full-screen QR. */
+#tfConfirmModal { z-index: 100000; }
+.projector-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.projector-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.projector-actions .btn { min-height: 44px; }
+.projector-main { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+.projector-code { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
+.projector-side { position: relative; min-width: 0; min-height: 320px; }
+.projector-live {
+    position: absolute; inset: 0; display: flex; flex-direction: column; text-align: left;
     background: rgba(24, 12, 16, 0.88);
     border: 1px solid rgba(216, 190, 196, 0.25);
     border-radius: 18px;
-    padding: 12px 18px;
-    backdrop-filter: blur(16px);
+    padding: 18px 20px;
 }
-
-.projector-ticker-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    font-size: 0.8rem;
-    font-weight: 700;
+.projector-live h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.projector-live h4, .projector-toggle { font-size: 1rem; font-weight: 700; color: #cfa46f; }
+.projector-toggle { display: none; }
+.projector-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.projector-list { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.projector-list li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid rgba(216, 190, 196, 0.14); }
+.projector-list li:first-child { border-top: 0; }
+.projector-list li.is-new { animation: projectorNew 2.4s ease-out; }
+.projector-list .is-name { flex: 1; min-width: 0; font-weight: 700; color: #F3F0EC; font-size: 1.1rem; overflow-wrap: anywhere; }
+.projector-list .is-time { font-size: 0.9rem; color: #D8BEC4; font-family: var(--tf-font-mono); white-space: nowrap; }
+.projector-empty { margin: auto; color: #b39b82; text-align: center; }
+@keyframes projectorNew { from { background: var(--tf-emerald-bg); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .projector-list li.is-new { animation: none; } }
+@media (max-width: 900px) {
+    #projectorModal { padding: 16px; }
+    .projector-main { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    /* On a phone the list is a dropdown above the code, so the code stays in view. */
+    .projector-side { min-height: 0; order: -1; }
+    .projector-live { position: static; padding: 0 14px; }
+    .projector-live h4 { display: none; }
+    .projector-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; }
+    .projector-toggle .bi { margin-left: auto; transition: transform 160ms ease; }
+    .projector-toggle[aria-expanded="true"] .bi { transform: rotate(180deg); }
+    .projector-toggle[aria-expanded="false"] + .projector-body { display: none; }
+    .projector-body { padding-bottom: 12px; }
+    .projector-list { max-height: 45vh; }
+    .projector-list .is-name { font-size: 1rem; }
 }
-
-.projector-ticker-scroll {
-    display: flex;
-    gap: 10px;
-    overflow-x: auto;
-    padding-bottom: 4px;
-}
-
-.projector-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: rgba(14, 7, 9, 0.78);
-    border: 1px solid rgba(216, 190, 196, 0.28);
-    border-radius: 999px;
-    padding: 5px 12px;
-    white-space: nowrap;
-}
-.projector-chip .chip-name { font-weight: 700; color: #F3F0EC; font-size: 0.86rem; }
-.projector-chip .chip-time { font-size: 0.75rem; color: #D8BEC4; font-family: var(--tf-font-mono); }
 
 .room-map-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 1px solid var(--oc-border-strong); border-radius: 16px; background: var(--tf-surface); color: var(--tf-text-soft); }
 .room-map-dialog::backdrop { background: rgba(5, 2, 3, .72); }
@@ -303,8 +312,8 @@
 </div>
 
 {{-- Fullscreen Live QR Code Modal --}}
-<div id="projectorModal" style="display: none; position: fixed; inset: 0; background: #0c0a09; z-index: 99999; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px; text-align: center; color: white; overflow-y: auto;">
-    <div style="width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; max-width: 1100px;">
+<div id="projectorModal">
+    <div class="projector-head">
         <div class="text-start">
             <span class="badge" style="background: linear-gradient(135deg, var(--gold), #b88a44); color: #1a1a2e; font-size: 0.85rem; padding: 6px 16px; border-radius: 99px; font-weight: 800;">
                 <i class="bi bi-broadcast me-1" aria-hidden="true"></i> Live Attendance
@@ -312,26 +321,18 @@
             <h3 style="font-size: 1.8rem; font-weight: 800; margin: 6px 0 0; color: #f3e7cd;">{{ $subject->name }}</h3>
             <div style="color: #b39b82; font-size: 0.95rem;">{{ $subject->code }} &bull; Year {{ $subject->year_level }} &bull; Section {{ $subject->section ?? 'Regular' }}</div>
         </div>
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end;">
-            <button type="button" id="copyLinkBtn" class="btn btn-outline-light rounded-pill px-3" title="Copy attendance scan URL">
-                <i class="bi bi-link-45deg me-1" aria-hidden="true"></i> Copy Link
-            </button>
-            <button type="button" id="refreshBtn" class="btn btn-outline-light rounded-pill px-3" title="Refresh QR and code now">
-                <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> Refresh
-            </button>
-            <button type="button" id="emergencyQrBtn" class="btn btn-outline-warning rounded-pill px-3" title="Switch to emergency teacher-operated QR">
-                <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Emergency
-            </button>
-            <button type="button" id="projectorSoundBtn" class="btn btn-outline-light rounded-pill px-3" title="Toggle Audio Chime">
-                <i class="bi bi-volume-up-fill me-1" id="projectorSoundIcon" aria-hidden="true"></i> Sound
-            </button>
+        <div class="projector-actions">
             <button type="button" id="closeProjectorBtn" class="btn btn-outline-light rounded-pill px-3">
-                <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Close
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Back
+            </button>
+            <button type="button" id="dismissClassBtn" class="btn btn-outline-warning rounded-pill px-3">
+                <i class="bi bi-door-open me-1" aria-hidden="true"></i> Dismiss
             </button>
         </div>
     </div>
 
-    <div style="max-width: 700px; width: 100%; margin: auto; padding: 12px 0;">
+    <div class="projector-main">
+    <div class="projector-code">
         <div id="projectorQrWrapper" style="background: white; border-radius: 28px; padding: 22px; display: inline-block; box-shadow: 0 24px 64px rgba(0,0,0,0.8); margin-bottom: 16px;">
             <div id="projectorQrCode"></div>
         </div>
@@ -367,14 +368,20 @@
         </div>
     </div>
 
-    <div id="projectorTickerWrapper" class="projector-ticker-container" style="max-width: 1000px; width: 100%; margin: 10px auto 0;">
-        <div class="projector-ticker-header">
-            <span class="live-dot" style="width: 7px; height: 7px;"></span>
-            <span style="color: #cfa46f; letter-spacing: 0.5px;">RECENT CLASSROOM CHECK-INS</span>
-        </div>
-        <div id="projectorRecentChips" class="projector-ticker-scroll">
-            <div class="text-muted small py-1" id="projectorEmptyTickerText">Waiting for students to scan or enter code...</div>
-        </div>
+    <div class="projector-side">
+        <section class="projector-live" aria-label="Live student check-ins">
+            <h4><span class="live-dot" aria-hidden="true"></span> Live student check-ins</h4>
+            <button type="button" id="projectorLiveToggle" class="projector-toggle" aria-expanded="false" aria-controls="projectorLiveBody">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span>Live student check-ins (<span id="projectorLiveCount">0</span>)</span>
+                <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </button>
+            <div id="projectorLiveBody" class="projector-body">
+                <ul id="projectorCheckIns" class="projector-list" hidden></ul>
+                <p id="projectorEmpty" class="projector-empty">Waiting for students to scan or enter the code...</p>
+            </div>
+        </section>
+    </div>
     </div>
 </div>
 
@@ -473,9 +480,6 @@ let selectedRadius = !GPS_VERIFICATION_ENABLED
 
 const idleQrStage = document.getElementById('idleQrStage');
 const startBtn = document.getElementById('startBtn');
-const refreshBtn = document.getElementById('refreshBtn');
-const emergencyQrBtn = document.getElementById('emergencyQrBtn');
-const copyLinkBtn = document.getElementById('copyLinkBtn');
 const copyCodeBtn = document.getElementById('copyCodeBtn');
 const openProjectorFromQrBtn = document.getElementById('openProjectorFromQrBtn');
 const monitorRoot = document.getElementById('liveAttendanceMonitor');
@@ -492,11 +496,6 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
         onOverrideStatus: (studentId, newStatus, event) => overrideStatus(studentId, newStatus, event),
         onNewCheckIn: (student) => {
             playClockInChime();
-            addProjectorTickerItem({
-                student_name: student.name,
-                status: student.status,
-                time: student.time,
-            });
             const channelNote = student.verification_channel === 'peer_biometric'
                 ? ' via Peer Biometric'
                 : (student.has_captured_selfie ? ' with selfie' : '');
@@ -510,8 +509,9 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
                 });
             }
         },
-        onDataLoaded: (payload) => {
+        onDataLoaded: (payload, students) => {
             if (!payload || !payload.stats) return;
+            renderProjectorCheckIns(students || []);
             const total = Number(payload.stats.total_students || 0);
             const clockedIn = payload.stats.clocked_in !== undefined
                 ? Number(payload.stats.clocked_in)
@@ -524,9 +524,11 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
 
 openProjectorFromQrBtn?.addEventListener('click', openProjectorMode);
 document.getElementById('soundToggleBtn')?.addEventListener('click', toggleClockInSound);
-document.getElementById('projectorSoundBtn')?.addEventListener('click', toggleClockInSound);
 document.getElementById('closeProjectorBtn')?.addEventListener('click', closeProjectorMode);
-copyLinkBtn?.addEventListener('click', copyScanLink);
+document.getElementById('projectorLiveToggle')?.addEventListener('click', ({ currentTarget }) => {
+    currentTarget.setAttribute('aria-expanded', String(currentTarget.getAttribute('aria-expanded') !== 'true'));
+});
+document.getElementById('dismissClassBtn')?.addEventListener('click', () => stopCurrentSession({ dismiss: true }));
 copyCodeBtn?.addEventListener('click', copySessionCode);
 document.getElementById('headerCodePill')?.addEventListener('click', copySessionCode);
 
@@ -708,9 +710,6 @@ function updateHeaderCodeRing(remainingSecs, totalTtl) {
 }
 
 function updateQrDockControls() {
-    if (refreshBtn) {
-        refreshBtn.style.display = currentSession?.signed_qr ? 'none' : 'inline-flex';
-    }
     const codeSection = document.getElementById('attendanceCodeSection');
     const projectorCodeSection = document.getElementById('projectorCodeSection');
     const codeBox = document.getElementById('displaySessionCode');
@@ -797,10 +796,7 @@ startBtn.addEventListener('click', async () => {
                 ? Number(data.radius_meters)
                 : geoPlan.radius;
 
-            const ticker = document.getElementById('projectorRecentChips');
-            if (ticker) {
-                ticker.innerHTML = '<div class="text-muted small py-1" id="projectorEmptyTickerText">Waiting for students to scan or enter code...</div>';
-            }
+            renderProjectorCheckIns([]);
 
             if (scheduleCheckInterval) {
                 clearInterval(scheduleCheckInterval);
@@ -838,7 +834,6 @@ function toggleClockInSound() {
     const btn = document.getElementById('soundToggleBtn');
     const icon = document.getElementById('soundIcon');
     const text = document.getElementById('soundText');
-    const pIcon = document.getElementById('projectorSoundIcon');
 
     if (btn) {
         btn.classList.toggle('is-on', clockInSoundEnabled);
@@ -848,13 +843,11 @@ function toggleClockInSound() {
     if (clockInSoundEnabled) {
         if (icon) icon.className = 'bi bi-volume-up-fill';
         if (text) text.textContent = 'Chime On';
-        if (pIcon) pIcon.className = 'bi bi-volume-up-fill me-1';
         showTeacherToast('Attendance audio chimes enabled', 'info');
         playClockInChime();
     } else {
         if (icon) icon.className = 'bi bi-volume-mute-fill';
         if (text) text.textContent = 'Muted';
-        if (pIcon) pIcon.className = 'bi bi-volume-mute-fill me-1';
         showTeacherToast('Attendance audio chimes muted', 'info');
     }
 }
@@ -885,14 +878,6 @@ function playClockInChime() {
     } catch (_) {}
 }
 
-function copyScanLink(event) {
-    if (!currentSession || !currentSession.scan_url) {
-        showTeacherToast('No active session URL to copy', 'error');
-        return;
-    }
-    window.Motion.copy(currentSession.scan_url, event?.currentTarget, { done: 'Attendance link copied.', failed: `Copy this link: ${currentSession.scan_url}` });
-}
-
 function copySessionCode(event) {
     if (!currentSession || !currentSession.session_code) {
         showTeacherToast('No active attendance code to copy', 'error');
@@ -913,6 +898,13 @@ function openProjectorMode() {
         document.documentElement.requestFullscreen().catch(() => {});
     }
 }
+
+// Going full screen changes the size after the code was drawn.
+window.addEventListener('resize', () => {
+    if (document.getElementById('projectorModal').style.display === 'flex' && currentSession?.scan_url) {
+        renderProjectorQrCanvas(currentSession.scan_url);
+    }
+});
 
 function closeProjectorMode() {
     const modal = document.getElementById('projectorModal');
@@ -977,12 +969,12 @@ function resetRefreshTimers(initialSecs = null) {
         }
 
         if (refreshCountdownSeconds <= 0) {
-            performAutoRefresh(false);
+            performAutoRefresh();
         }
     }, 1000);
 }
 
-async function performAutoRefresh(isManual = false) {
+async function performAutoRefresh() {
     if (isRefreshingQr) return;
     const sessionId = currentSession?.session_id || currentSession?.id;
     if (!sessionId || !currentSession || currentSession.active === false) {
@@ -990,18 +982,11 @@ async function performAutoRefresh(isManual = false) {
             clearInterval(refreshCountdownInterval);
             refreshCountdownInterval = null;
         }
-        if (isManual) showTeacherToast('No active attendance session to refresh', 'warning');
         return;
     }
 
     isRefreshingQr = true;
     const placeBefore = placeChanges;
-    const originalHtml = refreshBtn ? refreshBtn.innerHTML : '';
-    if (isManual && refreshBtn) {
-        refreshBtn.disabled = true;
-        refreshBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Refreshing…';
-    }
-
     try {
         const response = await fetch('{{ route("teacher.qr.refresh") }}', {
             method: 'POST',
@@ -1012,8 +997,7 @@ async function performAutoRefresh(isManual = false) {
             },
             body: JSON.stringify({
                 session_id: sessionId,
-                subject_code: '{{ $subject->code }}',
-                manual: isManual
+                subject_code: '{{ $subject->code }}'
             })
         });
 
@@ -1051,12 +1035,8 @@ async function performAutoRefresh(isManual = false) {
             updateQrDockControls();
             showQRCode(data.scan_url);
             resetRefreshTimers(data.ttl || 15);
-            if (isManual) {
-                showTeacherToast('Attendance QR & Code refreshed successfully', 'success');
-            }
         } else {
             const errorMsg = data.message || 'Unable to refresh QR code.';
-            if (isManual) showTeacherToast(errorMsg, 'warning');
             if (data.session_expired || response.status === 404) {
                 returnToInactiveState({
                     title: 'Session Ended',
@@ -1077,65 +1057,11 @@ async function performAutoRefresh(isManual = false) {
             }
             return;
         }
-        if (isManual) showTeacherToast('Network error while refreshing QR code', 'error');
         resetRefreshTimers(3);
     } finally {
         isRefreshingQr = false;
-        if (isManual && refreshBtn) {
-            refreshBtn.disabled = false;
-            refreshBtn.innerHTML = originalHtml;
-        }
     }
 }
-
-refreshBtn?.addEventListener('click', () => performAutoRefresh(true));
-
-emergencyQrBtn?.addEventListener('click', async () => {
-    const sessionId = currentSession?.session_id || currentSession?.id;
-    if (!sessionId) return;
-    if (typeof window.tfConfirm === 'function') {
-        const res = await window.tfConfirm({
-            title: 'Switch to Emergency Teacher QR',
-            message: 'Replace the current session QR with a teacher-operated emergency QR? The 6-digit PIN will be disabled while emergency QR is active.',
-            confirmText: 'Activate Emergency QR',
-            tone: 'danger',
-        });
-        if (!res.confirmed) return;
-    }
-    window.Motion.busy(emergencyQrBtn, 'Switching…');
-    try {
-        const template = @json(route('teacher.qr.emergency', ['session' => '__SESSION__']));
-        const response = await fetch(template.replace('__SESSION__', encodeURIComponent(sessionId)), {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json' }
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok && !data.message) {
-            data.message = response.status === 419
-                ? 'Your session expired. Refresh the page and try again.'
-                : (response.status === 429
-                    ? 'Too many requests. Please wait a moment and try again.'
-                    : 'Server error (' + response.status + '). Please try again.');
-        }
-        if (!response.ok || !data.success) throw new Error(data.message || 'Unable to generate emergency QR.');
-        currentSession.token = data.token;
-        currentSession.scan_url = data.scan_url;
-        currentSession.ttl = Math.max(1, data.expires_at - Math.floor(serverNow() / 1000));
-        currentSession.signed_qr = true;
-        currentSession.session_code = null;
-        currentSession.formatted_code = null;
-        currentSession.generated_by = data.generated_by;
-        updateQrDockControls();
-        showQRCode(data.scan_url);
-        resetRefreshTimers(currentSession.ttl);
-        updateGeneratorChip(data.generated_by || 'Teacher');
-        showTeacherToast('Emergency teacher QR is active.', 'success');
-    } catch (error) {
-        showTeacherToast(error.message || 'Unable to generate emergency QR.', 'error');
-    } finally {
-        window.Motion.idle(emergencyQrBtn);
-    }
-});
 
 async function releaseStudent(student) {
     const sessionId = currentSession?.session_id || currentSession?.id;
@@ -1186,12 +1112,12 @@ async function stopCurrentSession(options = {}) {
 
     if (!options.skipConfirm && typeof window.tfConfirm === 'function') {
         const res = await window.tfConfirm({
-            title: 'End Live Attendance Session',
-            message: 'Students will no longer be able to scan the QR code or enter the code. All recorded attendance and selfies will be preserved.',
-            confirmText: 'End Session',
+            title: options.dismiss ? 'Dismiss the class?' : 'End Live Attendance Session',
+            message: (options.dismiss ? 'This ends attendance and stops the location checks, so students can leave. ' : '') + 'Students will no longer be able to scan the QR code or enter the code. All recorded attendance and selfies will be preserved.',
+            confirmText: options.dismiss ? 'Dismiss' : 'End Session',
             tone: 'danger',
         });
-        if (!res.confirmed) return;
+        if (!res.confirmed || !currentSession) return;
     }
 
     isEndingSession = true;
@@ -1230,6 +1156,7 @@ async function stopCurrentSession(options = {}) {
         });
     } catch (error) {
         console.error('Error stopping session:', error);
+        closeProjectorMode();
         showTeacherToast('Network error while closing session. Please verify status.', 'warning');
     } finally {
         isEndingSession = false;
@@ -1291,22 +1218,18 @@ function renderActiveQrCanvas(url) {
 function renderProjectorQrCanvas(url) {
     const projContainer = document.getElementById('projectorQrCode');
     if (!projContainer || typeof QRCode === 'undefined') return;
-    const projSize = Math.max(220, Math.min(440, Math.floor(window.innerWidth * 0.68)));
-    projContainer.innerHTML =
-        `<div style="background: #ffffff; padding: 16px; border-radius: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.7); display: inline-block;">`
-        + `<div id="projQrCanvas" style="display: flex; justify-content: center; align-items: center; min-width: ${projSize}px; min-height: ${projSize}px;"></div>`
-        + `</div>`;
-    const projTarget = document.getElementById('projQrCanvas');
-    if (projTarget) {
-        new QRCode(projTarget, {
-            text: url,
-            width: projSize,
-            height: projSize,
-            colorDark: '#000000',
-            colorLight: '#ffffff',
-            correctLevel: QRCode.CorrectLevel.M
-        });
-    }
+    // Leaves room for the title, the code and the counters, so a laptop shows everything without scrolling.
+    const width = window.innerWidth > 900 ? window.innerWidth * 0.4 : window.innerWidth * 0.68;
+    const projSize = Math.floor(Math.max(220, Math.min(560, width, window.innerHeight - 460)));
+    projContainer.replaceChildren();
+    new QRCode(projContainer, {
+        text: url,
+        width: projSize,
+        height: projSize,
+        colorDark: '#000000',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+    });
 }
 
 function showQRCode(url) {
@@ -1353,29 +1276,29 @@ function startSessionTimer(endTimeStr) {
     timerInterval = setInterval(tick, 1000);
 }
 
-function addProjectorTickerItem(item) {
-    const ticker = document.getElementById('projectorRecentChips');
-    const emptyText = document.getElementById('projectorEmptyTickerText');
-    if (!ticker) return;
-    if (emptyText) emptyText.style.display = 'none';
+let projectorCheckInsShown = null;
+function renderProjectorCheckIns(students) {
+    const list = document.getElementById('projectorCheckIns');
+    const rows = students
+        .filter((student) => student.is_checked_in)
+        .sort((a, b) => b.checked_in_at - a.checked_in_at || a.name.localeCompare(b.name));
+    // The answer comes every few seconds. Without a change the list stays, and so does the scroll place.
+    const shown = JSON.stringify(rows.map((student) => [student.id, student.name, student.raw_status, student.time]));
+    if (shown === projectorCheckInsShown) return;
+    const before = new Set(projectorCheckInsShown ? JSON.parse(projectorCheckInsShown).map(([id]) => id) : rows.map((student) => student.id));
+    projectorCheckInsShown = shown;
 
-    const chip = document.createElement('div');
-    chip.className = 'projector-chip';
-    const rawName = String(item.student_name || 'Student');
-    const safeInitials = escapeHtml(rawName.substring(0, 2).toUpperCase());
-    const safeName = escapeHtml(rawName);
-    const safeTime = escapeHtml(item.time || '');
-    const safeStatus = ['Present', 'Late', 'Absent', 'Escaped'].includes(item.status) ? item.status : 'Present';
-    chip.innerHTML =
-        `<span class="avatar-circle">${safeInitials}</span>`
-        + `<span class="chip-name">${safeName}</span>`
-        + `<span class="chip-time">${safeTime}</span>`
-        + `<span class="status-badge status-${safeStatus.toLowerCase()}">${safeStatus}</span>`;
-
-    ticker.insertBefore(chip, ticker.firstChild);
-    while (ticker.children.length > 12) {
-        ticker.removeChild(ticker.lastChild);
-    }
+    document.getElementById('projectorLiveCount').textContent = rows.length;
+    list.hidden = rows.length === 0;
+    document.getElementById('projectorEmpty').hidden = rows.length > 0;
+    list.innerHTML = rows.map((student) => {
+        const status = ['Present', 'Late', 'Escaped'].includes(student.raw_status) ? student.raw_status : 'Present';
+        return `<li${before.has(student.id) ? '' : ' class="is-new"'}>`
+            + `<span class="avatar-circle" aria-hidden="true">${escapeHtml(student.name.substring(0, 2).toUpperCase())}</span>`
+            + `<span class="is-name">${escapeHtml(student.name)}</span>`
+            + `<span class="is-time">${escapeHtml(student.time)}</span>`
+            + `<span class="status-badge status-${status.toLowerCase()}">${status}</span></li>`;
+    }).join('');
 }
 
 let echoSubscribeAttempts = 0;
@@ -1408,7 +1331,7 @@ function subscribeToTeacherAttendanceUpdates() {
             })
             .listen('.attendance.qr.changed', (payload) => {
                 if (!currentSession || currentSession.active === false || payload.session_id !== (currentSession.session_id || currentSession.id)) return;
-                performAutoRefresh(false);
+                performAutoRefresh();
                 liveMonitor?.scheduleRefresh();
             })
             .listen('.attendance.session.changed', (payload) => {
@@ -1456,7 +1379,7 @@ function subscribeToTeacherAttendanceUpdates() {
             reconnectDelay = 1000;
             liveMonitor?.setConnectionState('live', 'Live Stream');
             if (currentSession && currentSession.active !== false) {
-                performAutoRefresh(false);
+                performAutoRefresh();
                 liveMonitor?.fetchNow();
             }
         });
@@ -1893,7 +1816,7 @@ async function resolveSessionGeofence({ forceFresh = false } = {}) {
 // Keyboard shortcuts: 'Q', 'F', or 'P' to show QR code fullscreen, 'Escape' to close
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-        closeProjectorMode();
+        if (!isEndingSession && !document.getElementById('tfConfirmModal')?.classList.contains('open')) closeProjectorMode();
         return;
     }
     const tag = document.activeElement?.tagName;
@@ -1903,6 +1826,6 @@ document.addEventListener('keydown', (e) => {
         e.preventDefault();
         openProjectorMode();
     }
-});
+}, true); // Before the confirm box closes itself, so Escape closes one thing at a time.
 </script>
 @endsection

@@ -357,6 +357,13 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertStringNotContainsString('data-lam-action="toggle-qr"', $activeHtml);
             $this->assertStringNotContainsString('<span>Projector</span>', $activeHtml);
             $this->assertStringContainsString('End Session', $activeHtml);
+            // The full-screen QR has two buttons, and shows who has checked in beside the code.
+            foreach (['id="closeProjectorBtn"', 'id="dismissClassBtn"', 'id="projectorCheckIns"', 'id="projectorLiveToggle"'] as $part) {
+                $this->assertStringContainsString($part, $activeHtml);
+            }
+            foreach (['copyLinkBtn', 'refreshBtn', 'emergencyQrBtn', 'projectorSoundBtn'] as $gone) {
+                $this->assertStringNotContainsString($gone, $activeHtml);
+            }
             $this->assertStringContainsString('BSIT · Year 3 · Sec 3A', $activeHtml);
             $this->assertStringContainsString('System Integration and Architecture (IT305)', $activeHtml);
 
