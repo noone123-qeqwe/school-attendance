@@ -161,7 +161,7 @@ class Setting extends Model
                     } elseif ($key === 'latest_version' || $key === 'system_version') {
                         $data['version'] = $value;
                     }
-                    \Illuminate\Support\Facades\File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+                    \Illuminate\Support\Facades\File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
                 }
             } catch (\Throwable $e) {}
         }
