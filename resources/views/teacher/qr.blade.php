@@ -148,16 +148,26 @@
 
 /* Full-screen QR: the code on the left, who has checked in on the right. */
 #projectorModal { display: none; position: fixed; inset: 0; z-index: 99999; flex-direction: column; gap: 20px; padding: 24px; background: #0c0a09; color: white; text-align: center; overflow-y: auto; }
+/* The page behind must not scroll or show its scrollbar. */
+html.projector-open, html.projector-open body { overflow: hidden; }
 /* Dismiss asks for a yes on top of the full-screen QR. */
 #tfConfirmModal { z-index: 100000; }
-.projector-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.projector-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.projector-head { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.projector-title { min-width: 0; text-align: left; }
+.projector-title h3 { margin: 6px 0 0; font-size: 1.8rem; font-weight: 800; color: #f3e7cd; overflow-wrap: anywhere; }
+.projector-title .is-class { color: #b39b82; font-size: 0.95rem; }
+.projector-actions { display: flex; flex-shrink: 0; gap: 8px; }
 .projector-actions .btn { min-height: 44px; }
 .projector-main { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
 .projector-code { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
-.projector-side { position: relative; min-width: 0; min-height: 320px; }
+.projector-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.projector-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.projector-stats > div { padding: 12px 8px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; background: rgba(255, 255, 255, 0.06); }
+.projector-stats .is-label { font-size: clamp(0.8rem, 1vw, 1rem); font-weight: 700; color: #b39b82; }
+.projector-stats .is-value { font-size: clamp(1.5rem, 2.2vw, 2.4rem); font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The list takes the height that is left and scrolls inside, so a big class never makes the page longer. */
 .projector-live {
-    position: absolute; inset: 0; display: flex; flex-direction: column; text-align: left;
+    flex: 1 1 0; min-height: 240px; display: flex; flex-direction: column; text-align: left;
     background: rgba(24, 12, 16, 0.88);
     border: 1px solid rgba(216, 190, 196, 0.25);
     border-radius: 18px;
@@ -171,17 +181,22 @@
 .projector-list li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid rgba(216, 190, 196, 0.14); }
 .projector-list li:first-child { border-top: 0; }
 .projector-list li.is-new { animation: projectorNew 2.4s ease-out; }
-.projector-list .is-name { flex: 1; min-width: 0; font-weight: 700; color: #F3F0EC; font-size: 1.1rem; overflow-wrap: anywhere; }
+.projector-list .is-name { flex: 1; min-width: 0; font-weight: 700; color: #F3F0EC; font-size: clamp(1.1rem, 1.4vw, 1.5rem); overflow-wrap: anywhere; }
 .projector-list .is-time { font-size: 0.9rem; color: #D8BEC4; font-family: var(--tf-font-mono); white-space: nowrap; }
+.projector-list .status-badge { min-width: 88px; text-align: center; }
 .projector-empty { margin: auto; color: #b39b82; text-align: center; }
 @keyframes projectorNew { from { background: var(--tf-emerald-bg); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .projector-list li.is-new { animation: none; } }
 @media (max-width: 900px) {
     #projectorModal { padding: 16px; }
-    .projector-main { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    #projectorModal { gap: 14px; }
+    .projector-main { flex-grow: 0; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .projector-stats { gap: 8px; }
+    .projector-stats > div { padding: 8px 4px; border-radius: 12px; }
+    .projector-stats .is-value { font-size: clamp(1rem, 5vw, 1.2rem); }
     /* On a phone the list is a dropdown above the code, so the code stays in view. */
-    .projector-side { min-height: 0; order: -1; }
-    .projector-live { position: static; padding: 0 14px; }
+    .projector-side { order: -1; gap: 10px; }
+    .projector-live { flex: none; min-height: 0; padding: 0 14px; }
     .projector-live h4 { display: none; }
     .projector-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; }
     .projector-toggle .bi { margin-left: auto; transition: transform 160ms ease; }
@@ -190,6 +205,18 @@
     .projector-body { padding-bottom: 12px; }
     .projector-list { max-height: 45vh; }
     .projector-list .is-name { font-size: 1rem; }
+}
+@media (max-width: 600px) {
+    .projector-head { flex-direction: column-reverse; align-items: stretch; }
+    .projector-actions { justify-content: space-between; }
+    .projector-title .badge { display: none; }
+    .projector-title h3 { margin: 0; font-size: 1.4rem; }
+    #projectorCodeSection { padding: 12px 14px !important; }
+    /* The time goes under the name, so a long name has room. */
+    .projector-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 12px; }
+    .projector-list .avatar-circle, .projector-list .status-badge { grid-row: 1 / 3; }
+    .projector-list .is-time { grid-area: 2 / 2; font-size: 0.8rem; }
+    .projector-list .status-badge { grid-column: 3; }
 }
 
 .room-map-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 1px solid var(--oc-border-strong); border-radius: 16px; background: var(--tf-surface); color: var(--tf-text-soft); }
@@ -312,14 +339,14 @@
 </div>
 
 {{-- Fullscreen Live QR Code Modal --}}
-<div id="projectorModal">
+<div id="projectorModal" role="dialog" aria-modal="true" aria-labelledby="projectorTitle">
     <div class="projector-head">
-        <div class="text-start">
+        <div class="projector-title">
             <span class="badge" style="background: linear-gradient(135deg, var(--gold), #b88a44); color: #1a1a2e; font-size: 0.85rem; padding: 6px 16px; border-radius: 99px; font-weight: 800;">
                 <i class="bi bi-broadcast me-1" aria-hidden="true"></i> Live Attendance
             </span>
-            <h3 style="font-size: 1.8rem; font-weight: 800; margin: 6px 0 0; color: #f3e7cd;">{{ $subject->name }}</h3>
-            <div style="color: #b39b82; font-size: 0.95rem;">{{ $subject->code }} &bull; Year {{ $subject->year_level }} &bull; Section {{ $subject->section ?? 'Regular' }}</div>
+            <h3 id="projectorTitle">{{ $subject->name }}</h3>
+            <div class="is-class">{{ $subject->code }} &bull; Year {{ $subject->year_level }} &bull; Section {{ $subject->section ?? 'Regular' }}</div>
         </div>
         <div class="projector-actions">
             <button type="button" id="closeProjectorBtn" class="btn btn-outline-light rounded-pill px-3">
@@ -337,7 +364,7 @@
             <div id="projectorQrCode"></div>
         </div>
 
-        <div id="projectorCodeSection" style="background: rgba(255,255,255,0.06); border: 1.5px solid rgba(207,164,111,0.4); border-radius: 22px; padding: 14px 28px; max-width: 480px; margin: 0 auto 16px;">
+        <div id="projectorCodeSection" style="background: rgba(255,255,255,0.06); border: 1.5px solid rgba(207,164,111,0.4); border-radius: 22px; padding: 14px 28px; max-width: 480px; margin: 0 auto;">
             <div style="display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.82rem; text-transform: uppercase; font-weight: 800; color: #b39b82; letter-spacing: 1.5px; margin-bottom: 2px;">
                 <span><i class="bi bi-key-fill text-warning me-1" aria-hidden="true"></i> Attendance Code / PIN</span>
                 <button type="button" id="copyCodeBtn" class="btn btn-sm btn-outline-light rounded-pill px-2 py-0" style="font-size: 0.75rem; letter-spacing: 0.02em; text-transform: none;" title="Copy 6-digit attendance code">
@@ -348,27 +375,17 @@
                 ------
             </div>
             <div style="font-size: 0.8rem; color: #b39b82; margin-top: 4px;">
-                Point mobile camera at QR or enter 6-digit code on your dashboard
-            </div>
-        </div>
-
-        <div class="d-flex justify-content-center align-items-center gap-3 mt-2 flex-wrap">
-            <div style="background: rgba(255,255,255,0.06); padding: 10px 20px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1);">
-                <div style="font-size: 0.75rem; color: #b39b82; text-transform: uppercase; font-weight: 700;">Present</div>
-                <div style="font-size: 1.5rem; font-weight: 800; color: #4ade80;" id="projectorCount">0 Present</div>
-            </div>
-            <div style="background: rgba(255,255,255,0.06); padding: 10px 20px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1);">
-                <div style="font-size: 0.75rem; color: #b39b82; text-transform: uppercase; font-weight: 700;">Regenerating In</div>
-                <div style="font-size: 1.5rem; font-weight: 800; color: #fbbf24; font-family: monospace;" id="projectorCountdown">15s</div>
-            </div>
-            <div style="background: rgba(255,255,255,0.06); padding: 10px 20px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1);">
-                <div style="font-size: 0.75rem; color: #b39b82; text-transform: uppercase; font-weight: 700;">Session Timer</div>
-                <div style="font-size: 1.5rem; font-weight: 800; color: #60a5fa; font-family: monospace;" id="projectorSessionRemaining">--:--</div>
+                Scan the QR code, or type this code in the app
             </div>
         </div>
     </div>
 
     <div class="projector-side">
+        <div class="projector-stats">
+            <div><div class="is-label">Checked in</div><div class="is-value" id="projectorCount" style="color: #4ade80;">0 / 0</div></div>
+            <div><div class="is-label">New code in</div><div class="is-value" id="projectorCountdown" style="color: #fbbf24;">15s</div></div>
+            <div><div class="is-label">Time left</div><div class="is-value" id="projectorSessionRemaining" style="color: #60a5fa;">--:--</div></div>
+        </div>
         <section class="projector-live" aria-label="Live student check-ins">
             <h4><span class="live-dot" aria-hidden="true"></span> Live student check-ins</h4>
             <button type="button" id="projectorLiveToggle" class="projector-toggle" aria-expanded="false" aria-controls="projectorLiveBody">
@@ -517,7 +534,7 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
                 ? Number(payload.stats.clocked_in)
                 : Number(payload.stats.present || 0) + Number(payload.stats.late || 0);
             const projCount = document.getElementById('projectorCount');
-            if (projCount) projCount.textContent = `${clockedIn} / ${total} Present`;
+            if (projCount) projCount.textContent = `${clockedIn} / ${total}`;
         },
     })
     : null;
@@ -891,9 +908,11 @@ function openProjectorMode() {
     const modal = document.getElementById('projectorModal');
     if (!modal || !currentSession) return;
     modal.style.display = 'flex';
+    document.documentElement.classList.add('projector-open');
     if (currentSession.scan_url) {
         renderProjectorQrCanvas(currentSession.scan_url);
     }
+    document.getElementById('closeProjectorBtn').focus({ preventScroll: true });
     if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {});
     }
@@ -910,6 +929,7 @@ function closeProjectorMode() {
     const modal = document.getElementById('projectorModal');
     if (!modal) return;
     modal.style.display = 'none';
+    document.documentElement.classList.remove('projector-open');
     if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(() => {});
     }
@@ -1218,9 +1238,9 @@ function renderActiveQrCanvas(url) {
 function renderProjectorQrCanvas(url) {
     const projContainer = document.getElementById('projectorQrCode');
     if (!projContainer || typeof QRCode === 'undefined') return;
-    // Leaves room for the title, the code and the counters, so a laptop shows everything without scrolling.
+    // Leaves room for the title and the code, so a laptop shows everything without scrolling.
     const width = window.innerWidth > 900 ? window.innerWidth * 0.4 : window.innerWidth * 0.68;
-    const projSize = Math.floor(Math.max(220, Math.min(560, width, window.innerHeight - 460)));
+    const projSize = Math.floor(Math.max(220, Math.min(680, width, window.innerHeight - 370)));
     projContainer.replaceChildren();
     new QRCode(projContainer, {
         text: url,
