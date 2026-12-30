@@ -5,7 +5,7 @@
 <x-more class="classroom-header" as="h2" label="Student Assistants" :hint="$currentAssistants->isEmpty() ? 'None assigned' : $currentAssistants->count() . ' assigned'" :open="$currentAssistants->isNotEmpty() || $errors->any()">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div>
-            <p style="color:var(--tf-text-secondary);margin:0;">Assign up to two enrolled students to display the QR and, if permitted, submit attendance for your review.</p>
+            <p style="color:var(--tf-text-secondary);margin:0;">Assign up to two enrolled students. While you are away they can start and end this class and show the QR. If permitted, they can also submit attendance for your review.</p>
         </div>
         @if($availableAssistantSlots > 0 && $eligibleAssistantStudents->isNotEmpty())
             <button type="button" class="btn-action" data-bs-toggle="modal" data-bs-target="#assignAssistantModal">
@@ -28,7 +28,7 @@
                                 <div class="info-label">Assistant {{ $assistant->active_slot }} · {{ $assistant->status }}</div>
                                 <div class="info-value">{{ $assistant->student?->name ?? 'Unavailable student' }}</div>
                                 <small style="color:var(--tf-text-secondary);">Through {{ $assistant->expires_at->format('M d, Y') }}</small>
-                                <div><small>{{ $assistant->can_submit_attendance ? 'QR and attendance submissions' : 'QR only' }}</small></div>
+                                <div><small>{{ $assistant->can_submit_attendance ? 'Start, end, QR and attendance submissions' : 'Start, end and QR' }}</small></div>
                             </div>
                             @if($assistant->revoked_at === null && $assistant->expires_at >= now())
                                 <div class="d-flex gap-2 flex-wrap">
@@ -43,6 +43,15 @@
                             @endif
                         </div>
                         @if($assistant->revoked_at === null && $assistant->expires_at >= now())
+                            @if($assistant->isActive())
+                                @php $mayLeave = $assistant->mayLeaveToday(); @endphp
+                                <form action="{{ route('teacher.classroom.assistants.leave-early', [$subject->code, $assistant->id]) }}" method="POST" class="mt-3">
+                                    @csrf @method('PATCH')
+                                    <input type="hidden" name="allowed" value="{{ $mayLeave ? '0' : '1' }}">
+                                    <small class="d-block mb-2">{{ $mayLeave ? 'May leave early today. This turns off by itself tomorrow.' : 'Must ask you before leaving early.' }}</small>
+                                    <button type="submit" class="btn-secondary btn-action">{{ $mayLeave ? 'Take back permission' : 'Allow to leave early today' }}</button>
+                                </form>
+                            @endif
                             <details class="mt-3">
                                 <summary>Change permissions</summary>
                                 <form action="{{ route('teacher.classroom.assistants.permissions', [$subject->code, $assistant->id]) }}" method="POST">

@@ -155,6 +155,22 @@ class StudentAssistantAssignmentService
         });
     }
 
+    /** Lets this assistant leave today's class early without asking, or takes that back. */
+    public function setLeaveEarly(Subject $subject, User $actor, ClassStudentAssistant $assignment, bool $allowed): void
+    {
+        DB::transaction(function () use ($subject, $actor, $assignment, $allowed) {
+            $assignment = ClassStudentAssistant::whereKey($assignment->id)
+                ->where('subject_id', $subject->id)->lockForUpdate()->firstOrFail();
+            if (!$assignment->isActive()) {
+                throw ValidationException::withMessages(['assistant' => 'This assignment is not active today.']);
+            }
+            $assignment->update(['leave_early_on' => $allowed ? now('Asia/Manila')->toDateString() : null]);
+            activity('student-assistants')->causedBy($actor)->performedOn($assignment)
+                ->withProperties(['subject_id' => $subject->id, 'student_id' => $assignment->student_id, 'allowed' => $allowed])
+                ->log('student_assistant_leave_early_changed');
+        });
+    }
+
     public function revoke(Subject $subject, User $actor, ClassStudentAssistant $assignment): void
     {
         DB::transaction(function () use ($subject, $actor, $assignment) {

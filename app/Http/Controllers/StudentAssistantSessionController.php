@@ -5,13 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceSession;
 use App\Models\ClassStudentAssistant;
 use App\Models\StudentAssistantAttendanceReport;
+use App\Models\Subject;
+use App\Services\AssistantSessionService;
+use App\Services\AttendanceQrTokenService;
 use App\Services\StudentAssistantAttendanceService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class StudentAssistantSessionController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, AssistantSessionService $classes)
     {
         abort_unless($request->user()->isStudent() && $request->user()->isActive(), 403);
 
@@ -34,10 +37,40 @@ class StudentAssistantSessionController extends Controller
             ->where('created_at', '>=', now()->subDays(30))
             ->latest()->limit(20)->get();
 
-        return view('student-assistant.index', compact('assignments', 'sessions', 'attendanceReports'));
+        $refusals = $assignments->filter(fn ($assignment) => $assignment->subject !== null)
+            ->mapWithKeys(fn ($assignment) => [$assignment->subject_id => $classes->refusal($assignment->subject)]);
+
+        return view('student-assistant.index', compact('assignments', 'sessions', 'attendanceReports', 'refusals'));
     }
 
-    public function show(Request $request, AttendanceSession $session, StudentAssistantAttendanceService $reports)
+    public function start(Request $request, Subject $subject, AssistantSessionService $classes)
+    {
+        return redirect()->route('student-assistant.sessions.show', $classes->start($subject, $request->user()));
+    }
+
+    /** A phone cannot scan its own screen, so this opens the current code. Every check after the scan stays the same. */
+    public function checkIn(Request $request, AttendanceSession $session, AttendanceQrTokenService $tokens)
+    {
+        $this->authorize('generateAssistantQr', $session);
+
+        return redirect()->route('qr.scan', $tokens->tokenFor($tokens->issue($session, $request->user())));
+    }
+
+    public function end(Request $request, AttendanceSession $session, QrAttendanceController $qr)
+    {
+        $this->authorize('endAssistantSession', $session);
+
+        return $qr->closeSession($session, $request->user());
+    }
+
+    public function leave(Request $request, AttendanceSession $session, AssistantSessionService $classes)
+    {
+        $this->authorize('viewAssistantQr', $session);
+
+        return response()->json(['success' => true, 'left' => $classes->leave($session, $request->user())]);
+    }
+
+    public function show(Request $request, AttendanceSession $session, StudentAssistantAttendanceService $reports, AssistantSessionService $classes)
     {
         $this->authorize('viewAssistantQr', $session);
         $session->loadMissing('subject');
@@ -51,16 +84,19 @@ class StudentAssistantSessionController extends Controller
             ->latest()->get();
         $showSubmissionFeedback = $attendanceReports->contains('id', $request->integer('submitted'));
 
+        $canAskToLeave = $classes->checksLocation($session);
+        $leaveRequested = $canAskToLeave && $classes->leaveRequested($session, $assistant);
+
         return view('student-assistant.session', compact(
-            'session', 'canSubmitAttendance', 'attendanceReportStudents', 'attendanceReports', 'showSubmissionFeedback'
+            'canAskToLeave', 'leaveRequested', 'session', 'canSubmitAttendance', 'attendanceReportStudents', 'attendanceReports', 'showSubmissionFeedback'
         ));
     }
 
-    public function clockIns(Request $request, AttendanceSession $session, QrAttendanceController $qr)
+    public function clockIns(Request $request, AttendanceSession $session, QrAttendanceController $qr, AssistantSessionService $classes)
     {
         $this->authorize('viewAssistantQr', $session);
 
-        return response()->json($qr->buildLiveClockInsPayload($session, false), 200, [
+        return response()->json($qr->buildLiveClockInsPayload($session, false) + ['may_leave' => $classes->mayLeave($session, $request->user())], 200, [
             'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }

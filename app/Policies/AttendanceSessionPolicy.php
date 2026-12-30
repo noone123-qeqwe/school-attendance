@@ -13,7 +13,7 @@ class AttendanceSessionPolicy
     {
         // Admin access to teacher management must not imply student-assistant
         // QR authority, which is intentionally student-only.
-        if (in_array($ability, ['viewAssistantClass', 'viewAssistantQr', 'generateAssistantQr', 'submitAssistantAttendance'], true)) {
+        if (in_array($ability, ['viewAssistantClass', 'viewAssistantQr', 'generateAssistantQr', 'submitAssistantAttendance', 'endAssistantSession'], true)) {
             return null;
         }
 
@@ -58,29 +58,18 @@ class AttendanceSessionPolicy
 
     private function activeAssistantAssignment(User $user, AttendanceSession $session): ?ClassStudentAssistant
     {
-        if (!$user->isStudent() || !$user->isActive()) {
-            return null;
-        }
-
-        $subject = $session->subject;
-        if (!$subject || !$subject->hasStudent($user)) {
-            return null;
-        }
-
-        $now = now('Asia/Manila');
-        return ClassStudentAssistant::where('subject_id', $subject->id)
-            ->where('student_id', $user->id)
-            ->whereNotNull('active_slot')
-            ->whereNull('revoked_at')
-            ->where('starts_at', '<=', $now)
-            ->where('expires_at', '>=', $now)
-            ->first();
+        return ClassStudentAssistant::activeFor($session->subject, $user);
     }
 
     public function submitAssistantAttendance(User $user, AttendanceSession $session): bool
     {
         return (bool) $this->activeAssistantAssignment($user, $session)?->can_submit_attendance
             && $this->withinAssistantSessionWindow($session);
+    }
+
+    public function endAssistantSession(User $user, AttendanceSession $session): bool
+    {
+        return $this->viewAssistantQr($user, $session);
     }
 
     public function generateAssistantQr(User $user, AttendanceSession $session): bool

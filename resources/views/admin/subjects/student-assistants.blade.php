@@ -28,7 +28,7 @@
             <p class="saas-text-muted mb-1">
                 {{ $assistant->status }} · {{ $assistant->starts_at->format('M j, Y') }} to {{ $assistant->expires_at->format('M j, Y') }}
             </p>
-            <p class="mb-1">{{ $assistant->can_submit_attendance ? 'QR and attendance submissions' : 'QR only' }}</p>
+            <p class="mb-1">{{ $assistant->can_submit_attendance ? 'Start, end, QR and attendance submissions' : 'Start, end and QR' }}</p>
             @if($assistant->assigningAdmin)
                 <small class="saas-text-muted">Appointed by {{ $assistant->assigningAdmin->name }} (admin)</small>
             @endif

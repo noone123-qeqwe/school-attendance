@@ -131,7 +131,6 @@
                 search: rootEl.querySelector('[data-lam-search]'),
                 sessionPill: rootEl.querySelector('[data-lam-session-pill]'),
                 sessionStatus: rootEl.querySelector('[data-lam-session-status]'),
-                releaseBtn: rootEl.querySelector('[data-lam-action="release-checked-in"]'),
                 classLabel: rootEl.querySelector('[data-lam-class-label]'),
                 subjectLabel: rootEl.querySelector('[data-lam-subject-label]'),
                 startedAt: rootEl.querySelector('[data-lam-started-at]'),
@@ -223,9 +222,6 @@
                         self.openManualModal();
                     }
                     if (action === 'projector' && typeof self.opts.onProjector === 'function') self.opts.onProjector();
-                    if (action === 'release-checked-in' && typeof self.opts.onRelease === 'function') {
-                        self.opts.onRelease();
-                    }
                     if (action === 'release-student' && typeof self.opts.onRelease === 'function') {
                         const student = self.studentsById.get(Number(actionBtn.dataset.studentId));
                         if (student && student.can_release) self.opts.onRelease(student);
@@ -563,7 +559,6 @@
             this.root.hidden = false;
             if (this.els.sessionPill) this.els.sessionPill.classList.remove('is-ended');
             if (this.els.sessionStatus) this.els.sessionStatus.textContent = 'Session Active';
-            if (this.els.releaseBtn) this.els.releaseBtn.hidden = true;
             this.leavingHidden = false;
             if (this.els.leavingBanner) this.els.leavingBanner.hidden = true;
             this.hideSyncBanner();
@@ -809,9 +804,6 @@
             }
 
             this.studentsById = nextMap;
-            if (this.els.releaseBtn) {
-                this.els.releaseBtn.hidden = !Array.from(nextMap.values()).some((student) => student.can_release);
-            }
             this.updateLeavingBanner(Array.from(nextMap.values()));
             this.initialSyncCompleted = true;
             this.isInitialLoading = false;
@@ -848,7 +840,7 @@
             if (!leaving) this.leavingHidden = false;
             const show = leaving && !this.leavingHidden;
             if (show) {
-                const text = outside + ' students are outside the room. Did you dismiss the class? Release it to keep their attendance. If they are still inside, set the room location again.';
+                const text = outside + ' students are outside the room. Did you dismiss the class? End the session to keep their attendance. If they are still inside, set the room location again.';
                 if (this.els.leavingText && this.els.leavingText.textContent !== text) this.els.leavingText.textContent = text;
                 if (banner.hidden && typeof this.opts.onClassLeaving === 'function') this.opts.onClassLeaving(outside);
             }

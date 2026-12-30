@@ -530,6 +530,12 @@ class QrAttendanceController extends Controller
         return 'You are ' . round($distance) . 'm from the place set for this class (limit ' . $radius . 'm). If you are in the room, the class location may be wrong. Ask your teacher to set the room location again.';
     }
 
+    /** A student assistant goes back to the class they are running. */
+    private function afterCheckIn(User $user, AttendanceSession $session): string
+    {
+        return $user->can('viewAssistantQr', $session) ? route('student-assistant.sessions.show', $session) : route('home');
+    }
+
     private function noSavedClassLocation(): \Illuminate\Http\JsonResponse
     {
         return response()->json([
@@ -921,6 +927,12 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 
+        return $this->closeSession($session, $user);
+    }
+
+    /** Closes the session and marks who is missing. The caller has checked that this person may do it. */
+    public function closeSession(AttendanceSession $session, User $user): \Illuminate\Http\JsonResponse
+    {
         $wasActive = false;
         $session = \Illuminate\Support\Facades\DB::transaction(function () use ($session, $user, &$wasActive) {
             $locked = AttendanceSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
@@ -2622,6 +2634,7 @@ class QrAttendanceController extends Controller
                 'hasFaceMethod'   => false,
                 'hasFingerprint'  => false,
                 'defaultMethod'   => 'none',
+                'classUrl'        => $user->can('viewAssistantQr', $session) ? route('student-assistant.sessions.show', $session) : null,
             ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
@@ -2667,6 +2680,7 @@ class QrAttendanceController extends Controller
         return response()->view('qr.verify', [
             'status'          => 'ready',
             'message'         => 'Confirm GPS and biometric identity to finish clock-in.',
+            'classUrl'        => $user->can('viewAssistantQr', $session) ? route('student-assistant.sessions.show', $session) : null,
             'token'           => $token,
             'subject'         => $subject,
             'classroomLat'    => $classroomLat,
@@ -3015,7 +3029,7 @@ class QrAttendanceController extends Controller
             return response()->json([
                 'success'            => true,
                 'already_clocked_in' => true,
-                'redirect'           => route('home'),
+                'redirect'           => $this->afterCheckIn($user, $session),
                 'message'            => 'Attendance already recorded for this session. You have already clocked in.',
                 'attendance_id'      => (string) $existing->id,
                 'attendanceId'       => (string) $existing->id,
@@ -3371,7 +3385,7 @@ class QrAttendanceController extends Controller
 
         return response()->json([
             'success'              => true,
-            'redirect'             => route('home'),
+            'redirect'             => $this->afterCheckIn($user, $session),
             'message'              => 'Attendance recorded successfully.',
             'face_verified'        => $isFaceMethod,
             'attendance_id'        => (string) $attendance->id,

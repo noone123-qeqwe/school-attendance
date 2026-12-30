@@ -10,7 +10,7 @@
 <header class="assistant-page-head">
     <div>
         <h1 data-same-title>Assigned classes</h1>
-        <p class="assistant-muted">Open an active session to display the attendance QR.</p>
+        <p class="assistant-muted">Start attendance while your teacher is away, or open a class that is already running.</p>
     </div>
     @if($showHistory || ($assignments->isNotEmpty() && $sessions->isEmpty()))
         <nav class="assistant-quick-links" aria-label="Student Assistant actions">
@@ -27,6 +27,10 @@
         </nav>
     @endif
 </header>
+
+@error('session')
+    <p class="assistant-report-feedback" role="alert">{{ $message }}</p>
+@enderror
 
 <div class="assistant-class-list">
     @forelse($orderedAssignments as $assignment)
@@ -47,7 +51,7 @@
                     <span> · Assigned until {{ $assignment->expires_at->format('M j, Y') }}</span>
                 </p>
                 <p class="assistant-class-duty">
-                    {{ $assignment->can_submit_attendance ? 'QR and attendance submissions' : 'QR management' }}
+                    {{ $assignment->can_submit_attendance ? 'Start, end, QR and attendance submissions' : 'Start, end and QR' }}
                 </p>
             </div>
             <div class="assistant-class-actions">
@@ -57,9 +61,18 @@
                         {{ $classSessions->count() > 1 ? 'Open session ending ' . $session->session_ends_at->format('g:i A') : 'Open Live QR' }}
                     </a>
                 @empty
-                    <p class="assistant-muted assistant-class-wait">
-                        <i class="bi bi-clock" aria-hidden="true"></i> Waiting for a teacher session
-                    </p>
+                    @if($assignment->subject && $refusals->get($assignment->subject_id) === null)
+                        <form method="POST" action="{{ route('student-assistant.sessions.start', $assignment->subject) }}">
+                            @csrf
+                            <button type="submit" class="assistant-button assistant-button--primary">
+                                <i class="bi bi-play-fill" aria-hidden="true"></i> Start Session
+                            </button>
+                        </form>
+                    @else
+                        <p class="assistant-muted assistant-class-wait">
+                            <i class="bi bi-clock" aria-hidden="true"></i> {{ $refusals->get($assignment->subject_id) ?? 'This class is not available.' }}
+                        </p>
+                    @endif
                 @endforelse
             </div>
         </article>

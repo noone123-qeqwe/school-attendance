@@ -486,8 +486,8 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
         autoOpenQrOnDesktop: false,
         onShowQr: () => openProjectorMode(),
         onProjector: () => openProjectorMode(),
-        onRelease: (student) => releaseStudents(student),
-        onClassLeaving: (count) => showTeacherToast(`${count} students are outside the room. If you dismissed the class, tap Release Class.`, 'warning'),
+        onRelease: (student) => releaseStudent(student),
+        onClassLeaving: (count) => showTeacherToast(`${count} students are outside the room. If you dismissed the class, tap End Session.`, 'warning'),
         onEndSession: () => stopCurrentSession({ skipConfirm: false }),
         onOverrideStatus: (studentId, newStatus, event) => overrideStatus(studentId, newStatus, event),
         onNewCheckIn: (student) => {
@@ -1137,53 +1137,42 @@ emergencyQrBtn?.addEventListener('click', async () => {
     }
 });
 
-async function releaseStudents(student = null) {
+async function releaseStudent(student) {
     const sessionId = currentSession?.session_id || currentSession?.id;
     if (!sessionId || isEndingSession || isReleasingStudents) return;
 
-    const message = student
-        ? `Allow ${student.name} to leave now? Location checks will stop for this student. Their ${student.raw_status} mark will be kept.`
-        : 'Location checks will stop for everyone currently marked Present or Late. Their attendance will be kept. Anyone who checks in later will still be monitored.';
-    const releaseBtn = monitorRoot.querySelector('[data-lam-action="release-checked-in"]');
+    const message = `Allow ${student.name} to leave now? Location checks will stop for this student. Their ${student.raw_status} mark will be kept.`;
     isReleasingStudents = true;
-    if (releaseBtn) releaseBtn.disabled = true;
     try {
         const confirmed = typeof window.tfConfirm === 'function'
             ? (await window.tfConfirm({
-                title: student ? 'Allow this student to leave?' : 'Release checked-in students?',
+                title: 'Allow this student to leave?',
                 message,
-                confirmText: student ? 'Allow to Leave' : 'Release Class',
+                confirmText: 'Allow to Leave',
                 tone: 'approve',
             })).confirmed
             : window.confirm(message);
         if (!confirmed || isEndingSession || sessionId !== (currentSession?.session_id || currentSession?.id)) return;
 
-        window.Motion.busy(releaseBtn, 'Releasing…');
         const template = @json(route('teacher.qr.release', ['session' => '__SESSION__']));
         const response = await fetch(template.replace('__SESSION__', encodeURIComponent(sessionId)), {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(student
-                ? { scope: 'student', attendance_id: student.attendance_id }
-                : { scope: 'checked_in' }),
+            body: JSON.stringify({ scope: 'student', attendance_id: student.attendance_id }),
         });
         const data = await response.json().catch(() => ({}));
         if (sessionId !== (currentSession?.session_id || currentSession?.id)) return;
         if (!response.ok || !data.success) {
-            showTeacherToast(data.message || 'Unable to release students. Refresh the student list and try again.', 'error');
+            showTeacherToast(data.message || 'Unable to release this student. Refresh the student list and try again.', 'error');
         } else {
-            const count = data.released_count;
-            showTeacherToast(count === 0 ? 'No students still need location checks.'
-                : `${count} ${count === 1 ? 'student' : 'students'} released. Attendance saved.`, 'success');
+            showTeacherToast(`${student.name} may leave. Attendance saved.`, 'success');
         }
         await liveMonitor.fetchNow();
     } catch (_) {
-        showTeacherToast('Could not confirm the release. Check the student list before students leave.', 'warning');
+        showTeacherToast('Could not confirm the release. Check the student list before the student leaves.', 'warning');
     } finally {
         isReleasingStudents = false;
-        window.Motion.idle(releaseBtn);
-        if (releaseBtn) releaseBtn.disabled = false;
     }
 }
 
@@ -1423,6 +1412,11 @@ function subscribeToTeacherAttendanceUpdates() {
                 liveMonitor?.scheduleRefresh();
             })
             .listen('.attendance.session.changed', (payload) => {
+                // A student assistant started the class. Show that session, so Start here cannot replace it.
+                if (payload.change_type === 'started' && payload.subject_code === '{{ $subject->code }}' && !currentSession && !isStartingSession) {
+                    window.location.reload();
+                    return;
+                }
                 if (!currentSession || payload.session_id !== (currentSession.session_id || currentSession.id)) return;
                 if (payload.change_type === 'closed') {
                     returnToInactiveState({

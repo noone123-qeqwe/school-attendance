@@ -226,6 +226,18 @@ class LiveAttendanceMonitorTest extends TestCase
             ->assertRedirect();
         $this->assertSame('Present', $late->fresh()->status);
         $this->assertSame('completed', $late->fresh()->monitoring_status);
+
+        // Ending a dismissed class keeps the attendance of students who are already outside.
+        $leaving = $record(['monitoring_status' => 'warning', 'outside_since' => now()->subMinute(), 'consecutive_outside_count' => 2]);
+        $this->asActor($teacher)->postJson(route('teacher.qr.stop'), ['session_id' => $session->id])->assertOk();
+        $this->travel(10)->minutes();
+        $this->getJson(route('teacher.qr.clockins', ['session_id' => $session->id]))->assertOk();
+        $this->bindStudentDeviceFixture($leaving->user, 'dismissed-device');
+        $this->asActor($leaving->user)->withHeaders(['X-Device-Key' => 'dismissed-device'])->postJson(route('student.presence.verify'), [
+            'session_id' => $session->id, 'latitude' => self::CLASSROOM_LAT + 0.01,
+            'longitude' => self::CLASSROOM_LNG, 'accuracy' => 8, 'location_timestamp_ms' => now()->getTimestampMs(),
+        ])->assertJsonPath('session_active', false);
+        $this->assertSame('Present', $leaving->fresh()->status);
     }
 
     public function test_full_real_time_live_attendance_monitor_workflow_for_teacher_and_student_assistant(): void
@@ -340,7 +352,7 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertStringContainsString('Students can check in from anywhere until you turn it on.', $activeHtml);
             $this->assertStringNotContainsString('Session Activity Log', $activeHtml);
             $this->assertStringContainsString('data-lam-action="projector"', $activeHtml);
-            $this->assertStringContainsString('data-lam-action="release-checked-in"', $activeHtml);
+            $this->assertStringNotContainsString('Release Class', $activeHtml);
             $this->assertStringContainsString('Show QR Code', $activeHtml);
             $this->assertStringNotContainsString('data-lam-action="toggle-qr"', $activeHtml);
             $this->assertStringNotContainsString('<span>Projector</span>', $activeHtml);
@@ -354,6 +366,7 @@ class LiveAttendanceMonitorTest extends TestCase
             $dev1 = 'device-student-1-' . bin2hex(random_bytes(4));
             $this->bindStudentDevice($student1, $dev1);
             $checkIn1 = $this->completeFaceCheckIn($student1, $dev1, $qrToken, $this->createSampleFrames(190, 90, 90));
+            $checkIn1->assertJsonPath('redirect', route('home'));
             $this->assertSame(200, $checkIn1->status(), $checkIn1->getContent());
             $checkIn1
                 ->assertJsonPath('success', true)
@@ -481,8 +494,8 @@ class LiveAttendanceMonitorTest extends TestCase
             $this->assertStringContainsString('data-can-override="0"', $assistantHtml);
             $this->assertStringContainsString('data-lam-action="toggle-qr"', $assistantHtml);
             $this->assertStringContainsString('Show QR Code', $assistantHtml);
-            $this->assertStringNotContainsString('data-lam-action="end-session"', $assistantHtml);
-            $this->assertStringNotContainsString('data-lam-action="release-checked-in"', $assistantHtml);
+            $this->assertStringContainsString('data-lam-action="end-session"', $assistantHtml);
+            $this->assertStringNotContainsString('data-lam-leaving-banner', $assistantHtml);
             $this->assertStringContainsString(route('student-assistant.sessions.clockins', $sessionId), $assistantHtml);
 
             // Assistant fetches live clockins -> receives real verified students + selfies
@@ -515,6 +528,17 @@ class LiveAttendanceMonitorTest extends TestCase
             // Privacy & IDOR checks: unrelated student, unassigned teacher, and cross-session IDOR blocked
             $this->asActor($outsider)->getJson(route('student-assistant.sessions.clockins', $sessionId))->assertStatus(403);
             $this->asActor($outsider)->get($assistantS1['selfie_url'])->assertStatus(403);
+
+            // An assistant with one phone opens the code from the class page and passes the same checks.
+            $this->enrollFaceProfile($assistant);
+            $this->bindStudentDevice($assistant, 'device-assistant-1');
+            $ownUrl = $this->asActor($assistant)->post(route('student-assistant.sessions.check-in', $sessionId))->assertRedirect()->headers->get('Location');
+            $this->completeFaceCheckIn($assistant, 'device-assistant-1', basename((string) parse_url($ownUrl, PHP_URL_PATH)), $this->createSampleFrames(120, 60, 200))
+                ->assertOk()
+                ->assertJsonPath('redirect', route('student-assistant.sessions.show', $sessionId));
+            $own = Attendance::where('user_id', $assistant->id)->where('subject_code', 'IT305')->sole();
+            $this->assertContains($own->status, ['Present', 'Late']);
+            $own->forceDelete();
             $this->asActor($student2)->get($assistantS1['selfie_url'])->assertStatus(403);
             $this->asActor($otherTeacher)->get($assistantS1['selfie_url'])->assertStatus(403);
 

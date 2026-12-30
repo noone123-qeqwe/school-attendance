@@ -13,7 +13,7 @@
 @include('partials.biometric-reauth')
 <div class="verify-wrapper">
     <header class="verify-navigation">
-        <a href="{{ route('mobile.scan') }}"><x-back-arrow /> Back to scanner</a>
+        <a href="{{ ($classUrl ?? null) ?: route('mobile.scan') }}"><x-back-arrow /> {{ ($classUrl ?? null) ? 'Back to class' : 'Back to scanner' }}</a>
         <h1>Verify attendance</h1>
     </header>
     <div class="verify-card">
@@ -235,8 +235,8 @@
             <button type="button" class="outside-range-btn-primary" onclick="retryScanFromOutsidePopup()">
                 <i class="bi bi-arrow-repeat me-1"></i> Retry Location Check
             </button>
-            <a href="{{ route('home') }}" class="outside-range-btn-secondary" style="text-decoration:none;">
-                <x-back-arrow /> Back to Dashboard
+            <a href="{{ ($classUrl ?? null) ?: route('home') }}" class="outside-range-btn-secondary" style="text-decoration:none;">
+                <x-back-arrow /> {{ ($classUrl ?? null) ? 'Back to class' : 'Back to Dashboard' }}
             </a>
             <button type="button" class="outside-range-btn-text" onclick="closeOutsideRangePopup()">
                 Dismiss

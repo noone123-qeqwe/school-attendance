@@ -87,10 +87,6 @@
                     <i class="bi bi-square lam-stop-ico" aria-hidden="true"></i>
                     <span>End Session</span>
                 </button>
-                <button type="button" class="lam-btn" data-lam-action="release-checked-in" hidden>
-                    <i class="bi bi-door-open" aria-hidden="true"></i>
-                    <span>Release Class</span>
-                </button>
             @else
                 <button type="button"
                         class="lam-btn lam-btn-primary"
@@ -100,20 +96,26 @@
                     <i class="bi bi-qr-code" data-lam-qr-toggle-icon aria-hidden="true"></i>
                     <span data-lam-qr-toggle-text>Show QR Code</span>
                 </button>
+                @if($canEndSession ?? false)
+                    <button type="button" class="lam-btn lam-btn-danger" data-lam-action="end-session">
+                        <i class="bi bi-square lam-stop-ico" aria-hidden="true"></i>
+                        <span>End Session</span>
+                    </button>
+                @endif
             @endif
         </div>
     </header>
 
     @if($monitorCanControl)
-        {{-- Many students outside at once usually means the teacher let the class go and forgot to release it. --}}
+        {{-- Many students outside at once usually means the teacher let the class go and forgot to end it. --}}
         <div class="lam-sync-banner" data-lam-leaving-banner role="alert" data-alert-required hidden>
             <div class="lam-sync-banner-copy">
                 <i class="bi bi-door-open" aria-hidden="true"></i>
                 <span data-lam-leaving-text></span>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                <button type="button" class="lam-btn" data-lam-action="release-checked-in" style="min-height: 44px; padding: 4px 12px;">
-                    <span>Release Class</span>
+                <button type="button" class="lam-btn" data-lam-action="end-session" style="min-height: 44px; padding: 4px 12px;">
+                    <span>End Session</span>
                 </button>
                 <button type="button" class="lam-btn" data-lam-action="hide-leaving" style="min-height: 44px; padding: 4px 12px;">
                     <span>Not dismissed</span>

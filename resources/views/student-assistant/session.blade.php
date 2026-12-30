@@ -32,6 +32,33 @@
         @endif
     </nav>
 
+    <section class="assistant-panel" data-assistant-end data-url="{{ route('student-assistant.sessions.end', $session) }}" aria-labelledby="assistant-end-title" hidden>
+        <h2 class="assistant-panel-title" id="assistant-end-title" tabindex="-1">End this class?</h2>
+        <p>Everyone who has not checked in will be marked Absent, and nobody can check in after this. Your teacher will be told that you ended it.</p>
+        <p class="assistant-report-feedback" data-end-error role="alert" hidden></p>
+        <div class="assistant-qr-actions">
+            <button class="assistant-button assistant-button--secondary" type="button" data-end-cancel>Cancel</button>
+            <button class="assistant-button assistant-button--primary" type="button" data-end-confirm>End Session</button>
+        </div>
+    </section>
+
+    <section class="assistant-panel" data-assistant-check-in data-student-id="{{ auth()->id() }}" hidden>
+        <p>You are not checked in yet. Check in before your classmates start scanning, then come back here to show the QR.</p>
+        <form method="POST" action="{{ route('student-assistant.sessions.check-in', $session) }}" class="assistant-qr-actions">
+            @csrf
+            <button class="assistant-button assistant-button--primary" type="submit">Check in on this phone</button>
+        </form>
+    </section>
+
+    @if($canAskToLeave)
+        <section class="assistant-panel" data-assistant-leave data-student-id="{{ auth()->id() }}" data-requested="{{ $leaveRequested ? '1' : '0' }}" data-url="{{ route('student-assistant.sessions.leave', $session) }}" hidden>
+            <p data-leave-text role="status"></p>
+            <div class="assistant-qr-actions">
+                <button class="assistant-button assistant-button--secondary" type="button" data-leave-ask>Ask to leave early</button>
+            </div>
+        </section>
+    @endif
+
     {{-- Shared Unified Real-Time Live Attendance Monitor + Non-Blocking QR Side-Dock --}}
     @include('partials.live-attendance-monitor', [
         'role' => 'assistant',
@@ -39,6 +66,7 @@
         'subject' => $session->subject,
         'clockinsUrl' => route('student-assistant.sessions.clockins', $session),
         'canControlSession' => false,
+        'canEndSession' => true,
         'canOverrideStatus' => false,
         'initiallyVisible' => true,
         'qrDockPartial' => 'partials.live-monitor-assistant-qr',
