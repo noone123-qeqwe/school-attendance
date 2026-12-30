@@ -529,7 +529,7 @@ class QrAttendanceController extends Controller
             'classroom_lng' => ['nullable', ValidCoordinate::longitude()],
             'teacher_accuracy' => 'nullable|numeric|gt:0|max:10000',
             'teacher_location_timestamp_ms' => 'nullable|numeric',
-            'location_source' => 'nullable|in:device,campus_anchor,saved',
+            'location_source' => 'nullable|in:device,campus_anchor,saved,map',
             'radius_meters' => 'nullable|integer|min:0|max:1000',
         ]);
 
@@ -549,7 +549,9 @@ class QrAttendanceController extends Controller
         $locationSource = $request->input('location_source', 'device');
         $hasCampusAnchor = $locationSource === 'campus_anchor';
         $hasSavedLocation = $locationSource === 'saved';
-        $hasLocation = $hasCampusAnchor || $hasSavedLocation || $request->filled('classroom_lat') || $request->filled('classroom_lng');
+        // The teacher marked the room on a map, so no device reading is involved.
+        $hasMapPlace = $locationSource === 'map';
+        $hasLocation = $hasCampusAnchor || $hasMapPlace || $hasSavedLocation || $request->filled('classroom_lat') || $request->filled('classroom_lng');
         if (!$hasLocation && !$hasRadius) {
             return response()->json(['success' => false, 'message' => 'No location or radius change was provided.'], 422, $noStore);
         }
@@ -575,6 +577,11 @@ class QrAttendanceController extends Controller
                 }
                 $newLat = $campusAnchor['latitude'];
                 $newLng = $campusAnchor['longitude'];
+            } elseif ($hasMapPlace) {
+                if (!$request->filled('classroom_lat') || !$request->filled('classroom_lng')) {
+                    return response()->json(['success' => false, 'message' => 'Mark the room on the map first.'], 422, $noStore);
+                }
+                [$newLat, $newLng] = self::normalizeCoordinates((float) $request->classroom_lat, (float) $request->classroom_lng);
             } else {
                 if (!$request->filled('classroom_lat') || !$request->filled('classroom_lng') || !$request->filled('teacher_accuracy')) {
                     return response()->json(['success' => false, 'message' => 'Both device coordinates and GPS accuracy are required to update the center.'], 422, $noStore);
@@ -598,7 +605,7 @@ class QrAttendanceController extends Controller
             }
         }
 
-        $outcome = DB::transaction(function () use ($request, $user, $hasLocation, $hasCampusAnchor, $hasSavedLocation, $newLat, $newLng, $noStore) {
+        $outcome = DB::transaction(function () use ($request, $user, $hasLocation, $hasCampusAnchor, $hasSavedLocation, $hasMapPlace, $newLat, $newLng, $noStore) {
             $session = AttendanceSession::with('subject')->whereKey($request->session_id)->lockForUpdate()->firstOrFail();
             $isTeacher = $session->subject
                 ? (int) $session->subject->instructor_id === (int) $user->id
@@ -617,7 +624,7 @@ class QrAttendanceController extends Controller
             $effectiveRadiusForAccuracy = $request->filled('radius_meters')
                 ? (int) $request->radius_meters
                 : $previousRadius;
-            if ($hasLocation && !$hasCampusAnchor && !$hasSavedLocation) {
+            if ($hasLocation && !$hasCampusAnchor && !$hasSavedLocation && !$hasMapPlace) {
                 $targetRadiusForAcc = $effectiveRadiusForAccuracy > 0 ? $effectiveRadiusForAccuracy : LocationIntegrityService::defaultCampusRadius();
                 $maxTeacherAcc = LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius($targetRadiusForAcc);
                 if ((float) $request->teacher_accuracy > $maxTeacherAcc) {
@@ -707,6 +714,9 @@ class QrAttendanceController extends Controller
         if ($hasLocation && $locationSource === 'device' && $session->subject && $session->getAllowedRadius() > 0) {
             app(\App\Services\ClassLocationService::class)->remember($session->subject, (float) $newLat, (float) $newLng, (float) $request->teacher_accuracy);
         }
+        if ($hasMapPlace && $session->subject && $session->getAllowedRadius() > 0) {
+            app(\App\Services\ClassLocationService::class)->rememberMarked($session->subject, (float) $newLat, (float) $newLng);
+        }
         if (config('app.debug')) {
             Log::debug('Geofence session updated by teacher', [
                 'session_id' => $session->id,
@@ -728,7 +738,7 @@ class QrAttendanceController extends Controller
             'message'       => 'Classroom location synced successfully.',
             'classroom_lat' => $session->classroom_lat !== null ? (float) $session->classroom_lat : null,
             'classroom_lng' => $session->classroom_lng !== null ? (float) $session->classroom_lng : null,
-            'location_source' => $hasSavedLocation ? 'saved' : ($this->isCampusAnchor($session) ? 'campus_anchor' : 'device'),
+            'location_source' => $hasSavedLocation || $hasMapPlace ? $locationSource : ($this->isCampusAnchor($session) ? 'campus_anchor' : 'device'),
             'radius_meters' => (int) $session->getAllowedRadius(),
         ], 200, $noStore);
     }

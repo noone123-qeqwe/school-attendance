@@ -101,6 +101,24 @@ class ClassLocationTest extends TestCase
         $this->assertEqualsWithDelta(self::LAT + 80 * self::METER, ClassLocation::sole()->latitude, 0.000001);
     }
 
+    public function test_a_laptop_can_mark_the_room_on_the_map_without_a_phone(): void
+    {
+        $this->start($this->place('device', 0, 5))->assertOk();
+        $session = $this->start(['radius_meters' => 0])->assertOk()->json('session_id');
+        $this->move($session, ['location_source' => 'map', 'radius_meters' => 25])->assertStatus(422);
+
+        // The mark is close to the saved place and less exact, but the teacher chose it, so it wins.
+        $mark = ['location_source' => 'map', 'radius_meters' => 25, 'classroom_lat' => self::LAT + 12 * self::METER, 'classroom_lng' => self::LNG];
+        $this->move($session, $mark)->assertOk()->assertJsonPath('location_source', 'map')->assertJsonPath('radius_meters', 25);
+        $this->assertEqualsWithDelta(self::LAT + 12 * self::METER, (float) AttendanceSession::find($session)->classroom_lat, 0.000001);
+        $this->assertEqualsWithDelta(self::LAT + 12 * self::METER, ClassLocation::sole()->latitude, 0.000001);
+
+        $this->start($this->place('saved', 100, 135))->assertOk()->assertJsonPath('location_source', 'saved')->assertJsonPath('radius_meters', 25);
+        $other = $this->teacher();
+        $this->flushSession();
+        $this->move($session, $mark, $other)->assertForbidden();
+    }
+
     public function test_another_teacher_cannot_use_or_change_it(): void
     {
         $session = $this->start($this->place('device', 0, 5))->json('session_id');

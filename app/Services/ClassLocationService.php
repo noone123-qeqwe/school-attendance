@@ -7,12 +7,16 @@ use App\Models\Subject;
 
 /**
  * Remembers where a class meets. Most laptops guess their place from Wi-Fi and can be 100 m off. Once a
- * phone has given the exact place of the room, later sessions started on a laptop use that place.
+ * phone has given the exact place of the room, or the teacher has marked it on the map, later sessions
+ * started on a laptop use that place.
  */
 final class ClassLocationService
 {
     /** A new reading this much less exact than the saved one does not replace it, unless the class moved. */
     private const WORSE_BY = 1.5;
+
+    /** How exact a place marked on the map is taken to be. */
+    private const MARKED_ACCURACY_METERS = 10.0;
 
     public function __construct(private readonly LocationIntegrityService $integrity) {}
 
@@ -29,6 +33,17 @@ final class ClassLocationService
             return;
         }
 
+        $this->store($subject, $room, $latitude, $longitude, $accuracy);
+    }
+
+    /** The teacher chose this place on purpose, so it always replaces the saved one. */
+    public function rememberMarked(Subject $subject, float $latitude, float $longitude): void
+    {
+        $this->store($subject, $this->roomNow($subject), $latitude, $longitude, self::MARKED_ACCURACY_METERS);
+    }
+
+    private function store(Subject $subject, string $room, float $latitude, float $longitude, float $accuracy): void
+    {
         ClassLocation::updateOrCreate(
             ['subject_id' => $subject->id, 'room' => $room],
             ['latitude' => $latitude, 'longitude' => $longitude, 'accuracy' => $accuracy],

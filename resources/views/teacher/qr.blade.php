@@ -183,6 +183,15 @@
 .projector-chip .chip-name { font-weight: 700; color: #F3F0EC; font-size: 0.86rem; }
 .projector-chip .chip-time { font-size: 0.75rem; color: #D8BEC4; font-family: var(--tf-font-mono); }
 
+.room-map-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 1px solid var(--oc-border-strong); border-radius: 16px; background: var(--tf-surface); color: var(--tf-text-soft); }
+.room-map-dialog::backdrop { background: rgba(5, 2, 3, .72); }
+.room-map-body { display: grid; gap: 12px; padding: 20px; }
+.room-map-body h2 { margin: 0; font-size: 1rem; font-weight: 700; color: var(--tf-text); }
+.room-map-body p { margin: 0; font-size: 0.875rem; }
+.room-map-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+#roomMap { height: min(380px, 48dvh); border-radius: 12px; z-index: 0; }
+.room-map-pin { display: grid; place-items: end center; color: #b3202c; font-size: 2.125rem; line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+
 @media (max-width: 768px) {
     .idle-session-card {
         padding: 18px 14px 22px;
@@ -367,6 +376,20 @@
         </div>
     </div>
 </div>
+
+{{-- For laptops, which cannot find the room by themselves. --}}
+<dialog id="roomMapDialog" class="room-map-dialog" aria-labelledby="roomMapTitle">
+    <div class="room-map-body">
+        <h2 id="roomMapTitle">Where is this class?</h2>
+        <p id="roomMapHint"></p>
+        <div id="roomMap"></div>
+        <p id="roomMapStatus" role="status"></p>
+        <div class="room-map-actions">
+            <button type="button" class="lam-btn" id="roomMapCancel">Cancel</button>
+            <button type="button" class="lam-btn lam-btn-primary" id="roomMapSave" disabled>Use this place</button>
+        </div>
+    </div>
+</dialog>
 
 <script @cspNonce src="{{ asset('js/qrcode.min.js') }}"></script>
 <script @cspNonce src="{{ asset('js/live-attendance-monitor.js') }}?v={{ filemtime(public_path('js/live-attendance-monitor.js')) }}"></script>
@@ -789,7 +812,7 @@ startBtn.addEventListener('click', async () => {
                 : (selectedRadius <= 0
                     ? 'Session started without a location check. Students can check in from anywhere until you turn it on.'
                     : (selectedLocationSource === 'saved'
-                        ? `Students must be within ${selectedRadius} m of the place saved for this class. In another room? Tap Location check on your phone.`
+                        ? `Students must be within ${selectedRadius} m of the place saved for this class. In another room? Tap Location check.`
                         : selectedLocationSource === 'campus_anchor'
                         ? `Live Attendance Monitor active (${selectedRadius}m campus geofence).`
                         : `Live Attendance Monitor active (${selectedRadius}m classroom geofence).`));
@@ -1525,7 +1548,7 @@ function updateLocationCheckStatus() {
     try {
         const fix = await captureTeacherLocation({ patient: true });
         const precise = isPreciseTeacherFix(fix);
-        const send = async (source) => {
+        const send = async (source, place = fix) => {
             const response = await fetch('{{ route("teacher.qr.update-location") }}', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json' },
@@ -1533,11 +1556,11 @@ function updateLocationCheckStatus() {
                     session_id: sessionId,
                     location_source: source,
                     radius_meters: DEFAULT_GPS_RADIUS,
-                    ...(source !== 'campus_anchor' && fix ? {
-                        classroom_lat: fix.latitude,
-                        classroom_lng: fix.longitude,
-                        teacher_accuracy: fix.accuracy,
-                        teacher_location_timestamp_ms: fix.timestamp,
+                    ...(source !== 'campus_anchor' && place ? {
+                        classroom_lat: place.latitude,
+                        classroom_lng: place.longitude,
+                        teacher_accuracy: place.accuracy,
+                        teacher_location_timestamp_ms: place.timestamp,
                     } : {}),
                 })
             });
@@ -1551,11 +1574,19 @@ function updateLocationCheckStatus() {
             if (result.data.error_type === 'no_saved_location') result = CAMPUS_GPS_ANCHOR ? await send('campus_anchor') : null;
         }
         if (!result) {
-            const reason = teacherLocationIssue === 'permission_denied'
-                ? 'Location is blocked on this device.'
-                : (fix ? `This device only knows its place to within ${Math.round(fix.accuracy)} m.` : 'This device could not find its place.');
-            showTeacherToast(`${reason} Open this class on your phone in the room and tap Location check there. The place is then saved for next time.`, 'error');
-            return;
+            // A laptop has no GPS, so the teacher marks the room on the map instead.
+            text.textContent = 'Mark the room on the map';
+            let place;
+            try {
+                place = await markRoomOnMap(fix);
+            } catch (_) {
+                showTeacherToast('The map could not load. Check your connection and try again, or open this class on your phone in the room and tap Location check there.', 'error');
+                return;
+            }
+            if (!place) return;
+            if ((currentSession?.session_id || currentSession?.id) !== sessionId) return;
+            text.textContent = 'Saving the place...';
+            result = await send('map', place);
         }
         const { response, data } = result;
         if (!response.ok || !data.success) {
@@ -1564,8 +1595,8 @@ function updateLocationCheckStatus() {
         }
         selectedLocationSource = data.location_source;
         selectedRadius = Number(data.radius_meters);
-        if (currentSession) currentSession.radius_meters = selectedRadius;
-        showTeacherToast(data.location_source === 'saved'
+        if (currentSession) Object.assign(currentSession, { radius_meters: selectedRadius, classroom_lat: data.classroom_lat, classroom_lng: data.classroom_lng });
+        showTeacherToast(['saved', 'map'].includes(data.location_source)
             ? `Location check is on. Students must be within ${selectedRadius} m of the place saved for this class.`
             : `Location check is on. Students must be within ${selectedRadius} m of here.`, 'success');
     } catch (_) {
@@ -1576,6 +1607,76 @@ function updateLocationCheckStatus() {
         updateLocationCheckStatus();
     }
 }));
+
+let leafletLoading = null;
+function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    leafletLoading ??= Promise.all([
+        ['link', { rel: 'stylesheet', integrity: 'sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H' }, 'href', 'css'],
+        ['script', { integrity: 'sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH' }, 'src', 'js'],
+    ].map(([tag, attributes, url, type]) => new Promise((resolve, reject) => {
+        const element = Object.assign(document.createElement(tag), attributes, { crossOrigin: 'anonymous', onload: resolve, onerror: reject });
+        element[url] = `https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.${type}`;
+        document.head.append(element);
+    }))).catch((error) => { leafletLoading = null; throw error; });
+    return leafletLoading;
+}
+
+/** Lets the teacher mark the room. Resolves with the place, or null when the teacher cancels. */
+async function markRoomOnMap(rough) {
+    await loadLeaflet();
+    const dialog = document.getElementById('roomMapDialog');
+    const save = document.getElementById('roomMapSave');
+    const cancel = document.getElementById('roomMapCancel');
+    const status = document.getElementById('roomMapStatus');
+    const current = selectedRadius > 0 && currentSession?.classroom_lat != null && currentSession?.classroom_lng != null
+        ? { latitude: Number(currentSession.classroom_lat), longitude: Number(currentSession.classroom_lng) }
+        : null;
+    const near = current || rough || CAMPUS_GPS_ANCHOR;
+    document.getElementById('roomMapHint').textContent = `Laptops cannot find a room exactly. Click the building where this class is. Students must be within ${DEFAULT_GPS_RADIUS} m of the pin.`;
+    status.textContent = 'Click the map to place the pin.';
+    save.disabled = true;
+    dialog.showModal();
+
+    const map = L.map('roomMap').setView(near ? [near.latitude, near.longitude] : [12.8797, 121.774], near ? 18 : 6);
+    const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    tiles.once('tileerror', () => { status.textContent = 'Parts of the map could not load. Check your connection.'; });
+    if (rough && !current) L.circle([rough.latitude, rough.longitude], { radius: rough.accuracy, color: '#3085d6', fillOpacity: 0.08, interactive: false }).addTo(map);
+
+    let pin = null;
+    let area = null;
+    const place = (point) => {
+        if (!pin) {
+            pin = L.marker(point, {
+                draggable: true,
+                title: 'The room. Drag to move.',
+                icon: L.divIcon({ className: 'room-map-pin', html: '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i>', iconSize: [36, 36], iconAnchor: [18, 34] }),
+            }).addTo(map).on('drag', () => area.setLatLng(pin.getLatLng()));
+            area = L.circle(point, { radius: DEFAULT_GPS_RADIUS, color: '#b3202c', fillOpacity: 0.15, interactive: false }).addTo(map);
+        }
+        pin.setLatLng(point);
+        area.setLatLng(point);
+        save.disabled = false;
+        status.textContent = 'Drag the pin to adjust it. The place is saved for next time.';
+    };
+    map.on('click', ({ latlng }) => {
+        // From far out one click can be hundreds of meters off, so it only moves closer.
+        if (map.getZoom() < 17) map.setView(latlng, Math.min(map.getZoom() + 4, 18));
+        else place(latlng);
+    });
+    if (current) place([current.latitude, current.longitude]);
+
+    return new Promise((resolve) => {
+        let chosen = null;
+        save.onclick = () => {
+            const point = pin.getLatLng().wrap();
+            chosen = { latitude: point.lat, longitude: point.lng };
+            dialog.close();
+        };
+        cancel.onclick = () => dialog.close();
+        dialog.addEventListener('close', () => { map.remove(); resolve(chosen); }, { once: true });
+    });
+}
 
 let teacherGeoAbortController = null;
 function abortTeacherLocationCapture() {
@@ -1772,6 +1873,7 @@ document.addEventListener('keydown', (e) => {
         return;
     }
     const tag = document.activeElement?.tagName;
+    if (document.getElementById('roomMapDialog').open) return;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
     if ((e.key === 'q' || e.key === 'Q' || e.key === 'f' || e.key === 'F' || e.key === 'p' || e.key === 'P') && currentSession) {
         e.preventDefault();

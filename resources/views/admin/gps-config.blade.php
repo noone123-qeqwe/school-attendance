@@ -91,7 +91,7 @@
 </div>
 
 @push('scripts')
-<script @cspNonce src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script @cspNonce src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script @cspNonce>
 document.addEventListener('DOMContentLoaded', function() {
     const parsedLat = parseFloat(document.getElementById('latitude').value);
