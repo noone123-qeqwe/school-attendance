@@ -113,13 +113,106 @@ class ClassLocationTest extends TestCase
         $this->start($this->place('saved', 0, 126))->assertStatus(422)->assertJsonPath('error_type', 'no_saved_location');
     }
 
-    public function test_a_worse_reading_keeps_the_exact_place_and_a_new_room_replaces_it(): void
+    public function test_a_class_in_another_room_today_keeps_the_saved_room_for_every_class(): void
+    {
+        $this->subject->schedules()->update(['room' => 'Room 204']);
+        $second = Subject::forceCreate(['code' => 'LOC102', 'name' => 'Second', 'course' => 'BSIT', 'year_level' => 1, 'semester' => 1, 'instructor_id' => $this->teacher->id]);
+        $this->scheduleClassNow($second);
+        $second->schedules()->update(['room' => 'Room 204']);
+        $this->register(['accuracy' => 5])->assertOk();
+        $saved = fn (string $code) => $this->getJson(route('teacher.qr.room-location', $code))->assertOk()->json('rooms.0.saved.latitude');
+
+        // The second class moves for today, once with a phone and once on the map.
+        $session = $this->actingAs($this->teacher)->postJson(route('teacher.qr.start'), ['subject_code' => 'LOC102'] + $this->place('saved', 0, null))->assertOk()->json('session_id');
+        $this->move($session, ['move_class' => true] + $this->place('device', 200, 8))->assertOk()->assertJsonPath('session_only', true);
+        $this->assertEqualsWithDelta(self::LAT + 200 * self::METER, (float) AttendanceSession::find($session)->classroom_lat, 0.000001);
+        $this->move($session, ['location_source' => 'map', 'radius_meters' => 25, 'classroom_lat' => self::LAT + 40 * self::METER, 'classroom_lng' => self::LNG])
+            ->assertOk()->assertJsonPath('session_only', true);
+        $this->assertSame(1, ClassLocation::count());
+        $this->assertEqualsWithDelta(self::LAT, $saved('LOC101'), 0.000001);
+        $this->assertEqualsWithDelta(self::LAT, $saved('LOC102'), 0.000001);
+
+        // Starting next door does not change the saved room either.
+        $this->start($this->place('device', 35, 8))->assertOk();
+        $this->assertEqualsWithDelta(self::LAT, $saved('LOC101'), 0.000001);
+
+        // Only an explicit choice replaces it, only by the teacher, and only while the class runs.
+        $replace = fn () => $this->postJson(route('teacher.qr.room-location.store', 'LOC102'), ['location_source' => 'session', 'session_id' => $session]);
+        $other = $this->teacher();
+        $this->flushSession();
+        $this->actingAs($other);
+        $replace()->assertForbidden();
+        $this->flushSession();
+        $this->actingAs($this->teacher);
+        $replace()->assertOk();
+        $this->assertEqualsWithDelta(self::LAT + 40 * self::METER, $saved('LOC102'), 0.000001);
+        AttendanceSession::whereKey($session)->update(['active' => false]);
+        $replace()->assertStatus(422);
+    }
+
+    public function test_another_room_can_be_chosen_at_the_start_and_lasts_for_that_class_period(): void
+    {
+        $this->register(['room' => '', 'accuracy' => 5])->assertOk();
+        $center = fn (int $id) => round(((float) AttendanceSession::find($id)->classroom_lat - self::LAT) / self::METER);
+        $moved = fn () => $this->getJson(route('teacher.qr.room-location', 'LOC101'))->assertOk()->json('rooms.0.moved');
+        $this->assertFalse($moved());
+
+        // The same exactness is needed, and a map place needs the choice.
+        $this->start(['other_room' => true] + $this->place('device', 200, 40))->assertStatus(422);
+        $this->start($this->place('map', 200, 5))->assertStatus(422);
+
+        $first = $this->start(['other_room' => true] + $this->place('device', 200, 8))->assertOk()->assertJsonPath('center.other_room', true)->json('session_id');
+        $this->assertSame(200.0, $center($first));
+        $this->assertEqualsWithDelta(self::LAT, ClassLocation::sole()->latitude, 0.000001);
+        $this->assertTrue($moved());
+
+        // A better reading in that room is not another move, and nothing is asked.
+        $this->move($first, $this->place('device', 210, 6))->assertOk()->assertJsonPath('session_only', true)->assertJsonPath('ask_to_replace', false);
+        // The first class page or assistant that starts it again stays there.
+        $again = $this->start($this->place('saved', 0, null))->assertOk()->assertJsonPath('center.other_room', true)->json('session_id');
+        $this->assertSame(210.0, $center($again));
+
+        // Back to the usual room, and it stays there.
+        $back = $this->start(['usual_room' => true] + $this->place('saved', 0, null))->assertOk()->assertJsonPath('center.other_room', false)->json('session_id');
+        $this->assertSame(0.0, $center($back));
+        $this->assertFalse($moved());
+        $this->assertSame(0.0, $center($this->start($this->place('saved', 0, null))->json('session_id')));
+
+        // On a laptop the room is marked on the map. The next class period is in the usual room again.
+        $map = $this->start(['other_room' => true] + $this->place('map', 90, null) + ['classroom_lat' => self::LAT + 90 * self::METER, 'classroom_lng' => self::LNG])->assertOk()->json('session_id');
+        $this->assertSame(90.0, $center($map));
+        AttendanceSession::whereKey($map)->update(['created_at' => now()->subDay()]);
+        AttendanceSession::where('id', '<', $map)->delete();
+        $this->assertFalse($moved());
+        $this->assertSame(0.0, $center($this->start($this->place('saved', 0, null))->json('session_id')));
+        $this->assertEqualsWithDelta(self::LAT, ClassLocation::sole()->latitude, 0.000001);
+    }
+
+    public function test_going_back_to_the_usual_room_during_class_ends_the_move(): void
+    {
+        $this->register(['room' => '', 'accuracy' => 5])->assertOk();
+        $session = $this->start(['other_room' => true] + $this->place('device', 200, 8))->assertOk()->json('session_id');
+        $this->move($session, $this->place('device', 2, 6))->assertOk()->assertJsonPath('session_only', false)->assertJsonPath('center.other_room', false);
+        $this->move($session, ['move_class' => true] + $this->place('device', 200, 8))->assertOk()->assertJsonPath('ask_to_replace', true);
+        $this->move($session, ['location_source' => 'saved', 'radius_meters' => 25])->assertOk()->assertJsonPath('center.other_room', false);
+    }
+
+    public function test_another_room_never_becomes_the_saved_one_when_no_room_is_saved_yet(): void
+    {
+        $session = $this->start(['other_room' => true] + $this->place('device', 200, 8))->assertOk()->assertJsonPath('center.other_room', true)->json('session_id');
+        $this->move($session, $this->place('device', 201, 6))->assertOk();
+        $this->assertSame(0, ClassLocation::count());
+    }
+
+    public function test_a_worse_reading_keeps_the_exact_place_and_a_new_room_replaces_it_when_the_teacher_says_so(): void
     {
         $this->start($this->place('device', 0, 5))->assertOk();
         $this->start($this->place('device', 12, 20))->assertOk();
         $this->assertSame(5.0, ClassLocation::sole()->accuracy);
         $session = $this->start(['radius_meters' => 0])->json('session_id');
         $this->move($session, ['move_class' => true] + $this->place('device', 80, 10))->assertOk();
+        $this->assertEqualsWithDelta(self::LAT, ClassLocation::sole()->latitude, 0.000001);
+        $this->postJson(route('teacher.qr.room-location.store', 'LOC101'), ['location_source' => 'session', 'session_id' => $session, 'accuracy' => 10])->assertOk();
         $this->assertEqualsWithDelta(self::LAT + 80 * self::METER, ClassLocation::sole()->latitude, 0.000001);
     }
 
@@ -295,6 +388,29 @@ class ClassLocationTest extends TestCase
         $this->flushSession();
 
         return $this->actingAs($this->teacher)->postJson(route('teacher.qr.refresh'), ['session_id' => $session])->assertOk();
+    }
+
+    public function test_students_are_checked_in_the_other_room_and_in_the_usual_room_next_time(): void
+    {
+        // Only the place is tested here, not whose phone it is.
+        foreach (['require_biometric', 'enforce_device_binding', 'anti_proxy_device_check'] as $key) {
+            Setting::set($key, '0');
+        }
+        $this->register(['room' => '', 'accuracy' => 5])->assertOk();
+        [$one, $two, $three, $four] = array_map(fn (int $n) => $this->student($n), [1, 2, 3, 4]);
+        $session = $this->start(['other_room' => true] + $this->place('device', 200, 8))->assertOk()->json('session_id');
+
+        // In the other room, in the usual room, and too close to the edge to be sure.
+        $this->scan($one, $session, 205, 8)->assertOk()->assertJsonPath('success', true);
+        $this->scan($two, $session, 0, 8)->assertStatus(422)->assertJsonPath('error_type', 'outside_classroom');
+        $this->scan($three, $session, 220, 12)->assertStatus(422)->assertJsonPath('error_type', 'location_uncertain');
+
+        // The next week the class is in its usual room without anyone doing anything.
+        $this->travel(7)->days();
+        $this->flushSession();
+        $next = $this->start($this->place('saved', 0, null))->assertOk()->assertJsonPath('center.other_room', false)->json('session_id');
+        $this->scan($two, $next, 5, 8)->assertOk()->assertJsonPath('success', true);
+        $this->scan($four, $next, 200, 8)->assertStatus(422)->assertJsonPath('error_type', 'outside_classroom');
     }
 
     public function test_the_teacher_is_warned_when_students_are_refused_from_one_far_place_and_moving_the_center_fixes_it(): void

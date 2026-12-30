@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * @property int|string|null $checked_in_count
  * @property string|null $qr_status
+ * @property bool|null $other_room The class met in another room than the one on its schedule.
  */
 class AttendanceSession extends Model
 {
@@ -22,7 +23,7 @@ class AttendanceSession extends Model
 
     protected $fillable = [
         'subject_code', 'created_by', 'token', 'previous_token', 'session_code', 'previous_session_code', 'expires_at', 'session_ends_at', 'active',
-        'classroom_lat', 'classroom_lng', 'radius_meters', 'grace_period_minutes', 'webauthn_challenge',
+        'classroom_lat', 'classroom_lng', 'radius_meters', 'other_room', 'grace_period_minutes', 'webauthn_challenge',
     ];
 
     protected $hidden = [
@@ -38,6 +39,7 @@ class AttendanceSession extends Model
         'session_ends_at'      => 'datetime',
         'active'               => 'boolean',
         'radius_meters'        => 'integer',
+        'other_room'           => 'boolean',
         'grace_period_minutes' => 'integer',
     ];
 

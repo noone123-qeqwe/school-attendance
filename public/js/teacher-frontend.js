@@ -541,7 +541,7 @@
         document.getElementById('tfNotifMarkAllBtn')?.addEventListener('click', () => window.markAllRead?.());
 
         // Reusable Confirm Modal controls
-        document.getElementById('tfConfirmCancelBtn')?.addEventListener('click', () => finishConfirmDialog({ confirmed: false, note: '' }));
+        document.getElementById('tfConfirmCancelBtn')?.addEventListener('click', () => finishConfirmDialog({ confirmed: false, cancelled: true, note: '' }));
         document.getElementById('tfConfirmCloseBtn')?.addEventListener('click', () => finishConfirmDialog({ confirmed: false, note: '' }));
         document.getElementById('tfConfirmOkBtn')?.addEventListener('click', () => {
             const noteInput = document.getElementById('tfConfirmNoteInput');

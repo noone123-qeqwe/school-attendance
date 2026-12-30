@@ -44,7 +44,7 @@ final class AssistantSessionService
         if ($this->teacherEnded($subject)) {
             return 'Your teacher already ended this class. Only your teacher can start it again.';
         }
-        if ($this->radius() > 0 && !$this->places->saved($subject)) {
+        if ($this->radius() > 0 && !$this->places->startingPlace($subject)) {
             return 'No room location is saved for this class. Ask your teacher to set it on the Live QR page of this class.';
         }
 
@@ -68,9 +68,9 @@ final class AssistantSessionService
             }
 
             $radius = $this->radius();
-            $room = $radius > 0 ? $this->places->saved($subject) : null;
+            $room = $radius > 0 ? $this->places->startingPlace($subject) : null;
             try {
-                return [$this->sessions->startSession((int) $subject->instructor_id, $subject->code, $room?->latitude, $room?->longitude, $radius), true];
+                return [$this->sessions->startSession((int) $subject->instructor_id, $subject->code, $room['latitude'] ?? null, $room['longitude'] ?? null, $radius, null, $room['other_room'] ?? false), true];
             } catch (QrSessionException $exception) {
                 throw ValidationException::withMessages(['session' => $exception->getMessage()]);
             }

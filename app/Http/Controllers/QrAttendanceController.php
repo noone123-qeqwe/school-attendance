@@ -328,7 +328,9 @@ class QrAttendanceController extends Controller
             'classroom_lng'        => ['nullable', ValidCoordinate::longitude()],
             'teacher_accuracy'     => 'nullable|numeric|gt:0|max:10000',
             'teacher_location_timestamp_ms' => 'nullable|numeric',
-            'location_source'      => 'nullable|in:device,campus_anchor,saved',
+            'location_source'      => 'nullable|in:device,campus_anchor,saved,map',
+            'other_room'           => 'nullable|boolean',
+            'usual_room'           => 'nullable|boolean',
             'radius_meters'        => 'nullable|integer|min:0|max:1000',
             'grace_period_minutes' => 'nullable|integer|min:1|max:60',
         ]);
@@ -352,6 +354,12 @@ class QrAttendanceController extends Controller
         }
         $radius = $gpsVerificationEnabled ? $requestedRadius : 0;
         $locationSource = $request->input('location_source', 'device');
+        $places = app(\App\Services\ClassLocationService::class);
+        // The teacher says the class meets in another room this time.
+        $otherRoom = $radius > 0 && $request->boolean('other_room') && in_array($locationSource, ['device', 'map'], true);
+        if ($locationSource === 'map' && !$otherRoom) {
+            return response()->json(['success' => false, 'message' => 'Only a class in another room can be marked on the map when it starts.'], 422);
+        }
         if ($radius > 0 && $locationSource === 'campus_anchor') {
             $campusAnchor = $this->configuredCampusAnchor();
             if (!$campusAnchor) {
@@ -360,12 +368,17 @@ class QrAttendanceController extends Controller
             $lat = $campusAnchor['latitude'];
             $lng = $campusAnchor['longitude'];
         } elseif ($radius > 0 && $locationSource === 'saved') {
-            $saved = app(\App\Services\ClassLocationService::class)->saved($subject);
-            if (!$saved) {
+            $start = $places->startingPlace($subject, $request->boolean('usual_room'));
+            if (!$start) {
                 return $this->noSavedClassLocation();
             }
-            $lat = $saved->latitude;
-            $lng = $saved->longitude;
+            ['latitude' => $lat, 'longitude' => $lng, 'other_room' => $otherRoom] = $start;
+        } elseif ($locationSource === 'map') {
+            if (!$request->filled('classroom_lat') || !$request->filled('classroom_lng')) {
+                return response()->json(['success' => false, 'message' => 'Mark the room on the map first.'], 422);
+            }
+            $lat = (float) $request->classroom_lat;
+            $lng = (float) $request->classroom_lng;
         } else {
             if ($radius > 0 && (!$request->filled('classroom_lat') || !$request->filled('classroom_lng') || !$request->filled('teacher_accuracy'))) {
                 return response()->json(['success' => false, 'message' => 'A fresh, accurate device location is required to start a geofenced session.'], 422);
@@ -402,12 +415,13 @@ class QrAttendanceController extends Controller
             }
         }
         // Started away from the room, such as from the office: the class still meets in its room.
-        $places = app(\App\Services\ClassLocationService::class);
-        if ($radius > 0 && $locationSource === 'device' && $lat !== null && $lng !== null
+        if ($radius > 0 && !$otherRoom && $locationSource === 'device' && $lat !== null && $lng !== null
             && $places->metersAway($subject, (float) $lat, (float) $lng, (float) $request->teacher_accuracy) !== null) {
-            $room = $places->saved($subject);
-            [$lat, $lng, $locationSource] = [$room->latitude, $room->longitude, 'saved'];
+            ['latitude' => $lat, 'longitude' => $lng, 'other_room' => $otherRoom] = $places->startingPlace($subject);
+            $locationSource = 'saved';
         }
+        $inAnotherRoom = $otherRoom && ($locationSource === 'saved' || $places->saved($subject) === null
+            || $places->isMove($subject, (float) $lat, (float) $lng, $locationSource === 'map' ? null : (float) $request->teacher_accuracy));
 
         try {
             $session = $this->qrSessionService->startSession(
@@ -416,10 +430,11 @@ class QrAttendanceController extends Controller
                 $lat, 
                 $lng,
                 $radius,
-                $request->grace_period_minutes
+                $request->grace_period_minutes,
+                $inAnotherRoom
             );
 
-            if ($radius > 0 && $locationSource === 'device' && $lat !== null && $lng !== null) {
+            if ($radius > 0 && !$inAnotherRoom && $locationSource === 'device' && $lat !== null && $lng !== null) {
                 app(\App\Services\ClassLocationService::class)->remember($subject, (float) $lat, (float) $lng, (float) $request->teacher_accuracy);
             }
 
@@ -523,6 +538,7 @@ class QrAttendanceController extends Controller
             'longitude' => $session->classroom_lng !== null ? (float) $session->classroom_lng : null,
             'saved' => $on ? $places->usedBy($session) : null,
             'campus' => $on && $this->isCampusAnchor($session),
+            'other_room' => $on && $session->other_room,
             'alert' => $on ? $places->suspiciousRefusals($session) : null,
         ];
     }
@@ -649,7 +665,8 @@ class QrAttendanceController extends Controller
             }
         }
 
-        $outcome = DB::transaction(function () use ($request, $user, $hasLocation, $hasCampusAnchor, $hasSavedLocation, $hasMapPlace, $newLat, $newLng, $noStore) {
+        $askToReplace = false;
+        $outcome = DB::transaction(function () use (&$askToReplace, $request, $user, $hasLocation, $hasCampusAnchor, $hasSavedLocation, $hasMapPlace, $newLat, $newLng, $noStore) {
             $session = AttendanceSession::with('subject')->whereKey($request->session_id)->lockForUpdate()->firstOrFail();
             $isTeacher = $session->subject
                 ? (int) $session->subject->instructor_id === (int) $user->id
@@ -681,7 +698,10 @@ class QrAttendanceController extends Controller
             // A teacher who left the room must not take the class along by accident.
             if ($request->input('location_source', 'device') === 'device' && $hasLocation && $session->subject && !$request->boolean('move_class')) {
                 $away = app(\App\Services\ClassLocationService::class)->metersAway($session->subject, (float) $newLat, (float) $newLng, (float) $request->teacher_accuracy);
-                if ($away !== null) {
+                // A class that already is in another room only gets a more exact place there.
+                $stays = $session->other_room && $session->classroom_lat !== null && $session->classroom_lng !== null
+                    && app(LocationIntegrityService::class)->distanceMeters((float) $session->classroom_lat, (float) $session->classroom_lng, (float) $newLat, (float) $newLng) <= 50 + (float) $request->teacher_accuracy;
+                if ($away !== null && !$stays) {
                     return response()->json([
                         'success' => false,
                         'error_type' => 'away_from_room',
@@ -694,6 +714,13 @@ class QrAttendanceController extends Controller
             $previousLng = $session->classroom_lng !== null ? (float) $session->classroom_lng : null;
 
             if ($hasLocation) {
+                $wasInAnotherRoom = (bool) $session->other_room;
+                $places = app(\App\Services\ClassLocationService::class);
+                $session->other_room = !$hasSavedLocation && !$hasCampusAnchor && $session->subject
+                    && ($places->saved($session->subject) === null
+                        ? $wasInAnotherRoom
+                        : $places->isMove($session->subject, (float) $newLat, (float) $newLng, $hasMapPlace ? null : (float) $request->teacher_accuracy));
+                $askToReplace = $session->other_room && !$wasInAnotherRoom;
                 $session->classroom_lat = $newLat;
                 $session->classroom_lng = $newLng;
             }
@@ -767,10 +794,11 @@ class QrAttendanceController extends Controller
             return $outcome;
         }
         $session = $outcome;
-        if ($hasLocation && $locationSource === 'device' && $session->subject && $session->getAllowedRadius() > 0) {
+        $sessionOnly = $hasLocation && $session->other_room && $session->getAllowedRadius() > 0;
+        if (!$sessionOnly && $hasLocation && $locationSource === 'device' && $session->subject && $session->getAllowedRadius() > 0) {
             app(\App\Services\ClassLocationService::class)->remember($session->subject, (float) $newLat, (float) $newLng, (float) $request->teacher_accuracy, true);
         }
-        if ($hasMapPlace && $session->subject && $session->getAllowedRadius() > 0) {
+        if (!$sessionOnly && $hasMapPlace && $session->subject && $session->getAllowedRadius() > 0) {
             app(\App\Services\ClassLocationService::class)->rememberMarked($session->subject, (float) $newLat, (float) $newLng);
         }
         if (config('app.debug')) {
@@ -797,6 +825,8 @@ class QrAttendanceController extends Controller
             'location_source' => $hasSavedLocation || $hasMapPlace ? $locationSource : ($this->isCampusAnchor($session) ? 'campus_anchor' : 'device'),
             'radius_meters' => (int) $session->getAllowedRadius(),
             'center' => $this->centerInfo($session),
+            'session_only' => $sessionOnly,
+            'ask_to_replace' => $sessionOnly && $askToReplace,
         ], 200, $noStore);
     }
     // ─────────────────────────────────────────

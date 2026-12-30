@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AttendanceSession;
 use App\Models\Subject;
 use App\Models\User;
 use App\Rules\ValidCoordinate;
@@ -27,6 +28,9 @@ class ClassLocationController extends Controller
     public function store(Request $request, string $subjectCode): JsonResponse
     {
         $subject = $this->subject($request, $subjectCode);
+        if ($request->input('location_source') === 'session') {
+            return $this->replaceWithSession($request, $subject);
+        }
         $data = $request->validate([
             'room' => 'present|nullable|string|max:100',
             'location_source' => 'required|in:device,map',
@@ -72,6 +76,29 @@ class ClassLocationController extends Controller
             $this->places->register($subject, $room, $latitude, $longitude, $accuracy);
         }
         Log::info('Teacher set a room location', ['subject_id' => $subject->id, 'teacher_id' => $request->user()->id, 'source' => $data['location_source']]);
+
+        return response()->json(['success' => true, 'rooms' => $this->places->rooms($subject)], 200, self::NO_STORE);
+    }
+
+    /** The saved place of the room was wrong, and the class running now has the right one. */
+    private function replaceWithSession(Request $request, Subject $subject): JsonResponse
+    {
+        $data = $request->validate([
+            'session_id' => 'required|integer',
+            'accuracy' => 'nullable|numeric|gt:0|max:' . LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS),
+        ]);
+        $session = AttendanceSession::whereKey($data['session_id'])->where('subject_code', $subject->code)->first();
+        if (!$session || !$session->isSessionActive() || $session->getAllowedRadius() <= 0 || $session->classroom_lat === null || $session->classroom_lng === null) {
+            return $this->refuse('This class has ended. Set the room location from the room box instead.');
+        }
+        $room = array_column(array_filter($this->places->rooms($subject), fn ($room) => $room['now']), 'room')[0] ?? '';
+        if (isset($data['accuracy'])) {
+            $this->places->register($subject, $room, (float) $session->classroom_lat, (float) $session->classroom_lng, (float) $data['accuracy']);
+        } else {
+            $this->places->registerMarked($subject, $room, (float) $session->classroom_lat, (float) $session->classroom_lng);
+        }
+        $session->update(['other_room' => false]);
+        Log::info('Teacher replaced a room location during class', ['subject_id' => $subject->id, 'teacher_id' => $request->user()->id, 'session_id' => $session->id]);
 
         return response()->json(['success' => true, 'rooms' => $this->places->rooms($subject)], 200, self::NO_STORE);
     }

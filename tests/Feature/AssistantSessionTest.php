@@ -161,6 +161,28 @@ class AssistantSessionTest extends TestCase
         $this->assertSame(2, AttendanceSession::count());
     }
 
+    public function test_an_assistant_who_reopens_a_moved_class_stays_in_the_other_room_and_students_are_told(): void
+    {
+        $this->start()->assertRedirect();
+        $first = AttendanceSession::sole();
+        $this->assertFalse((bool) $first->fresh()->other_room);
+        $told = fn () => Notification::where('user_id', $this->classmate->id)->where('type', 'attendance_open')->latest('id')->value('message');
+        $this->assertStringNotContainsString('another room', $told());
+        $this->asActor($this->teacher)->postJson(route('teacher.qr.update-location'), [
+            'session_id' => $first->id, 'location_source' => 'map', 'radius_meters' => 25, 'classroom_lat' => 14.6010, 'classroom_lng' => 120.9842,
+        ])->assertOk()->assertJsonPath('session_only', true);
+
+        $this->travel(5)->minutes();
+        $this->asActor($this->assistant)->postJson(route('student-assistant.sessions.end', $first))->assertOk();
+        $this->start()->assertRedirect();
+        $second = AttendanceSession::latest('id')->first();
+        $this->assertNotSame($first->id, $second->id);
+        $this->assertTrue($second->other_room);
+        $this->assertEqualsWithDelta(14.6010, (float) $second->classroom_lat, 0.00001);
+        $this->assertStringContainsString('another room', $told());
+        $this->assertEqualsWithDelta(14.5995, ClassLocation::sole()->latitude, 0.00001);
+    }
+
     public function test_permission_given_in_advance_lets_only_the_assistant_go_and_only_that_day(): void
     {
         $allow = route('teacher.classroom.assistants.leave-early', [$this->subject->code, $this->assignment->id]);

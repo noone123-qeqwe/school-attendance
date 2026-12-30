@@ -20,7 +20,7 @@ class QrSessionService
     /**
      * Start a new QR attendance session.
      */
-    public function startSession($teacherId, $subjectCode, $lat = null, $lng = null, $radiusMeters = null, $gracePeriodMinutes = null)
+    public function startSession($teacherId, $subjectCode, $lat = null, $lng = null, $radiusMeters = null, $gracePeriodMinutes = null, bool $otherRoom = false)
     {
         $subject = \App\Models\Subject::where('code', $subjectCode)->first();
         if (!$subject) {
@@ -40,7 +40,7 @@ class QrSessionService
         // The session never outlasts the scheduled class.
         $sessionEnd = Carbon::instance($period->end);
 
-        return DB::transaction(function () use ($teacherId, $subjectCode, $lat, $lng, $radiusMeters, $gracePeriodMinutes, $now, $sessionEnd, $subject) {
+        return DB::transaction(function () use ($teacherId, $subjectCode, $lat, $lng, $radiusMeters, $gracePeriodMinutes, $otherRoom, $now, $sessionEnd, $subject) {
             // Serialize concurrent session starts per subject by locking the Subject row first
             \App\Models\Subject::where('code', $subjectCode)->lockForUpdate()->first();
 
@@ -98,6 +98,7 @@ class QrSessionService
                 'classroom_lat'         => $normalizedLat,
                 'classroom_lng'         => $normalizedLng,
                 'radius_meters'         => $resolvedRadius,
+                'other_room'            => $otherRoom,
                 'grace_period_minutes'  => $gracePeriodMinutes ?? (int) \App\Models\Setting::get('presence_grace_minutes', 5),
             ]);
         }, self::TRANSACTION_ATTEMPTS);

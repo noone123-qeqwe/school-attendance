@@ -35,6 +35,48 @@ final class ClassLocationService
 
     public function __construct(private readonly LocationIntegrityService $integrity) {}
 
+    /**
+     * Whether a place used during a class is another room than the saved one. The class then only moved for
+     * this session, and the saved room stays as it is, also for the other classes that meet there.
+     */
+    public function isMove(Subject $subject, float $latitude, float $longitude, ?float $accuracy): bool
+    {
+        $saved = $this->saved($subject);
+
+        return $saved !== null && $this->integrity->distanceMeters($saved->latitude, $saved->longitude, $latitude, $longitude)
+            > $saved->accuracy + ($accuracy ?? self::MARKED_ACCURACY_METERS);
+    }
+
+    /**
+     * The session that moved this class to another room in the class period running now, or null. A class that is
+     * ended and started again stays in that room. The next class period is back in the usual one.
+     */
+    public function otherRoom(Subject $subject): ?AttendanceSession
+    {
+        $period = app(AttendanceWindow::class)->forSubject($subject);
+        if (!$period->isOpen() || !$period->start) {
+            return null;
+        }
+        $last = AttendanceSession::where('subject_code', $subject->code)->where('created_at', '>=', $period->start)->latest('id')->first();
+
+        return $last && $last->other_room && $last->radius_meters > 0 && $last->classroom_lat !== null && $last->classroom_lng !== null ? $last : null;
+    }
+
+    /**
+     * Where a class starts when nobody measures its place: the other room it is in now, or else its saved room.
+     *
+     * @return array{latitude: float, longitude: float, other_room: bool}|null
+     */
+    public function startingPlace(Subject $subject, bool $usualRoom = false): ?array
+    {
+        if (!$usualRoom && $other = $this->otherRoom($subject)) {
+            return ['latitude' => (float) $other->classroom_lat, 'longitude' => (float) $other->classroom_lng, 'other_room' => true];
+        }
+        $saved = $this->saved($subject);
+
+        return $saved ? ['latitude' => $saved->latitude, 'longitude' => $saved->longitude, 'other_room' => false] : null;
+    }
+
     public function remember(Subject $subject, float $latitude, float $longitude, float $accuracy, bool $onPurpose = false): void
     {
         if ($accuracy <= 0 || $accuracy > LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS)) {
@@ -44,6 +86,10 @@ final class ClassLocationService
         $room = $this->roomNow($subject);
         $saved = $this->find($subject, $room);
         $moved = $saved && $this->integrity->distanceMeters($saved->latitude, $saved->longitude, $latitude, $longitude) > $saved->accuracy + $accuracy;
+        // Started next door to the room: only this class session is there.
+        if ($moved && $saved->set_by_teacher && !$onPurpose) {
+            return;
+        }
         if ($saved && !$moved && $accuracy > $saved->accuracy * self::WORSE_BY) {
             if ($onPurpose && !$saved->set_by_teacher) {
                 $saved->update(['set_by_teacher' => true]);
@@ -76,12 +122,13 @@ final class ClassLocationService
     /**
      * Every room on the schedule of this class and the place saved for it. A class without a room has one unnamed entry.
      *
-     * @return list<array{room: string, label: string, now: bool, saved: array{latitude: float, longitude: float, accuracy: int, set_at: string|null, shared: bool, checked: bool}|null}>
+     * @return list<array{room: string, label: string, now: bool, moved: bool, saved: array{latitude: float, longitude: float, accuracy: int, set_at: string|null, shared: bool, checked: bool}|null}>
      */
     public function rooms(Subject $subject): array
     {
         $names = $subject->schedules()->get()->mapWithKeys(fn ($slot) => [$this->key($slot->room) => trim((string) $slot->room)])->all() ?: ['' => ''];
         $now = $this->roomNow($subject);
+        $moved = $this->otherRoom($subject) !== null;
         $rooms = [];
         foreach ($names as $room => $name) {
             $room = (string) $room;
@@ -90,6 +137,7 @@ final class ClassLocationService
                 'room' => $room,
                 'label' => $this->label($name),
                 'now' => $room === $now,
+                'moved' => $moved && $room === $now,
                 'saved' => $place ? [
                     'latitude' => $place->latitude,
                     'longitude' => $place->longitude,

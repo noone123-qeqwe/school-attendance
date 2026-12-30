@@ -38,6 +38,7 @@ class AttendanceOpenAlert
 
         // The code stays out of the alert: it proves the student is in the room.
         $until = Carbon::parse($session->session_ends_at)->timezone('Asia/Manila')->format('g:i A');
+        $where = $session->other_room ? ' The class is in another room this time.' : '';
         $now = now();
         foreach (array_chunk($students, 500) as $ids) {
             Notification::insert(array_map(fn (int $id): array => [
@@ -45,7 +46,7 @@ class AttendanceOpenAlert
                 'sent_by' => $session->created_by,
                 'type' => self::TYPE,
                 'subject_code' => $subject->code,
-                'message' => "Attendance is open for {$subject->name}. Check in before {$until}.",
+                'message' => "Attendance is open for {$subject->name}. Check in before {$until}.{$where}",
                 'is_read' => false,
                 'created_at' => $now,
                 'updated_at' => $now,

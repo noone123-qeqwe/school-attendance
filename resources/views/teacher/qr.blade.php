@@ -342,7 +342,9 @@ html.projector-open, html.projector-open body { overflow: hidden; }
                         <span id="roomPlaceStatus" role="status"></span>
                     </div>
                     <div class="room-place-actions">
-                        <button type="button" class="lam-btn" id="roomPlaceChange">Change</button>
+                        <button type="button" class="lam-btn" id="roomPlaceOther">Another room today</button>
+                        <button type="button" class="lam-btn" id="roomPlaceUsual">Use the usual room</button>
+                        <button type="button" class="lam-btn" id="roomPlaceChange">Change location</button>
                         <button type="button" class="lam-btn" id="roomPlaceHere">I'm in the room now</button>
                         <button type="button" class="lam-btn" id="roomPlaceMap">Mark on the map</button>
                     </div>
@@ -794,6 +796,7 @@ startBtn.addEventListener('click', async () => {
         startBtn.disabled = true;
         startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Starting session...';
 
+        const anotherRoom = otherRoomToday === 'new' && GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0;
         const sendStartRequest = async (geoPlan) => {
             const bodyPayload = {
                 subject_code: '{{ $subject->code }}',
@@ -802,7 +805,9 @@ startBtn.addEventListener('click', async () => {
                 teacher_accuracy: geoPlan.accuracy,
                 teacher_location_timestamp_ms: geoPlan.timestamp,
                 location_source: geoPlan.source,
-                radius_meters: geoPlan.radius
+                radius_meters: geoPlan.radius,
+                other_room: anotherRoom,
+                usual_room: usualRoomChosen
             };
 
             const response = await fetch('{{ route("teacher.qr.start") }}', {
@@ -827,7 +832,15 @@ startBtn.addEventListener('click', async () => {
         };
 
         // The room comes first, so a class started from the hallway or the office is still checked against its room.
-        let geoPlan = GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0 ? savedRoomGeofence() : await resolveSessionGeofence();
+        const choosePlace = () => {
+            if (anotherRoom) return otherRoomGeofence();
+            return GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0 ? savedRoomGeofence() : resolveSessionGeofence();
+        };
+        let geoPlan = await choosePlace();
+        if (!geoPlan) {
+            showTeacherToast('The session did not start. Mark the room on the map, or choose the usual room.', 'info');
+            return;
+        }
         let { response, data } = await sendStartRequest(geoPlan);
 
         if (!data.success && data.error_type === 'no_saved_location') {
@@ -837,7 +850,8 @@ startBtn.addEventListener('click', async () => {
 
         if (!data.success && response.status === 422 && geoPlan.radius > 0 && geoPlan.source === 'device' && /expired|stale|fresh/i.test(String(data.message || ''))) {
             startBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Refreshing location...';
-            geoPlan = await resolveSessionGeofence({ forceFresh: true });
+            geoPlan = anotherRoom ? await otherRoomGeofence() : await resolveSessionGeofence({ forceFresh: true });
+            if (!geoPlan) return;
             ({ response, data } = await sendStartRequest(geoPlan));
         }
 
@@ -848,6 +862,8 @@ startBtn.addEventListener('click', async () => {
                 ? Number(data.radius_meters)
                 : geoPlan.radius;
 
+            otherRoomToday = '';
+            usualRoomChosen = false;
             renderProjectorCheckIns([]);
 
             if (scheduleCheckInterval) {
@@ -863,7 +879,9 @@ startBtn.addEventListener('click', async () => {
                 ? 'Attendance is open.'
                 : (selectedRadius <= 0
                     ? 'No room location is saved. Students can check in from anywhere until you turn it on. Tap "Turn on" to mark the room, or open this class on your phone in the room.'
-                    : (selectedLocationSource === 'saved'
+                    : (data.center?.other_room
+                        ? `Students must be within ${selectedRadius} m of the other room. The usual room keeps its saved location.`
+                    : selectedLocationSource === 'saved'
                         ? `Students must be within ${selectedRadius} m of the place saved for this class. In another room? Tap Location check.`
                         : `Students must be within ${selectedRadius} m of where you are now. This place is saved as the room. Not in the room yet? Tap Location check when you get there.`));
             showTeacherToast(startToastMsg, GPS_VERIFICATION_ENABLED && DEFAULT_GPS_RADIUS > 0 && selectedRadius <= 0 ? 'warning' : 'success');
@@ -876,7 +894,10 @@ startBtn.addEventListener('click', async () => {
     } finally {
         isStartingSession = false;
         updateScheduleUI();
-        if (!currentSession) checkScheduleStatus();
+        if (!currentSession) {
+            renderRoomPlace();
+            checkScheduleStatus();
+        }
     }
 });
 
@@ -1529,8 +1550,9 @@ function updateLocationCheckStatus() {
         : saved ? `Room location set ${saved.set_at || 'earlier'}, exact to about ${saved.accuracy} m.`
         : 'Measured from where the teacher\'s phone was.') + ' Tap to set it again.';
     const source = document.getElementById('locationCheckSource');
-    source.hidden = on.hidden || doubtful || !saved;
-    source.textContent = saved ? `Room set ${saved.set_at || 'earlier'} (±${saved.accuracy} m)` : '';
+    const otherRoom = Boolean(currentSession?.center?.other_room);
+    source.hidden = on.hidden || doubtful || !(saved || otherRoom);
+    source.textContent = otherRoom ? 'In another room, for this class only' : saved ? `Room set ${saved.set_at || 'earlier'} (±${saved.accuracy} m)` : '';
 }
 
 let warnedAboutCenter = '';
@@ -1557,7 +1579,9 @@ function applyCenter(center) {
     try {
         const fix = await captureTeacherLocation({ patient: true });
         const precise = isPreciseTeacherFix(fix);
+        let usedAccuracy = null;
         const send = async (source, place = fix, moveClass = false) => {
+            usedAccuracy = source === 'device' ? place.accuracy : null;
             const response = await fetch('{{ route("teacher.qr.update-location") }}', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json' },
@@ -1583,8 +1607,8 @@ function applyCenter(center) {
                 const answer = await window.tfConfirm({
                     title: 'Are you in the classroom now?',
                     message: `You are about ${result.data.distance} m from the room saved for this class. If you left the room, keep it: students are still checked there. If you are with your class now, use this place instead.`,
-                    confirmText: 'Yes, use this place',
-                    cancelText: 'No, keep the room',
+                    confirmText: 'Use this place',
+                    cancelText: 'Keep the room',
                     tone: 'primary',
                 });
                 const move = Boolean(answer?.confirmed);
@@ -1625,9 +1649,12 @@ function applyCenter(center) {
         selectedLocationSource = data.location_source;
         selectedRadius = Number(data.radius_meters);
         if (currentSession) Object.assign(currentSession, { radius_meters: selectedRadius, classroom_lat: data.classroom_lat, classroom_lng: data.classroom_lng, center: data.center });
-        showTeacherToast(['saved', 'map'].includes(data.location_source)
+        showTeacherToast(data.session_only
+            ? `Location check is on. Students must be within ${selectedRadius} m of the new place.`
+            : ['saved', 'map'].includes(data.location_source)
             ? `Location check is on. Students must be within ${selectedRadius} m of the place saved for this class.`
             : `Location check is on. Students must be within ${selectedRadius} m of here.`, 'success');
+        if (data.ask_to_replace) askToReplaceRoomPlace(sessionId, usedAccuracy);
     } catch (_) {
         showTeacherToast('The location check could not be turned on. Check your connection and try again.', 'error');
     } finally {
@@ -1636,6 +1663,35 @@ function applyCenter(center) {
         updateLocationCheckStatus();
     }
 }));
+
+// The class is in another place than its saved room. By default that counts for this class session only.
+async function askToReplaceRoomPlace(sessionId, accuracy) {
+    const label = (roomPlaces.find((room) => room.now) || roomPlaces[0])?.label || 'the room';
+    const answer = await window.tfConfirm({
+        title: 'In another room today?',
+        message: `This place is used for this class only. ${label} keeps its saved location for next time. Replace it only if the saved location was wrong.`,
+        confirmText: 'Only this class',
+        cancelText: 'Replace it',
+        tone: 'primary',
+    });
+    // Closing the question changes nothing.
+    if (!answer?.cancelled) return;
+    try {
+        const response = await fetch('{{ route('teacher.qr.room-location.store', $subject->code) }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json' },
+            body: JSON.stringify({ location_source: 'session', session_id: sessionId, accuracy }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) throw new Error(data.message);
+        roomPlaces = data.rooms;
+        if (currentSession?.center) currentSession.center.other_room = false;
+        updateLocationCheckStatus();
+        showTeacherToast(`The saved location of ${label} was replaced.`, 'success');
+    } catch (error) {
+        showTeacherToast(error?.message || 'The saved location could not be replaced. Please try again.', 'error');
+    }
+}
 
 let leafletLoading = null;
 function loadLeaflet() {
@@ -1686,7 +1742,7 @@ async function markRoomOnMap(rough, saved = null) {
         pin.setLatLng(point);
         area.setLatLng(point);
         save.disabled = false;
-        status.textContent = 'Drag the pin to adjust it. The place is saved for next time.';
+        status.textContent = 'Drag the pin to adjust it.';
     };
     map.on('click', ({ latlng }) => {
         // From far out one click can be hundreds of meters off, so it only moves closer.
@@ -1714,33 +1770,44 @@ let roomPlaceBusy = false;
 // A student's distance and the phone's error together must fit in the area, so little room is left from here on.
 const WEAK_ROOM_ACCURACY_METERS = 15;
 let roomPlaceChanging = false;
+// '' for the usual room, 'new' for another room that is set at the start, 'moved' for the other room the class was just in.
+let otherRoomToday = roomPlaces.some((room) => room.moved) ? 'moved' : '';
+let usualRoomChosen = false;
 
 function renderRoomPlace(message = '') {
     const box = document.getElementById('roomPlace');
     const room = roomPlaces[roomPlaceShown];
     if (!box || !room) return;
     const saved = room.saved;
-    const open = !saved || roomPlaceChanging;
+    const other = room.now && otherRoomToday && !roomPlaceChanging;
+    const open = !other && (!saved || roomPlaceChanging);
     box.hidden = false;
-    box.classList.toggle('is-missing', !saved);
+    box.classList.toggle('is-missing', !saved && !other);
     const pick = document.getElementById('roomPlacePick');
     if (pick) {
         pick.replaceChildren(...roomPlaces.map((item, index) => new Option(item.label + (item.saved ? '' : ' (not set)'), index, false, index === roomPlaceShown)));
         pick.disabled = roomPlaceBusy;
     }
-    document.getElementById('roomPlaceName').textContent = room.label;
-    document.getElementById('roomPlaceStatus').textContent = message || (saved
+    document.getElementById('roomPlaceName').textContent = other ? 'Another room today' : room.label;
+    document.getElementById('roomPlaceStatus').textContent = message || (other
+        ? (otherRoomToday === 'moved'
+            ? 'This class was moved to another room. Starting it again uses that room.'
+            : TEACHER_DEVICE_HAS_GPS ? 'Start the session when you are in that room. This phone sets its location.' : 'You mark that room on the map when you start the session.')
+            + (saved ? ` ${room.label} keeps its saved location.` : '')
+        : saved
         ? saved.checked
             ? `Location set ${saved.set_at || 'earlier'}${saved.shared ? ' by another class in this room' : ''}. Students must be within ${DEFAULT_GPS_RADIUS} m.`
                 + (saved.accuracy >= WEAK_ROOM_ACCURACY_METERS ? ' The signal here is weak, so students may need to check in near a window or the door.' : '')
-            : `Saved by itself when a class started, ${saved.set_at || 'earlier'}. Not in the room that time? Tap Change.`
+            : `Saved by itself when a class started, ${saved.set_at || 'earlier'}. Not in the room that time? Tap Change location.`
         : 'Location not set yet. Set it once so students are checked in the right place.');
     const show = (id, visible) => {
         const button = document.getElementById(id);
         button.hidden = !visible;
-        button.disabled = roomPlaceBusy;
+        button.disabled = roomPlaceBusy || isStartingSession;
     };
-    show('roomPlaceChange', !open);
+    show('roomPlaceOther', room.now && !other && !roomPlaceChanging);
+    show('roomPlaceUsual', Boolean(other));
+    show('roomPlaceChange', !open && !other);
     show('roomPlaceHere', open && TEACHER_DEVICE_HAS_GPS);
     show('roomPlaceMap', open);
 }
@@ -1848,6 +1915,7 @@ async function setRoomPlace(source) {
 function useRoomPlaces(rooms, shown) {
     roomPlaces = rooms;
     roomPlaceShown = Math.max(0, rooms.findIndex((item) => item.room === shown));
+    if (otherRoomToday !== 'new' && !usualRoomChosen) otherRoomToday = rooms.some((item) => item.moved) ? 'moved' : '';
 }
 
 /** A session can save or move the place, so it is read again when the session ends. */
@@ -1867,6 +1935,16 @@ document.getElementById('roomPlaceChange')?.addEventListener('click', () => {
     // A laptop has one way to change it, so it goes straight to the map.
     if (!TEACHER_DEVICE_HAS_GPS) return setRoomPlace('map');
     roomPlaceChanging = true;
+    renderRoomPlace();
+});
+document.getElementById('roomPlaceOther')?.addEventListener('click', () => {
+    otherRoomToday = 'new';
+    renderRoomPlace();
+});
+document.getElementById('roomPlaceUsual')?.addEventListener('click', () => {
+    // The server remembers the other room of this class period, so it is told not to use it.
+    usualRoomChosen = true;
+    otherRoomToday = '';
     renderRoomPlace();
 });
 document.getElementById('roomPlaceHere')?.addEventListener('click', () => setRoomPlace('device'));
@@ -2000,6 +2078,18 @@ function captureTeacherLocation({ patient = false, survey = null } = {}) {
 /** The exact place saved for this class. The server refuses it when there is none. */
 function savedRoomGeofence() {
     return { source: 'saved', radius: DEFAULT_GPS_RADIUS, lat: null, lng: null, accuracy: null, timestamp: null };
+}
+
+/** The other room this class is in today: measured by the phone in it, or marked on the map. Null when the teacher stops. */
+async function otherRoomGeofence() {
+    renderRoomPlace('Finding this room. Stand near the middle and keep still...');
+    const fix = await captureTeacherLocation({ patient: true, survey: TEACHER_DEVICE_HAS_GPS ? showRoomProgress : null });
+    if (isPreciseTeacherFix(fix)) {
+        return { source: 'device', radius: DEFAULT_GPS_RADIUS, lat: fix.latitude, lng: fix.longitude, accuracy: fix.accuracy, timestamp: fix.timestamp };
+    }
+    renderRoomPlace('Mark the room on the map.');
+    const place = await markRoomOnMap(fix);
+    return place ? { source: 'map', radius: DEFAULT_GPS_RADIUS, lat: place.latitude, lng: place.longitude, accuracy: null, timestamp: null } : null;
 }
 
 /** For a class without a saved room: where this phone is, or no location check. */

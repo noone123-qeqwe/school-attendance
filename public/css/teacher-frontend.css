@@ -1604,6 +1604,7 @@ body.tf-body .adm-table tbody td {
 .tf-modal-close:hover { color: var(--tf-text); border-color: var(--tf-border-strong); }
 .tf-modal-body { padding: 18px 20px; }
 .tf-modal-foot {
+    flex-wrap: wrap;
     padding: 14px 20px;
     border-top: 1px solid var(--tf-border);
     display: flex;
