@@ -326,8 +326,8 @@ class UiRedundancyAuditTest extends TestCase
 
         // 4. Excuses: single primary submit trigger in header & modal trigger present
         $excusesHtml = $this->actingAs($student)->get(route('excuses'))->assertOk()->getContent();
-        $this->assertStringContainsString('id="sfOpenExcuseModalBtn"', $excusesHtml);
-        $this->assertStringContainsString('id="sfSubmitExcuseModal"', $excusesHtml);
+        $this->assertStringContainsString(route('excuses.create_general'), $excusesHtml);
+        $this->assertStringNotContainsString('sfSubmitExcuseModal', $excusesHtml);
 
         // 5. CSS brace integrity & deep-link / notification counter wiring
         $frontendCss = file_get_contents(public_path('css/student-frontend.css'));
@@ -412,14 +412,6 @@ class UiRedundancyAuditTest extends TestCase
         // 2. Records route redirects seamlessly into Calendar's Records workspace tab
         $this->actingAs($student)->get(route('attendance.records'))->assertRedirect();
 
-        // 3. Excuse form prioritizes Date & Reason before subject checklist
-        $excuseFormHtml = $this->actingAs($student)->get(route('excuses.create_general'))->assertOk()->getContent();
-        $this->assertLessThan(
-            strpos($excuseFormHtml, 'Choose Classes'),
-            strpos($excuseFormHtml, 'Absence Date'),
-            'Date & Reason should precede the subject checklist on the general excuse form.'
-        );
-
         // 4. Dashboard prioritizes Class schedule and Recent attendance with speculation rules and single font stylesheet
         $homeHtml = $this->actingAs($student)->get(route('home'))->assertOk()->getContent();
         $this->assertStringContainsString('Class schedule', $homeHtml);
@@ -464,7 +456,6 @@ class UiRedundancyAuditTest extends TestCase
 
         $excusesHtml = $this->actingAs($student)->get(route('excuses'))->assertOk()->getContent();
         $this->assertStringNotContainsString('sf-btn-ghost sf-desktop-only" title="Open full multi-subject excuse form"', $excusesHtml);
-        $this->assertStringContainsString('sf-form-grid-2', $excusesHtml);
 
         $settingsJs = file_get_contents(public_path('js/settings-page.js')) ?: '';
         $this->assertDoesNotMatchRegularExpression('/\bprompt\s*\(/', $settingsJs, 'settings-page.js must never use cleartext window.prompt() for passwords.');

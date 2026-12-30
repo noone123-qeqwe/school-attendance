@@ -228,6 +228,13 @@ body.pf-body .pf-content a.pf-subject-item:hover { background: var(--oc-hover); 
 body.pf-body .pf-content .pf-subject-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 body.pf-body .pf-content :is(.pf-sched-mini-list, .pf-day-slot-list) { gap: 0; }
 body.pf-body .pf-content .pf-child-row-card { flex-wrap: nowrap; }
+/* My Children on a phone: the name gets the whole width and the buttons go under it. */
+@media screen and (max-width: 480px) {
+    body.pf-body .pf-content .pf-child-row-card { flex-wrap: wrap; }
+    .pf-content .pf-child-row-info { flex-basis: 100%; }
+    .pf-content .pf-child-row-actions { width: 100%; }
+    .pf-content .pf-child-row-actions > .pf-btn { flex: 1; }
+}
 @media screen and (max-width: 767.98px) {
     .pf-content .pf-filter-pills { flex-wrap: wrap; max-width: 100%; }
     .pf-content .pf-filter-pill { flex: none; }

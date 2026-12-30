@@ -105,6 +105,10 @@
         </div>
     </header>
 
+    @if(!empty($afterHeaderPartial))
+        @include($afterHeaderPartial)
+    @endif
+
     @if($monitorCanControl)
         {{-- Many students outside at once usually means the teacher let the class go and forgot to end it. --}}
         <div class="lam-sync-banner" data-lam-leaving-banner role="alert" data-alert-required hidden>

@@ -120,10 +120,7 @@
                     <span class="sf-pill ac-status {{ $pillClass }}">{{ $displayStatus }}</span>
 
                     @if($record->status === 'Absent' && !$record->excuseSubmission)
-                        <button type="button" class="sf-btn sf-btn-secondary sf-btn-sm"
-                                onclick="openExcuseModal({{ $record->id }}, {{ \Illuminate\Support\Js::from($record->subject->name ?? $record->subject_code) }}, '{{ $parsedDate->format('M d, Y') }}')">
-                            Excuse
-                        </button>
+                        <a href="{{ route('excuses.create', $record) }}" class="sf-btn sf-btn-secondary sf-btn-sm">Submit excuse</a>
                     @elseif($record->excuseSubmission)
                         <span class="sf-pill {{ $record->excuseSubmission->status === 'approved' ? 'is-emerald' : ($record->excuseSubmission->status === 'rejected' ? 'is-danger' : 'is-amber') }}">
                             Excuse: {{ $record->excuseSubmission->status === 'rejected' ? 'declined' : $record->excuseSubmission->status }}
@@ -159,56 +156,6 @@
     @endif
 </section>
 
-{{-- Excuse Submission Modal --}}
-<div class="sf-modal-backdrop" id="excuseModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="excuseModalTitle">
-    <div class="sf-modal-card">
-        <div class="sf-modal-head">
-            <div>
-                <h3 id="excuseModalTitle">Submit Excuse</h3>
-                <p id="excuseDetails">Provide supporting documentation for this absence</p>
-            </div>
-            <button type="button" class="sf-modal-close" aria-label="Close excuse form" onclick="closeExcuseModal()">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-            </button>
-        </div>
-        <form data-guard-unsaved id="excuseForm" method="POST" action="{{ route('excuses.store') }}" enctype="multipart/form-data">
-            @csrf
-            <input type="hidden" name="attendance_id" id="attendanceId">
-            <div class="sf-modal-body" style="display:flex;flex-direction:column;gap:12px;">
-                <div>
-                    <label class="sf-label" for="reason">Reason for Absence *</label>
-                    <select name="reason" id="reason" class="sf-select" required>
-                        <option value="">Select a reason</option>
-                        <option value="Medical/Health Issues">Medical / Health Issues</option>
-                        <option value="Family Emergency">Family Emergency</option>
-                        <option value="Personal Emergency">Personal Emergency</option>
-                        <option value="Transportation Issues">Transportation Issues</option>
-                        <option value="Weather Conditions">Weather Conditions</option>
-                        <option value="Academic Activity">Academic Activity</option>
-                        <option value="Other">Other</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="sf-label" for="description">Explanation *</label>
-                    <textarea name="description" id="description" class="sf-textarea" placeholder="Briefly explain why you missed this class..." required></textarea>
-                </div>
-                <div>
-                    <label class="sf-label" for="attachments">Supporting Document (Optional)</label>
-                    <input type="file" name="attachments[]" id="attachments" class="sf-input" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
-                    <div id="recordsAttachmentStatus" style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:4px;">Max 5 files · 5MB each (JPG, PNG, PDF, DOC)</div>
-                </div>
-            </div>
-            <div class="sf-modal-foot">
-                <button type="button" class="sf-btn sf-btn-ghost" onclick="closeExcuseModal()">Cancel</button>
-                <button type="submit" id="recordsExcuseSubmitBtn" class="sf-btn sf-btn-primary">Submit Request</button>
-            </div>
-        </form>
-    </div>
-    <button type="button" class="sf-modal-circle-close sf-mobile-only" onclick="closeExcuseModal()" aria-label="Close excuse modal">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-    </button>
-</div>
-
 {{-- Correction request --}}
 <div class="sf-modal-backdrop" id="correctionModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="corrModalTitle">
     <div class="sf-modal-card">
@@ -234,21 +181,9 @@
             </div>
         </form>
     </div>
-    <button type="button" class="sf-modal-circle-close sf-mobile-only" onclick="closeCorrectionModal()" aria-label="Close">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-    </button>
 </div>
 
 <script @cspNonce>
-function openExcuseModal(attendanceId, subjectName, date) {
-    document.getElementById('attendanceId').value = attendanceId;
-    document.getElementById('excuseDetails').textContent = subjectName + ' · Absent on ' + date;
-    window.openSfModal?.('excuseModal');
-}
-function closeExcuseModal() {
-    window.closeSfModal?.('excuseModal');
-    document.getElementById('excuseForm')?.reset();
-}
 function openCorrectionModal(attendanceId, subjectName, date, currentStatus) {
     document.getElementById('corrAttendanceId').value = attendanceId;
     document.getElementById('corrDetails').textContent = subjectName + ' · ' + date + ' (' + currentStatus + ')';
@@ -258,26 +193,6 @@ function closeCorrectionModal() {
     window.closeSfModal?.('correctionModal');
     document.getElementById('correctionForm')?.reset();
 }
-document.getElementById('attachments')?.addEventListener('change', function () {
-    const statusEl = document.getElementById('recordsAttachmentStatus');
-    const files = Array.from(this.files || []);
-    const oversized = files.find((f) => f.size > 5 * 1024 * 1024);
-    if (files.length > 5 || oversized) {
-        this.value = '';
-        const msg = files.length > 5 ? 'Please attach at most 5 files.' : (oversized.name + ' exceeds the 5MB limit.');
-        if (statusEl) { statusEl.style.color = 'var(--sf-danger)'; statusEl.textContent = msg; }
-        window.showToast?.(msg, 'error');
-        return;
-    }
-    if (statusEl) {
-        statusEl.style.color = 'var(--sf-text-muted)';
-        statusEl.textContent = files.length ? (files.length + ' file(s) selected: ' + files.map((f) => f.name).join(', ')) : 'Max 5 files · 5MB each (JPG, PNG, PDF, DOC)';
-    }
-});
-document.getElementById('excuseForm')?.addEventListener('submit', function () {
-    const btn = document.getElementById('recordsExcuseSubmitBtn');
-    if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }
-});
 document.getElementById('correctionForm')?.addEventListener('submit', function () {
     const btn = document.getElementById('recordsCorrectionSubmitBtn');
     if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }

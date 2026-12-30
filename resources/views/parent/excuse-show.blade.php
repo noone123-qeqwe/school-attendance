@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Excuse Letter Details')
+@section('page-title', 'Excuse details')
 
 @section('content')
 @php
@@ -28,23 +28,8 @@
         {{-- Left: Submission Info --}}
         <section class="pf-card">
             <div class="pf-card-head">
-                <h2 class="pf-card-title">Submission Info</h2>
+                <h2 class="pf-card-title">Excuse</h2>
                 <span class="pf-pill {{ $pillCls }}">{{ $statusLabel }}</span>
-            </div>
-
-            <div class="pf-lifecycle" aria-label="Excuse request progress">
-                <div class="pf-lifecycle-step is-done">
-                    <span class="pf-lifecycle-dot" aria-hidden="true"></span>
-                    <span>Submitted</span>
-                </div>
-                <div class="pf-lifecycle-step {{ $status === 'pending' ? 'is-current' : 'is-done' }}">
-                    <span class="pf-lifecycle-dot" aria-hidden="true"></span>
-                    <span>Review</span>
-                </div>
-                <div class="pf-lifecycle-step {{ $status === 'approved' ? 'is-done' : ($status === 'rejected' ? 'is-rejected' : '') }}">
-                    <span class="pf-lifecycle-dot" aria-hidden="true"></span>
-                    <span>{{ $status === 'approved' ? 'Approved' : ($status === 'rejected' ? 'Declined' : 'Decision') }}</span>
-                </div>
             </div>
 
             <div class="pf-list-divide">
@@ -57,12 +42,12 @@
                     <span style="font-size:0.78125rem;text-align:right;font-weight:500;">{{ $excuseSubmission->attendance?->subject?->name ?? $excuseSubmission->attendance?->subject_code ?? 'Unavailable' }}</span>
                 </div>
                 <div class="pf-list-row">
-                    <span class="pf-card-sub">Date of Absence</span>
+                    <span class="pf-card-sub">Date</span>
                     <span class="pf-mono" style="font-size:0.75rem;">{{ $excuseSubmission->attendance?->date ? \Carbon\Carbon::parse($excuseSubmission->attendance->date)->format('l, M d, Y') : 'Unavailable' }}</span>
                 </div>
                 @if($excuseSubmission->reviewer || $excuseSubmission->reviewed_at)
                     <div class="pf-list-row">
-                        <span class="pf-card-sub">Reviewed By</span>
+                        <span class="pf-card-sub">Answered by</span>
                         <span style="font-size:0.75rem;text-align:right;font-weight:500;">
                             {{ $excuseSubmission->reviewer?->name ?? 'Teacher' }}
                             @if($excuseSubmission->reviewed_at)
@@ -74,13 +59,13 @@
             </div>
 
             <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--pf-border);">
-                <div class="pf-label">Reason Provided</div>
+                <div class="pf-label">Reason</div>
                 <div style="padding:11px 12px;border-radius:10px;background:var(--pf-surface-2);border:1px solid var(--pf-border);font-size:0.78125rem;color:var(--pf-text-soft);line-height:1.55;white-space:pre-line;">{{ $excuseSubmission->description ?: $excuseSubmission->reason }}</div>
             </div>
 
             @if(filled($excuseSubmission->admin_notes))
                 <div style="margin-top:12px;">
-                    <div class="pf-label">Teacher / Review Note</div>
+                    <div class="pf-label">Teacher's note</div>
                     <div class="pf-note-box" style="white-space:pre-line;">{{ $excuseSubmission->admin_notes }}</div>
                 </div>
             @endif
@@ -100,11 +85,13 @@
             @endif
         </section>
 
-        {{-- Right: Communication Thread --}}
+        {{-- Right: messages --}}
         <section class="pf-card">
             <div class="pf-card-head">
-                <h2 class="pf-card-title">Communication Thread</h2>
-                <span class="pf-card-sub">{{ $excuseSubmission->comments->count() }} {{ \Illuminate\Support\Str::plural('message', $excuseSubmission->comments->count()) }}</span>
+                <h2 class="pf-card-title">Messages</h2>
+                @if($excuseSubmission->comments->isNotEmpty())
+                    <span class="pf-card-sub">{{ $excuseSubmission->comments->count() }} {{ \Illuminate\Support\Str::plural('message', $excuseSubmission->comments->count()) }}</span>
+                @endif
             </div>
 
             <div class="pf-chat-list">
@@ -135,14 +122,10 @@
                     </div>
                 @empty
                     <div class="pf-empty" style="padding:26px 12px;">
-                        <p class="pf-empty-title" style="font-size:0.8125rem;">No comments yet</p>
-                        <p class="pf-empty-text">
-                            @if($status === 'pending')
-                                Use this thread to communicate directly with the teacher while this request is under review.
-                            @else
-                                No messages were exchanged on this excuse submission.
-                            @endif
-                        </p>
+                        <p class="pf-empty-title" style="font-size:0.8125rem;">No messages</p>
+                        @if($status === 'pending')
+                            <p class="pf-empty-text">You can write to the teacher here until they answer.</p>
+                        @endif
                     </div>
                 @endforelse
             </div>
@@ -154,10 +137,7 @@
                     <button type="submit" id="excuseCommentSubmitBtn" class="pf-btn pf-btn-primary">Send</button>
                 </form>
             @else
-                <div class="pf-note-box" style="margin-top:14px;" role="status">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{ $status === 'approved' ? 'var(--pf-emerald)' : 'var(--pf-rose)' }}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    <span>This excuse request has been <strong style="color:var(--pf-text);">{{ strtolower($statusLabel) }}</strong>. Comments are closed for finalized submissions.</span>
-                </div>
+                <p class="pf-card-sub" style="margin-top:14px;">The teacher has answered, so messages are closed.</p>
             @endif
         </section>
     </div>

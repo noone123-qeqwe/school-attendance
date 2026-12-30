@@ -1192,6 +1192,34 @@ body.sf-gate-mode .sf-main-wrap {
 .sf-dropzone span { max-width: 100%; overflow-wrap: anywhere; font-size: 0.75rem; color: var(--sf-text-muted); }
 .sf-dropzone:hover, .sf-dropzone:focus-within { border-color: var(--sf-rose); background: var(--sf-brand-soft); }
 
+/* The one excuse form: tick the missed classes, then say why. */
+.sf-excuse-form { max-width: 720px; margin: 0 auto; }
+.sf-excuse-fields { display: flex; flex-direction: column; gap: 18px; }
+.sf-excuse-fields fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.sf-excuse-fields legend { float: none; width: auto; }
+.sf-absence-picks { display: grid; gap: 8px; }
+.sf-absence-pick {
+    display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 13px;
+    border: 1px solid var(--sf-border-strong); border-radius: 11px; background: var(--sf-surface-2); cursor: pointer;
+}
+.sf-absence-pick:has(input:checked) { border-color: var(--sf-rose); background: var(--sf-brand-soft); }
+.sf-absence-pick:has(input:focus-visible) { outline: 2px solid var(--sf-rose); outline-offset: 2px; }
+.sf-absence-pick input { flex: none; width: 18px; height: 18px; accent-color: var(--sf-brand-strong); }
+.sf-absence-pick > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.sf-absence-pick strong { font-size: 0.875rem; font-weight: 600; line-height: 1.3; color: var(--sf-text); }
+.sf-absence-pick small { font-size: 0.75rem; color: var(--sf-text-muted); }
+.sf-absence-pick .sf-nowrap { white-space: nowrap; }
+.sf-absence-older summary { display: flex; align-items: center; min-height: 44px; font-size: 0.8125rem; font-weight: 600; color: var(--sf-rose); cursor: pointer; }
+.sf-absence-older[open] summary { margin-bottom: 4px; }
+.sf-absence-error { margin: 8px 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--sf-danger); }
+.sf-label-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.sf-label-row .sf-label { margin-bottom: 0; }
+.sf-label-row > .sf-mono { font-size: 0.75rem; color: var(--sf-text-muted); }
+.sf-excuse-actions {
+    display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 16px;
+    border-top: 1px solid var(--sf-border); border-radius: 0 0 14px 14px; background: var(--sf-surface-2);
+}
+
 .sf-pill {
     display: inline-flex;
     align-items: center;
@@ -4750,6 +4778,11 @@ body.sf-scanner-mode .presence-guardian-float {
     animation: sfNavProgressIndeterminate 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* Without movement the line would never grow, so it is simply there while the page loads. */
+@media (prefers-reduced-motion: reduce) {
+    .sf-nav-progress.is-active { transform: none; }
+}
+
 @keyframes sfNavProgressIndeterminate {
     0% {
         transform: scaleX(0.08);
@@ -4765,7 +4798,7 @@ body.sf-scanner-mode .presence-guardian-float {
     }
 }
 
-a.is-navigating,
+a.is-navigating:not(.sf-bn-item),
 button.is-navigating {
     opacity: 0.68;
     pointer-events: none;

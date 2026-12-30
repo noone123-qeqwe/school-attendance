@@ -764,14 +764,14 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->actingAs($student)
             ->get(route('excuses'))
             ->assertOk()
-            ->assertSee('id="sfOpenExcuseModalBtn"', false)
-            ->assertSee('id="sfSubmitExcuseModal"', false);
+            ->assertSee(route('excuses.create_general'), false)
+            ->assertDontSee('sfSubmitExcuseModal', false);
 
         $this->actingAs($student)
             ->get(route('excuses.create_general'))
             ->assertOk()
-            ->assertSee('id="excuseForm"', false)
-            ->assertSee('id="subjectsGrid"', false);
+            ->assertSee('Submit excuse')
+            ->assertSee('No absences to excuse');
 
         $this->actingAs($student)
             ->get(route('profile'))

@@ -1,5 +1,11 @@
-<section class="assistant-panel" id="attendance-reports" aria-labelledby="assistant-attendance-heading">
-    <h2 id="assistant-attendance-heading" class="assistant-panel-title">Attendance for review</h2>
+{{-- Closed until it is needed, so the QR code stays the first thing here. --}}
+<details class="assistant-help" id="attendance-reports" @if($showSubmissionFeedback || $errors->hasAny(['student_id', 'suggested_status', 'reason'])) open @endif>
+    <summary>
+        <i class="bi bi-person-plus" aria-hidden="true"></i>
+        <span>{{ $canSubmitAttendance ? 'Help a classmate' : 'Your submissions' }}</span>
+        <i class="bi bi-chevron-down assistant-help-arrow" aria-hidden="true"></i>
+    </summary>
+    <div class="assistant-help-body">
     @if($showSubmissionFeedback)
         <p id="assistant-submission-feedback" tabindex="-1" role="status" class="assistant-notice">
             <i class="bi bi-check-circle" aria-hidden="true"></i> Sent for teacher review.
@@ -91,4 +97,5 @@
     @elseif($canSubmitAttendance)
         <p class="assistant-muted mt-3 mb-0">Your submissions and their review status will appear here.</p>
     @endif
-</section>
+    </div>
+</details>

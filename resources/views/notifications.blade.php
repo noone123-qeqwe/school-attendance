@@ -102,7 +102,7 @@
 
                     <div class="sf-notif-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;">
                         @if(in_array($notification->type, ['absence', 'absence_alert'], true) || str_contains((string) $notification->type, 'warning'))
-                            <a href="{{ route('excuses') }}" class="sf-btn sf-btn-secondary sf-btn-sm">Submit Excuse</a>
+                            <a href="{{ route('excuses') }}" class="sf-btn sf-btn-secondary sf-btn-sm">Submit excuse</a>
                         @endif
                         @if($notification->type === 'class_added' && auth()->user()->isStudent())
                             <a href="{{ route('student.classes') }}" class="sf-btn sf-btn-secondary sf-btn-sm">See schedule</a>

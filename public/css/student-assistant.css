@@ -227,6 +227,15 @@
 .assistant-me .assistant-panel-title, .assistant-done .assistant-panel-title { font-size: 1rem; }
 .assistant-done h2:focus { outline: none; }
 .assistant-me form { margin: 0; }
+.assistant-me-class, .assistant-see-class { display: none; }
+
+/* One closed row under the QR button; the form opens in place. */
+.assistant-help { border: 1px solid var(--student-border, var(--surface-border)); border-radius: var(--assistant-curve); background: var(--student-surface, var(--surface)); }
+.assistant-help summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; font-size: 0.875rem; font-weight: 600; list-style: none; cursor: pointer; }
+.assistant-help summary::-webkit-details-marker { display: none; }
+.assistant-help-arrow { margin-left: auto; transition: transform 160ms ease; }
+.assistant-help[open] .assistant-help-arrow { transform: rotate(180deg); }
+.assistant-help-body { display: grid; gap: 12px; min-width: 0; padding: 4px 18px 18px; }
 .assistant-live .assistant-qr-canvas, .assistant-live .assistant-qr-placeholder { width: min(100%, 260px); }
 .assistant-live .assistant-qr-canvas { padding: 12px; }
 
@@ -252,6 +261,10 @@
     .assistant-live .lam-utility-bar { display: flex; flex-flow: row wrap; align-items: center; justify-content: space-between; }
     .assistant-live .lam-utility-bar > * { width: auto; }
     .assistant-live .lam-controls { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+    /* Not checked in yet: only that, with a way past it. */
+    .is-before-check-in .lam-shell { display: none; }
+    .is-before-check-in .assistant-me-class { display: block; margin: 0 0 6px; font-size: 0.8125rem; font-weight: 600; }
+    .is-before-check-in .assistant-see-class { display: inline-flex; }
 }
 @media (max-width: 600px) {
     .assistant-me, .assistant-done { grid-template-columns: minmax(0, 1fr); }

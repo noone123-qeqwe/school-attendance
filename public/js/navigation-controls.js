@@ -62,6 +62,24 @@
         });
     });
 
+    /* ── The tapped tab in the bottom menu is marked at once, before a slow page arrives ── */
+    const tabs = document.getElementById('mobileBottomNav');
+    let tabBefore = null;
+    tabs?.addEventListener('click', (event) => {
+        const tab = event.target.closest('a[href]:is(.sf-bn-item, .pf-bn-item, .tf-bn-item, .af-bn-item)');
+        if (!tab || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        tabBefore ??= tabs.querySelector('.active');
+        tabs.querySelectorAll('.active').forEach((item) => item.classList.remove('active'));
+        tab.classList.add('active');
+    });
+    // The browser may bring this page back as it was left.
+    window.addEventListener('pageshow', () => {
+        if (!tabBefore) return;
+        tabs.querySelectorAll('.active').forEach((item) => item.classList.remove('active'));
+        tabBefore.classList.add('active');
+        tabBefore = null;
+    });
+
     /* ── Unsaved changes ──────────────────────────────────────────────────── */
     const ask = document.getElementById('unsavedChangesDialog');
     const forms = [...document.querySelectorAll('form[data-guard-unsaved]')];

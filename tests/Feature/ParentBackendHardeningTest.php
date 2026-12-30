@@ -985,6 +985,8 @@ class ParentBackendHardeningTest extends TestCase
         $guestFormHtml = $this->get($guestFormUrl)->assertOk()->getContent();
         $this->assertStringContainsString('new DataTransfer()', $guestFormHtml);
         $this->assertStringContainsString('#4E1C28', $guestFormHtml);
+        $this->assertStringContainsString('Send by ' . $guestAtt->date->copy()->addDays(3)->format('M j'), $guestFormHtml);
+        $this->assertStringNotContainsString('Verified Parent', $guestFormHtml);
 
         $guestResultHtml = view('parent.guest-excuse-result', [
             'status' => 'success',
@@ -1170,7 +1172,7 @@ class ParentBackendHardeningTest extends TestCase
         // 4. Approved excuse hides comment form and displays closed-thread notice
         $approvedHtml = $this->actingAs($parent)->get(route('parent.excuse.show', $approvedExcuse))->assertOk()->getContent();
         $this->assertStringNotContainsString('id="excuseCommentForm"', $approvedHtml);
-        $this->assertStringContainsString('Comments are closed for finalized submissions.', $approvedHtml);
+        $this->assertStringContainsString('so messages are closed.', $approvedHtml);
 
         // 5. Excuses page exposes per-status counts
         $excusesRes = $this->actingAs($parent)->get(route('parent.excuses'))->assertOk();

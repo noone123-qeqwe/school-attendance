@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Submit Excuse — ' . $child->name)
+@section('page-title', 'Submit excuse — ' . $child->name)
 
 @section('content')
 <div class="pf-stack">
@@ -99,7 +99,7 @@
 
                 <div class="pf-form-actions form-end-actions">
                     <a href="{{ route('parent.calendar', ['child_id' => $child->id]) }}#attendance-records" class="pf-btn pf-btn-ghost">Cancel</a>
-                    <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit Excuse Letter</button>
+                    <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit excuse</button>
                 </div>
             </form>
         </section>

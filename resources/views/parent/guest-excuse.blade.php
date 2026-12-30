@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Submit Excuse Letter - Smart Classroom Attendance</title>
+    <title>Submit excuse - Smart Classroom Attendance</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -60,143 +60,40 @@
             overflow: hidden;
         }
 
-        .portal-header {
-            padding: 28px 28px 22px;
-            background: linear-gradient(180deg, rgba(78, 28, 40, 0.28) 0%, transparent 100%);
-            border-bottom: 1px solid var(--card-border);
-            text-align: center;
-            position: relative;
-        }
-
-        .portal-badge-icon {
-            width: 58px;
-            height: 58px;
-            margin: 0 auto 14px;
-            border-radius: 16px;
-            background: rgba(78, 28, 40, 0.42);
-            border: 1px solid rgba(216, 190, 196, 0.30);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--rose-accent);
-            font-size: 1.75rem;
-        }
-
         .portal-title {
             font-size: 1.5rem;
             font-weight: 700;
             letter-spacing: -0.02em;
-            margin-bottom: 6px;
+            margin-bottom: 14px;
             color: #ffffff;
-        }
-
-        .portal-subtitle {
-            font-size: 0.875rem;
-            color: var(--text-muted);
-            margin: 0;
         }
 
         .portal-body {
             padding: 28px 32px 36px;
         }
 
-        /* Student Record Banner */
-        .student-banner {
-            background: var(--card-surface);
+        /* Who, which class and when, in one short block */
+        .excuse-about {
+            display: grid;
+            gap: 3px;
+            margin-bottom: 20px;
+            padding: 14px 16px;
             border: 1px solid var(--card-border);
             border-radius: var(--border-radius-md);
-            padding: 16px 18px;
-            margin-bottom: 20px;
-            display: flex;
-            align-items: center;
-            gap: 14px;
-        }
-
-        .student-avatar {
-            width: 46px;
-            height: 46px;
-            border-radius: 12px;
-            background: linear-gradient(135deg, #5F2231, #340F17);
-            border: 1px solid rgba(216, 190, 196, 0.30);
-            color: #F3F0EC;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            font-size: 1.15rem;
-            flex-shrink: 0;
-        }
-
-        .student-meta {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .student-name {
-            font-weight: 700;
-            font-size: 1.05rem;
-            color: #ffffff;
-            margin-bottom: 2px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .student-sub {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-        }
-
-        .status-pill {
-            padding: 6px 14px;
-            border-radius: 999px;
-            font-size: 0.8rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            flex-shrink: 0;
-        }
-
-        .status-absent {
-            background: rgba(239, 68, 68, 0.16);
-            color: #f87171;
-            border: 1px solid rgba(239, 68, 68, 0.3);
-        }
-
-        .status-late {
-            background: rgba(245, 158, 11, 0.16);
-            color: #fbbf24;
-            border: 1px solid rgba(245, 158, 11, 0.3);
-        }
-
-        /* Class Details Grid */
-        .info-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 12px;
-            margin-bottom: 24px;
-        }
-
-        .info-chip {
             background: var(--card-surface);
-            border: 1px solid var(--card-border);
-            border-radius: 10px;
-            padding: 10px 14px;
-        }
-
-        .info-chip-label {
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
+            font-size: 0.875rem;
+            line-height: 1.45;
             color: var(--text-muted);
-            margin-bottom: 2px;
+            overflow-wrap: anywhere;
         }
 
-        .info-chip-val {
-            font-size: 0.88rem;
-            font-weight: 600;
-            color: #f1f5f9;
-            overflow-wrap: anywhere;
+        .excuse-about strong {
+            font-size: 1rem;
+            color: #ffffff;
+        }
+
+        .excuse-about .excuse-by {
+            color: var(--rose-accent);
         }
 
         /* Form Controls */
@@ -399,21 +296,8 @@
         }
 
         @media (max-width: 576px) {
-            .portal-header {
-                padding: 24px 20px 20px;
-            }
             .portal-body {
                 padding: 20px;
-            }
-            .info-grid {
-                grid-template-columns: minmax(0, 1fr);
-            }
-            .student-banner {
-                flex-direction: column;
-                text-align: center;
-            }
-            .student-avatar {
-                margin: 0 auto;
             }
         }
     </style>
@@ -421,66 +305,15 @@
 <body>
     <div class="portal-container">
         <div class="portal-card">
-            <div class="portal-header">
-                <div class="portal-badge-icon">
-                    <i class="bi bi-file-earmark-medical"></i>
-                </div>
-                <h1 class="portal-title">Submit Excuse Letter</h1>
-                <p class="portal-subtitle">Smart Classroom Attendance • Verified Parent / Guardian Portal</p>
-            </div>
-
             <div class="portal-body">
-                <!-- Student Banner -->
-                <div class="student-banner">
-                    <div class="student-avatar">
-                        {{ strtoupper(substr($attendance->user?->name ?? 'S', 0, 1)) }}
-                    </div>
-                    <div class="student-meta">
-                        <div class="student-name">{{ $attendance->user?->name ?? 'Student' }}</div>
-                        <div class="student-sub">
-                            Student ID: <strong>{{ $attendance->user?->student_number ?? 'N/A' }}</strong>
-                            @if($attendance->user?->course)
-                                &bull; {{ $attendance->user?->course }} {{ $attendance->user?->section }}
-                            @endif
-                        </div>
-                    </div>
-                    <div>
-                        <span class="status-pill {{ strtolower($attendance->status) === 'absent' ? 'status-absent' : 'status-late' }}">
-                            {{ $attendance->status }}
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Class & Date Details -->
-                <div class="info-grid">
-                    <div class="info-chip">
-                        <div class="info-chip-label"><i class="bi bi-journal-bookmark me-1"></i> Class</div>
-                        <div class="info-chip-val" title="{{ $attendance->subject?->name ?? $attendance->subject_code }}">
-                            {{ $attendance->subject_code }} &bull; {{ $attendance->subject?->name ?? 'Class' }}
-                        </div>
-                    </div>
-                    <div class="info-chip">
-                        <div class="info-chip-label"><i class="bi bi-calendar-event me-1"></i> Date of Record</div>
-                        <div class="info-chip-val">
-                            {{ $attendance->date ? $attendance->date->format('l, F j, Y') : 'N/A' }}
-                        </div>
-                    </div>
-                    <div class="info-chip">
-                        <div class="info-chip-label"><i class="bi bi-person-badge me-1"></i> Class Teacher</div>
-                        <div class="info-chip-val">
-                            {{ $attendance->subject?->instructorUser?->name ?? 'Assigned Teacher' }}
-                        </div>
-                    </div>
-                    <div class="info-chip">
-                        <div class="info-chip-label"><i class="bi bi-clock-history me-1"></i> Review Window</div>
-                        <div class="info-chip-val" style="color: var(--rose-accent);">
-                            @if($attendance->date)
-                                Recommended by {{ $attendance->date->copy()->addDays(3)->format('M d, Y') }}
-                            @else
-                                Submit promptly for review
-                            @endif
-                        </div>
-                    </div>
+                <h1 class="portal-title">Submit excuse</h1>
+                <div class="excuse-about">
+                    <strong>{{ $attendance->user?->name ?? 'Student' }}</strong>
+                    <span>{{ $attendance->subject?->name ?? $attendance->subject_code }}</span>
+                    <span>{{ $attendance->status }}@if($attendance->date) on {{ $attendance->date->format('l, F j, Y') }}@endif</span>
+                    @if($attendance->date && today('Asia/Manila')->toDateString() <= $attendance->date->copy()->addDays(3)->toDateString())
+                        <span class="excuse-by">Send by {{ $attendance->date->copy()->addDays(3)->format('M j') }}</span>
+                    @endif
                 </div>
 
                 @if(session('error'))
@@ -510,32 +343,32 @@
                     <!-- Reason Category -->
                     <div class="mb-3">
                         <label class="form-label" for="reasonCategory">
-                            <span class="form-label-main">Primary Reason Category <span class="req-star" aria-hidden="true">*</span></span>
+                            <span class="form-label-main">Reason <span class="req-star" aria-hidden="true">*</span></span>
                         </label>
                         <select name="reason_category" id="reasonCategory" class="form-select" required>
-                            <option value="" disabled @selected(!old('reason_category'))>Select the primary reason...</option>
-                            <option value="Medical Illness" @selected(old('reason_category') === 'Medical Illness')>Illness / Medical Health Issue</option>
-                            <option value="Family Emergency" @selected(old('reason_category') === 'Family Emergency')>Urgent Family Emergency</option>
-                            <option value="Official School Activity" @selected(old('reason_category') === 'Official School Activity')>Official School / Extracurricular Activity</option>
-                            <option value="Severe Weather" @selected(old('reason_category') === 'Severe Weather')>Severe Weather / Transport Interruption</option>
-                            <option value="Personal / Other" @selected(old('reason_category') === 'Personal / Other')>Other Urgent Personal Matter</option>
+                            <option value="" disabled @selected(!old('reason_category'))>Select a reason</option>
+                            <option value="Medical Illness" @selected(old('reason_category') === 'Medical Illness')>Sick or medical</option>
+                            <option value="Family Emergency" @selected(old('reason_category') === 'Family Emergency')>Family emergency</option>
+                            <option value="Official School Activity" @selected(old('reason_category') === 'Official School Activity')>School activity or event</option>
+                            <option value="Severe Weather" @selected(old('reason_category') === 'Severe Weather')>Bad weather or transportation</option>
+                            <option value="Personal / Other" @selected(old('reason_category') === 'Personal / Other')>Other</option>
                         </select>
                     </div>
 
                     <!-- Reason Description -->
                     <div class="mb-3">
                         <label class="form-label" for="reasonText">
-                            <span class="form-label-main">Explanation &amp; Details <span class="req-star" aria-hidden="true">*</span></span>
+                            <span class="form-label-main">Explanation <span class="req-star" aria-hidden="true">*</span></span>
                             <span class="label-hint" id="charCount">0 / 1000</span>
                         </label>
-                        <textarea name="reason" id="reasonText" class="form-control" rows="4" maxlength="1000" required placeholder="Please provide specific details explaining why the student was absent or late, including symptoms, recovery dates, or emergency circumstances...">{{ old('reason') }}</textarea>
+                        <textarea name="reason" id="reasonText" class="form-control" rows="4" maxlength="1000" required placeholder="What happened?">{{ old('reason') }}</textarea>
                     </div>
 
                     <!-- Parent / Guardian Contact Details -->
                     <div class="row g-3 mb-3">
                         <div class="col-sm-6">
                             <label class="form-label" for="parentName">
-                                <span>Parent / Guardian Name</span>
+                                <span>Your name</span>
                                 <span class="label-hint">Optional</span>
                             </label>
                             <div class="input-group">
@@ -547,7 +380,7 @@
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label" for="parentPhone">
-                                <span>Contact Phone Number</span>
+                                <span>Your phone number</span>
                                 <span class="label-hint">Optional</span>
                             </label>
                             <div class="input-group">
@@ -562,8 +395,8 @@
                     <!-- Attachment Upload Zone -->
                     <div class="mb-4">
                         <label class="form-label" for="attachmentInput">
-                            <span>Supporting Document / Medical Certificate</span>
-                            <span class="label-hint">Optional (Max 5MB)</span>
+                            <span>Letter or medical certificate</span>
+                            <span class="label-hint">Optional</span>
                         </label>
 
                         <div id="dropzone" class="dropzone">
@@ -571,8 +404,8 @@
                             <div class="dropzone-icon">
                                 <i class="bi bi-cloud-arrow-up"></i>
                             </div>
-                            <div class="dropzone-text">Click or drag file here to attach document</div>
-                            <p class="dropzone-hint">Accepted formats: JPG, PNG, WEBP, or PDF (Medical note, doctor's excuse, parent letter)</p>
+                            <div class="dropzone-text">Tap to add a file</div>
+                            <p class="dropzone-hint">JPG, PNG, WEBP or PDF, up to 5 MB</p>
                         </div>
 
                         <!-- Preview Card -->
@@ -594,14 +427,14 @@
                     <!-- Submit Action -->
                     <button type="submit" id="submitBtn" class="btn-submit">
                         <i class="bi bi-send-check"></i>
-                        <span id="submitBtnText">Submit Excuse Letter for Review</span>
+                        <span id="submitBtnText">Submit excuse</span>
                         <div id="submitSpinner" class="spinner-border spinner-border-sm d-none" role="status"></div>
                     </button>
                 </form>
 
                 <div class="portal-security-footer">
                     <i class="bi bi-shield-lock-fill" style="color: var(--rose-accent);" aria-hidden="true"></i>
-                    <span>Secure single-use verified portal. Submissions are delivered directly to the teacher.</span>
+                    <span>This goes straight to the teacher. You can send it once.</span>
                 </div>
             </div>
         </div>
@@ -705,7 +538,7 @@
                 const maxBytes = 5 * 1024 * 1024; // 5MB
 
                 if (file.size > maxBytes) {
-                    showError('Selected file exceeds the 5MB size limit. Please upload a smaller file or compressed image.');
+                    showError('This file is larger than 5 MB. Please choose a smaller one.');
                     fileInput.value = '';
                     preview.style.display = 'none';
                     return;
@@ -715,7 +548,7 @@
                 const validExts = /\.(jpg|jpeg|png|webp|pdf)$/i;
 
                 if (!validMimes.includes(file.type) && !validExts.test(file.name)) {
-                    showError('Invalid file type. Only JPG, PNG, WEBP, and PDF documents are supported.');
+                    showError('Please choose a JPG, PNG, WEBP or PDF file.');
                     fileInput.value = '';
                     preview.style.display = 'none';
                     return;
@@ -757,13 +590,13 @@
                 const text = reasonText.value.trim();
                 if (text.length < 5) {
                     e.preventDefault();
-                    showError('Please provide a meaningful explanation (at least 5 characters).');
+                    showError('Please write a few words about what happened.');
                     reasonText.focus();
                     return;
                 }
 
                 submitBtn.disabled = true;
-                submitBtnText.textContent = 'Submitting Excuse...';
+                submitBtnText.textContent = 'Submitting…';
                 submitSpinner.classList.remove('d-none');
             });
         });

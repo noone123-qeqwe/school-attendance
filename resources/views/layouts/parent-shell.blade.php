@@ -28,7 +28,7 @@
             request()->routeIs('parent.child.warnings') => 'Warnings & Notices',
             request()->routeIs('parent.schedule') => 'Class Schedule',
             request()->routeIs('parent.excuses', 'parent.excuse.show') => 'Excuse Requests',
-            request()->routeIs('parent.excuses.create_general', 'parent.child.excuse') => 'Submit Excuse Letter',
+            request()->routeIs('parent.excuses.create_general', 'parent.child.excuse') => 'Submit excuse',
             request()->routeIs('parent.notifications*') => 'Alerts',
             request()->routeIs('parent.link*') => 'My Children',
             request()->routeIs('parent.profile*') => 'Account Settings',
@@ -77,7 +77,7 @@
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
         ],
         [
-            'label' => 'Submit Excuse Letter',
+            'label' => 'Submit excuse',
             'hint' => 'Send an absence excuse letter with supporting document',
             'keywords' => 'submit excuse absence letter upload document form',
             'url' => route('parent.excuses.create_general', $selectedChildId ? ['child_id' => $selectedChildId] : []),
@@ -277,10 +277,10 @@
                        class="pf-topbar-cta"
                        id="headerSubmitExcuseBtn"
                        data-parent-child-context
-                       aria-label="Submit Excuse"
-                       title="Submit Excuse">
+                       aria-label="Submit excuse"
+                       title="Submit excuse">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M3 15h6"/><path d="M6 12v6"/></svg>
-                        <span>Submit Excuse</span>
+                        <span>Submit excuse</span>
                     </a>
                     @endunless
 
@@ -354,7 +354,7 @@
         <a href="{{ route('parent.excuses.create_general', $selectedChildId ? ['child_id' => $selectedChildId] : []) }}"
            class="pf-bn-fab-slot mbn-item-featured {{ $bnExcuseFabActive ? 'active' : '' }}"
            data-parent-child-context
-           aria-label="Submit Excuse"
+           aria-label="Submit excuse"
            @if($bnExcuseFabActive) aria-current="page" @endif>
             <span class="pf-bn-fab">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M3 15h6"/><path d="M6 12v6"/></svg>

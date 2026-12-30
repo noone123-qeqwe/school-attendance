@@ -177,7 +177,7 @@
             quickActionChips = [
                 { label: 'Attendance & calendar', icon: 'bi-calendar-check', url: '{{ \App\Support\ParentNavigation::url("parent.calendar", $parentPaletteChildId ? (int) $parentPaletteChildId : null) }}' },
                 { label: 'Schedule', icon: 'bi-clock', url: '{{ \App\Support\ParentNavigation::url("parent.schedule", $parentPaletteChildId ? (int) $parentPaletteChildId : null) }}' },
-                { label: 'Submit Excuse', icon: 'bi-file-earmark-text-fill', url: '{{ route("parent.excuses.create_general", $parentPaletteChildId ? ["child_id" => $parentPaletteChildId] : []) }}' },
+                { label: 'Submit excuse', icon: 'bi-file-earmark-text-fill', url: '{{ route("parent.excuses.create_general", $parentPaletteChildId ? ["child_id" => $parentPaletteChildId] : []) }}' },
                 { label: 'My children', icon: 'bi-people', url: '{{ route("parent.link.form") }}' }
             ];
         @else
@@ -195,7 +195,7 @@
                 { label: 'Check-in Code', icon: 'bi-qr-code-scan', action: 'openScanner', url: '{{ route("mobile.scan", ["open_code" => 1]) }}' },
                 { label: 'My Schedule', icon: 'bi-calendar-week-fill', url: '{{ route("student.schedule") }}' },
                 { label: 'View Records', icon: 'bi-clock-history', url: '{{ route("student.calendar") }}#attendance-records' },
-                { label: 'Submit Excuse', icon: 'bi-file-earmark-medical-fill', url: '{{ route("excuses") }}' }
+                { label: 'Submit excuse', icon: 'bi-file-earmark-medical-fill', url: '{{ route("excuses") }}' }
             ];
         @endif
     @endauth

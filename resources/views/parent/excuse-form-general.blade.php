@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Submit Excuse Letter')
+@section('page-title', 'Submit excuse')
 
 @section('content')
 <div class="pf-stack pf-form-page">
@@ -122,7 +122,7 @@
 
             <div class="pf-form-actions form-end-actions">
                 <a href="{{ route('parent.excuses') }}" class="pf-btn pf-btn-ghost">Cancel</a>
-                <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit Excuse Letter</button>
+                <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit excuse</button>
             </div>
         </form>
     </section>

@@ -205,9 +205,6 @@
             <button type="button" class="tf-btn tf-btn-ghost tf-btn-sm" data-close-modal="tfViewEventModal">Close</button>
         </div>
     </div>
-    <button type="button" class="tf-modal-circle-close" data-close-modal="tfViewEventModal" aria-label="Close event details">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-    </button>
 </div>
 
 {{-- Reschedule Event Modal (Oxblood & Porcelain) --}}
@@ -255,9 +252,6 @@
             </div>
         </form>
     </div>
-    <button type="button" class="tf-modal-circle-close" data-close-modal="tfRescheduleModal" aria-label="Close reschedule form">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-    </button>
 </div>
 
 <script @cspNonce>

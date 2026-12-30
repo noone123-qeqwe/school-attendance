@@ -66,7 +66,7 @@ class FormAndHistoryUiTest extends TestCase
 
     public function test_excuse_forms_show_missed_fields_in_the_page(): void
     {
-        foreach (['excuses/create', 'excuses/create_general', 'parent/excuse-form', 'parent/excuse-form-general', 'teacher/my_excuses/create'] as $view) {
+        foreach (['excuses/form', 'parent/excuse-form', 'parent/excuse-form-general', 'teacher/my_excuses/create'] as $view) {
             $this->assertStringContainsString('data-inline-errors', File::get(resource_path("views/{$view}.blade.php")), $view);
         }
     }

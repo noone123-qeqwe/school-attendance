@@ -46,6 +46,14 @@
     const endDialog = document.querySelector('[data-assistant-end]');
     const donePanel = document.querySelector('[data-assistant-done]');
     const mePanel = document.querySelector('[data-assistant-me]');
+    const page = document.querySelector('[data-assistant-live]');
+    // Without this the QR would be out of reach on a phone whose camera or location does not work.
+    let seesClass = !page?.classList.contains('is-before-check-in');
+    mePanel?.querySelector('[data-see-class]').addEventListener('click', () => {
+        seesClass = true;
+        page.classList.remove('is-before-check-in');
+        monitorRoot?.querySelector('[data-lam-qr-toggle-btn]')?.focus();
+    });
     const leaveButton = mePanel?.querySelector('[data-leave-ask]');
     let leaveRequested = mePanel?.dataset.requested === '1';
     let mayLeave = false;
@@ -96,6 +104,7 @@
         put('[data-me-title]', title);
         put('[data-me-text]', text);
         mePanel.querySelector('[data-me-check-in]').hidden = !waiting;
+        page.classList.toggle('is-before-check-in', Boolean(waiting) && !seesClass && !stopped);
         leaveButton.hidden = !present || !canAsk || Boolean(me.released) || (leaveRequested && !mayLeave);
         leaveButton.textContent = mayLeave ? (leaveConfirming ? 'Yes, leave now' : 'Leave early') : 'Ask to leave early';
     }
@@ -210,6 +219,7 @@
         stopped = true;
         if (endDialog?.open) endDialog.close();
         if (mePanel) mePanel.hidden = true;
+        page?.classList.remove('is-before-check-in');
         // Nothing here works any more, so only the way back stays.
         monitorRoot?.querySelectorAll('.lam-controls .lam-btn').forEach((button) => { button.hidden = true; });
         liveMonitor?.closeQrDock();

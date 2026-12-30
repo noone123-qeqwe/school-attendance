@@ -13,8 +13,6 @@
         <div class="pf-children" role="tablist" aria-label="Choose a child">
             @foreach($childrenData as $summary)
             @php
-                $summaryRate = (int) $summary->rate;
-                $summaryTone = \App\Support\AttendanceRate::pick($summary->total === 0 ? null : $summaryRate, 'is-emerald', 'is-amber', 'is-danger');
                 $summarySelected = $selectedChild?->id === $summary->child->id;
             @endphp
             <button type="button" role="tab" id="childTab_{{ $summary->child->id }}" class="pf-child-tab {{ $summarySelected ? 'active' : '' }}"
@@ -22,7 +20,6 @@
                     aria-selected="{{ $summarySelected ? 'true' : 'false' }}" tabindex="{{ $summarySelected ? '0' : '-1' }}">
                 <span class="pf-child-tab-name">{{ $summary->child->name }}</span>
                 <span class="pf-child-tab-note">@if($summary->warningsTotal > 0)<span class="is-warn">{{ $summary->warningsTotal }} {{ Str::plural('warning', $summary->warningsTotal) }}</span> · @endif{{ $summary->classDay->summary }}</span>
-                <span class="pf-child-tab-rate pf-kpi-val {{ $summaryTone }}"><span class="visually-hidden">Attendance rate </span>{{ $summary->total === 0 ? '—' : $summaryRate . '%' }}</span>
             </button>
             @endforeach
         </div>
@@ -58,7 +55,8 @@
             $recentRecords = $child->attendances->take(5);
             $eligible = $child->attendances->filter(fn ($record) => in_array($record->status, ['Absent', 'Late'], true)
                 && !$record->excused && !$record->excuseSubmission && $record->date->lte(today('Asia/Manila')));
-            $needsAction = $eligible->isNotEmpty() || $data->pendingExcuses > 0 || $announcements->isNotEmpty();
+            $needsParent = $data->warnings->isNotEmpty() || $eligible->isNotEmpty() || $data->pendingExcuses > 0;
+            $needsAction = $needsParent || $announcements->isNotEmpty();
         @endphp
 
         <div class="pf-stack"
@@ -156,8 +154,20 @@
 
             @if($needsAction)
                 <section class="pf-card is-tight pf-attention" aria-labelledby="attentionTitle_{{ $child->id }}">
-                    <h3 class="pf-card-title" id="attentionTitle_{{ $child->id }}">{{ $eligible->isNotEmpty() || $data->pendingExcuses > 0 ? 'Needs your attention' : 'For you' }}</h3>
+                    <h3 class="pf-card-title" id="attentionTitle_{{ $child->id }}">{{ $needsParent ? 'Needs your attention' : 'For you' }}</h3>
                     <ul>
+                        @foreach($data->warnings->take(3) as $warning)
+                            <li class="pf-attention-warning">
+                                <span class="pf-attention-mark {{ $warning->type === 'warning_consecutive_3' ? 'is-absent' : 'is-late' }}" aria-hidden="true"></span>
+                                <span class="pf-attention-copy">
+                                    <strong>{{ $warning->type === 'warning_consecutive_3' ? 'OSAS required' : 'Warning' }}: {{ $warning->subject->name ?? $warning->subject_code }}</strong>
+                                    <small>{{ $warning->created_at->format('M j') }} · Sent to {{ $child->name }}: {{ $warning->message }}</small>
+                                </span>
+                                @if($loop->first)
+                                    <a href="{{ route('parent.child.warnings', $child) }}" class="pf-link">{{ $data->warningsTotal > 1 ? 'All warnings (' . $data->warningsTotal . ')' : 'See warning' }}</a>
+                                @endif
+                            </li>
+                        @endforeach
                         @foreach($eligible->take(3) as $att)
                             @php
                                 $code = $att->subject_code ?: $att->subject?->code;
@@ -169,7 +179,7 @@
                                     <strong>{{ $att->status === 'Late' ? 'Late for' : 'Absent from' }} {{ $name }}</strong>
                                     <small>{{ $att->date->format('l, M j') }} · No excuse sent</small>
                                 </span>
-                                <a href="{{ route('parent.child.excuse', [$child, $att]) }}" class="pf-btn {{ $loop->first ? 'pf-btn-primary' : 'pf-btn-ghost' }} is-sm"
+                                <a href="{{ route('parent.child.excuse', [$child, $att]) }}" class="pf-btn pf-btn-ghost is-sm"
                                    aria-label="Submit excuse for {{ $code }} on {{ $att->date->format('M j, Y') }}">Submit excuse</a>
                             </li>
                         @endforeach
@@ -202,7 +212,7 @@
                         @endif
                     </ul>
                 </section>
-            @elseif($data->warnings->isEmpty() && $data->total > 0)
+            @elseif($data->total > 0)
                 <p class="pf-all-clear"><i class="bi bi-check-circle" aria-hidden="true"></i> Nothing needs your action right now.</p>
             @endif
 
@@ -262,6 +272,8 @@
                         @endif
                     </section>
 
+                    {{-- With one class its rate is the same number as above. --}}
+                    @if($subjectStats->count() !== 1)
                     <section class="pf-card is-tight">
                         <div class="pf-card-head">
                             <div class="pf-card-title-group">
@@ -298,46 +310,11 @@
                             </div>
                         @endif
                     </section>
+                    @endif
                 </div>
 
-                {{-- Right Column: Warnings & Notices + Class schedule --}}
+                {{-- Right column: next classes. Warnings are all in "Needs your attention". --}}
                 <div class="pf-bento-col">
-                    <section class="pf-card is-tight {{ $data->warnings->isNotEmpty() ? 'pf-active-warnings' : '' }}">
-                        <div class="pf-card-head">
-                            <h3 class="pf-card-title">Warnings &amp; notices</h3>
-                            <div class="pf-record-links">
-                                @if($data->warnings->isNotEmpty())
-                                    <a href="{{ route('parent.child.warnings', $child) }}" class="pf-link">All warnings ({{ $data->warningsTotal }})</a>
-                                @endif
-                                <a href="{{ route('parent.notifications', ['child_id' => $child->id]) }}" class="pf-link">Alerts</a>
-                            </div>
-                        </div>
-
-                        @if($data->warnings->isEmpty())
-                            <div class="pf-standing-good">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
-                                <div>
-                                    <div class="pf-standing-good-title">No attendance warnings</div>
-                                    <div class="pf-standing-good-text">Any new warnings for {{ $child->name }} will appear here.</div>
-                                </div>
-                            </div>
-                        @else
-                            <div class="pf-stack" style="gap:8px;">
-                                @foreach($data->warnings->take(3) as $warning)
-                                    <div class="pf-warning-box {{ $warning->type === 'warning_consecutive_3' ? 'is-severe' : '' }}">
-                                        <div class="pf-warning-top">
-                                            <span class="pf-warning-sev">{{ $warning->type === 'warning_consecutive_3' ? 'OSAS Required' : ($warning->type === 'warning' ? 'Warning' : 'Advisory') }}</span>
-                                            <span class="pf-card-sub">{{ $warning->created_at->format('M d, Y') }}</span>
-                                        </div>
-                                        <div class="pf-warning-subj">{{ $warning->subject->name ?? $warning->subject_code }}</div>
-                                        <p class="pf-warning-msg"><strong>Sent to {{ $child->name }}:</strong> {{ $warning->message }}</p>
-                                    </div>
-                                @endforeach
-                            </div>
-                        @endif
-
-                    </section>
-
                     <section class="pf-card is-tight">
                         <div class="pf-card-head">
                             <h3 class="pf-card-title">Next classes</h3>

@@ -52,7 +52,7 @@ function guarded(fields, rejected = false) {
     const document = {
         referrer: '',
         addEventListener: listen(on.document),
-        getElementById: () => ({ open: false, hasAttribute: (name) => rejected && name === 'data-rejected' }),
+        getElementById: (id) => (id === 'mobileBottomNav' ? null : { open: false, hasAttribute: (name) => rejected && name === 'data-rejected' }),
         querySelectorAll: (selector) => (selector.includes('data-guard-unsaved') ? [form] : []),
     };
     vm.runInNewContext(source, { document, URL, WeakMap, WeakSet, JSON, window: { location: new URL(site), addEventListener: listen(on.window) } });

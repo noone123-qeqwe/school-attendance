@@ -7,22 +7,18 @@
     $approvedCount = $excuseSubmissions->where('status', 'approved')->count();
     $rejectedCount = $excuseSubmissions->where('status', 'rejected')->count();
     $totalCount = $excuseSubmissions->count();
-    $enrolledSubjects = $subjects ?? collect();
 @endphp
 
 <div>
     <header class="sf-page-head">
         <div>
             <h1 data-same-title>Excuse Submissions</h1>
-            <p>Submit supporting documentation for missed classes and track teacher review status</p>
+            <p>Send an excuse for a class you missed and see your teacher’s answer.</p>
         </div>
         <div class="sf-page-actions">
-            <button type="button" class="sf-btn sf-btn-primary" id="sfOpenExcuseModalBtn" onclick="window.openSfModal?.('sfSubmitExcuseModal')">
+            <a href="{{ route('excuses.create_general') }}" class="sf-btn sf-btn-primary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                <span>Excuse one class</span>
-            </button>
-            <a href="{{ route('excuses.create_general') }}" class="sf-btn sf-btn-ghost" >
-                Excuse several classes
+                <span>Submit excuse</span>
             </a>
         </div>
     </header>
@@ -45,7 +41,7 @@
                     <h2 class="sf-card-title">Needs an excuse</h2>
                     <span class="sf-pill is-danger sf-mono">{{ $absentRecords->count() }}</span>
                 </div>
-                <span style="font-size:0.75rem;color:var(--sf-text-muted);">Official absences without a submitted excuse</span>
+                <span style="font-size:0.75rem;color:var(--sf-text-muted);">Absences with no excuse yet</span>
             </div>
             <div>
                 @foreach($absentRecords as $record)
@@ -151,10 +147,8 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
                 </span>
                 <h3>No excuse submissions</h3>
-                <p>If you missed a class due to illness, family emergency, or an official campus activity, submit a documented excuse for review.</p>
-                <button type="button" class="sf-btn sf-btn-primary" style="margin-top:8px;" onclick="window.openSfModal?.('sfSubmitExcuseModal')">
-                    + Submit an excuse
-                </button>
+                <p>If you missed a class, send your teacher an excuse here.</p>
+                <a href="{{ route('excuses.create_general') }}" class="sf-btn sf-btn-primary" style="margin-top:8px;">Submit excuse</a>
             </div>
         @endforelse
         <div class="sf-empty-state" id="sfExcuseFilterEmpty" hidden>
@@ -164,73 +158,6 @@
     </section>
 </div>
 
-{{-- Submit Excuse Request Modal (Desktop & Mobile with circular bottom X close button) --}}
-<div class="sf-modal-backdrop" id="sfSubmitExcuseModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="sfSubmitExcuseTitle">
-    <div class="sf-modal-card is-wide">
-        <div class="sf-modal-head">
-            <div>
-                <h3 id="sfSubmitExcuseTitle">Submit an Excuse Request</h3>
-                <p>Attach supporting documentation for teacher review</p>
-            </div>
-            <button type="button" class="sf-modal-close" data-close-modal="sfSubmitExcuseModal" aria-label="Close">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-            </button>
-        </div>
-        <form data-guard-unsaved action="{{ route('excuses.store_general') }}" method="POST" enctype="multipart/form-data" id="sfModalExcuseForm">
-            @csrf
-            <div class="sf-modal-body" style="display:flex;flex-direction:column;gap:12px;">
-                <div class="sf-form-grid-2">
-                    <div>
-                        <label class="sf-label" for="sfModalCourse">Course *</label>
-                        <select name="subject_code" id="sfModalCourse" class="sf-select" required>
-                            @forelse($enrolledSubjects as $subj)
-                                <option value="{{ $subj->code }}" @selected(old('subject_code') === $subj->code)>{{ $subj->code }} — {{ $subj->name }}</option>
-                            @empty
-                                <option value="">No classes yet</option>
-                            @endforelse
-                        </select>
-                    </div>
-                    <div>
-                        <label class="sf-label" for="sfModalDate">Absence Date *</label>
-                        <input type="date" name="date" id="sfModalDate" class="sf-input" max="{{ today()->toDateString() }}" value="{{ old('date', date('Y-m-d')) }}" required>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="sf-label" for="sfModalReason">Reason Category *</label>
-                    <select name="reason" id="sfModalReason" class="sf-select" required>
-                        <option value="Medical/Health Issues" @selected(old('reason') === 'Medical/Health Issues')>Medical / Illness</option>
-                        <option value="Family Emergency" @selected(old('reason') === 'Family Emergency')>Family Emergency</option>
-                        <option value="Official School Activity / Event" @selected(old('reason') === 'Official School Activity / Event')>Official School Activity / Event</option>
-                        <option value="Personal Emergency" @selected(old('reason') === 'Personal Emergency')>Personal Emergency</option>
-                        <option value="Transportation Issues" @selected(old('reason') === 'Transportation Issues')>Transportation Issues</option>
-                        <option value="Weather Conditions" @selected(old('reason') === 'Weather Conditions')>Weather Conditions</option>
-                        <option value="Academic Activity" @selected(old('reason') === 'Academic Activity')>Academic Activity</option>
-                        <option value="Other" @selected(old('reason') === 'Other')>Other</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="sf-label" for="sfModalAttachment">Supporting Document (Optional)</label>
-                    <input type="file" name="attachments[]" id="sfModalAttachment" class="sf-input" multiple accept=".jpg,.jpeg,.png,.pdf,.doc,.docx">
-                    <div id="sfModalAttachmentInfo" style="font-size:0.75rem;color:var(--sf-text-muted);margin-top:4px;">Medical certificate, letter, or proof (JPG, PNG, PDF, DOC · Max 5MB)</div>
-                </div>
-
-                <div>
-                    <label class="sf-label" for="sfModalDesc">Explanation *</label>
-                    <textarea name="description" id="sfModalDesc" class="sf-textarea" maxlength="500" placeholder="Briefly explain why you missed this class..." required>{{ old('description') }}</textarea>
-                </div>
-            </div>
-            <div class="sf-modal-foot">
-                <button type="button" class="sf-btn sf-btn-ghost" data-close-modal="sfSubmitExcuseModal">Cancel</button>
-                <button type="submit" id="sfModalExcuseSubmitBtn" class="sf-btn sf-btn-primary">Submit Request</button>
-            </div>
-        </form>
-    </div>
-    <button type="button" class="sf-modal-circle-close sf-mobile-only" data-close-modal="sfSubmitExcuseModal" aria-label="Close modal">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-    </button>
-</div>
 @endsection
 
 @section('scripts')
@@ -256,28 +183,6 @@
             });
             if (emptyEl) emptyEl.hidden = rows.length === 0 || shown > 0;
         });
-    });
-
-    document.getElementById('sfModalAttachment')?.addEventListener('change', function () {
-        const info = document.getElementById('sfModalAttachmentInfo');
-        const files = Array.from(this.files || []);
-        const oversized = files.find((f) => f.size > 5 * 1024 * 1024);
-        if (files.length > 5 || oversized) {
-            this.value = '';
-            const msg = files.length > 5 ? 'Please attach at most 5 files.' : (oversized.name + ' exceeds the 5MB limit.');
-            if (info) { info.style.color = 'var(--sf-danger)'; info.textContent = msg; }
-            window.showToast?.(msg, 'error');
-            return;
-        }
-        if (info) {
-            info.style.color = 'var(--sf-text-muted)';
-            info.textContent = files.length ? (files.length + ' file(s): ' + files.map((f) => f.name).join(', ')) : 'Medical certificate, letter, or proof (JPG, PNG, PDF, DOC · Max 5MB)';
-        }
-    });
-
-    document.getElementById('sfModalExcuseForm')?.addEventListener('submit', function () {
-        const btn = document.getElementById('sfModalExcuseSubmitBtn');
-        if (btn) { btn.disabled = true; btn.textContent = 'Submitting…'; }
     });
 })();
 </script>

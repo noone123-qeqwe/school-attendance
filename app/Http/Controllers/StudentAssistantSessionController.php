@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\ClassStudentAssistant;
 use App\Models\StudentAssistantAttendanceReport;
@@ -87,8 +88,14 @@ class StudentAssistantSessionController extends Controller
         $canAskToLeave = $classes->checksLocation($session);
         $leaveRequested = $canAskToLeave && $classes->leaveRequested($session, $assistant);
 
+        // On a phone, checking in comes first and the rest of the class waits below one button.
+        $mustCheckIn = ! $showSubmissionFeedback && ! $request->session()->has('errors') && ! Attendance::where('user_id', $assistant->id)
+            ->where('subject_code', $session->subject_code)
+            ->where('date', $session->created_at->copy()->timezone('Asia/Manila')->toDateString())
+            ->where('status', '!=', 'Absent')->exists();
+
         return view('student-assistant.session', compact(
-            'canAskToLeave', 'leaveRequested', 'session', 'canSubmitAttendance', 'attendanceReportStudents', 'attendanceReports', 'showSubmissionFeedback'
+            'mustCheckIn', 'canAskToLeave', 'leaveRequested', 'session', 'canSubmitAttendance', 'attendanceReportStudents', 'attendanceReports', 'showSubmissionFeedback'
         ));
     }
 

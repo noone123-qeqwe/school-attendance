@@ -2428,39 +2428,6 @@ a.pf-kpi-card:hover {
 }
 
 /* Excuse Lifecycle Stepper */
-.pf-lifecycle {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    padding: 10px 12px;
-    margin-bottom: 12px;
-    border-radius: 11px;
-    background: var(--pf-surface-2);
-    border: 1px solid var(--pf-border);
-}
-.pf-lifecycle-step {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--pf-text-muted);
-    min-width: 0;
-}
-.pf-lifecycle-step.is-done { color: var(--pf-emerald); font-weight: 600; }
-.pf-lifecycle-step.is-current { color: var(--pf-amber-text); font-weight: 600; }
-.pf-lifecycle-step.is-rejected { color: var(--pf-danger); font-weight: 600; }
-.pf-lifecycle-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--pf-border-strong);
-    flex-shrink: 0;
-}
-.pf-lifecycle-step.is-done .pf-lifecycle-dot { background: var(--pf-emerald); }
-.pf-lifecycle-step.is-current .pf-lifecycle-dot { background: var(--pf-amber-text); box-shadow: 0 0 8px rgba(234, 179, 84, 0.55); }
-.pf-lifecycle-step.is-rejected .pf-lifecycle-dot { background: var(--pf-danger); }
-
 .pf-thread-grid {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);

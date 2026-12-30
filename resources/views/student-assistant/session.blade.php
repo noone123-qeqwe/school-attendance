@@ -7,7 +7,7 @@
 @section('assistant-content')
 @php $showReports = $canSubmitAttendance || $attendanceReports->isNotEmpty(); @endphp
 
-<div class="lam-page-wrap assistant-live">
+<div @class(['lam-page-wrap assistant-live', 'is-before-check-in' => $mustCheckIn]) data-assistant-live>
     {{-- Compact Top Utility Strip (Breadcrumb + Session End + Submissions) --}}
     <nav class="lam-utility-bar" aria-label="Student assistant session utilities">
         <div class="lam-utility-left">
@@ -21,15 +21,6 @@
                 <span>Ends <time data-assistant-session-end datetime="{{ $session->session_ends_at->toAtomString() }}">{{ $session->session_ends_at->copy()->timezone('Asia/Manila')->format('g:i A') }}</time></span>
             </span>
         </div>
-
-        @if($showReports)
-            <div class="lam-utility-right">
-                <a class="lam-util-btn" href="#attendance-reports">
-                    <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
-                    <span>{{ $canSubmitAttendance ? 'Help a classmate' : 'Your submissions' }}</span>
-                </a>
-            </div>
-        @endif
     </nav>
 
     <section class="assistant-panel assistant-done" data-assistant-done aria-labelledby="assistant-done-title" hidden>
@@ -43,14 +34,16 @@
     {{-- The assistant is a student too. This is their own attendance, in one place. --}}
     <section class="assistant-panel assistant-me" data-assistant-me data-student-id="{{ auth()->id() }}" data-can-ask="{{ $canAskToLeave ? '1' : '0' }}" data-requested="{{ $leaveRequested ? '1' : '0' }}" data-leave-url="{{ route('student-assistant.sessions.leave', $session) }}" aria-labelledby="assistant-me-title">
         <div role="status">
-            <h2 class="assistant-panel-title" id="assistant-me-title" data-me-title>Your attendance</h2>
-            <p class="assistant-muted" data-me-text>Checking your attendance…</p>
+            <p class="assistant-me-class">{{ $session->subject?->name ?? $session->subject_code }}</p>
+            <h2 class="assistant-panel-title" id="assistant-me-title" data-me-title>{{ $mustCheckIn ? 'Check in first' : 'Your attendance' }}</h2>
+            <p class="assistant-muted" data-me-text>{{ $mustCheckIn ? 'Do this before your classmates start scanning. You will come back here to show the QR.' : 'Checking your attendance…' }}</p>
         </div>
-        <form method="POST" action="{{ route('student-assistant.sessions.check-in', $session) }}" data-me-check-in hidden>
+        <form method="POST" action="{{ route('student-assistant.sessions.check-in', $session) }}" data-me-check-in @if(!$mustCheckIn) hidden @endif>
             @csrf
             <button class="assistant-button assistant-button--primary" type="submit">Check in on this phone</button>
         </form>
         <button class="assistant-button assistant-button--secondary" type="button" data-leave-ask hidden>Ask to leave early</button>
+        <button class="assistant-button assistant-button--secondary assistant-see-class" type="button" data-see-class>Show the class now</button>
     </section>
 
     <dialog class="assistant-dialog" data-assistant-end data-url="{{ route('student-assistant.sessions.end', $session) }}" aria-labelledby="assistant-end-title">
@@ -74,11 +67,9 @@
         'canOverrideStatus' => false,
         'initiallyVisible' => true,
         'qrDockPartial' => 'partials.live-monitor-assistant-qr',
+        'afterHeaderPartial' => $showReports ? 'student-assistant.attendance-reports' : null,
     ])
 
-    @if($showReports)
-        @include('student-assistant.attendance-reports')
-    @endif
 </div>
 @endsection
 

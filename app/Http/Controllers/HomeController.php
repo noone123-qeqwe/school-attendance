@@ -709,15 +709,7 @@ class HomeController extends Controller
         $subjects = app(\App\Services\StudentScheduleService::class)->subjectsFor($user);
         $subjectsByCode = $subjects->keyBy('code');
 
-        // Get unexcused, non-future absent attendance records that can be excused
-        $todayManila = now('Asia/Manila')->toDateString();
-        $absentRecords = Attendance::where('user_id', $user->id)
-            ->where('status', 'Absent')
-            ->where('excused', false)
-            ->where('date', '<=', $todayManila)
-            ->doesntHave('excuseSubmission')
-            ->orderBy('date', 'desc')
-            ->get();
+        $absentRecords = $this->excusableAbsences($user);
 
         // Get all excuse submissions
         $excuseSubmissions = ExcuseSubmission::with(['attendance'])
@@ -768,26 +760,32 @@ class HomeController extends Controller
             return redirect()->route('excuses')->with('error', 'Excuse already submitted for this absence.');
         }
 
-        $user = Auth::user();
-        $subjects = app(\App\Services\StudentScheduleService::class)->subjectsFor($user);
-
-        // Find any other unexcused absent records on the same date that don't have excuse submissions yet
-        $sameDayAttendances = Attendance::where('user_id', $user->id)
-            ->where('date', Carbon::parse($attendance->date)->toDateString())
-            ->where('status', 'Absent')
-            ->where('excused', false)
-            ->whereDoesntHave('excuseSubmission')
-            ->get()
-            ->keyBy('subject_code');
-
-        return view('excuses.create', compact('attendance', 'subjects', 'sameDayAttendances'));
+        return $this->excuseForm($attendance->id);
     }
 
     public function createGeneralExcuse()
     {
-        $user = Auth::user();
-        $subjects = app(\App\Services\StudentScheduleService::class)->subjectsFor($user);
-        return view('excuses.create_general', compact('subjects'));
+        return $this->excuseForm();
+    }
+
+    /** One form for every excuse. The absence the student came from is already ticked. */
+    private function excuseForm(?int $chosenId = null)
+    {
+        $absences = $this->excusableAbsences(Auth::user())->load('subject');
+
+        return view('excuses.form', compact('absences', 'chosenId'));
+    }
+
+    /** Absences up to today that nobody has excused and that have no excuse sent yet, newest first. */
+    private function excusableAbsences(User $user)
+    {
+        return Attendance::where('user_id', $user->id)
+            ->where('status', 'Absent')
+            ->where('excused', false)
+            ->where('date', '<=', now('Asia/Manila')->toDateString())
+            ->doesntHave('excuseSubmission')
+            ->orderBy('date', 'desc')
+            ->get();
     }
 
     public function storeGeneralExcuse(Request $request)
