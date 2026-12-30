@@ -1,33 +1,35 @@
 {
-    "version": "9.1.318",
-    "installed_version": "9.1.318",
-    "release_id": "20261230.007",
-    "build": "20261230.007",
-    "commit": "eac5f3d",
+    "version": "9.1.319",
+    "installed_version": "9.1.319",
+    "release_id": "20261230.008",
+    "build": "20261230.008",
+    "commit": "50f6efb",
     "release_date": "2026-12-30",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.318",
+        "version": "9.1.319",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Download the app straight from \"Get the app\""
+            "Fill the face-check box with the camera picture",
+            "Lift the face sign-in limit for the test account until December 31",
+            "Point the Android app at the new website address"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.318",
-            "build": "20261230.007",
+            "version": "9.1.319",
+            "build": "20261230.008",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.318",
-            "build": "20261230.007",
-            "sw_version": "v20261230007",
+            "version": "9.1.319",
+            "build": "20261230.008",
+            "sw_version": "v20261230008",
             "min_supported_version": null
         },
         "android": {
