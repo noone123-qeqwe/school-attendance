@@ -12,14 +12,14 @@
         <h1 data-same-title>Assigned classes</h1>
         <p class="assistant-muted">Start attendance while your teacher is away, or open a class that is already running.</p>
     </div>
-    @if($showHistory || ($assignments->isNotEmpty() && $sessions->isEmpty()))
+    @if($attendanceReports->isNotEmpty() || ($assignments->isNotEmpty() && $sessions->isEmpty()))
         <nav class="assistant-quick-links" aria-label="Student Assistant actions">
             @if($assignments->isNotEmpty() && $sessions->isEmpty())
                 <a class="assistant-text-link" href="{{ route('student-assistant.classes') }}">
-                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Check for sessions
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
                 </a>
             @endif
-            @if($showHistory)
+            @if($attendanceReports->isNotEmpty())
                 <a class="assistant-text-link" href="#assistant-history">
                     <i class="bi bi-clock-history" aria-hidden="true"></i> Submission history
                 </a>
@@ -34,7 +34,14 @@
 
 <div class="assistant-class-list">
     @forelse($orderedAssignments as $assignment)
-        @php $classSessions = $sessionsByClass->get($assignment->subject?->code, collect()); @endphp
+        @php
+            $classSessions = $sessionsByClass->get($assignment->subject?->code, collect());
+            $refusal = $refusals->get($assignment->subject_id);
+            $now = now('Asia/Manila');
+            $slot = $assignment->subject?->schedules
+                ->filter(fn ($schedule) => strcasecmp((string) $schedule->day, $now->format('l')) === 0 && (string) $schedule->end_time > $now->format('H:i:s'))
+                ->sortBy('start_time')->first();
+        @endphp
         <article @class(['assistant-panel assistant-class', 'assistant-class--live' => $classSessions->isNotEmpty()])>
             <div class="assistant-class-details">
                 <div class="assistant-class-heading">
@@ -44,24 +51,25 @@
                     @endif
                 </div>
                 <p class="assistant-muted">
-                    <span>{{ $assignment->subject?->code }}</span>
-                    @if($assignment->subject?->section)
-                        <span> · {{ $assignment->subject->section }}</span>
-                    @endif
-                    <span> · Assigned until {{ $assignment->expires_at->format('M j, Y') }}</span>
+                    {{ collect([$assignment->subject?->code, $assignment->subject?->section, 'Assistant until ' . $assignment->expires_at->format('M j, Y')])->filter()->implode(' · ') }}
                 </p>
-                <p class="assistant-class-duty">
-                    {{ $assignment->can_submit_attendance ? 'Start, end, QR and attendance submissions' : 'Start, end and QR' }}
-                </p>
+                @if($slot)
+                    <ul class="assistant-facts">
+                        <li><i class="bi bi-clock" aria-hidden="true"></i> Today, {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }} to {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}</li>
+                        @if($slot->room)
+                            <li><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ $slot->room }}</li>
+                        @endif
+                    </ul>
+                @endif
             </div>
             <div class="assistant-class-actions">
                 @forelse($classSessions as $session)
                     <a class="assistant-button assistant-button--primary" href="{{ route('student-assistant.sessions.show', $session) }}">
                         <i class="bi bi-qr-code" aria-hidden="true"></i>
-                        {{ $classSessions->count() > 1 ? 'Open session ending ' . $session->session_ends_at->format('g:i A') : 'Open Live QR' }}
+                        {{ $classSessions->count() > 1 ? 'Open session ending ' . $session->session_ends_at->format('g:i A') : 'Open class' }}
                     </a>
                 @empty
-                    @if($assignment->subject && $refusals->get($assignment->subject_id) === null)
+                    @if($assignment->subject && $refusal === null)
                         <form method="POST" action="{{ route('student-assistant.sessions.start', $assignment->subject) }}">
                             @csrf
                             <button type="submit" class="assistant-button assistant-button--primary">
@@ -70,7 +78,7 @@
                         </form>
                     @else
                         <p class="assistant-muted assistant-class-wait">
-                            <i class="bi bi-clock" aria-hidden="true"></i> {{ $refusals->get($assignment->subject_id) ?? 'This class is not available.' }}
+                            <i class="bi bi-info-circle" aria-hidden="true"></i> <span>{{ $refusal ?? 'This class is not available.' }}</span>
                         </p>
                     @endif
                 @endforelse

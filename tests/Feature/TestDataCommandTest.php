@@ -228,6 +228,45 @@ class TestDataCommandTest extends TestCase
         $this->assertFalse($window->forSubject($class)->isOpen());
     }
 
+    public function test_only_a_test_class_shows_a_code_without_a_time_limit(): void
+    {
+        app(TestDataService::class)->create(null, 'Secret-pass-1');
+        $service = app(\App\Services\QrSessionService::class);
+        $tokens = app(\App\Services\AttendanceQrTokenService::class);
+        $test = app(TestDataService::class)->classes()->first(fn (Subject $class) => $class->schedules->contains(
+            fn ($slot) => $slot->day === 'Monday' && $slot->start_time <= '07:35:00' && $slot->end_time > '08:00:00'));
+        $this->assertNotNull($test);
+        $realTeacher = $this->person('teacher', 'real.teacher@example.com', ['employee_id' => 'REAL-1']);
+        $real = Subject::forceCreate($test->only(['course', 'year_level', 'semester', 'academic_year_id', 'units', 'instructor'])
+            + ['code' => 'REAL101', 'name' => 'Real Class', 'section' => 'A', 'instructor_id' => $realTeacher->id]);
+        $real->schedules()->create(['day' => 'Monday', 'start_time' => '07:30', 'end_time' => '09:00', 'room' => 'Room 1']);
+
+        $open = $service->startSession($test->instructor_id, $test->code, radiusMeters: 0);
+        $short = $service->startSession($realTeacher->id, $real->code, radiusMeters: 0);
+        $this->assertTrue($open->expires_at->equalTo($open->session_ends_at));
+        $this->assertGreaterThan(300, $open->codeSeconds(15));
+        $this->assertSame(15, $short->codeSeconds(15));
+        [$openCode, $shortCode] = [$open->session_code, $short->session_code];
+
+        $this->travel(20)->minutes();
+        $this->assertTrue($open->fresh()->validateCodeOrToken(null, $openCode)['valid']);
+        $this->assertFalse($short->fresh()->validateCodeOrToken(null, $shortCode)['valid']);
+
+        // A code the teacher replaced stops working here too.
+        $service->refreshToken($open);
+        $this->assertFalse($open->fresh()->validateCodeOrToken(null, $openCode)['valid']);
+
+        // The signed QR an assistant shows follows the same rule.
+        $openRaw = $tokens->tokenFor($tokens->issue($open->fresh(), $test->instructorUser));
+        $shortRaw = $tokens->tokenFor($tokens->issue($short->fresh(), $realTeacher));
+        $this->travel(5)->minutes();
+        $this->assertSame('valid', $tokens->inspect($openRaw)['status']);
+        $this->assertNotSame('valid', $tokens->inspect($shortRaw)['status']);
+
+        $this->travelTo($open->fresh()->session_ends_at->copy()->addSecond());
+        $this->assertSame('closed', $tokens->inspect($openRaw)['status']);
+    }
+
     public function test_a_whole_class_day_works_with_the_test_accounts(): void
     {
         $this->artisan('test-data create --history=2')->assertSuccessful();

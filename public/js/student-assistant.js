@@ -43,10 +43,11 @@
         signedOut: ['Sign-in required', 'dismissed', 'Sign in again to reopen the attendance session.'],
     };
 
-    const endPanel = document.querySelector('[data-assistant-end]');
-    const checkInPanel = document.querySelector('[data-assistant-check-in]');
-    const leavePanel = document.querySelector('[data-assistant-leave]');
-    let leaveRequested = leavePanel?.dataset.requested === '1';
+    const endDialog = document.querySelector('[data-assistant-end]');
+    const donePanel = document.querySelector('[data-assistant-done]');
+    const mePanel = document.querySelector('[data-assistant-me]');
+    const leaveButton = mePanel?.querySelector('[data-leave-ask]');
+    let leaveRequested = mePanel?.dataset.requested === '1';
     let mayLeave = false;
     let leaveConfirming = false;
 
@@ -60,66 +61,79 @@
         return data;
     }
 
-    function showCheckIn(students) {
-        if (!checkInPanel) return;
-        const me = students.find((student) => Number(student.id) === Number(checkInPanel.dataset.studentId));
-        // Any mark other than Absent is final, such as Escaped or Excused.
-        checkInPanel.hidden = stopped || !me || Boolean(me.is_checked_in) || !['Absent', 'Missing'].includes(me.raw_status);
-    }
+    /** The assistant's own attendance. The teacher decides about leaving; until then their location is still checked. */
+    function showMe(students) {
+        if (!mePanel) return;
+        const me = students.find((student) => Number(student.id) === Number(mePanel.dataset.studentId));
+        const canAsk = mePanel.dataset.canAsk === '1';
+        const present = me && ['Present', 'Late'].includes(me.raw_status);
+        const waiting = me && ['Absent', 'Missing'].includes(me.raw_status);
+        if (!mayLeave) leaveConfirming = false;
 
-    /** The teacher decides. Until the row says released, the assistant's location is still checked. */
-    function showLeave(students) {
-        if (!leavePanel) return;
-        const me = students.find((student) => Number(student.id) === Number(leavePanel.dataset.studentId));
-        leavePanel.hidden = stopped || !me || !['Present', 'Late'].includes(me.raw_status);
-        if (leavePanel.hidden) return;
-        const text = me.released
-            ? 'You may leave now. Your attendance is saved, and the class stays open.'
-            : (mayLeave
+        let title = 'You are checked in';
+        let text = 'Your attendance is saved.';
+        if (waiting) {
+            title = 'Check in first';
+            text = 'Do this before your classmates start scanning. You will come back here to show the QR.';
+        } else if (me?.raw_status === 'Escaped') {
+            title = 'You are marked Escaped';
+            text = 'You were outside the room too long. If this is wrong, ask your teacher to correct it.';
+        } else if (me?.released) {
+            title = 'You may leave now';
+            text = 'Your attendance is saved, and the class stays open.';
+        } else if (present && canAsk) {
+            text = mayLeave
                 ? 'Your teacher allows you to leave early today. Tap Leave early before you go.'
                 : (leaveRequested
                     ? 'Your teacher was asked. Stay in the room until this says you may leave.'
-                    : 'Need to leave before the class ends? Ask your teacher first.'));
-        if (!mayLeave) leaveConfirming = false;
-        const line = leavePanel.querySelector('[data-leave-text]');
-        if (line.textContent !== text) line.textContent = text;
-        const ask = leavePanel.querySelector('[data-leave-ask]');
-        ask.hidden = Boolean(me.released) || (leaveRequested && !mayLeave);
-        ask.textContent = mayLeave ? (leaveConfirming ? 'Yes, leave now' : 'Leave early') : 'Ask to leave early';
+                    : 'Stay in the room. If you need to go before the class ends, ask your teacher first.');
+        }
+        mePanel.hidden = stopped || !(waiting || present || me?.raw_status === 'Escaped');
+        const put = (name, value) => {
+            const line = mePanel.querySelector(name);
+            if (line.textContent !== value) line.textContent = value;
+        };
+        put('[data-me-title]', title);
+        put('[data-me-text]', text);
+        mePanel.querySelector('[data-me-check-in]').hidden = !waiting;
+        leaveButton.hidden = !present || !canAsk || Boolean(me.released) || (leaveRequested && !mayLeave);
+        leaveButton.textContent = mayLeave ? (leaveConfirming ? 'Yes, leave now' : 'Leave early') : 'Ask to leave early';
     }
 
-    endPanel?.querySelector('[data-end-cancel]').addEventListener('click', () => { endPanel.hidden = true; });
-    endPanel?.querySelector('[data-end-confirm]').addEventListener('click', async (event) => {
+    endDialog?.querySelector('[data-end-cancel]').addEventListener('click', () => endDialog.close());
+    endDialog?.querySelector('[data-end-confirm]').addEventListener('click', async (event) => {
         const button = event.currentTarget;
-        const problem = endPanel.querySelector('[data-end-error]');
+        const problem = endDialog.querySelector('[data-end-error]');
         button.disabled = true;
+        button.textContent = 'Ending…';
         problem.hidden = true;
         try {
-            await send(endPanel.dataset.url);
-            stop('ended');
+            await send(endDialog.dataset.url);
+            if (!stopped) stop('ended');
         } catch (failure) {
             problem.textContent = 'The class was not ended. ' + failure.message;
             problem.hidden = false;
         } finally {
             button.disabled = false;
+            button.textContent = 'End Session';
         }
     });
-    leavePanel?.querySelector('[data-leave-ask]').addEventListener('click', async (event) => {
-        const button = event.currentTarget;
+    leaveButton?.addEventListener('click', async () => {
         if (mayLeave && !leaveConfirming) {
             leaveConfirming = true;
-            button.textContent = 'Yes, leave now';
+            leaveButton.textContent = 'Yes, leave now';
             return;
         }
-        button.disabled = true;
+        leaveButton.disabled = true;
         try {
-            const answer = await send(leavePanel.dataset.url);
-            if (!answer.left) leaveRequested = true;
+            const answer = await send(mePanel.dataset.leaveUrl);
+            if (answer.left) window.studentPresenceGuardian?.syncActiveSession(true); // Clears any location warning at once.
+            else leaveRequested = true;
             await liveMonitor?.fetchNow();
         } catch (failure) {
-            leavePanel.querySelector('[data-leave-text]').textContent = failure.message;
+            mePanel.querySelector('[data-me-text]').textContent = failure.message;
         } finally {
-            button.disabled = false;
+            leaveButton.disabled = false;
         }
     });
 
@@ -138,13 +152,11 @@
                 }
             },
             onEndSession: () => {
-                endPanel.hidden = false;
-                endPanel.querySelector('h2').focus();
+                if (endDialog && !endDialog.open) endDialog.showModal();
             },
             onDataLoaded: (payload, students) => {
                 mayLeave = payload?.may_leave === true;
-                showCheckIn(students);
-                showLeave(students);
+                showMe(students);
             },
             onSessionEnded: () => {
                 if (!stopped) stop('ended');
@@ -196,11 +208,18 @@
 
     function stop(next) {
         stopped = true;
-        if (endPanel) endPanel.hidden = true;
-        if (leavePanel) leavePanel.hidden = true;
-        if (checkInPanel) checkInPanel.hidden = true;
-        const endButton = monitorRoot?.querySelector('[data-lam-action="end-session"]');
-        if (endButton) endButton.hidden = true;
+        if (endDialog?.open) endDialog.close();
+        if (mePanel) mePanel.hidden = true;
+        // Nothing here works any more, so only the way back stays.
+        monitorRoot?.querySelectorAll('.lam-controls .lam-btn').forEach((button) => { button.hidden = true; });
+        liveMonitor?.closeQrDock();
+        if (next === 'ended' && donePanel) {
+            const totals = liveMonitor?.getSummaryStats() || {};
+            donePanel.querySelector('[data-done-count]').textContent = totals.total ? `${totals.checkedIn} of ${totals.total} students checked in.` : '';
+            donePanel.hidden = false;
+            donePanel.querySelector('h2').focus({ preventScroll: true });
+            donePanel.scrollIntoView({ block: 'center' });
+        }
         pending?.abort();
         window.clearInterval(pollTimer);
         window.clearInterval(tickTimer);
@@ -208,7 +227,7 @@
         clearQr(next);
         if (next === 'ended' || next === 'denied' || next === 'signedOut') {
             const notice = states[next]?.[2] || 'Attendance session has ended.';
-            liveMonitor?.setEndedState(notice);
+            liveMonitor?.setEndedState(next === 'ended' && donePanel ? '' : notice);
         }
     }
 
@@ -243,7 +262,10 @@
         updateSessionRemainingDisplay();
         if (!expiresAt) return;
         const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-        countdown.textContent = `${seconds}s`;
+        // Test classes only: their code stays until the session ends.
+        const noLimit = seconds > 300;
+        countdown.previousSibling.textContent = noLimit ? 'Test class: ' : 'Refreshes in ';
+        countdown.textContent = noLimit ? 'no time limit' : `${seconds}s`;
         if (seconds === 0) {
             clearQr('updating');
             refresh('rotate');
@@ -262,7 +284,7 @@
         }
         if (tokenId !== data.token_id) {
             canvas.replaceChildren();
-            new window.QRCode(canvas, { text: data.scan_url, width: 240, height: 240, correctLevel: window.QRCode.CorrectLevel.M });
+            new window.QRCode(canvas, { text: data.scan_url, width: 960, height: 960, correctLevel: window.QRCode.CorrectLevel.M });
             canvas.removeAttribute('title');
             tokenId = data.token_id;
         }

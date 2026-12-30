@@ -84,7 +84,7 @@
                     <span>Show QR Code</span>
                 </button>
                 <button type="button" class="lam-btn lam-btn-danger" data-lam-action="end-session">
-                    <i class="bi bi-square lam-stop-ico" aria-hidden="true"></i>
+                    <i class="bi bi-stop-fill lam-stop-ico" aria-hidden="true"></i>
                     <span>End Session</span>
                 </button>
             @else
@@ -98,7 +98,7 @@
                 </button>
                 @if($canEndSession ?? false)
                     <button type="button" class="lam-btn lam-btn-danger" data-lam-action="end-session">
-                        <i class="bi bi-square lam-stop-ico" aria-hidden="true"></i>
+                        <i class="bi bi-stop-fill lam-stop-ico" aria-hidden="true"></i>
                         <span>End Session</span>
                     </button>
                 @endif

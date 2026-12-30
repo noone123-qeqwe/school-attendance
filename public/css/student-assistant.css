@@ -147,7 +147,7 @@
 .assistant-qr-stage { display: grid; place-items: center; }
 .assistant-qr-canvas, .assistant-qr-placeholder { width: min(100%, 368px); aspect-ratio: 1; border-radius: 12px; }
 .assistant-qr-canvas { padding: clamp(14px, 6vw, 24px); background: #fff; }
-.assistant-qr-canvas :is(img, canvas, table) { width: 100%; height: 100%; image-rendering: pixelated; }
+.assistant-qr-canvas :is(img, canvas, table) { width: 100%; height: 100%; }
 .assistant-qr-placeholder {
     display: grid;
     place-items: center;
@@ -213,6 +213,49 @@
     .assistant-class { grid-template-columns: minmax(0, 1fr); }
     .assistant-class-actions { justify-items: stretch; }
     .assistant-report-form-actions > .assistant-button { width: 100%; }
+}
+
+/* Class list: when and where, so the assistant opens the right class. */
+.assistant-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; list-style: none; color: var(--text-primary); font-size: .875rem; }
+.assistant-facts li { display: inline-flex; align-items: center; gap: 7px; }
+.assistant-facts i { color: var(--assistant-accent); }
+.assistant-class-actions form { width: 100%; }
+.assistant-class-actions form .assistant-button { width: 100%; }
+
+/* Running a class: own attendance, QR and End Session first; numbers in one short strip. */
+.assistant-me, .assistant-done { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px; padding: 14px 18px; }
+.assistant-me .assistant-panel-title, .assistant-done .assistant-panel-title { font-size: 1rem; }
+.assistant-done h2:focus { outline: none; }
+.assistant-me form { margin: 0; }
+.assistant-live .assistant-qr-canvas, .assistant-live .assistant-qr-placeholder { width: min(100%, 260px); }
+.assistant-live .assistant-qr-canvas { padding: 12px; }
+
+.assistant-dialog {
+    width: min(calc(100vw - 32px), 420px);
+    margin: auto;
+    padding: 20px;
+    border: 1px solid var(--student-border-strong);
+    border-radius: var(--assistant-curve);
+    background: var(--student-surface);
+    color: var(--text-primary);
+}
+.assistant-dialog::backdrop { background: rgba(6, 2, 4, 0.84); }
+.assistant-dialog .assistant-muted { margin-top: 8px; }
+.assistant-dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+
+@media (max-width: 1023.98px) {
+    /* The QR fills the phone, so classmates can scan it from farther away. */
+    .assistant-live .assistant-qr-canvas, .assistant-live .assistant-qr-placeholder { width: min(100%, 360px); }
+}
+@media (max-width: 767.98px) {
+    /* The page already has a back arrow, so the path is left out and the rest fits one row. */
+    .assistant-live .lam-utility-bar { display: flex; flex-flow: row wrap; align-items: center; justify-content: space-between; }
+    .assistant-live .lam-utility-bar > * { width: auto; }
+    .assistant-live .lam-controls { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+    .assistant-me, .assistant-done { grid-template-columns: minmax(0, 1fr); }
+    .assistant-me .assistant-button, .assistant-done .assistant-button { width: 100%; }
 }
 
 /* Touch sizes, and 16px fields so phones do not zoom in. */

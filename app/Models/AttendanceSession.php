@@ -61,6 +61,26 @@ class AttendanceSession extends Model
         return $this->belongsTo(Subject::class, 'subject_code', 'code');
     }
 
+    /** In a test class the code stays until the session ends, so there is time to try things. Real classes keep the short code. */
+    public function codeHasNoTimeLimit(): bool
+    {
+        return \App\Services\TestDataService::isTestClass($this->subject);
+    }
+
+    /** When a code shown now stops working. */
+    public function codeExpiry(int $seconds): Carbon
+    {
+        $end = Carbon::instance($this->session_ends_at);
+
+        return $this->codeHasNoTimeLimit() ? $end : Carbon::now('Asia/Manila')->addSeconds($seconds)->min($end);
+    }
+
+    /** How long a new code lasts, for the countdown on the screen. */
+    public function codeSeconds(int $seconds): int
+    {
+        return $this->codeHasNoTimeLimit() ? max(1, (int) now()->diffInSeconds($this->session_ends_at, false)) : $seconds;
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -163,8 +183,10 @@ class AttendanceSession extends Model
             // fall back to ($expiresAt - $ttlSeconds) when cache metadata is unavailable.
             $rotationTs = $cachedRotatedAt ?? $expiresAt->copy()->subSeconds($ttlSeconds)->timestamp;
             $elapsedSeconds = $now->timestamp - $rotationTs;
+            // A code without a time limit does not tell when it replaced the last one, so without the cache that one is old.
+            $replacedLongAgo = $cachedRotatedAt === null && $this->codeHasNoTimeLimit();
 
-            if ($elapsedSeconds <= $graceSeconds) {
+            if (!$replacedLongAgo && $elapsedSeconds <= $graceSeconds) {
                 return ['valid' => true, 'is_expired' => false, 'reason' => 'previous_valid_in_grace'];
             }
             return [

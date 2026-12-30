@@ -396,6 +396,11 @@
     font-weight: 500;
 }
 
+.lam-code-val,
+.lam-code-ttl {
+    white-space: nowrap;
+}
+
 .lam-code-val {
     color: var(--oc-text, #F3F0EC);
     font-weight: 720;
@@ -421,6 +426,12 @@
 .lam-mono {
     font-family: var(--tf-font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
     font-variant-numeric: tabular-nums;
+}
+
+/* Counts use the normal letters: the coding font crosses out every zero. */
+:is(.lam-tab-count, .lam-kpi-pct).lam-mono,
+.lam-kpi-of .lam-mono {
+    font-family: inherit;
 }
 
 /* Primary Session Controls Cluster */
@@ -512,58 +523,60 @@
 }
 
 .lam-stop-ico {
-    font-size: 0.75rem;
+    font-size: 1.125rem;
     line-height: 1;
 }
 
 /* ── 3. Dedicated 5-Card Live Telemetry Strip (Includes Absent) ──────────── */
+/* One joined strip with hairlines, like the counters on the other pages. */
 .lam-kpi-strip {
     display: grid;
     grid-template-columns: minmax(0, 1.52fr) repeat(3, minmax(0, 0.86fr)) minmax(0, 1.05fr);
-    gap: 14px;
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.11));
+    border-radius: 14px;
+    background: var(--oc-border, rgba(219, 207, 207, 0.11));
 }
 
-.lam-kpi-card {
-    padding: 16px 18px;
-    display: grid;
-    grid-template-rows: auto auto 1fr;
-    align-items: start;
-    row-gap: 10px;
+.lam-kpi-strip .lam-kpi-card {
+    padding: 13px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
     min-width: 0;
-    min-height: 120px;
-    transition: border-color 150ms ease, background-color 150ms ease, transform 140ms ease;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
 }
 
 .lam-kpi-foot {
-    align-self: end;
-    min-height: 26px;
     display: flex;
-    align-items: center;
     width: 100%;
 }
 
 .lam-kpi-card--progress .lam-progress-track {
-    align-self: center;
-    margin-top: 4px;
+    margin-top: 5px;
 }
 
 .lam-kpi-card[data-lam-kpi-filter] {
     cursor: pointer;
 }
 
-.lam-kpi-card[data-lam-kpi-filter]:hover {
-    border-color: var(--oc-border-accent, rgba(216, 190, 196, 0.28));
-    transform: translateY(-1px);
+.lam-kpi-card[data-lam-kpi-filter]:hover .lam-kpi-label,
+.lam-kpi-card.is-selected .lam-kpi-label {
+    color: var(--oc-text, #F3F0EC);
 }
 
 .lam-kpi-card[data-lam-kpi-filter]:focus-visible {
     outline: 2px solid var(--oc-accent, #D8BEC4);
-    outline-offset: 2px;
+    outline-offset: -2px;
 }
 
-.lam-kpi-card.is-selected {
-    border-color: rgba(216, 190, 196, 0.34);
-    box-shadow: inset 0 1px 0 rgba(243, 240, 236, 0.08), 0 8px 24px rgba(6, 1, 3, 0.34);
+/* The chosen list below, marked the way its tab is: with a line under it. */
+.lam-kpi-strip .lam-kpi-card--stat.is-selected {
+    box-shadow: inset 0 -2px 0 var(--oc-accent, #D8BEC4);
 }
 
 .lam-kpi-top {
@@ -616,10 +629,12 @@
 }
 
 .lam-kpi-num {
+    font-family: inherit;
     font-size: 1.625rem;
     font-weight: 760;
     line-height: 1.05;
     letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
     color: var(--oc-text, #F3F0EC);
 }
 
@@ -649,13 +664,6 @@
     text-overflow: ellipsis;
     max-width: 100%;
 }
-
-.lam-kpi-sub.is-emerald { color: rgba(69, 201, 151, 0.88); }
-.lam-kpi-sub.is-amber { color: rgba(234, 179, 84, 0.88); }
-.lam-kpi-sub.is-danger { color: rgba(240, 113, 132, 0.88); }
-
-
-
 
 .lam-progress-track {
     width: 100%;
@@ -2052,43 +2060,61 @@
         grid-column: 1 / -1;
     }
 
-    /* Clean 2-col mobile KPI grid: Progress full-width, Present+Late, Absent+Timer */
+    /* Phones: checked in, then the three counts side by side, then the time on one line. */
     .lam-kpi-strip {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .lam-kpi-card {
-        min-height: 108px;
-        padding: 13px 14px;
-        row-gap: 8px;
+    .lam-kpi-strip .lam-kpi-card {
+        padding: 11px 12px;
+        gap: 4px;
     }
 
-    .lam-kpi-card--progress {
-        grid-column: 1 / -1;
-        order: 1;
-    }
-
-    .lam-kpi-card--stat {
-        grid-column: span 1;
-        order: 2;
-    }
-
+    .lam-kpi-card--progress,
     .lam-kpi-card--timer {
-        grid-column: span 1;
+        grid-column: 1 / -1;
+    }
+
+    .lam-kpi-card--progress { order: 1; }
+
+    .lam-kpi-strip .lam-kpi-card--stat {
+        grid-column: auto;
+        order: 2;
+        justify-content: flex-start;
+    }
+
+    .lam-kpi-strip .lam-kpi-card--timer {
         order: 3;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
     }
 
-    .lam-kpi-num {
-        font-size: 1.375rem;
-    }
+    .lam-kpi-foot { display: none; }
+    .lam-kpi-card--timer .lam-kpi-num { font-size: 1.125rem; }
+    .lam-kpi-num { font-size: 1.5rem; }
 
+    /* Present, Late and Absent are chosen with the cards above, so the tabs keep only the other lists. */
+    .lam-tab:is([data-lam-filter="present"], [data-lam-filter="late"], [data-lam-filter="absent"]) { display: none; }
 
     .lam-tabs {
         flex-wrap: wrap;
         overflow: visible;
         border-bottom: none;
+        padding: 0 8px;
     }
+
+    .lam-tab {
+        flex: 1 1 auto;
+        justify-content: center;
+        gap: 6px;
+        padding: 13px 6px;
+    }
+
+    /* The top bar already has a back arrow. */
+    .lam-breadcrumb { display: none; }
+    .lam-utility-left:not(:has(> :not(.lam-breadcrumb, [hidden]))) { display: none; }
+    .lam-subtitle-sep { display: none; }
 
     .lam-table-tools {
         flex-wrap: wrap;
@@ -2116,4 +2142,9 @@
     .lam-kicker {
         width: 100%;
     }
+}
+
+/* The smallest phones: both button labels stay inside their buttons. */
+@media (max-width: 359.98px) {
+    .lam-controls .lam-btn { padding-inline: 6px; gap: 5px; font-size: 0.75rem; }
 }

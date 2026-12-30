@@ -40,7 +40,7 @@ class QrSessionService
         // The session never outlasts the scheduled class.
         $sessionEnd = Carbon::instance($period->end);
 
-        return DB::transaction(function () use ($teacherId, $subjectCode, $lat, $lng, $radiusMeters, $gracePeriodMinutes, $now, $sessionEnd) {
+        return DB::transaction(function () use ($teacherId, $subjectCode, $lat, $lng, $radiusMeters, $gracePeriodMinutes, $now, $sessionEnd, $subject) {
             // Serialize concurrent session starts per subject by locking the Subject row first
             \App\Models\Subject::where('code', $subjectCode)->lockForUpdate()->first();
 
@@ -92,7 +92,7 @@ class QrSessionService
                 'session_code'          => $sessionCode,
                 'previous_session_code' => null,
                 'previous_token'        => null,
-                'expires_at'            => $now->copy()->addSeconds(15)->min($sessionEnd),
+                'expires_at'            => TestDataService::isTestClass($subject) ? $sessionEnd : $now->copy()->addSeconds(15)->min($sessionEnd),
                 'session_ends_at'       => $sessionEnd,
                 'active'                => true,
                 'classroom_lat'         => $normalizedLat,
@@ -187,7 +187,7 @@ class QrSessionService
             'previous_token'        => $oldToken,
             'session_code'          => $newCode,
             'previous_session_code' => $oldCode,
-            'expires_at'            => $now->copy()->addSeconds(15)->min($session->session_ends_at),
+            'expires_at'            => $session->codeExpiry(15),
         ]);
         
         return $session;

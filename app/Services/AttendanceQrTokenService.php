@@ -109,8 +109,7 @@ class AttendanceQrTokenService
                 'generator_type' => $operator->isStudent() ? 'student_assistant' : 'teacher',
                 'rotation_type' => $mode,
                 'issued_at' => $now,
-                'expires_at' => $now->copy()->addSeconds((int) config('student_assistants.qr_token_ttl', 15))
-                    ->min($session->session_ends_at),
+                'expires_at' => $session->codeExpiry((int) config('student_assistants.qr_token_ttl', 15)),
             ]);
 
             if (!$current || !in_array($mode, ['show', 'auto'], true)) {

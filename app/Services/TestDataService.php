@@ -533,6 +533,11 @@ class TestDataService
         $this->forgetCaches();
     }
 
+    public static function isTestClass(?Subject $subject): bool
+    {
+        return $subject !== null && str_starts_with((string) $subject->code, 'TEST-') && str_ends_with((string) $subject->name, self::LABEL);
+    }
+
     /**
      * The hours of an opened test class on one date, or null when nothing was opened.
      *
@@ -540,7 +545,7 @@ class TestDataService
      */
     public static function openingOn(Subject $subject, CarbonImmutable $date): ?array
     {
-        if (!str_starts_with((string) $subject->code, 'TEST-') || !str_ends_with((string) $subject->name, self::LABEL)) {
+        if (!self::isTestClass($subject)) {
             return null;
         }
         $opening = json_decode((string) Setting::get(self::OPEN_SETTING, ''), true);

@@ -22,8 +22,8 @@
         </div>
 
         <div class="assistant-qr-stage">
-            <div class="assistant-qr-canvas" data-qr-canvas role="img" aria-label="Class attendance QR code" style="width: min(100%, 260px); padding: 12px;" hidden></div>
-            <div class="assistant-qr-placeholder" data-qr-placeholder aria-hidden="true" style="width: min(100%, 260px);"><i class="bi bi-qr-code"></i></div>
+            <div class="assistant-qr-canvas" data-qr-canvas role="img" aria-label="Class attendance QR code" hidden></div>
+            <div class="assistant-qr-placeholder" data-qr-placeholder aria-hidden="true"><i class="bi bi-qr-code"></i></div>
         </div>
 
         <p class="assistant-qr-message assistant-muted" data-qr-message role="status" style="font-size: 0.78125rem;">Getting the current attendance code…</p>
@@ -34,18 +34,18 @@
         <p class="assistant-report-feedback" data-qr-error role="status" hidden></p>
 
         <div class="assistant-qr-actions">
-            <button class="assistant-button assistant-button--secondary" type="button" data-qr-retry style="min-height: 36px; padding: 6px 12px; font-size: 0.78125rem;" hidden>
+            <button class="assistant-button assistant-button--secondary" type="button" data-qr-retry hidden>
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Retry connection
             </button>
-            <button class="assistant-button assistant-button--secondary" type="button" data-qr-replace aria-expanded="false" aria-controls="assistant-replace-confirmation" style="min-height: 36px; padding: 6px 12px; font-size: 0.78125rem;" hidden>
+            <button class="assistant-button assistant-button--secondary" type="button" data-qr-replace aria-expanded="false" aria-controls="assistant-replace-confirmation" hidden>
                 <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Replace QR
             </button>
         </div>
         <div class="assistant-qr-confirm" id="assistant-replace-confirmation" data-qr-confirm hidden>
             <p>This immediately replaces the current code. Ask anyone scanning it to use the new one.</p>
             <div class="assistant-qr-actions">
-                <button class="assistant-button assistant-button--secondary" type="button" data-qr-cancel style="min-height: 34px; padding: 5px 12px;">Cancel</button>
-                <button class="assistant-button assistant-button--primary" type="button" data-qr-confirm-replace style="min-height: 34px; padding: 5px 12px;">Replace code</button>
+                <button class="assistant-button assistant-button--secondary" type="button" data-qr-cancel>Cancel</button>
+                <button class="assistant-button assistant-button--primary" type="button" data-qr-confirm-replace>Replace code</button>
             </div>
         </div>
         <noscript><p class="assistant-muted">Enable JavaScript to display the QR code.</p></noscript>

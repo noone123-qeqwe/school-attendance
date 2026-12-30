@@ -247,7 +247,7 @@ html.projector-open, html.projector-open body { overflow: hidden; }
     $assistantNames = $studentAssistants->pluck('student.name')->filter()->join(', ');
 @endphp
 
-<div class="container-fluid px-2 px-sm-3">
+<div class="container-fluid px-0 px-md-3">
     <div id="mainSection" class="lam-page-wrap">
         {{-- 1. Compact Top Utility Strip (Breadcrumb + Submissions + Chime) --}}
         <nav class="lam-utility-bar" aria-label="Attendance session utilities">
@@ -937,6 +937,8 @@ function closeProjectorMode() {
 
 function formatTtlCountdown(totalSecs) {
     if (totalSecs < 0) totalSecs = 0;
+    // Test classes only: their code stays until the session ends.
+    if (totalSecs > 300) return 'No limit';
     const s = Math.floor(totalSecs);
     return `${s < 10 ? '0' : ''}${s}s`;
 }
