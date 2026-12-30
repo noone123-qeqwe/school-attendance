@@ -1302,7 +1302,8 @@ class GpsGeofencingHardeningTest extends TestCase
             $subject = $this->createSubjectWithSchedule($teacher, 'AUTO301', $now);
 
             // 1. Radius-scaled teacher accuracy helper keeps 50m strict and allows indoor Wi-Fi up to 250m at 200m+ (never needing 300m)
-            $this->assertSame(50.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(20));
+            $this->assertSame(15.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(10));
+            $this->assertSame(25.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(25));
             $this->assertSame(50.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(50));
             $this->assertSame(75.0, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(100));
             $this->assertSame(112.5, LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius(150));

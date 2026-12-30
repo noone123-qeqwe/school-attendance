@@ -324,7 +324,7 @@ class QrAttendanceController extends Controller
             'classroom_lng'        => ['nullable', ValidCoordinate::longitude()],
             'teacher_accuracy'     => 'nullable|numeric|gt:0|max:10000',
             'teacher_location_timestamp_ms' => 'nullable|numeric',
-            'location_source'      => 'nullable|in:device,campus_anchor',
+            'location_source'      => 'nullable|in:device,campus_anchor,saved',
             'radius_meters'        => 'nullable|integer|min:0|max:1000',
             'grace_period_minutes' => 'nullable|integer|min:1|max:60',
         ]);
@@ -355,6 +355,13 @@ class QrAttendanceController extends Controller
             }
             $lat = $campusAnchor['latitude'];
             $lng = $campusAnchor['longitude'];
+        } elseif ($radius > 0 && $locationSource === 'saved') {
+            $saved = $this->savedClassLocation($subject, $request);
+            if (!$saved) {
+                return $this->noSavedClassLocation();
+            }
+            $lat = $saved->latitude;
+            $lng = $saved->longitude;
         } else {
             if ($radius > 0 && (!$request->filled('classroom_lat') || !$request->filled('classroom_lng') || !$request->filled('teacher_accuracy'))) {
                 return response()->json(['success' => false, 'message' => 'A fresh, accurate device location is required to start a geofenced session.'], 422);
@@ -400,6 +407,10 @@ class QrAttendanceController extends Controller
                 $radius,
                 $request->grace_period_minutes
             );
+
+            if ($radius > 0 && $locationSource === 'device' && $lat !== null && $lng !== null) {
+                app(\App\Services\ClassLocationService::class)->remember($subject, (float) $lat, (float) $lng, (float) $request->teacher_accuracy);
+            }
 
             Log::info('Teacher session started', [
                 'session_id'   => $session->id,
@@ -454,7 +465,7 @@ class QrAttendanceController extends Controller
                 'server_time'          => now()->timestamp,
                 'classroom_lat'        => $session->classroom_lat,
                 'classroom_lng'        => $session->classroom_lng,
-                'location_source'      => $locationSource === 'campus_anchor' && $radius > 0 ? 'campus_anchor' : 'device',
+                'location_source'      => $radius > 0 ? $locationSource : 'device',
                 'radius_meters'        => $session->getAllowedRadius(),
                 'grace_period_minutes' => $session->getGracePeriodMinutes(),
                 'message'              => 'QR & Code attendance session started successfully!'
@@ -479,6 +490,34 @@ class QrAttendanceController extends Controller
         }
     }
 
+    /** Lets the screen with the QR code notice that the check was turned on from the teacher's phone. */
+    private function liveRadius(AttendanceSession $session): int
+    {
+        return app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification') ? (int) $session->getAllowedRadius() : 0;
+    }
+
+    /** The remembered place of this class, unless the device's own rough reading says it is elsewhere. */
+    private function savedClassLocation(Subject $subject, Request $request): ?\App\Models\ClassLocation
+    {
+        $rough = $request->filled('classroom_lat') && $request->filled('classroom_lng') && $request->filled('teacher_accuracy');
+
+        return app(\App\Services\ClassLocationService::class)->saved(
+            $subject,
+            $rough ? (float) $request->classroom_lat : null,
+            $rough ? (float) $request->classroom_lng : null,
+            $rough ? (float) $request->teacher_accuracy : null,
+        );
+    }
+
+    private function noSavedClassLocation(): \Illuminate\Http\JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'error_type' => 'no_saved_location',
+            'message' => 'No exact location is saved for this class yet. Open this class on your phone in the room and turn on the location check there.',
+        ], 422, ['Cache-Control' => 'private, no-store, max-age=0']);
+    }
+
     // ─────────────────────────────────────────
     // Teacher: Update session classroom location & geofence
     // ─────────────────────────────────────────
@@ -490,7 +529,7 @@ class QrAttendanceController extends Controller
             'classroom_lng' => ['nullable', ValidCoordinate::longitude()],
             'teacher_accuracy' => 'nullable|numeric|gt:0|max:10000',
             'teacher_location_timestamp_ms' => 'nullable|numeric',
-            'location_source' => 'nullable|in:device,campus_anchor',
+            'location_source' => 'nullable|in:device,campus_anchor,saved',
             'radius_meters' => 'nullable|integer|min:0|max:1000',
         ]);
 
@@ -509,7 +548,8 @@ class QrAttendanceController extends Controller
         }
         $locationSource = $request->input('location_source', 'device');
         $hasCampusAnchor = $locationSource === 'campus_anchor';
-        $hasLocation = $hasCampusAnchor || $request->filled('classroom_lat') || $request->filled('classroom_lng');
+        $hasSavedLocation = $locationSource === 'saved';
+        $hasLocation = $hasCampusAnchor || $hasSavedLocation || $request->filled('classroom_lat') || $request->filled('classroom_lng');
         if (!$hasLocation && !$hasRadius) {
             return response()->json(['success' => false, 'message' => 'No location or radius change was provided.'], 422, $noStore);
         }
@@ -517,7 +557,18 @@ class QrAttendanceController extends Controller
         $newLat = null;
         $newLng = null;
         if ($hasLocation) {
-            if ($hasCampusAnchor) {
+            if ($hasSavedLocation) {
+                $own = AttendanceSession::with('subject')->findOrFail($request->session_id)->subject;
+                if (!$own || ((int) $own->instructor_id !== (int) $user->id && !$user->canMutateAsAdmin())) {
+                    return response()->json(['success' => false, 'message' => 'Unauthorized to update this session.'], 403, $noStore);
+                }
+                $saved = $this->savedClassLocation($own, $request);
+                if (!$saved) {
+                    return $this->noSavedClassLocation();
+                }
+                $newLat = $saved->latitude;
+                $newLng = $saved->longitude;
+            } elseif ($hasCampusAnchor) {
                 $campusAnchor = $this->configuredCampusAnchor();
                 if (!$campusAnchor) {
                     return response()->json(['success' => false, 'message' => 'A valid campus GPS anchor is not configured. Ask an administrator to set and verify the campus coordinates first.'], 422, $noStore);
@@ -547,7 +598,7 @@ class QrAttendanceController extends Controller
             }
         }
 
-        $outcome = DB::transaction(function () use ($request, $user, $hasLocation, $hasCampusAnchor, $newLat, $newLng, $noStore) {
+        $outcome = DB::transaction(function () use ($request, $user, $hasLocation, $hasCampusAnchor, $hasSavedLocation, $newLat, $newLng, $noStore) {
             $session = AttendanceSession::with('subject')->whereKey($request->session_id)->lockForUpdate()->firstOrFail();
             $isTeacher = $session->subject
                 ? (int) $session->subject->instructor_id === (int) $user->id
@@ -566,7 +617,7 @@ class QrAttendanceController extends Controller
             $effectiveRadiusForAccuracy = $request->filled('radius_meters')
                 ? (int) $request->radius_meters
                 : $previousRadius;
-            if ($hasLocation && !$hasCampusAnchor) {
+            if ($hasLocation && !$hasCampusAnchor && !$hasSavedLocation) {
                 $targetRadiusForAcc = $effectiveRadiusForAccuracy > 0 ? $effectiveRadiusForAccuracy : LocationIntegrityService::defaultCampusRadius();
                 $maxTeacherAcc = LocationIntegrityService::maxAcceptableTeacherAccuracyForRadius($targetRadiusForAcc);
                 if ((float) $request->teacher_accuracy > $maxTeacherAcc) {
@@ -653,6 +704,9 @@ class QrAttendanceController extends Controller
             return $outcome;
         }
         $session = $outcome;
+        if ($hasLocation && $locationSource === 'device' && $session->subject && $session->getAllowedRadius() > 0) {
+            app(\App\Services\ClassLocationService::class)->remember($session->subject, (float) $newLat, (float) $newLng, (float) $request->teacher_accuracy);
+        }
         if (config('app.debug')) {
             Log::debug('Geofence session updated by teacher', [
                 'session_id' => $session->id,
@@ -674,7 +728,7 @@ class QrAttendanceController extends Controller
             'message'       => 'Classroom location synced successfully.',
             'classroom_lat' => $session->classroom_lat !== null ? (float) $session->classroom_lat : null,
             'classroom_lng' => $session->classroom_lng !== null ? (float) $session->classroom_lng : null,
-            'location_source' => $this->isCampusAnchor($session) ? 'campus_anchor' : 'device',
+            'location_source' => $hasSavedLocation ? 'saved' : ($this->isCampusAnchor($session) ? 'campus_anchor' : 'device'),
             'radius_meters' => (int) $session->getAllowedRadius(),
         ], 200, $noStore);
     }
@@ -744,6 +798,7 @@ class QrAttendanceController extends Controller
                 'expires_at' => $signedToken->expires_at->timestamp,
                 'ttl' => (int) config('student_assistants.qr_token_ttl', 15),
                 'session_end' => $session->session_ends_at->timestamp,
+                'radius_meters' => $this->liveRadius($session),
                 'server_time' => now()->timestamp,
                 'signed_qr' => true,
                 'generated_by' => $signedToken->generator?->name,
@@ -762,6 +817,7 @@ class QrAttendanceController extends Controller
                 'expires_at'     => $session->expires_at->timestamp,
                 'ttl'            => self::QR_TTL_SECONDS,
                 'session_end'    => $session->session_ends_at->timestamp,
+                'radius_meters'  => $this->liveRadius($session),
                 'server_time'    => now()->timestamp,
             ])->header('Cache-Control', 'private, no-store, max-age=0');
         } catch (\App\Exceptions\QrSessionException $e) {

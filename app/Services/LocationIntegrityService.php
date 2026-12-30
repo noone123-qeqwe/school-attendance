@@ -37,14 +37,14 @@ class LocationIntegrityService
 
     /**
      * Maximum acceptable teacher device GPS uncertainty for a session geofence radius.
-     * Keeps strict 50m precision for <=50m classrooms, scales smoothly for 51m–199m,
+     * The center may never be less exact than the area itself (at least 15m for tiny areas), scales smoothly for 51m–199m,
      * and allows indoor/laptop Wi-Fi fixes up to 250m at >=200m so classroom sessions
      * never need to inflate beyond the 200m preset while still rejecting >250m IP fixes.
      */
     public static function maxAcceptableTeacherAccuracyForRadius(int $radius): float
     {
         if ($radius <= 50) {
-            return self::MAX_ACCEPTABLE_ACCURACY_METERS;
+            return (float) max(15, $radius);
         }
 
         if ($radius >= 200) {
