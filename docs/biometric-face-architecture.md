@@ -365,6 +365,16 @@ All 30 real scans on this webcam from 15:24 to 20:18 were then grouped by the br
 
 A screen recording at 20:43 showed the first version of the page light switching off again after less than a second in both recorded scans. It had raised the face from 41 to 153 and from 62 to 169, but the webcam was still set for a dark room, so the face glared briefly and the light was blocked for the rest of the scan. The light now gets two seconds to settle, is softened to 60% and then 35% if the glare stays, and only then switches off. No samples are taken while it is changing, within the same 10 second limit. In that session 1 of 10 finished real scans passed (brightness 106, face 0.30 of the picture width); the refused ones were at 81 to 99.
 
+### Phone pictures, 30 December 2026
+
+One account made nine scans on one phone that day, and one passed. The three head turns passed in all eight that reached them, so these were real heads. Five were refused as `LIVENESS_FAILED`, one as `LIVENESS_UNCERTAIN`, one as blurry, and one had an expired or incomplete ticket. V1SE gave the lower score in nearly every refused picture.
+
+- **Too little around the face.** V1SE was trained on a view four times the face. The phone sent 9:16 pictures with the face at 0.40 to 0.61 of the width, which leaves room for about 1.6 to 2.5 times. In two of the owner's webcam videos with a smaller face, giving V1SE more of the scene raised its median from 0.75 to 0.97 and from 0.85 to 0.99. Phones now ask for a 4:3 picture, which most front cameras use natively and which shows more at both sides. "Move back a little" now appears on phones above 0.60 instead of 0.68.
+- **First sample too early.** In several refused scans the first picture was much darker (95, then 118 to 122) or softer (28 or 37, then over 80) than the next. One bad picture refuses the scan. `createStabilityWindow()` now also waits for light and focus to settle, for at most 1.5 seconds.
+- **Server faults.** `MATCHER_TIMEOUT` no longer uses up a try, and on device authorization `MATCHER_UNAVAILABLE` no longer does either.
+
+No server limit changed. One phone photo in the same webcam videos also scored higher on V1SE with more of the scene, but V2 kept nearly all of its pictures out (at most 13% passed both, 4% at 2.8 times). Not yet measured: live scans with the new picture shape, and photos held up to a phone.
+
 ### Device authorization without a code, 23 December 2026
 
 By the owner's decision, a passed live face check on the device authorization page now signs the student in and opens the dashboard for every student. The SMS, email or recovery code step is skipped. The session stays temporary, the device is not remembered, and each grant is recorded as `device_auth_granted` with method `face`. This leaves the password and the face check as the only protections on an unrecognized device, and most accounts still use the MN3 liveness model. Photo and video tests on a phone camera are still open. Set `DEVICE_AUTH_REQUIRE_CODE=true` to bring the code step back.

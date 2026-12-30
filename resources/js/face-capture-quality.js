@@ -344,7 +344,8 @@ export const pictureShare = ({ width, height }) => Math.max(height * 1.19, width
 // hides the surroundings it needs, and laptop webcams also leave it unsure when the face is far away
 // or dim. Ask for a better picture first, for a few seconds per scan in all. This never blocks a scan.
 export function createBestPictureHold({
-    minOvalShare = .66, maxPictureShare = .68, minBrightness = 115, maxMs = 10000, closeOnly = false,
+    // Phones show less around the face, so they ask for more room (see docs/biometric-face-architecture.md).
+    minOvalShare = .66, closeOnly = false, maxPictureShare = closeOnly ? .60 : .68, minBrightness = 115, maxMs = 10000,
 } = {}) {
     let since = null;
     return {
@@ -1027,9 +1028,23 @@ export function buildAdaptiveCaption(sample, {
 }
 
 // Strict consecutive-frame stability gate: any failing frame or excessive movement immediately clears progress.
+// One dark or soft sample refuses a whole scan, and the first one was often taken while the camera
+// was still adjusting. Wait for the picture to settle too, but never for long.
+export const settleRules = Object.freeze({ maxLightChange: .08, minFocusShare: .5, maxMs: 1500 });
+
+function pictureSettled(history) {
+    const latest = history[history.length - 1];
+    const light = history.map(item => item.light).filter(Number.isFinite);
+    const focus = history.map(item => item.focus).filter(Number.isFinite);
+    const lightest = Math.max(...light), sharpest = Math.max(...focus);
+    return !(light.length > 1 && (lightest - Math.min(...light)) / lightest > settleRules.maxLightChange)
+        && !(focus.length > 1 && latest.focus < sharpest * settleRules.minFocusShare);
+}
+
 export function createStabilityWindow(limits = captureQuality) {
     const history = [];
-    const clear = () => { history.length = 0; };
+    let settlingSince = null;
+    const clear = () => { history.length = 0; settlingSince = null; };
     function observe(sample, time, activeLimits = limits) {
         const eff = activeLimits || limits;
         if (!sample || sample.message) {
@@ -1048,12 +1063,14 @@ export function createStabilityWindow(limits = captureQuality) {
             moving = true;
             clear();
         }
-        history.push({ cx: sample.cx, cy: sample.cy, width: sample.width, time });
+        history.push({ cx: sample.cx, cy: sample.cy, width: sample.width, light: sample.faceLuma, focus: sample.focus, time });
         while (history.length > eff.window) history.shift();
         const good = history.length;
         const span = good > 1 ? time - history[0].time : 0;
         const sampleReady = !moving && good >= eff.sampleStreak;
-        const ready = !moving && good >= eff.required && span >= eff.steadyMs;
+        const steady = !moving && good >= eff.required && span >= eff.steadyMs;
+        if (steady) settlingSince ??= time;
+        const ready = steady && (pictureSettled(history) || time - settlingSince >= settleRules.maxMs);
         return {
             good,
             span,

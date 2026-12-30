@@ -298,3 +298,27 @@ test('failed faceVerify surfaces error banner and reveals retry button instead o
     assert.equal(elements.get('daRetryFaceBtn').hidden, false);
     assert.equal(elements.get('daCameraStatusText').textContent, 'Face verification unsuccessful');
 });
+
+test('a locked account sees a countdown and cannot start another scan', async () => {
+    const { elements, fetchCalls } = createHarness({
+        faceVerifyHandler: async () => ({
+            ok: false,
+            status: 429,
+            async json() {
+                return { success: false, code: 'TOO_MANY_ATTEMPTS', message: 'Too many verification attempts.', retry_after: 720 };
+            },
+        }),
+    });
+    elements.get('daContinueFaceBtn').click();
+    await flushMicrotasks();
+
+    const retry = elements.get('daRetryFaceBtn');
+    assert.equal(retry.hidden, false);
+    assert.equal(retry.disabled, true);
+    assert.match(retry.textContent, /^Try again in 1[12]:\d\d$/);
+    assert.equal(elements.get('daFaceLivenessStatus').textContent, 'Not verified');
+    const calls = fetchCalls.length;
+    retry.click();
+    await flushMicrotasks();
+    assert.equal(fetchCalls.length, calls);
+});

@@ -326,6 +326,29 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         $this->assertAuthenticatedAs($student);
     }
 
+    public function test_a_slow_or_unavailable_server_does_not_use_up_a_try(): void
+    {
+        $student = $this->createEnrolledStudent('Slow Server', '2026-1097', 'slow.server@gmail.com', '09170001197', 'SlowPass123!');
+        $this->startBorrowedLogin($student, 'SlowPass123!');
+        $limiter = app(\App\Services\FaceVerificationAttemptLimiter::class);
+
+        foreach (['MATCHER_TIMEOUT' => 0, 'MATCHER_UNAVAILABLE' => 0, 'LIVENESS_FAILED' => 1] as $code => $used) {
+            $this->travelBack();
+            $this->mock(LiveProfileFaceMatcher::class, function ($mock) use ($code): void {
+                $mock->shouldReceive('attendanceReady')->andReturn(true);
+                $mock->shouldReceive('verifyAttendance')->once()
+                    ->andReturn(['match' => false, 'liveness_passed' => false, 'code' => $code, 'message' => 'Try again.']);
+            });
+            $id = $this->postJson(route('device.auth.face.options'))->assertOk()->json('face_challenge.id');
+            $this->travel(4)->seconds();
+            $this->postJson(route('device.auth.face.verify'), ['face_challenge' => $id, 'live_frames' => $this->sampleFrames()])
+                ->assertJsonPath('code', $code);
+            // Reading the count through a new failure keeps the limiter's key private.
+            $this->assertSame($used + 1, $limiter->recordFailure($student, 0), $code);
+            $limiter->clear($student, 0);
+        }
+    }
+
     public function test_too_many_failed_face_checks_show_how_long_to_wait(): void
     {
         $student = $this->createEnrolledStudent('Locked Face', '2026-1098', 'locked.face@gmail.com', '09170001198', 'LockedPass123!');
@@ -343,6 +366,7 @@ class BorrowedDeviceAuthorizationTest extends TestCase
         foreach ([$options, $verify] as $response) {
             $response->assertStatus(429)->assertJsonPath('code', 'TOO_MANY_ATTEMPTS')
                 ->assertJsonPath('message', 'Too many verification attempts. Please wait 15 minute(s) before trying again.');
+            $this->assertGreaterThan(800, $response->json('retry_after'));
         }
         $this->assertGuest();
     }

@@ -565,7 +565,8 @@ if (document.readyState === 'loading') {
                     <progress id="bioFaceProgress" value="0" max="5" hidden></progress>
                 </div>
                 <div class="bio-login-camera-box" id="bioFaceCameraBox" data-phase="starting">
-                    <video id="bioFaceCameraVideo" class="bio-login-face-feed" autoplay playsinline muted></video>
+                    {{-- The empty poster hides Android's grey play icon while the camera is off. --}}
+                <video id="bioFaceCameraVideo" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="bio-login-face-feed" autoplay playsinline muted></video>
                     <canvas id="bioFaceCaptureCanvas" style="display:none;"></canvas>
                     <div class="bio-login-reticle-corner tl"></div>
                     <div class="bio-login-reticle-corner tr"></div>

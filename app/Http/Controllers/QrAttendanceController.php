@@ -3439,7 +3439,7 @@ class QrAttendanceController extends Controller
         if (($result['liveness_passed'] ?? false) !== true || ($result['match'] ?? false) !== true) {
             $code = $result['code'] ?? 'MATCHER_UNAVAILABLE';
             $audit->record($user, $request, $sessionId, false, $code);
-            if ($code !== 'MATCHER_UNAVAILABLE') {
+            if ($limiter::countsAsAttempt($code)) {
                 $limiter->recordFailure($user, $sessionId);
             }
 

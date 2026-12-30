@@ -41,6 +41,12 @@ class FaceVerificationAttemptLimiter
         }
     }
 
+    /** A slow or unavailable server is not a failed try by the person. */
+    public static function countsAsAttempt(string $code): bool
+    {
+        return !in_array($code, ['MATCHER_UNAVAILABLE', 'MATCHER_TIMEOUT'], true);
+    }
+
     public function recordFailure(User $user, int $sessionId): int
     {
         $key = $this->key($user, $sessionId);

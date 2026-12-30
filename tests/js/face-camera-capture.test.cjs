@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const source = readFileSync(path.resolve(__dirname, '../../public/js/face-camera-capture.js'), 'utf8');
 
-function cameraApi(diagnostics = 'off') {
-    const context = { navigator: {}, setTimeout, clearTimeout, document: { currentScript: { dataset: { diagnostics } } } };
+function cameraApi(diagnostics = 'off', extra = {}) {
+    const context = { ...extra, navigator: {}, setTimeout, clearTimeout, document: { currentScript: { dataset: { diagnostics } } } };
     vm.createContext(context);
     vm.runInContext(source, context);
     return context.FaceCameraCapture;
@@ -24,6 +24,12 @@ test('face camera requests a front-facing, bounded preview at a stable frame rat
         frameRate: { ideal: 30, max: 30 },
         resizeMode: { ideal: 'none' },
     });
+});
+
+test('phones ask for the full 4:3 sensor so the picture shows more around the face', () => {
+    const height = fine => cameraApi('off', { matchMedia: () => ({ matches: fine }) }).constraints().video.height.ideal;
+    assert.equal(height(false), 960);
+    assert.equal(height(true), 720);
 });
 
 test('overconstrained camera settings retry with compatible ideal-only sizing', async () => {

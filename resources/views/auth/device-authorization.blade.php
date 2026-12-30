@@ -106,7 +106,8 @@
             </div>
 
             <div class="da-camera-box" id="deviceAuthCameraBox">
-                <video id="deviceAuthVideo" autoplay playsinline muted aria-label="Live face verification camera"></video>
+                {{-- The empty poster hides Android's grey play icon while the camera is off. --}}
+                <video id="deviceAuthVideo" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" autoplay playsinline muted aria-label="Live face verification camera"></video>
                 <canvas id="deviceAuthCanvas" style="display:none;"></canvas>
                 <div class="da-oval-guide" id="deviceAuthOvalGuide" data-state="invalid" aria-hidden="true"></div>
                 <div class="da-camera-pill">

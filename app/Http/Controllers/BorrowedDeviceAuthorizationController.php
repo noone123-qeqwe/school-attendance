@@ -74,6 +74,7 @@ class BorrowedDeviceAuthorizationController extends Controller
                 'success' => false,
                 'code' => 'ACCOUNT_LOCKED',
                 'message' => "Too many verification attempts. Try again in {$minutes} minute(s).",
+                'retry_after' => max(1, $seconds),
             ], 429);
         }
 
@@ -93,6 +94,7 @@ class BorrowedDeviceAuthorizationController extends Controller
                 'success' => false,
                 'code' => 'TOO_MANY_ATTEMPTS',
                 'message' => "Too many verification attempts. Please wait {$minutes} minute(s) before trying again.",
+                'retry_after' => $seconds,
             ], 429);
         }
 
@@ -208,6 +210,7 @@ class BorrowedDeviceAuthorizationController extends Controller
                 'success' => false,
                 'code' => 'TOO_MANY_ATTEMPTS',
                 'message' => "Too many verification attempts. Please wait {$minutes} minute(s) before trying again.",
+                'retry_after' => $seconds,
             ], 429);
         }
 
@@ -301,7 +304,9 @@ class BorrowedDeviceAuthorizationController extends Controller
 
             if (!$verified) {
                 $audit->record($user, $request, 0, false, 'device_auth_' . strtolower($code), $result['similarity'] ?? null);
-                $limiter->recordFailure($user, 0);
+                if ($limiter::countsAsAttempt($code)) {
+                    $limiter->recordFailure($user, 0);
+                }
                 app(DeviceSecurityAuditService::class)->record(
                     $user,
                     'device_auth_face_failed',
@@ -456,9 +461,9 @@ class BorrowedDeviceAuthorizationController extends Controller
             'LIVENESS_UNCERTAIN', 'LIVENESS_MOTION_INSUFFICIENT' =>
                 $fallback !== '' ? $fallback : 'Live presence could not be confirmed. Face an even light, blink naturally and retry.',
             'LIVE_FACE_POSITION', 'LIVE_POSE_MISMATCH', 'LIVE_FACE_NOT_FOUND', 'LIVE_FACE_TOO_SMALL', 'LIVE_FACE_TOO_CLOSE', 'LIVE_MULTIPLE_FACES', 'LIVE_FRAME_INCONSISTENT' =>
-                'Face positioning incorrect. Keep only your full face in the middle of the picture and look straight ahead.',
+                $fallback !== '' ? $fallback : 'Face positioning incorrect. Keep only your full face in the middle of the picture and look straight ahead.',
             'LIVE_IMAGE_BLURRY', 'LIVE_IMAGE_LIGHTING', 'LIVE_IMAGE_QUALITY', 'LIVE_FACE_OBSTRUCTED', 'LIVE_IMAGE_UNREADABLE', 'INVALID_LIVE_FRAME' =>
-                'Face image quality insufficient. Ensure good lighting, steady focus, and keep your eyes, nose, and mouth visible.',
+                $fallback !== '' ? $fallback : 'Face image quality insufficient. Ensure good lighting, steady focus, and keep your eyes, nose, and mouth visible.',
             'HEAD_TURN_FAILED', 'HEAD_TURN_REQUIRED' => $fallback,
             'MATCHER_UNAVAILABLE' => 'Verification service unavailable. Please try again shortly or ask your instructor for help.',
             default => $fallback !== '' ? $fallback : 'Authorization failed. Please try face verification again.',

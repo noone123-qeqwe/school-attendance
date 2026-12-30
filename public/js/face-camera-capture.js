@@ -3,13 +3,17 @@
 
     const activeStreams = new Set();
 
+    // Phone sensors are 4:3. A 16:9 picture cuts off both sides of an upright phone, and the
+    // live-person check needs to see what is around the face. Webcams are usually 16:9.
+    const isPhone = () => globalScope.matchMedia?.('(pointer: fine)')?.matches === false;
+
     function constraints() {
         return {
             audio: false,
             video: {
                 facingMode: { ideal: 'user' },
                 width: { ideal: 1280, max: 1920 },
-                height: { ideal: 720, max: 1920 },
+                height: { ideal: isPhone() ? 960 : 720, max: 1920 },
                 frameRate: { ideal: 30, max: 30 },
                 resizeMode: { ideal: 'none' },
             },
@@ -150,7 +154,7 @@
                     video: {
                         facingMode: { ideal: 'user' },
                         width: { ideal: 1280 },
-                        height: { ideal: 720 },
+                        height: { ideal: isPhone() ? 960 : 720 },
                         frameRate: { ideal: 24 },
                     },
                 },

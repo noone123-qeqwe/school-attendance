@@ -26,7 +26,8 @@
     <section class="peer-card peer-camera-card" id="peerCameraCard" hidden>
         <div class="peer-camera-top"><span class="peer-live-dot"></span><span>Live camera</span><span id="peerCountdown" class="peer-countdown"></span></div>
         <div class="peer-viewport">
-            <video id="peerVideo" autoplay muted playsinline aria-label="Live front camera preview"></video>
+            {{-- The empty poster hides Android's grey play icon while the camera is off. --}}
+                <video id="peerVideo" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" autoplay muted playsinline aria-label="Live front camera preview"></video>
             <div class="peer-oval" aria-hidden="true"></div>
         </div>
         <p class="peer-camera-note" id="peerGuidance" role="status" aria-live="polite">Keep one face in view. Look directly at the camera.</p>

@@ -115,7 +115,8 @@
             <progress id="faceCaptureProgress" value="0" max="5"></progress>
             <p id="facePoseInstruction" aria-live="polite"></p>
             <div class="camera-viewport-card">
-                <video id="faceCameraVideo" class="camera-video" autoplay playsinline muted></video>
+                {{-- The empty poster hides Android's grey play icon while the camera is off. --}}
+                <video id="faceCameraVideo" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="camera-video" autoplay playsinline muted></video>
                 <canvas id="faceCaptureCanvas" style="display: none;"></canvas>
 
                 <div class="face-reticle-overlay">

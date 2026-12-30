@@ -270,6 +270,25 @@ test('a steady window requires strict consecutive usable frames and resets on an
     assert.equal(history.observe({ ...good, width: .55 }, 600).ready, false);
 });
 
+test('the first sample waits for light and focus to settle, but never for long', () => {
+    const { context } = camera();
+    const face = (faceLuma, focus) => ({ cx: .5, cy: .5, width: .45, faceLuma, focus });
+    const run = samples => {
+        const window = context.createStabilityWindow();
+        return samples.map((sample, i) => window.observe(sample, i * 100).ready);
+    };
+    const repeat = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+    assert.equal(run(repeat(6, () => face(118, 60))).at(-1), true, 'a settled picture is not delayed');
+    // The camera brightens from 95 to 118, as in a refused phone scan.
+    const brightening = run([...repeat(6, i => face(95 + i * 4.6, 60)), ...repeat(8, () => face(118, 60))]);
+    assert.equal(brightening[5], false);
+    assert.equal(brightening.at(-1), true);
+    assert.equal(run([...repeat(5, () => face(118, 200)), face(118, 40)]).at(-1), false, 'a sudden blur is not sampled');
+    const flicker = run(repeat(24, i => face(i % 2 ? 100 : 130, 60)));
+    assert.equal(flicker[12], false);
+    assert.equal(flicker.at(-1), true, 'flickering light never blocks a scan');
+});
+
 test('no brightness, sharpness or position score can override a failed gate', () => {
     const c = camera(), canvas = c.options.canvas;
     const inspect = face => c.context.inspectFace(canvas, canvas.getContext('2d'), face);

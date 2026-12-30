@@ -923,7 +923,7 @@ class WebAuthnController extends Controller
             if (($result['liveness_passed'] ?? false) !== true || ($result['match'] ?? false) !== true) {
                 $code = $result['code'] ?? 'MATCHER_UNAVAILABLE';
                 $audit->record($user, $request, 0, false, 'login_' . strtolower($code));
-                if ($code !== 'MATCHER_UNAVAILABLE') {
+                if ($limiter::countsAsAttempt($code)) {
                     $limiter->recordFailure($user, 0);
                     if (!$limiter->testingSignIn($user)) {
                         $attempt = $lockout->recordFailedAttemptForUser($user, $identifier, $ip);

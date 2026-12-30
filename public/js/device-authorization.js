@@ -63,6 +63,7 @@
     let faceAttempt = null;
     let faceBusy = false;
     let guidanceModulePromise = null;
+    let retryTimer = null;
     let otpExpireInterval = null;
     let otpCooldownInterval = null;
     let otpExpiresAt = 0;
@@ -223,8 +224,36 @@
         if (btnSelectRecovery) btnSelectRecovery.disabled = !methods.recovery_code.available;
     }
 
+    const retryLabel = retryFaceBtn?.innerHTML || '';
+
+    // A locked account cannot scan yet, so count down instead of opening the camera for nothing.
+    function waitToRetry(seconds) {
+        clearInterval(retryTimer);
+        retryTimer = null;
+        if (!retryFaceBtn) return;
+        const until = Date.now() + seconds * 1000;
+        const tick = () => {
+            const left = Math.ceil((until - Date.now()) / 1000);
+            retryFaceBtn.disabled = left > 0;
+            if (left > 0) {
+                retryFaceBtn.textContent = `Try again in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+                return;
+            }
+            clearInterval(retryTimer);
+            retryTimer = null;
+            retryFaceBtn.innerHTML = retryLabel;
+            setAlert(faceAlert, '', '');
+        };
+        retryTimer = setInterval(tick, 1000);
+        tick();
+    }
+
+    function refusal(data, fallback) {
+        return Object.assign(new Error(data?.message || fallback), { retryAfter: Number(data?.retry_after) || 0 });
+    }
+
     async function startFaceVerification() {
-        if (faceBusy) return;
+        if (faceBusy || retryTimer) return;
         faceBusy = true;
         stopFaceCamera();
         showScreen('face');
@@ -282,7 +311,7 @@
             signal.throwIfAborted();
 
             if (!optRes.ok || !optData?.face_challenge?.id) {
-                throw new Error(optData?.message || 'Verification service unavailable.');
+                throw refusal(optData, 'Verification service unavailable.');
             }
             const challenge = optData.face_challenge;
 
@@ -378,7 +407,7 @@
             }, signal);
 
             if (!verRes.ok || !verData?.success) {
-                throw new Error(verData?.message || 'Face verification failed. Please try again.');
+                throw refusal(verData, 'Face verification failed. Please try again.');
             }
 
             if (verData.redirect) {
@@ -396,9 +425,11 @@
                 closeFaceStream();
                 if (ovalGuide) ovalGuide.dataset.state = 'invalid';
                 if (statusDot) statusDot.dataset.state = 'invalid';
-                if (statusText) statusText.textContent = 'Face verification unsuccessful';
+                if (statusText) statusText.textContent = err?.retryAfter ? 'Please wait before trying again' : 'Face verification unsuccessful';
+                if (progressStatus) progressStatus.textContent = 'Not verified';
                 setAlert(faceAlert, 'err', err?.message || 'Authorization failed. Please try again.');
                 if (retryFaceBtn) retryFaceBtn.hidden = false;
+                if (err?.retryAfter > 0) waitToRetry(err.retryAfter);
             }
         } finally {
             if (faceAttempt === attempt) faceAttempt = null;
