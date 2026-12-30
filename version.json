@@ -1,33 +1,36 @@
 {
-    "version": "9.1.322",
-    "installed_version": "9.1.322",
-    "release_id": "20261230.011",
-    "build": "20261230.011",
-    "commit": "f5d05a6",
+    "version": "9.1.323",
+    "installed_version": "9.1.323",
+    "release_id": "20261230.012",
+    "build": "20261230.012",
+    "commit": "b56c706",
     "release_date": "2026-12-30",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.322",
+        "version": "9.1.323",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Add close buttons to the attention and warning notices"
+            "Keep the face outline on a turning head and adapt scans to the surroundings",
+            "Show an opened test class on the home pages during a holiday",
+            "Let one test class be opened for a few days, also on holidays",
+            "Make phone face scans show more around the face and wait for a clear picture"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.322",
-            "build": "20261230.011",
+            "version": "9.1.323",
+            "build": "20261230.012",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.322",
-            "build": "20261230.011",
-            "sw_version": "v20261230011",
+            "version": "9.1.323",
+            "build": "20261230.012",
+            "sw_version": "v20261230012",
             "min_supported_version": null
         },
         "android": {
