@@ -438,3 +438,35 @@ test('locationAdvice names the right setting for each kind of device', () => {
     assert.equal(advice('Mozilla/5.0 (Windows NT 10.0) Chrome/130', 30, false, 0), null);
     assert.equal(advice(android, null), null);
 });
+
+test('a room is set by a phone that goes quiet or has a wrong clock', async () => {
+    const survey = (readings, skew = 0) => {
+        const timers = [];
+        const startedAt = Date.now();
+        return GpsSampler.capturePosition({
+            ...GpsSampler.roomSurveyOptions(25),
+            timeoutMs: 1500,
+            settleMs: 40,
+            recheckMs: 10,
+            isConclusive: () => Date.now() - startedAt >= 120,
+            allowSingleFallback: true,
+            geolocation: {
+                watchPosition(onSuccess) {
+                    for (let i = 0; i < readings; i++) {
+                        timers.push(setTimeout(() => onSuccess({ coords: { latitude: 12.3718 + i * 1e-6, longitude: 123.6201, accuracy: 18 }, timestamp: Date.now() + skew }), 5 + i * 5));
+                    }
+                    return 1;
+                },
+                clearWatch() { timers.forEach(clearTimeout); },
+            },
+        }).then((result) => ({ ...result, took: Date.now() - startedAt }));
+    };
+    for (const skew of [0, 60000, -60000]) {
+        const result = await survey(4, skew);
+        assert.equal(result.ok, true);
+        assert.equal(result.fix.acc, 18);
+        assert.ok(result.took < 1000, 'it does not wait for the time limit');
+        assert.ok(Math.abs(Date.now() - result.fix.timestamp) < 1500, 'the age is measured on the phone');
+    }
+    assert.ok(GpsSampler.roomSurveyOptions(25).maxAgeMs >= 40000);
+});

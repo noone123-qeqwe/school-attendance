@@ -340,6 +340,11 @@
             maxAcceptableAccuracy: neededAccuracy,
             minClusterSamples: 8,
             maxSamples: 10,
+            // The room does not move, so its readings stay good while the phone lies still and sends no more.
+            maxAgeMs: 45000,
+            recheckMs: 1000,
+            // Every reading is new (maximumAge 0). A phone with a wrong clock can still set the room.
+            useArrivalTime: true,
             isConclusive(estimate) {
                 // A phone lying still may send one or two readings and then go quiet.
                 return estimate.acc <= 10 || estimate.totalSamples < 3 || Date.now() - startedAt >= 20000;
@@ -388,6 +393,15 @@
             let bestCoarseSample = null;
             let lastError = null;
             const acceptableReadings = [];
+
+            // Without this a phone that goes quiet would wait for a reading that never comes.
+            const recheck = () => {
+                settleTimer = null;
+                if (finished) return;
+                const outcome = finalizeFromReadings(false);
+                if (outcome.ok && isConclusive(outcome.fix)) finish(outcome);
+                else settleTimer = setTimeout(recheck, opts.recheckMs);
+            };
 
             const pruneExpiredReadings = (nowMs) => {
                 for (let i = acceptableReadings.length - 1; i >= 0; i--) {
@@ -522,9 +536,13 @@
 
             const handlePosition = (pos) => {
                 const nowMs = Date.now();
-                if (!isValidSample(pos, { nowMs, maxAgeMs })) return;
+                if (!opts.useArrivalTime && !isValidSample(pos, { nowMs, maxAgeMs })) return;
                 const sample = normalizeSample(pos);
                 if (!sample) return;
+                if (opts.useArrivalTime) {
+                    sample.sentAt = sample.timestamp;
+                    sample.timestamp = nowMs;
+                }
 
                 pruneExpiredReadings(nowMs);
 
@@ -547,7 +565,7 @@
                     return;
                 }
 
-                if (!acceptableReadings.some(prev => prev.timestamp === sample.timestamp && prev.lat === sample.lat && prev.lng === sample.lng)) {
+                if (!acceptableReadings.some(prev => (prev.sentAt ?? prev.timestamp) === (sample.sentAt ?? sample.timestamp) && prev.lat === sample.lat && prev.lng === sample.lng)) {
                     acceptableReadings.push(sample);
                     acceptableReadings.sort((a, b) => a.acc - b.acc);
                     if (acceptableReadings.length > maxSamples) {
@@ -602,6 +620,7 @@
                             finish(outcome);
                         } else if (outcome.ok) {
                             settled = true;
+                            if (opts.recheckMs > 0) settleTimer = setTimeout(recheck, opts.recheckMs);
                         }
                     }, settleMs);
                 }

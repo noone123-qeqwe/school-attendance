@@ -204,6 +204,33 @@ class ClassLocationTest extends TestCase
         $this->assertSame(0, ClassLocation::count());
     }
 
+    public function test_a_class_with_two_rooms_outside_its_hours_uses_the_room_the_teacher_set_last(): void
+    {
+        $this->subject->schedules()->delete();
+        foreach ([['1', '08:00:00', '09:00:00'], ['Lab 2', '10:00:00', '11:00:00']] as [$room, $start, $end]) {
+            $this->subject->schedules()->create(['day' => now('Asia/Manila')->addDays(3)->format('l'), 'start_time' => $start, 'end_time' => $end, 'room' => $room]);
+        }
+        $places = app(\App\Services\ClassLocationService::class);
+        $this->assertNull($places->startingPlace($this->subject));
+        foreach (['1', 'LAB 2', '1'] as $n => $room) {
+            $this->travel(1)->minutes();
+            $this->register(['room' => $room, 'latitude' => self::LAT + $n * 10 * self::METER])->assertOk();
+            $this->assertEqualsWithDelta(self::LAT + $n * 10 * self::METER, $places->startingPlace($this->subject)['latitude'], 0.000001);
+            $this->assertSame([$room], array_column(array_filter($places->rooms($this->subject), fn ($item) => $item['now']), 'room'));
+        }
+    }
+
+    public function test_a_phone_with_a_wrong_clock_or_a_slow_measurement_can_still_set_and_use_a_room(): void
+    {
+        $wrongClock = now()->subMinutes(5)->getTimestampMs();
+        $this->register(['room' => '', 'timestamp_ms' => $wrongClock, 'age_ms' => 30000])->assertOk();
+        $device = ['teacher_location_timestamp_ms' => $wrongClock] + $this->place('device', 200, 8);
+        $this->start(['other_room' => true] + $device)->assertStatus(422);
+        $session = $this->start(['other_room' => true, 'teacher_location_age_ms' => 30000] + $device)->assertOk()->json('session_id');
+        $this->move($session, ['teacher_location_age_ms' => 61000] + $device)->assertStatus(422);
+        $this->move($session, ['teacher_location_age_ms' => 30000] + $device)->assertOk();
+    }
+
     public function test_a_worse_reading_keeps_the_exact_place_and_a_new_room_replaces_it_when_the_teacher_says_so(): void
     {
         $this->start($this->place('device', 0, 5))->assertOk();
@@ -267,6 +294,8 @@ class ClassLocationTest extends TestCase
         $this->subject->schedules()->update(['room' => 'Room 204']);
         $this->register(['accuracy' => 26])->assertStatus(422);
         $this->register(['timestamp_ms' => now()->subMinute()->getTimestampMs()])->assertStatus(422);
+        $this->register(['age_ms' => 61000])->assertStatus(422);
+        $this->register(['age_ms' => -1])->assertStatus(422);
         $this->register(['accuracy' => null])->assertStatus(422);
         $this->register(['room' => 'ROOM 999'])->assertStatus(422);
         $this->register(['latitude' => 0, 'longitude' => 0])->assertStatus(422);

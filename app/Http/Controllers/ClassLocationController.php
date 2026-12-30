@@ -39,6 +39,7 @@ class ClassLocationController extends Controller
             'accuracy' => 'required_if:location_source,device|nullable|numeric|gt:0|max:10000',
             'confirmed' => 'nullable|boolean',
             'timestamp_ms' => 'required_if:location_source,device|nullable|numeric',
+            'age_ms' => 'nullable|numeric',
         ]);
 
         if (!app(FeatureFlagService::class)->enabled('feature.gps_verification')) {
@@ -63,7 +64,7 @@ class ClassLocationController extends Controller
         if ($accuracy !== null && $accuracy > $limit) {
             return $this->refuse('Your phone is only exact to about ' . round($accuracy) . ' m here, and ' . round($limit) . ' m is needed. Move near a window and try again, or mark the room on the map.');
         }
-        if (!$isMap && app(LocationIntegrityService::class)->isStaleClientFix(LocationIntegrityService::parseClientTimestampMs($data['timestamp_ms']))) {
+        if (!$isMap && app(LocationIntegrityService::class)->isStaleRoomFix($data['age_ms'] ?? null, $data['timestamp_ms'])) {
             return $this->refuse('Your phone\'s reading is too old. Please try again.');
         }
         if (!$request->boolean('confirmed') && ($doubt = $this->places->doubt($subject, $room, $latitude, $longitude, $accuracy))) {

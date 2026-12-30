@@ -804,6 +804,7 @@ startBtn.addEventListener('click', async () => {
                 classroom_lng: geoPlan.lng,
                 teacher_accuracy: geoPlan.accuracy,
                 teacher_location_timestamp_ms: geoPlan.timestamp,
+                teacher_location_age_ms: roomFixAge(geoPlan),
                 location_source: geoPlan.source,
                 radius_meters: geoPlan.radius,
                 other_room: anotherRoom,
@@ -1595,6 +1596,7 @@ function applyCenter(center) {
                         classroom_lng: place.longitude,
                         teacher_accuracy: place.accuracy,
                         teacher_location_timestamp_ms: place.timestamp,
+                        teacher_location_age_ms: roomFixAge(place),
                     } : {}),
                 })
             });
@@ -1820,6 +1822,11 @@ function showRoomProgress({ estimate, latest }) {
         : `Weak signal here, about ${accuracy} m. Turn on Wi-Fi and move toward a window or the door, but stay in the room...`);
 }
 
+/** How long ago the phone measured the room, by the phone's own clock. Null for a pin on the map. */
+function roomFixAge(place) {
+    return Number.isFinite(place?.timestamp) ? Math.max(0, Date.now() - place.timestamp) : null;
+}
+
 function measureRoom() {
     renderRoomPlace('Finding this room. Stand near the middle and keep still...');
     return captureTeacherLocation({ patient: true, survey: showRoomProgress });
@@ -1845,6 +1852,7 @@ async function setRoomPlace(source) {
                 const answer = await window.tfConfirm({
                     title: 'The signal here is too weak',
                     message: (rough ? `Your phone only knows its place to about ${Math.round(rough.accuracy)} m, and ${TEACHER_PRECISE_ACCURACY_METERS} m is needed.` : 'Your phone could not find its place.')
+                        + (window.GpsSampler?.locationAdvice(rough?.accuracy ?? null) ? ` ${window.GpsSampler.locationAdvice(rough.accuracy)}` : '')
                         + ' You can mark the room on the map instead.',
                     confirmText: 'Mark on the map',
                     cancelText: 'Not now',
@@ -1869,7 +1877,7 @@ async function setRoomPlace(source) {
         const response = await fetch('{{ route('teacher.qr.room-location.store', $subject->code) }}', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json' },
-            body: JSON.stringify({ room: room.room, location_source: source, latitude: place.latitude, longitude: place.longitude, accuracy: place.accuracy ?? null, timestamp_ms: place.timestamp ?? null, confirmed }),
+            body: JSON.stringify({ room: room.room, location_source: source, latitude: place.latitude, longitude: place.longitude, accuracy: place.accuracy ?? null, timestamp_ms: place.timestamp ?? null, age_ms: roomFixAge(place), confirmed }),
         });
         return { response, data: await response.json().catch(() => ({})) };
         };
@@ -1888,7 +1896,7 @@ async function setRoomPlace(source) {
             });
             if (!answer?.confirmed) return;
             // A phone's reading may be too old after the question.
-            if (source === 'device' && Date.now() - place.timestamp > 10000) {
+            if (source === 'device' && roomFixAge(place) > 45000) {
                 place = await measureRoom();
                 if (!isPreciseTeacherFix(place)) {
                     showTeacherToast('Your phone could not find its place. Please try again.', 'error');

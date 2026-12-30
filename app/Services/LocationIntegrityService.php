@@ -12,6 +12,7 @@ class LocationIntegrityService
     public const MAX_TEACHER_LARGE_RADIUS_ACCURACY_METERS = 250.0;
     public const MAX_CLIENT_FIX_AGE_MS = 20000;
     public const MAX_CLIENT_CLOCK_LEAD_MS = 10000;
+    public const MAX_ROOM_FIX_AGE_MS = 60000;
     public const DEFAULT_SESSION_RADIUS_METERS = 25;
     public const MIN_SESSION_RADIUS_METERS = 10;
     public const MAX_SESSION_RADIUS_METERS = 1000;
@@ -159,6 +160,19 @@ class LocationIntegrityService
         $ageMs = (int) now()->getTimestampMs() - $timestampMs;
 
         return $ageMs < -self::MAX_CLIENT_CLOCK_LEAD_MS || $ageMs > self::MAX_CLIENT_FIX_AGE_MS;
+    }
+
+    /**
+     * A teacher's reading of a room. Its age is measured on the phone itself, so a wrong clock does not matter,
+     * and a room does not move while the phone finishes measuring. Older pages send only the time of the reading.
+     */
+    public function isStaleRoomFix(mixed $ageMs, mixed $timestampMs): bool
+    {
+        if (is_numeric($ageMs)) {
+            return (float) $ageMs < 0 || (float) $ageMs > self::MAX_ROOM_FIX_AGE_MS;
+        }
+
+        return $this->isStaleClientFix(self::parseClientTimestampMs($timestampMs));
     }
 
     /**

@@ -390,8 +390,9 @@ class QrAttendanceController extends Controller
                     'message' => 'Device GPS accuracy is too poor (±' . round((float) $request->teacher_accuracy) . 'm; max ±' . round($maxTeacherAccuracy) . 'm for ' . $radius . 'm radius). Set the room location with a phone in the room, or mark the room on the map.',
                 ], 422);
             }
-            if ($radius > 0 && app(LocationIntegrityService::class)->isStaleClientFix(
-                LocationIntegrityService::parseClientTimestampMs($request->input('teacher_location_timestamp_ms'))
+            if ($radius > 0 && app(LocationIntegrityService::class)->isStaleRoomFix(
+                $request->input('teacher_location_age_ms'),
+                $request->input('teacher_location_timestamp_ms')
             )) {
                 return response()->json(['success' => false, 'message' => 'The teacher GPS reading expired before the session started. Refresh the location and retry.'], 422);
             }
@@ -649,8 +650,9 @@ class QrAttendanceController extends Controller
                 if ((float) $request->teacher_accuracy > LocationIntegrityService::MAX_TEACHER_LARGE_RADIUS_ACCURACY_METERS) {
                     return response()->json(['success' => false, 'message' => 'Device GPS accuracy is too poor. Set the room location with a phone in the room, or mark the room on the map.'], 422, $noStore);
                 }
-                if (app(LocationIntegrityService::class)->isStaleClientFix(
-                    LocationIntegrityService::parseClientTimestampMs($request->input('teacher_location_timestamp_ms'))
+                if (app(LocationIntegrityService::class)->isStaleRoomFix(
+                    $request->input('teacher_location_age_ms'),
+                    $request->input('teacher_location_timestamp_ms')
                 )) {
                     return response()->json(['success' => false, 'message' => 'The teacher GPS reading is stale. Refresh the location and retry.'], 422, $noStore);
                 }

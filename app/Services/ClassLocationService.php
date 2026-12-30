@@ -341,9 +341,13 @@ final class ClassLocationService
         if ($slot) {
             return $this->key($slot->room);
         }
-        // Outside class hours only a class with a single room has a known one.
-        $rooms = $slots->map(fn ($schedule) => $this->key($schedule->room))->unique();
+        $rooms = $slots->map(fn ($schedule) => $this->key($schedule->room))->unique()->values();
+        if ($rooms->count() <= 1) {
+            return (string) $rooms->first();
+        }
 
-        return $rooms->count() === 1 ? (string) $rooms->first() : '';
+        // Only a test class can open outside its hours. With several rooms it is in the one the teacher set last.
+        return (string) ClassLocation::where('subject_id', $subject->id)->whereIn('room', $rooms)->where('set_by_teacher', true)
+            ->latest('updated_at')->latest('id')->value('room');
     }
 }
