@@ -44,9 +44,9 @@ class AdminMainPagesTest extends TestCase
         activity()->causedBy($this->admin)->log('session_extended');
 
         $this->get(route('admin.activity.log'))->assertOk()
-            ->assertSee('Updated user')->assertSee('Session extended')
+            ->assertSee('Updated account of ' . $student->name)->assertSee('Session extended')
             ->assertDontSee('127.0.0.1');
-        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Updated user');
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Updated account of ' . $student->name);
 
         activity()->causedBy($this->admin)->withProperties(['ip' => '10.1.2.3'])->log('Signed in');
         $this->get(route('admin.activity.log'))->assertOk()->assertSee('10.1.2.3');
@@ -116,5 +116,60 @@ class AdminMainPagesTest extends TestCase
         foreach (['daily', 'weekly', 'monthly', 'range', 'percentage'] as $type) {
             $this->get(route('admin.reports', ['type' => $type, 'date' => 'nonsense', 'month' => 'nonsense', 'start_date' => 'nonsense']))->assertOk();
         }
+    }
+
+    public function test_the_audit_log_names_people_instead_of_numbers(): void
+    {
+        $student = $this->makeUser('student', ['name' => 'Ana Cruz']);
+        $this->makeClass('IT111');
+        $record = Attendance::create(['user_id' => $student->id, 'subject_code' => 'IT111', 'date' => '2026-12-10', 'time_in' => '08:15:00', 'status' => 'Late']);
+        $record->update(['status' => 'Excused']);
+
+        $this->get(route('admin.activity.log'))->assertOk()
+            ->assertSee('Marked Ana Cruz late, IT111')
+            ->assertSee('Changed Ana Cruz from late to excused, IT111')
+            ->assertSee('Class on Dec 10, 2026');
+        // A search for the student also finds what others did to their records.
+        $this->get(route('admin.activity.log', ['search' => 'Ana Cruz']))->assertOk()->assertSee('Marked Ana Cruz late, IT111');
+        $this->get(route('admin.activity.log', ['search' => 'Nobody Here']))->assertOk()->assertDontSee('Marked Ana Cruz');
+    }
+
+    public function test_administrators_show_their_role_and_leave_unknown_details_empty(): void
+    {
+        $this->makeUser('admin', ['name' => 'Only Looking', 'admin_sub_role' => 'auditor', 'section' => null]);
+
+        $this->get(route('admin.admins'))->assertOk()
+            ->assertSeeInOrder(['Only Looking', 'Auditor'])->assertDontSee('N/A');
+    }
+
+    public function test_a_student_search_without_results_offers_to_clear_it(): void
+    {
+        $clear = 'href="'.e(route('admin.students', ['status' => 'active'])).'"';
+        $this->get(route('admin.students', ['search' => 'zzzz', 'status' => 'active']))->assertOk()
+            ->assertSee('No students found')->assertSee('<span>Clear search</span>', false)->assertSee($clear, false);
+        $this->get(route('admin.students', ['status' => 'active']))->assertOk()->assertDontSee('<span>Clear search</span>', false);
+    }
+
+    public function test_settings_and_location_have_one_save_button_each(): void
+    {
+        $settings = (string) $this->get(route('admin.settings'))->assertOk()->assertSee('System name')->getContent();
+        $this->assertSame(1, substr_count($settings, 'Save changes</button>'));
+
+        $location = (string) $this->get(route('admin.gps'))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($location, 'Save location</button>'));
+        $this->assertStringNotContainsString('Test GPS', $location);
+    }
+
+    public function test_the_policy_editor_keeps_a_plain_text_box_behind_it(): void
+    {
+        $this->get(route('admin.policies.edit'))->assertOk()
+            ->assertSee('data-policy-page', false)->assertSee('js/policy-editor.js', false)
+            ->assertSee('<textarea name="privacy_content"', false)->assertSee('<textarea name="terms_content"', false);
+    }
+
+    public function test_announce_shows_on_the_dashboard_only(): void
+    {
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Announce</span>', false);
+        $this->get(route('admin.students'))->assertOk()->assertDontSee('Announce</span>', false);
     }
 }

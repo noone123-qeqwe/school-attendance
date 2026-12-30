@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page-title', 'School Operations')
+@section('page-title', 'Dashboard')
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/dashboard-content.css') }}?v={{ filemtime(public_path('css/dashboard-content.css')) }}">
@@ -25,6 +25,7 @@
     $teacherFeed = $teacherAbsenceFeed ?? collect();
     $teacherFeedCounts = $teacherFeed->countBy('status');
     $auditFeed = $recentAuditLogs ?? collect();
+    $auditWords = new \App\Support\ActivityLabel($auditFeed);
     $isAuditor = !(auth()->user()?->canMutateAsAdmin() ?? false);
     $canViewAudit = auth()->user()?->canViewAdminAuditLogs() ?? false;
     $dailyRows = collect($dailyAttendance ?? []);
@@ -36,7 +37,7 @@
 @endphp
 
 <div class="af-stack af-operations dashboard-content">
-    <h1 class="visually-hidden">School Operations</h1>
+    <h1 class="visually-hidden">Dashboard</h1>
     @if($expiredSessions > 0)
         <div role="status">
             <x-alert-banner class="alert-card critical" alert-key="admin-expired-sessions"
@@ -96,6 +97,10 @@
     @endif
 
     <nav class="af-shortcuts" aria-label="Quick admin actions">
+        @unless($isAuditor)
+            {{-- Wider screens have this button in the top bar. --}}
+            <a href="{{ route('admin.announcements.index') }}" class="d-md-none"><i class="bi bi-megaphone" aria-hidden="true"></i>Announce</a>
+        @endunless
         <a href="{{ route('admin.class-schedules.index') }}"><i class="bi bi-clock" aria-hidden="true"></i>Class schedules</a>
         <a href="{{ route('admin.subjects') }}"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>Subjects</a>
         <a href="{{ route('admin.sections.index') }}"><i class="bi bi-grid" aria-hidden="true"></i>Sections</a>
@@ -277,12 +282,12 @@
             </section>
 
             @if($canViewAudit)
-            <section class="af-card" aria-label="Recent audit activity and backup status">
+            <section class="af-card" aria-label="Audit log and backup status">
                 <div class="af-card-head">
                     <h2 class="af-card-title">
-                        <span>Recent audit activity</span>
+                        <span>Audit log</span>
                     </h2>
-                    <a href="{{ route('admin.activity.log') }}" class="af-link">Full logs &rarr;</a>
+                    <a href="{{ route('admin.activity.log') }}" class="af-link">See all &rarr;</a>
                 </div>
 
                 @if(auth()->user()?->canMutateAsAdmin() && !empty($kpi['backupLabel']))
@@ -291,13 +296,13 @@
                     </a>
                 @endif
                 @if($auditFeed->isEmpty())
-                    <div class="af-empty-box">No recent system or audit activity logged yet.</div>
+                    <div class="af-empty-box">Nothing yet.</div>
                 @else
                     <div class="af-feed-list" data-show-first="3">
                         @foreach($auditFeed as $log)
                             <div class="af-feed-row">
                                 <div class="af-feed-main">
-                                    <div class="af-feed-title">{{ \App\Support\ActivityLabel::for($log) }}</div>
+                                    <div class="af-feed-title">{{ $auditWords->for($log) }}</div>
                                     <div class="af-feed-meta">
                                         {{ $log->causer?->name ?? 'System' }}
                                         @if($log->log_name && $log->log_name !== 'default')

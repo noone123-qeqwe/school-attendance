@@ -78,7 +78,7 @@ class UiRedundancyAuditTest extends TestCase
         $cases = [
             ['teacher', 'teacher.dashboard', 'teacher.profile', ['Home', 'Classes', 'Attendance', 'Calendar', 'Excuses'], []],
             ['parent', 'parent.dashboard', 'parent.profile', ['Home', 'Calendar', 'Excuse', 'Schedule', 'Requests'], []],
-            ['admin', 'admin.dashboard', 'admin.profile', ['Home', 'Academic', 'Announce', 'Calendar', 'More'], ['admin_sub_role' => 'super_admin']],
+            ['admin', 'admin.dashboard', 'admin.profile', ['Home', 'Students', 'Classes', 'Attendance', 'More'], ['admin_sub_role' => 'super_admin']],
         ];
 
         foreach ($cases as [$role, $dashboardRoute, $profileRoute, $expectedLabels, $overrides]) {

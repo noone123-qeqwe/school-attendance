@@ -24,13 +24,6 @@
         </div>
 
         <div class="text-center mb-4">
-            <div class="step-badge is-success">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span>Step 3 · New Password</span>
-            </div>
-            <div class="otp-icon" aria-hidden="true">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-            </div>
             <h1 class="reset-title">Create New Password</h1>
             <p class="reset-subtitle">Account verified. Choose a strong new password to complete recovery.</p>
         </div>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Audit logs')
+@section('title', 'Audit log')
 
 @section('content')
 @php
@@ -10,11 +10,12 @@
     $isFiltered = array_filter($filters) !== [];
     $tabs = ['' => 'Everything', 'login' => 'Sign-ins', 'created' => 'Created', 'updated' => 'Updated', 'deleted' => 'Deleted'];
     $roles = ['admin' => 'Admins', 'teacher' => 'Teachers', 'student' => 'Students', 'parent' => 'Parents'];
+    $words = new \App\Support\ActivityLabel($logs->getCollection());
     $presets = ['today' => 'Today', 'yesterday' => 'Yesterday', '7days' => 'Last 7 days', '30days' => 'Last 30 days'];
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3 directory-page-header">
     <div>
-        <h1 data-same-title class="saas-heading saas-heading-lg mb-1">Audit logs</h1>
+        <h1 data-same-title class="saas-heading saas-heading-lg mb-1">Audit log</h1>
         <p class="saas-text-muted m-0">Who did what, and when. {{ number_format($totalLogsCount) }} entries, {{ number_format($todayLogsCount) }} today.</p>
     </div>
     <div class="d-flex gap-2 flex-wrap directory-page-actions">
@@ -77,8 +78,8 @@
                 <tr class="pg-day"><th colspan="4" scope="rowgroup">{{ $day->isToday() ? 'Today, ' : ($day->isYesterday() ? 'Yesterday, ' : $day->format('l, ')) }}{{ $day->format('F j, Y') }}</th></tr>
                 @foreach($entries as $log)
                 @php
-                    $label = \App\Support\ActivityLabel::for($log);
-                    $word = strtolower($label);
+                    $label = $words->for($log);
+                    $word = strtolower($log->description . ' ' . $label);
                     [$icon, $tone] = match (true) {
                         (bool) preg_match('/delet|remov|discard|revok|reject|deactivat/', $word) => ['bi-trash3', 'is-danger'],
                         (bool) preg_match('/login|logged|sign|auth|password|face/', $word) => ['bi-shield-lock', 'is-sky'],
@@ -89,13 +90,15 @@
                     $ip = $log->properties['ip'] ?? null;
                     $ip = is_string($ip) && $ip !== '' ? $ip : null;
                     $who = $log->causer?->name ?? 'System';
-                    $thing = $log->subject_type ? \App\Support\ActivityLabel::subject($log) . ' #' . $log->subject_id : null;
+                    $thing = $words->about($log);
+                    $classDay = $words::classDay($log);
+                    $stored = $log->properties->toArray() + ($log->subject_type ? ['record' => class_basename($log->subject_type) . ' #' . $log->subject_id] : []);
                 @endphp
                 <tr class="row-compact">
                     <td class="ac-lead">
                         <div class="ac-person">
                             <span class="pg-log-icon {{ $tone }}"><i class="bi {{ $icon }}" aria-hidden="true"></i></span>
-                            <div><div class="ac-title">{{ $label }}</div>@if($thing)<div class="ac-sub row-more">{{ ucfirst($thing) }}</div>@endif<div class="ac-sub row-brief">{{ $who }} · {{ $log->created_at->format('g:i A') }}</div></div>
+                            <div><div class="ac-title">{{ $label }}</div>@if($classDay)<div class="ac-sub row-more">Class on {{ $classDay }}</div>@endif<div class="ac-sub row-brief">{{ $who }} · {{ $log->created_at->format('g:i A') }}</div></div>
                             <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $label }}, {{ $log->created_at->format('g:i:s A') }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                         </div>
                     </td>
@@ -105,8 +108,9 @@
                         @if($log->properties->isNotEmpty())
                         <button type="button" class="ac-act" data-audit-details
                                 data-title="{{ $label }}" data-who="{{ $who }}{{ $log->causer?->email ? ' (' . $log->causer->email . ')' : '' }}"
-                                data-time="{{ $log->created_at->format('M j, Y g:i:s A') }}" data-ip="{{ $ip ?? 'Not recorded' }}" data-thing="{{ $thing ? ucfirst($thing) : 'None' }}"
-                                data-properties="{{ $log->properties->toJson() }}">View<span class="visually-hidden"> details of {{ $label }}</span></button>
+                                data-time="{{ $log->created_at->format('M j, Y g:i:s A') }}" data-ip="{{ $ip ?? 'Not recorded' }}" data-thing="{{ $thing ?? 'None' }}"
+                                data-shown="{{ json_encode($words->readable($log->properties->toArray())) }}"
+                                data-properties="{{ json_encode($stored) }}">View<span class="visually-hidden"> details of {{ $label }}</span></button>
                         @else
                         <span class="ac-none">None</span>
                         @endif
@@ -129,7 +133,7 @@
         <dl class="pg-facts">
             <div><dt>Done by</dt><dd data-fill="who"></dd></div>
             <div><dt>When</dt><dd data-fill="time"></dd></div>
-            <div><dt>Record</dt><dd data-fill="thing"></dd></div>
+            <div><dt>About</dt><dd data-fill="thing"></dd></div>
             <div><dt>IP address</dt><dd data-fill="ip"></dd></div>
         </dl>
         <div class="pg-changes" id="auditChanges"></div>
@@ -158,8 +162,7 @@
         document.addEventListener('click', (event) => {
             const button = event.target.closest('[data-audit-details]');
             if (!button) return;
-            const properties = JSON.parse(button.dataset.properties || '{}');
-            const { old = null, attributes = null, ...rest } = properties;
+            const { old = null, attributes = null, ...rest } = JSON.parse(button.dataset.shown || '{}');
             document.getElementById('auditDetailsTitle').textContent = button.dataset.title;
             dialog.querySelectorAll('[data-fill]').forEach((node) => { node.textContent = button.dataset[node.dataset.fill]; });
 
@@ -172,7 +175,7 @@
                 table.append(line('th', ['Field', 'Value']), ...Object.keys(values).filter((key) => key !== 'ip').map((key) => line('td', [plain(key), show(values[key])])));
             }
             changes.replaceChildren(...(table.rows.length > 1 ? [table] : []));
-            raw.textContent = JSON.stringify(properties, null, 2);
+            raw.textContent = JSON.stringify(JSON.parse(button.dataset.properties || '{}'), null, 2);
             dialog.showModal();
         });
 

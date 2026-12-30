@@ -142,7 +142,7 @@ class AcademicPagesTest extends TestCase
         $this->signIn($this->makeUser('admin', ['admin_sub_role' => 'auditor', 'section' => null]));
         $this->get(route('admin.class-schedules.index'))->assertOk()
             ->assertSee('See each class time')->assertDontSee('Set each class time')->assertDontSee('Set Current Term')
-            ->assertSee('<span>News</span>', false)->assertDontSee('<span>Announce</span>', false);
+            ->assertDontSee('<span>Announce</span>', false);
         $this->get(route('admin.mis-imports.index'))->assertOk()
             ->assertSee('See the class lists')->assertDontSee('Bring class lists from MIS');
     }

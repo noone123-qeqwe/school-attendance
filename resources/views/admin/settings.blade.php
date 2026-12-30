@@ -8,13 +8,7 @@
 <div class="admin-settings-header admin-section-masthead">
     <div>
         <h1 data-same-title>System settings</h1>
-        <p class="saas-text-muted" style="margin:0;">Open a category to change its settings. Save changes applies all categories.</p>
-    </div>
-
-    <div class="admin-page-actions">
-        <button type="submit" form="settingsForm" class="saas-btn saas-btn-primary">
-            <i class="bi bi-save"></i> Save Changes
-        </button>
+        <p class="saas-text-muted" style="margin:0;">Open a section to change it. Save keeps the changes of every section.</p>
     </div>
 </div>
 
@@ -30,13 +24,13 @@
             @csrf
 
             <details class="admin-settings-section" open>
-                <summary id="settings-institution"><i class="bi bi-building" aria-hidden="true"></i><span><strong>School details</strong><small>Name shown in the admin area</small></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+                <summary id="settings-institution"><i class="bi bi-building" aria-hidden="true"></i><span><strong>System name</strong><small>Shown to administrators on tablets</small></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
                 <div class="admin-settings-section-body">
 
             <div class="admin-settings-fields" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                 <div class="saas-form-group">
-                    <label class="saas-label">School / Institution Name</label>
-                    <input type="text" name="school_name" class="saas-input" value="{{ \App\Models\Setting::get('school_name', config('app.name', 'Smart Classroom System')) }}">
+                    <label class="saas-label" for="setting_school_name">System name</label>
+                    <input type="text" name="school_name" id="setting_school_name" class="saas-input" value="{{ \App\Models\Setting::get('school_name', config('app.name', 'Smart Classroom System')) }}">
                 </div>
             </div>
 
@@ -332,7 +326,7 @@
             })();
             </script>
             <div class="admin-settings-footer">
-                <button type="submit" class="saas-btn saas-btn-primary"><i class="bi bi-save"></i> Save Changes</button>
+                <button type="submit" class="saas-btn saas-btn-primary">Save changes</button>
             </div>
         </form>
     </div>
@@ -341,10 +335,6 @@
     <div class="admin-settings-aside">
         <div class="saas-card" style="padding:18px; margin-bottom:16px;">
             <h4 class="saas-heading saas-heading-sm" style="margin-bottom:12px;">System Information</h4>
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                <span class="saas-text-muted" style="font-size:0.85rem;">Version</span>
-                <span style="font-size:0.85rem; font-weight:600; color:var(--saas-gold);">v{{ app(\App\Services\ChangelogService::class)->getLatestVersion() }}</span>
-            </div>
             <details class="admin-technical-details"><summary>Technical details</summary>
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
                 <span class="saas-text-muted" style="font-size:0.85rem;">Laravel</span>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Admins')
+@section('title', 'Administrators')
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin-academic.css') }}?v={{ filemtime(public_path('css/admin-academic.css')) }}">
@@ -11,12 +11,12 @@
 <div class="admin-page-heading">
     <div>
         <h1 data-same-title class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Administrators</h1>
-        <p class="saas-text-muted" style="margin:0;">Manage administrator accounts, permissions, and security roles.</p>
+        <p class="saas-text-muted" style="margin:0;">Administrators can change everything. Auditors can only look.</p>
     </div>
 
     <div class="admin-page-actions">
         <a href="{{ route('admin.activity.log') }}" class="saas-btn saas-btn-secondary">
-            <i class="bi bi-clock-history"></i> Audit Logs
+            <i class="bi bi-clock-history"></i> Audit log
         </a>
         <a href="{{ route('admin.admin.create') }}" class="saas-btn saas-btn-primary">
             <i class="bi bi-plus-lg"></i> Add Admin
@@ -55,7 +55,8 @@
             <thead>
                 <tr>
                     <th style="width:40px;"><input type="checkbox" aria-label="Select all administrators" style="accent-color:var(--saas-primary);" onclick="document.querySelectorAll('.admin-checkbox').forEach(c => c.checked = this.checked)"></th>
-                    <th>Admin</th>
+                    <th>Name</th>
+                    <th>Role</th>
                     <th>Employee ID</th>
                     <th>Department</th>
                     <th style="text-align:right;">Actions</th>
@@ -81,14 +82,13 @@
                             <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $admin->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                         </div>
                     </td>
-                    <td data-label="Employee ID"><span class="saas-badge saas-badge-default" style="font-family:monospace;">{{ $admin->employee_id ?? 'N/A' }}</span></td>
-                    <td data-label="Department">
-                        <span class="saas-badge saas-badge-info">{{ $admin->department ?? 'General' }}</span>
-                    </td>
+                    <td data-label="Role">{{ $admin->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR ? 'Auditor' : 'Administrator' }}</td>
+                    <td data-label="Employee ID">{{ $admin->employee_id }}</td>
+                    <td data-label="Department">{{ $admin->department }}</td>
                     <td data-label="Actions" style="text-align:right;">
                         <x-action-menu label="Actions for {{ $admin->name }}">
-                            <a href="{{ route('admin.activity.log', ['search' => $admin->name]) }}" aria-label="Activity history of {{ $admin->name }}">
-                                <i class="bi bi-clock-history" aria-hidden="true"></i> Activity history
+                            <a href="{{ route('admin.activity.log', ['search' => $admin->name]) }}" aria-label="Audit log of {{ $admin->name }}">
+                                <i class="bi bi-clock-history" aria-hidden="true"></i> Audit log
                             </a>
                             <a href="{{ route('admin.admin.edit', $admin) }}" aria-label="Edit {{ $admin->name }}">
                                 <i class="bi bi-pencil" aria-hidden="true"></i> Edit
@@ -106,7 +106,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="5" style="text-align:center; padding:48px 20px;">
+                    <td colspan="6" style="text-align:center; padding:48px 20px;">
                         <i class="bi bi-shield-lock saas-text-muted" style="font-size:3rem; margin-bottom:16px; display:block; opacity:0.5;"></i>
                         <div class="saas-heading" style="font-size:1.1rem; margin-bottom:8px;">No Admins found</div>
                         <p class="saas-text-muted" style="margin-bottom:20px; max-width:400px; margin-inline:auto;">There are no Admins matching your criteria.</p>

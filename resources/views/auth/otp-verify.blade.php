@@ -31,35 +31,17 @@
                 $displayEmail = $maskedEmail ?? session('otp_masked_email') ?? '';
             @endphp
 
-            <div class="otp-icon" aria-hidden="true">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-            </div>
-
-            @if($purpose === 'forgot_password')
-            <div class="otp-sent-box">
-                <div class="otp-sent-heading">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                    <span>Verification Code Sent</span>
-                </div>
-                <div class="otp-sent-target">
-                    Sent to <strong>{{ $displayEmail ?: $effectiveIdentifier }}</strong>
-                </div>
-            </div>
-            <h1 class="reset-title">Enter Verification Code</h1>
-            <p class="reset-subtitle">Enter the 6-digit code sent to your registered email.</p>
-            @else
-            <h1 class="reset-title">Verify Your Email</h1>
+            <h1 class="reset-title">{{ $purpose === 'forgot_password' ? 'Enter the code' : 'Verify your email' }}</h1>
             <p class="reset-subtitle">
-                We sent a 6-digit verification code to
+                We sent a 6-digit code to
                 @if(!empty($displayEmail))
-                    <strong style="color:var(--oc-text); word-break:break-all;">{{ $displayEmail }}</strong>
+                    <strong style="color:var(--oc-text); overflow-wrap:anywhere;">{{ $displayEmail }}</strong>
                 @elseif(!empty($effectiveIdentifier))
-                    <strong style="color:var(--oc-text); word-break:break-all;">{{ $effectiveIdentifier }}</strong>
+                    <strong style="color:var(--oc-text); overflow-wrap:anywhere;">{{ $effectiveIdentifier }}</strong>
                 @else
                     your email address
                 @endif
             </p>
-            @endif
             <div class="otp-spam-hint">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                 <span>Check your <strong>Spam / Junk</strong> folder if the email doesn’t appear in your inbox.</span>

@@ -68,7 +68,7 @@ class UnifiedPortalSidebarTest extends TestCase
                 'popoverId' => 'sfAccountPopover',
                 'triggerId' => 'sfSidebarAccountBtn',
                 'expectedLinks' => ['Dashboard', 'Classes & Schedule', 'Attendance & Calendar', 'Excuse Submissions'],
-                'forbiddenLinks' => ['School Operations', 'My Classes', 'Family Overview'],
+                'forbiddenLinks' => ['Reports & Analytics', 'My Classes', 'Family Overview'],
             ],
             [
                 'role' => 'admin',
@@ -77,7 +77,7 @@ class UnifiedPortalSidebarTest extends TestCase
                 'roleCss' => 'css/admin-frontend.css',
                 'popoverId' => 'afAccountPopover',
                 'triggerId' => 'afAccountTriggerBtn',
-                'expectedLinks' => ['School Operations', 'Academic Management', 'Reports & Analytics', 'School Calendar', 'Announcements', 'Parents & Guardians', 'Audit Logs'],
+                'expectedLinks' => ['Dashboard', 'Students', 'Teachers', 'Classes', 'Attendance', 'Reports & Analytics', 'School Calendar', 'Announcements', 'Parents & Guardians', 'Audit log'],
                 'forbiddenLinks' => ['Classes & Schedule', 'Excuse Submissions', 'Family Overview'],
             ],
             [
@@ -88,7 +88,7 @@ class UnifiedPortalSidebarTest extends TestCase
                 'popoverId' => 'tfAccountPopover',
                 'triggerId' => 'tfSidebarAccountBtn',
                 'expectedLinks' => ['Dashboard', 'My Classes', 'School Calendar', 'Excuses & Corrections'],
-                'forbiddenLinks' => ['School Operations', 'Excuse Submissions', 'Family Overview', 'Attendance Reports'],
+                'forbiddenLinks' => ['Reports & Analytics', 'Excuse Submissions', 'Family Overview', 'Attendance Reports'],
             ],
             [
                 'role' => 'parent',
@@ -98,7 +98,7 @@ class UnifiedPortalSidebarTest extends TestCase
                 'popoverId' => 'pfAccountPopover',
                 'triggerId' => 'pfSidebarAccountBtn',
                 'expectedLinks' => ['Family Overview', 'Attendance & Calendar', 'Class Schedule', 'Excuse Requests', 'Alerts', 'My Children'],
-                'forbiddenLinks' => ['School Operations', 'My Classes', 'Excuse Submissions'],
+                'forbiddenLinks' => ['Reports & Analytics', 'My Classes', 'Excuse Submissions'],
             ],
         ];
 
@@ -187,7 +187,7 @@ class UnifiedPortalSidebarTest extends TestCase
             }
         }
 
-        // Auditors see Audit Logs, but not the links that need full administrator access.
+        // Auditors see the audit log, but not the links that need full administrator access.
         $this->flushSession();
         $auditor = $this->createUser('admin', ['admin_sub_role' => 'auditor']);
         $dashHtml = $this->actingAs($auditor)
@@ -196,8 +196,8 @@ class UnifiedPortalSidebarTest extends TestCase
             ->assertOk()
             ->getContent();
         $dashSidebar = $this->extractSidebar($dashHtml);
-        $this->assertStringContainsString('School Operations', $dashSidebar['text']);
-        $this->assertStringContainsString('Audit Logs', $dashSidebar['text']);
+        $this->assertStringContainsString('Dashboard', $dashSidebar['text']);
+        $this->assertStringContainsString('Audit log', $dashSidebar['text']);
         $this->assertStringNotContainsString('System Settings', $dashSidebar['text']);
         $this->assertStringNotContainsString('Health & Backups', $dashSidebar['text']);
 
@@ -207,10 +207,10 @@ class UnifiedPortalSidebarTest extends TestCase
             ->assertOk()
             ->getContent();
         $profileSidebar = $this->extractSidebar($profileHtml);
-        $this->assertStringContainsString('Back to Operations', $profileSidebar['text']);
+        $this->assertStringContainsString('Back to dashboard', $profileSidebar['text']);
         $this->assertStringContainsString('Account & 2FA', $profileSidebar['text']);
         $this->assertStringNotContainsString('Administrators', $profileSidebar['text']);
-        $this->assertStringNotContainsString('Permissions', $profileSidebar['text']);
+        $this->assertStringNotContainsString('Users', $profileSidebar['text']);
     }
 
     public function test_shared_portal_sidebar_stylesheet_enforces_student_design_tokens_and_balanced_syntax(): void

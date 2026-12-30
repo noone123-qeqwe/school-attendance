@@ -8,39 +8,53 @@ use Illuminate\Support\Str;
 
 class AdminNavigation
 {
+    /** Line icons of the side menu and the phone menu. */
+    private const ICONS = [
+        'admin.dashboard' => '<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+        'admin.students' => '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+        'admin.teachers' => '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+        'admin.class-schedules.index' => '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+        'admin.attendance' => '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+    ];
+
+    public static function icon(string $route): string
+    {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.self::ICONS[$route].'</svg>';
+    }
+
     /** @return array<int, array{label: string, icon: string, description: string, items: array}> */
     public static function groups(User $user): array
     {
-        $academicRoutes = array_merge(...array_map(
-            fn (array $tab) => array_merge(...array_column($tab['items'], 3)),
-            self::academicTabs($user)
-        ));
+        // Students, Teachers, Classes and Attendance open their first page; the others are tabs on it.
+        $school = array_map(fn (array $tab): array => [
+            $tab['label'], $tab['items'][0][1], $tab['items'][0][2], array_merge(...array_column($tab['items'], 3)),
+        ], self::academicTabs($user));
 
         $groups = [
             ['label' => 'Workspace', 'icon' => 'bi-grid', 'description' => 'Daily operations and reports', 'items' => [
                 ['Dashboard', 'admin.dashboard', 'bi-grid', ['admin.dashboard'], 'Attendance trends, priorities and live sessions'],
-                ['Academic Management', 'admin.academic.overview', 'bi-mortarboard', $academicRoutes, 'Students, teachers, teachers, classes, sections, schedules, enrollment and attendance'],
+                ...$school,
                 ['Reports & analytics', 'admin.reports', 'bi-bar-chart', ['admin.reports*'], 'Analytics, summaries and downloads'],
             ]],
-            ['label' => 'School operations', 'icon' => 'bi-building', 'description' => 'Calendar, families and communications', 'items' => [
+            ['label' => 'School & families', 'icon' => 'bi-building', 'description' => 'Calendar, families and messages', 'items' => [
                 ['School calendar', 'admin.calendar', 'bi-calendar-event', ['admin.calendar*']],
                 ['Announcements', 'admin.announcements.index', 'bi-megaphone', ['admin.announcements*']],
                 ['Notifications', 'admin.notifications', 'bi-bell', ['admin.notifications*']],
                 ['Parents & guardians', 'admin.parents.index', 'bi-people', ['admin.parents*']],
             ]],
-            ['label' => 'Settings & access', 'icon' => 'bi-gear', 'description' => 'Account, permissions and maintenance', 'items' => [
+            ['label' => 'Settings & access', 'icon' => 'bi-gear', 'description' => 'Account, users and maintenance', 'items' => [
                 ['Account settings', 'admin.profile', 'bi-person-circle', ['admin.profile*']],
             ]],
         ];
 
         if ($user->canViewAdminAuditLogs()) {
-            $groups[2]['items'][] = ['Audit logs', 'admin.activity.log', 'bi-list-check', ['admin.activity.log*']];
+            $groups[2]['items'][] = ['Audit log', 'admin.activity.log', 'bi-list-check', ['admin.activity.log*']];
         }
         if ($user->canMutateAsAdmin()) {
             $groups[2]['items'] = array_merge($groups[2]['items'], [
                 ['System settings', 'admin.settings', 'bi-sliders', ['admin.settings*']],
                 ['Administrators', 'admin.admins', 'bi-person-gear', ['admin.admins*', 'admin.admin.*']],
-                ['Permissions', 'admin.roles.index', 'bi-shield-lock', ['admin.roles*']],
+                ['Users', 'admin.roles.index', 'bi-people', ['admin.roles*']],
                 ['Privacy & terms', 'admin.policies.edit', 'bi-file-earmark-lock', ['admin.policies*']],
                 ['System maintenance', 'admin.system-update.index', 'bi-tools', ['admin.system-update*', 'admin.system-health*', 'admin.backups*']],
             ]);
@@ -69,16 +83,13 @@ class AdminNavigation
             : [];
 
         return [
-            ['label' => 'Overview', 'items' => [
-                ['Academic overview', 'admin.academic.overview', 'bi-grid', ['admin.academic.overview']],
-            ]],
             ['label' => 'Students', 'items' => [
                 ['Students', 'admin.students', 'bi-person', ['admin.students*', 'admin.student', 'admin.student.*']],
             ]],
             ['label' => 'Teachers', 'items' => [
                 ['Teachers', 'admin.teachers', 'bi-person-badge', ['admin.teachers*', 'admin.teacher.*'], 'Teachers and their accounts'],
             ]],
-            ['label' => 'Classes & Sections', 'items' => [
+            ['label' => 'Classes', 'items' => [
                 ['Class schedules', 'admin.class-schedules.index', 'bi-clock', ['admin.class-schedules*'], 'Timetable, rooms and publishing'],
                 ['Subjects & enrollment', 'admin.subjects', 'bi-journal-bookmark', ['admin.subjects*', 'admin.enrollments*'], 'Subjects, teachers and class rosters'],
                 ['Class sections', 'admin.sections.index', 'bi-diagram-3', ['admin.sections*']],
@@ -86,6 +97,7 @@ class AdminNavigation
                 ['Departments', 'admin.departments.index', 'bi-building', ['admin.departments*']],
                 ['Courses & programs', 'admin.courses.index', 'bi-book', ['admin.courses*']],
                 ...$misItems,
+                ['Overview', 'admin.academic.overview', 'bi-grid', ['admin.academic.overview'], 'Totals, what needs attention and recent schedule changes'],
             ]],
             ['label' => 'Attendance', 'items' => $attendanceItems],
         ];
@@ -117,7 +129,7 @@ class AdminNavigation
     public static function context(User $user, ?string $routeName): array
     {
         if ($academic = self::academicContext($routeName, $user)) {
-            return ['title' => $academic['current'][0], 'group' => 'Academic Management'];
+            return ['title' => $academic['current'][0], 'group' => $academic['label']];
         }
 
         foreach (self::groups($user) as $group) {
@@ -143,9 +155,13 @@ class AdminNavigation
     {
         $items = [];
         $groups = self::groups($user);
-        $tabItems = array_merge(...array_column(self::academicTabs($user), 'items'));
-        array_shift($tabItems);
-        $groups[] = ['label' => 'Academic Management', 'description' => 'Academic Management', 'items' => $tabItems];
+        $tabs = self::academicTabs($user);
+        $tabRoutes = array_column(array_merge(...array_column($tabs, 'items')), 1);
+        // The menu opens the first page of each tab, so list those once, with their own tab.
+        $groups[0]['items'] = array_values(array_filter($groups[0]['items'], fn (array $item): bool => !in_array($item[1], $tabRoutes, true)));
+        foreach ($tabs as $tab) {
+            $groups[] = ['label' => $tab['label'], 'description' => $tab['label'], 'items' => $tab['items']];
+        }
 
         foreach ($groups as $group) {
             foreach ($group['items'] as $item) {

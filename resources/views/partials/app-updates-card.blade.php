@@ -32,7 +32,7 @@
             <span class="app-updates-meta-label">App version</span>
             <span class="app-updates-meta-value"><span data-update-installed>v{{ $installedVer }}</span><span data-update-installed-date>{{ $installedDate ? ' · '.$installedDate : '' }}</span></span>
         </div>
-        <div class="app-updates-meta-item">
+        <div class="app-updates-meta-item" data-update-new @if($installedVer === $latestVer) hidden @endif>
             <span class="app-updates-meta-label">New version</span>
             <span class="app-updates-meta-value"><span data-update-latest>v{{ $latestVer }}</span><span data-update-latest-date> · {{ $latestDate }}</span></span>
         </div>

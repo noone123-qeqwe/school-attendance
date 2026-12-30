@@ -26,14 +26,7 @@
         @if(!empty($accountUser))
         {{-- State A: Account Found from Login or Direct Identifier Lookup --}}
         <div class="text-center">
-            <div class="step-badge is-success">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                <span>Account Found</span>
-            </div>
-            <div class="otp-icon is-success" aria-hidden="true">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
-            </div>
-            <h1 class="reset-title">Confirm Your Account</h1>
+            <h1 class="reset-title">Confirm your account</h1>
             <p class="reset-subtitle">We’ll send a 6-digit verification code to your registered email.</p>
         </div>
 
@@ -82,15 +75,8 @@
         @else
         {{-- State B: Find Your Account (Fallback when no identifier entered or unknown) --}}
         <div class="text-center">
-            <div class="step-badge">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                <span>Step 1 · Find Account</span>
-            </div>
-            <div class="otp-icon" aria-hidden="true">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </div>
-            <h1 class="reset-title">Find Your Account</h1>
-            <p class="reset-subtitle">Enter your Student ID, registered email, or mobile number to recover access.</p>
+            <h1 class="reset-title">Find your account</h1>
+            <p class="reset-subtitle">Enter your student ID, email or mobile number.</p>
         </div>
 
         @if(session('info'))

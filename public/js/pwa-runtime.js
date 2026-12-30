@@ -691,6 +691,10 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                 latestEl.textContent = 'v' + String(snapshot.latestVersion || snapshot.installedVersion || DOC_INSTALLED_VER).replace(/^v/i, '');
             }
 
+            // The same number twice says nothing, so the new version shows only when there is one.
+            const newEl = widget.querySelector('[data-update-new]');
+            if (newEl) newEl.hidden = latestEl?.textContent === installedEl?.textContent;
+
             // The installed version keeps the date it was rendered with.
             const latestDateEl = widget.querySelector('[data-update-latest-date]');
             const latestDate = formatReleaseDate(snapshot.releaseDate);

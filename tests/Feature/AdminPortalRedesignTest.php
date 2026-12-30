@@ -55,7 +55,7 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('id="afMobileAccountModal"', $html);
         $this->assertStringContainsString('id="afConfirmModal"', $html);
         $this->assertStringContainsString('af-mobile-search-btn', $html);
-        $this->assertStringContainsString('School Operations', $html);
+        $this->assertStringContainsString('>Dashboard</h1>', $html);
         $this->assertStringContainsString('Active students', $html);
         $this->assertStringContainsString('Today\'s attendance', $html);
         $this->assertStringContainsString('Pending reviews', $html);
@@ -65,7 +65,7 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('afAttendanceRange', $html);
         $this->assertStringContainsString('Live QR sessions', $html);
         $this->assertStringContainsString('Recent teacher excuse requests', $html);
-        $this->assertStringContainsString('Recent audit activity', $html);
+        $this->assertStringContainsString('Audit log and backup status', $html);
 
         // Notification dropdown must be mounted outside .af-topbar to prevent backdrop-filter trapping on mobile.
         $headerClosePos = strpos($html, '</header>');

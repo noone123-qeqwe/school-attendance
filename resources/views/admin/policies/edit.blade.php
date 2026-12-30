@@ -87,6 +87,16 @@
         box-sizing: border-box;
         transition: border-color 0.2s;
     }
+    .policy-editor-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .policy-editor-bar[hidden], .policy-editor-textarea[hidden] { display: none; }
+    .policy-editor-bar .btn { min-height: 40px; }
+    .policy-editor-bar [data-policy-code] { margin-left: auto; }
+    .policy-editor-textarea[contenteditable] { max-height: 70vh; overflow-y: auto; font-family: inherit; font-size: 0.9375rem; overflow-wrap: anywhere; }
+    .policy-editor-textarea :is(h2, h3, h4, h5) { margin: 1.25em 0 0.4em; font-size: 1.0625rem; font-weight: 700; color: inherit; }
+    .policy-editor-textarea :is(h4, h5) { font-size: 0.9375rem; }
+    .policy-editor-textarea p { margin: 0 0 0.75em; }
+    .policy-editor-textarea :is(ul, ol) { margin: 0 0 0.75em; padding-left: 1.4em; }
+    .policy-editor-textarea > :first-child :first-child { margin-top: 0; }
     .policy-editor-textarea:focus {
         border-color: var(--admin-gold, #D4AF37);
         box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
@@ -233,15 +243,7 @@
                         </div>
                     </div>
 
-                    <div class="mb-4">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <label class="field-label mb-0" for="privacy_content">Text (HTML or Markdown)</label>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="previewPolicy('privacy')">
-                                <i class="bi bi-eye me-1"></i> Preview
-                            </button>
-                        </div>
-                        <textarea name="privacy_content" id="privacy_content" class="policy-editor-textarea" required>{{ old('privacy_content', $privacy['content']) }}</textarea>
-                    </div>
+                    @include('admin.policies._editor', ['name' => 'privacy_content', 'text' => old('privacy_content', $privacy['content'])])
 
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 border-top border-secondary border-opacity-25">
                         <div class="d-flex align-items-center gap-2">
@@ -283,15 +285,7 @@
                         </div>
                     </div>
 
-                    <div class="mb-4">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <label class="field-label mb-0" for="terms_content">Text (HTML or Markdown)</label>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="previewPolicy('terms')">
-                                <i class="bi bi-eye me-1"></i> Preview
-                            </button>
-                        </div>
-                        <textarea name="terms_content" id="terms_content" class="policy-editor-textarea" required>{{ old('terms_content', $terms['content']) }}</textarea>
-                    </div>
+                    @include('admin.policies._editor', ['name' => 'terms_content', 'text' => old('terms_content', $terms['content'])])
 
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 border-top border-secondary border-opacity-25">
                         <div class="d-flex align-items-center gap-2">
@@ -307,26 +301,6 @@
                         @endif
                     </div>
                 </form>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Modal for Live Preview -->
-<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-scrollable">
-        <div class="modal-content" style="background:#150a07; border:1px solid rgba(212,175,55,0.3); border-radius:20px; color:#f8e7d3;">
-            <div class="modal-header" style="border-bottom:1px solid rgba(255,255,255,0.1);">
-                <h5 class="modal-title" id="previewModalLabel" style="color:var(--admin-gold, #D4AF37); font-family:'Outfit'; font-weight:700;">
-                    Document Preview
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body p-4" id="previewModalBody" style="background:rgba(25,12,16,0.6);">
-                <!-- Dynamic Content Injected Here -->
-            </div>
-            <div class="modal-footer" style="border-top:1px solid rgba(255,255,255,0.1);">
-                <button type="button" class="btn-outline-custom" data-bs-dismiss="modal">Close Preview</button>
             </div>
         </div>
     </div>
@@ -353,68 +327,6 @@ function switchPolicyTab(tab) {
     }
 }
 
-function sanitizePolicyPreviewHtml(rawHtml) {
-    const allowedTags = new Set(['DIV','SECTION','P','H2','H3','H4','H5','UL','OL','LI','STRONG','EM','B','I','U','CODE','BLOCKQUOTE','SPAN','A','BR','HR']);
-    const dropTags = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','NOSCRIPT','TEMPLATE','TEXTAREA','TITLE','XMP','FORM','INPUT','BUTTON','SELECT','LINK','META','BASE','APPLET','FRAME','FRAMESET']);
-    const doc = new DOMParser().parseFromString('<div>' + (rawHtml || '') + '</div>', 'text/html');
-    const root = doc.body.firstElementChild;
-    if (!root) return '';
-
-    const clean = (node) => {
-        Array.from(node.childNodes).forEach((child) => {
-            if (child.nodeType === Node.COMMENT_NODE) {
-                child.remove();
-                return;
-            }
-            if (child.nodeType !== Node.ELEMENT_NODE) return;
-            const tag = child.tagName.toUpperCase();
-            if (!allowedTags.has(tag)) {
-                if (dropTags.has(tag)) {
-                    child.remove();
-                    return;
-                }
-                clean(child);
-                while (child.firstChild) {
-                    node.insertBefore(child.firstChild, child);
-                }
-                child.remove();
-                return;
-            }
-            Array.from(child.attributes).forEach((attr) => {
-                const name = attr.name.toLowerCase();
-                const val = attr.value.trim();
-                let ok = (name === 'class' || name === 'id') && /^[a-z0-9 _-]+$/i.test(val);
-                if (tag === 'A' && name === 'href') {
-                    ok = !/[\x00-\x1F\x7F]/.test(val) && /^(?:https?:\/\/|mailto:|\/(?!\/)|#)/i.test(val);
-                } else if (tag === 'A' && name === 'target') {
-                    ok = val === '_blank' || val === '_self';
-                } else if (tag === 'A' && name === 'rel') {
-                    ok = /^[a-z ]+$/i.test(val);
-                }
-                if (!ok) child.removeAttribute(attr.name);
-            });
-            if (tag === 'A' && child.getAttribute('target') === '_blank') {
-                child.setAttribute('rel', 'noopener noreferrer');
-            }
-            clean(child);
-        });
-    };
-    clean(root);
-    return root.innerHTML;
-}
-
-function previewPolicy(type) {
-    const title = type === 'privacy' ? 'Privacy Notice Preview' : 'Terms & Conditions Preview';
-    const textareaId = type === 'privacy' ? 'privacy_content' : 'terms_content';
-    const content = document.getElementById(textareaId).value;
-
-    document.getElementById('previewModalLabel').textContent = title;
-    document.getElementById('previewModalBody').innerHTML = sanitizePolicyPreviewHtml(content);
-
-    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('previewModal'));
-    modal.show();
-}
-
 async function confirmResetPolicy(type) {
     const name = type === 'privacy' ? 'Privacy Notice' : 'Terms & Conditions';
     const ok = await (window.afConfirm
@@ -430,4 +342,5 @@ async function confirmResetPolicy(type) {
     }
 }
 </script>
+<script @cspNonce src="{{ asset('js/policy-editor.js') }}?v={{ filemtime(public_path('js/policy-editor.js')) }}"></script>
 @endsection

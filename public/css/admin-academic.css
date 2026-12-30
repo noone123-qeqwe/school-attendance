@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Pages behind the Academic Management tabs: one look for headings, filters,
+   Students, Teachers, Classes and Attendance pages: one look for headings, filters,
    tables, row actions and phone cards. Loaded by partials/admin-page-context,
    after the other sheets. Colours come only from the admin tokens.
    ========================================================================== */
@@ -10,7 +10,6 @@
 /* ── Tabs ─────────────────────────────────────────────────────────────────── */
 .academic-tools { flex-wrap: wrap; gap: 8px; overflow: visible; padding-top: 10px; }
 .academic-tools a { height: 32px; padding: 0 13px; font-size: 0.78125rem; }
-.academic-tabs a { height: 32px; font-size: 0.78125rem; }
 .academic-workspace a:focus-visible,
 body.af-body .ac-act:focus-visible { outline: 2px solid var(--af-rose); outline-offset: 2px; }
 
@@ -123,19 +122,11 @@ body.af-body .af-stack > .ac-kpis { margin-bottom: 0; }
 }
 
 .academic-menu { display: none; }
-.academic-tab-rest { white-space: pre; }
 
 /* ── Phones ───────────────────────────────────────────────────────────────── */
 @media (max-width: 767.98px) {
     .academic-workspace { padding: 10px 12px; }
-    .academic-workspace-top { gap: 8px; }
-    .academic-tabs { display: flex; width: 100%; }
-    .academic-tabs, .academic-tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 24px; }
-    .academic-tabs::-webkit-scrollbar, .academic-tools::-webkit-scrollbar { display: none; }
-    .academic-tabs a, .academic-tools a { flex: none; height: 40px; }
-    .academic-tabs.academic-tabs { gap: 2px; }
-    .academic-tabs.academic-tabs a { flex: 1 0 auto; justify-content: center; height: 44px; padding: 0 6px; font-size: 0.75rem; }
-    .academic-tab-rest, .academic-workspace .academic-tools { display: none; }
+    .academic-workspace .academic-tools { display: none; }
     .academic-menu { position: relative; display: block; }
     .academic-menu summary {
         display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; list-style: none; cursor: pointer;
@@ -187,8 +178,6 @@ body.af-body .af-stack > .ac-kpis { margin-bottom: 0; }
     body.af-body .ac-table .ac-actions form > .ac-act { width: 100%; }
     body.af-body .ac-table .ac-act { height: 44px; padding: 0 10px; }
     .academic-workspace ~ * .af-kpi-label { white-space: normal; }
-    .academic-tabs { scrollbar-width: none; }
-    .academic-tabs::-webkit-scrollbar { display: none; }
     body.af-body .ac-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -476,3 +465,5 @@ body.af-body .mis-find .ac-filters { flex: 1 1 320px; width: auto; }
     body.af-body .ac-table.is-review .ac-title { overflow-wrap: break-word; }
     body.af-body .ac-table.is-review .ac-reason { min-width: 140px; }
 }
+/* Cards: a field with nothing in it takes no line. */
+@media (max-width: 1099.98px) { body.af-body .ac-table td[data-label]:empty { display: none !important; } }

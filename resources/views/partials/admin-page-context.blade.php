@@ -7,7 +7,7 @@
     $crumbLabel = null;
     if ($adminGroup && !$isMainPage && !request()->routeIs('admin.dashboard')) {
         $ctx = \App\Support\AdminNavigation::context(auth()->user(), $routeName);
-        $crumbLabel = strcasecmp((string) $adminGroup['label'], 'School operations') === 0
+        $crumbLabel = $adminGroup['label'] === 'School & families'
             ? ($ctx['title'] ?? $adminGroup['label'])
             : $adminGroup['label'];
     }
@@ -16,19 +16,8 @@
     <link rel="stylesheet" href="{{ asset('css/admin-academic.css') }}?v={{ filemtime(public_path('css/admin-academic.css')) }}">
 @endif
 @if($academic)
-    <div class="academic-workspace">
-        <div class="academic-workspace-top">
-            <a class="academic-workspace-title" href="{{ route('admin.academic.overview') }}">
-                <i class="bi bi-mortarboard" aria-hidden="true"></i>
-                <span>Academic Management</span>
-            </a>
-            <nav class="academic-tabs" aria-label="Academic Management tabs">
-                @foreach(\App\Support\AdminNavigation::academicTabs(auth()->user()) as $tab)
-                    <?php $destination = $tab['items'][0][1]; ?>
-                    <a href="{{ route($destination) }}" @if($tab['label'] === $academic['label']) aria-current="{{ $routeName === $destination ? 'page' : 'location' }}" @endif>{{ Str::before($tab['label'], ' & ') }}@if(str_contains($tab['label'], ' & '))<span class="academic-tab-rest"> &amp; {{ Str::after($tab['label'], ' & ') }}</span>@endif</a>
-                @endforeach
-            </nav>
-        </div>
+    {{-- Styles look for this box on every one of these pages, so it stays when there is nothing to choose. --}}
+    <div class="academic-workspace" @if(count($academic['items']) < 2) hidden @endif>
         @if(count($academic['items']) > 1)
             <nav class="academic-tools" aria-label="{{ $academic['label'] }} tools">
                 @foreach($academic['items'] as [$label, $destination, $icon])
@@ -48,22 +37,9 @@
             </details>
         @endif
     </div>
-    {{-- On phones the tabs scroll sideways, so the open one must be in view. --}}
-    <script @cspNonce>
-        (() => {
-            const showOpenTabs = () => document.querySelectorAll('.academic-workspace nav').forEach(nav => {
-                const open = nav.querySelector('[aria-current]');
-                if (open) nav.scrollLeft += open.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - open.offsetWidth) / 2;
-            });
-            showOpenTabs();
-            // The tabs get wider once the fonts are in.
-            window.addEventListener('load', showOpenTabs);
-            window.addEventListener('resize', showOpenTabs);
-        })();
-    </script>
 @elseif($crumbLabel)
     <nav aria-label="Breadcrumb" class="admin-breadcrumb">
-        <a href="{{ route('admin.dashboard') }}">School Operations</a>
+        <a href="{{ route('admin.dashboard') }}">Dashboard</a>
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         <span>{{ $crumbLabel }}</span>
     </nav>

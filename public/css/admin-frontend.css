@@ -1266,7 +1266,8 @@ a.af-topbar-announce-btn:hover {
     color: #FFFFFF;
 }
 
-/* ── Academic Management Contextual Workspace Tabs ───────────────────────── */
+/* ── Pages of Classes and Attendance ─────────────────────────────────────── */
+.academic-workspace[hidden] { display: none !important; }
 .academic-workspace {
     background: var(--af-surface);
     border: 1px solid var(--af-border);
@@ -1277,59 +1278,6 @@ a.af-topbar-announce-btn:hover {
     flex-direction: column;
     gap: 9px;
     box-shadow: var(--af-shadow-card);
-}
-
-.academic-workspace-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.academic-workspace-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: var(--af-rose);
-    white-space: nowrap;
-}
-
-.academic-tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px;
-    border-radius: 10px;
-    background: var(--af-surface-2);
-    border: 1px solid var(--af-border);
-    overflow-x: auto;
-    max-width: 100%;
-}
-
-.academic-tabs a {
-    height: 29px;
-    padding: 0 12px;
-    border-radius: 7px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--af-text-secondary);
-    display: inline-flex;
-    align-items: center;
-    white-space: nowrap;
-    transition: background-color 140ms ease, color 140ms ease;
-}
-.academic-tabs a:hover {
-    color: var(--af-text);
-    background: var(--af-hover);
-}
-.academic-tabs a[aria-current] {
-    background: var(--af-brand);
-    color: #FFFFFF;
-    box-shadow: 0 2px 8px rgba(78, 28, 40, 0.32);
 }
 
 .academic-tools {
@@ -1383,7 +1331,7 @@ a.af-topbar-announce-btn:hover {
     text-decoration: underline;
 }
 
-/* ── School Operations Dashboard (Matches Desktop & Mobile Prototypes) ───── */
+/* ── Admin Dashboard (Matches Desktop & Mobile Prototypes) ───── */
 .af-kpi-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1926,12 +1874,12 @@ a.af-kpi-card:hover {
 }
 .af-bn-item > i.bi { display: block; height: 19px; line-height: 1.1875rem; }
 /* The bar's links need this much weight to beat "body.af-body a". */
-body.af-body .af-bn-item:not(.active, .is-fab) { color: var(--af-text-muted); }
+body.af-body .af-bn-item:not(.active) { color: var(--af-text-muted); }
 body.af-body .af-bn-item.active {
     color: var(--af-text);
     font-weight: 700;
 }
-.af-bn-item.active:not(.is-fab)::before {
+.af-bn-item.active::before {
     content: "";
     position: absolute;
     top: -6px;
@@ -1941,30 +1889,6 @@ body.af-body .af-bn-item.active {
     background: var(--af-rose);
 }
 
-.af-bn-item.is-fab {
-    margin-top: -22px;
-    gap: 4px;
-}
-.af-bn-fab-box {
-    width: 50px;
-    height: 50px;
-    border-radius: 16px;
-    background: var(--af-brand-grad);
-    border: 1px solid rgba(216, 190, 196, 0.40);
-    box-shadow: 0 8px 22px rgba(78, 28, 40, 0.50), inset 0 1px 0 rgba(243, 240, 236, 0.25);
-    color: #FFFFFF;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: transform 120ms ease;
-}
-.af-bn-item.is-fab:active .af-bn-fab-box {
-    transform: scale(0.94);
-}
-.af-bn-item.is-fab span:last-child {
-    color: var(--af-rose);
-    font-weight: 600;
-}
 .af-bn-badge {
     position: absolute;
     top: -2px;
@@ -3677,7 +3601,7 @@ body.af-body .sch-form-label {
     body.af-body #mainContent .ac-act { min-width: 40px; height: 40px; }
     body.af-body #mainContent input[type="checkbox"]:not([role="switch"], .form-check-input) { width: 20px !important; height: 20px !important; }
     body.af-body .hcal-modal-close { width: 40px; height: 40px; }
-    .admin-breadcrumb a, .academic-workspace-title, .af-link { min-height: 40px; display: inline-flex; align-items: center; }
+    .admin-breadcrumb a, .af-link { min-height: 40px; display: inline-flex; align-items: center; }
     body.af-body #mainContent details > summary { min-height: 40px; align-content: center; }
 }
 @media (pointer: coarse) {
@@ -3713,7 +3637,6 @@ body.af-body .sch-form-label {
     }
     .af-btn.is-sm,
     .af-filter-pill,
-    .academic-tabs a,
     .academic-tools a {
         min-height: 40px;
     }

@@ -20,8 +20,8 @@
     $unlinkedParentsCount = (int) ($shell['unlinkedParentsCount'] ?? 0);
     $unreadNotifs = (int) ($shell['unreadNotificationsCount'] ?? 0);
 
-    $adminContext = $adminUser ? \App\Support\AdminNavigation::context($adminUser, $routeName) : ['title' => 'School Operations', 'group' => 'Workspace'];
-    $isAcademicRoute = \App\Support\AdminNavigation::academicContext($routeName, $adminUser) !== null;
+    $adminContext = $adminUser ? \App\Support\AdminNavigation::context($adminUser, $routeName) : ['title' => 'Dashboard', 'group' => 'Workspace'];
+    $openTabPage = \App\Support\AdminNavigation::academicContext($routeName, $adminUser)['items'][0][1] ?? null;
     $isSettingsMode = request()->routeIs(
         'admin.profile*',
         'admin.settings*',
@@ -36,7 +36,7 @@
 
     $resolvedPageTitle = html_entity_decode(trim((string) View::yieldContent('page-title')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     if ($resolvedPageTitle === '' || strcasecmp($resolvedPageTitle, 'Dashboard') === 0) {
-        $resolvedPageTitle = request()->routeIs('admin.dashboard') ? 'School Operations' : ($adminContext['title'] ?? 'School Operations');
+        $resolvedPageTitle = $adminContext['title'];
     }
 
     $mobileTabs = $adminUser ? \App\Support\MobileNavigation::tabs($adminUser) : [];
@@ -68,7 +68,7 @@
         request()->routeIs('admin.class-terms.index') => route('admin.subjects'),
         request()->routeIs('admin.mis-imports.show') => route('admin.mis-imports.index'),
         request()->routeIs('admin.mis-imports.mapping') => route('admin.mis-imports.show', request()->route('batch')),
-        $isAcademicRoute && !request()->routeIs('admin.academic.overview') => route('admin.academic.overview'),
+        $openTabPage !== null && $openTabPage !== $routeName => route($openTabPage),
         default => route('admin.dashboard'),
     };
 @endphp
@@ -213,12 +213,12 @@
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                         </button>
 
-                        @unless($isAuditor)
+                        @if(!$isAuditor && request()->routeIs('admin.dashboard'))
                             <a href="{{ route('admin.announcements.index') }}" class="af-btn af-btn-primary af-topbar-announce-btn">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
                                 <span>Announce</span>
                             </a>
-                        @endunless
+                        @endif
 
                         {{-- Notification Bell Button (Dropdown detached outside .af-topbar to prevent backdrop-filter trapping) --}}
                         <div class="af-notif-wrap">
@@ -293,7 +293,7 @@
             </a>
         </div>
 
-        {{-- ── Mobile 5-Slot Bottom Navigation with Elevated Center Announce FAB ── --}}
+        {{-- ── Mobile 5-Slot Bottom Navigation ── --}}
         <nav class="mobile-bottom-nav af-bottom-nav" id="mobileBottomNav" aria-label="Mobile admin navigation">
             @foreach($mobileTabs as $tab)
                 @php
@@ -301,21 +301,9 @@
                 @endphp
                 @if($tab['route'])
                     <a href="{{ route($tab['route'], $tab['query'] ?? []) }}"
-                       class="af-bn-item {{ $isActive ? 'active' : '' }} {{ !empty($tab['featured']) ? 'is-fab' : '' }}"
+                       class="af-bn-item {{ $isActive ? 'active' : '' }}"
                        @if($isActive) aria-current="page" @endif>
-                        @if(!empty($tab['featured']))
-                            <span class="af-bn-fab-box" aria-hidden="true">
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-                            </span>
-                        @elseif($tab['key'] === 'admin.dashboard')
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-                        @elseif($tab['key'] === 'admin.academic.overview')
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
-                        @elseif($tab['key'] === 'admin.calendar')
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
-                        @else
-                            <i class="bi {{ $tab['icon'] }}" style="font-size:1.125rem;" aria-hidden="true"></i>
-                        @endif
+                        {!! \App\Support\AdminNavigation::icon($tab['key']) !!}
                         <span>{{ $tab['shortLabel'] }}</span>
                     </a>
                 @else

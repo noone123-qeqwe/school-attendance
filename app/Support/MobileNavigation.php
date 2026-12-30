@@ -66,16 +66,14 @@ final class MobileNavigation
             return [];
         }
 
-        $canMutate = $user->canMutateAsAdmin();
-        $adminTabs = [
-            self::tab('admin.dashboard', 'School Operations', 'admin.dashboard', 'grid', ['admin.dashboard'], 'Home'),
-            self::tab('admin.academic.overview', 'Academic Management', 'admin.academic.overview', 'mortarboard', array_merge(...array_map(
-                fn (array $tab) => array_merge(...array_column($tab['items'], 3)),
-                AdminNavigation::academicTabs($user)
-            )), 'Academic'),
-            self::tab('admin.announcements.index', 'Announcements', 'admin.announcements.index', 'megaphone', ['admin.announcements*'], $canMutate ? 'Announce' : 'News', [], $canMutate),
-            self::tab('admin.calendar', 'School Calendar', 'admin.calendar', 'calendar-event', ['admin.calendar*'], 'Calendar'),
-        ];
+        $adminTabs = [self::tab('admin.dashboard', 'Dashboard', 'admin.dashboard', 'grid', ['admin.dashboard'], 'Home')];
+        foreach (AdminNavigation::academicTabs($user) as $tab) {
+            // Five places only: Teachers is in More.
+            if ($tab['label'] !== 'Teachers') {
+                [, $route, $icon] = $tab['items'][0];
+                $adminTabs[] = self::tab($route, $tab['label'], $route, $icon, array_merge(...array_column($tab['items'], 3)), $tab['label']);
+            }
+        }
 
         $primaryRoutes = array_column($adminTabs, 'route');
         $menuActive = [];

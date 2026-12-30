@@ -111,14 +111,16 @@
 </tr>
 @endforeach
 @if($students->isEmpty())
+@php $searched = request()->hasAny(['search', 'course', 'year_level']); @endphp
 <tr>
-    <td colspan="{{ 6 }}" class="p-0 border-0">
+    <td colspan="6" class="p-0 border-0">
         <x-empty-state
             icon="people"
             title="No students found"
-            :message="$isReadOnlyAuditor ? 'No student records match your search. Try adjusting your filters.' : 'No students match your search criteria. Try adjusting your filters or add a new student.'"
-            :action-url="$isReadOnlyAuditor ? null : route('admin.student.create')"
-            :action-text="$isReadOnlyAuditor ? null : 'Add Student'"
+            :message="$searched ? 'Check the spelling, or try fewer filters.' : 'There are no students in this list yet.'"
+            :action-url="$searched ? route('admin.students', array_filter(['status' => request('status')])) : ($isReadOnlyAuditor ? null : route('admin.student.create'))"
+            :action-text="$searched ? 'Clear search' : ($isReadOnlyAuditor ? null : 'Add Student')"
+            :action-icon="$searched ? 'bi-x-lg' : 'bi-plus-lg'"
         />
     </td>
 </tr>

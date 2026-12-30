@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'User Management')
+@section('title', 'Users')
 
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin-academic.css') }}?v={{ filemtime(public_path('css/admin-academic.css')) }}">
@@ -10,8 +10,8 @@
 @include('partials.biometric-reauth')
 <div class="admin-page-heading">
     <div>
-        <h1 data-same-title class="saas-heading saas-heading-lg" style="margin-bottom:4px;">User Management</h1>
-        <p class="saas-text-muted" style="margin:0;">Manage system access, user accounts, and roles.</p>
+        <h1 data-same-title class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Users</h1>
+        <p class="saas-text-muted" style="margin:0;">Everyone with an account, and what they can open.</p>
     </div>
 
     <div class="admin-page-actions">
@@ -33,7 +33,7 @@
 
         <div style="display:flex; gap:12px; align-items:center;">
             <select name="role" aria-label="Role" class="saas-input saas-select" style="width:160px; padding:6px 30px 6px 12px;">
-                <option value="">All Roles</option>
+                <option value="">All roles</option>
                 <option value="admin" {{ request('role')=='admin'?'selected':'' }}>Administrator</option>
                 <option value="teacher" {{ request('role')=='teacher'?'selected':'' }}>Teacher</option>
                 <option value="student" {{ request('role')=='student'?'selected':'' }}>Student</option>
@@ -58,7 +58,7 @@
                 <tr>
 
                     <th>User</th>
-                    <th>ID / Credentials</th>
+                    <th>ID</th>
                     <th>Role</th>
                     <th>Status</th>
                     <th style="text-align:right;">Actions</th>
@@ -66,6 +66,11 @@
             </thead>
             <tbody>
                 @forelse($users as $user)
+                @php
+                    $roleName = $user->role === 'admin' && $user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR
+                        ? 'Auditor'
+                        : (['admin' => 'Administrator', 'teacher' => 'Teacher', 'student' => 'Student'][$user->role] ?? 'Parent');
+                @endphp
                 <tr class="row-compact">
 
                     <td class="ac-lead">
@@ -80,55 +85,29 @@
                             <div>
                                 <div style="font-weight:600;font-size:0.875rem;">{{ $user->name }}</div>
                                 <div class="saas-text-muted row-more" style="font-size:0.75rem;">{{ $user->email }}</div>
-                                <div class="ac-sub row-brief">{{ $user->role === 'admin' ? ($user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR ? 'Auditor' : 'Administrator') : ['teacher' => 'Teacher', 'student' => 'Student'][$user->role] ?? 'Parent' }}@unless($user->isActive()) · <span class="is-danger">Inactive</span>@endunless</div>
+                                <div class="ac-sub row-brief">{{ $roleName }}</div>
                             </div>
                             <button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $user->name }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                         </div>
                     </td>
-                    <td data-label="ID">
-                        @if($user->student_number)
-                            <span class="saas-badge saas-badge-default" style="font-family:monospace;" title="Student Number">STU: {{ $user->student_number }}</span>
-                        @elseif($user->employee_id)
-                            <span class="saas-badge saas-badge-default" style="font-family:monospace;" title="Employee ID">EMP: {{ $user->employee_id }}</span>
-                        @else
-                            <span class="saas-text-muted" style="font-style:italic;">No ID Assigned</span>
-                        @endif
-                    </td>
-                    <td data-label="Role">
-                        @if($user->role === 'admin')
-                            <span class="saas-badge saas-badge-danger"><i class="bi bi-shield-lock" style="margin-right:4px;"></i> Administrator</span>
-                            @if($user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR)
-                                <span class="saas-badge" style="background:var(--saas-border); color:var(--saas-text);">Auditor</span>
-                            @endif
-                        @elseif($user->role === 'teacher')
-                            <span class="saas-badge saas-badge-info"><i class="bi bi-person-workspace" style="margin-right:4px;"></i> Teacher</span>
-                        @elseif($user->role === 'student')
-                            <span class="saas-badge saas-badge-success"><i class="bi bi-mortarboard" style="margin-right:4px;"></i> Student</span>
-                        @else
-                            <span class="saas-badge saas-badge-warning"><i class="bi bi-people" style="margin-right:4px;"></i> Parent</span>
-                        @endif
-                    </td>
+                    <td data-label="ID">{{ $user->student_number ?: $user->employee_id }}</td>
+                    <td data-label="Role">{{ $roleName }}</td>
                     <td data-label="Status">
                         @if($user->isActive())
-                            <span class="saas-badge saas-badge-success" style="background:transparent; border:1px solid var(--saas-success);">
-                                <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--saas-success);margin-right:4px;"></span> Active
-                            </span>
+                            Active
                         @else
-                            <span class="saas-badge saas-badge-danger" style="background:transparent; border:1px solid var(--saas-danger);">
-                                <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--saas-danger);margin-right:4px;"></span> Inactive
-                            </span>
+                            <span class="saas-badge saas-badge-danger">Inactive</span>
                         @endif
                     </td>
                     <td class="ac-last" style="text-align:right;">
                         <button type="button"
                             class="saas-btn saas-btn-secondary js-edit-role-btn"
-                            title="Edit Roles"
-                            aria-label="Edit role of {{ $user->name }}"
+                            aria-label="Change role of {{ $user->name }}"
                             data-user-id="{{ $user->id }}"
                             data-user-role="{{ $user->role }}"
                             data-user-sub-role="{{ $user->admin_sub_role === \App\Models\User::ADMIN_SUB_ROLE_AUDITOR ? 'auditor' : 'admin' }}"
                             data-user-name="{{ $user->name }}">
-                            <i class="bi bi-shield-check"></i>
+                            Change role
                         </button>
                     </td>
                 </tr>
@@ -146,14 +125,7 @@
     </div>
 
     @if($users->hasPages())
-    <div class="saas-card-body" style="border-top:1px solid var(--saas-border); display:flex; justify-content:space-between; align-items:center;">
-        <div class="saas-text-muted">
-            Showing {{ $users->firstItem() ?? 0 }} to {{ $users->lastItem() ?? 0 }} of {{ $users->total() }} results
-        </div>
-        <div>
-            {{ $users->links() }}
-        </div>
-    </div>
+    <div class="ac-foot"><span>Showing {{ $users->firstItem() }}–{{ $users->lastItem() }} of {{ number_format($users->total()) }}</span>{{ $users->links('pagination::bootstrap-5') }}</div>
     @endif
 </div>
 
@@ -161,7 +133,7 @@
 <div class="saas-modal-backdrop" id="editRoleModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); z-index:9999; align-items:center; justify-content:center;">
     <div class="saas-card" style="width:100%; max-width:500px;">
         <div class="saas-card-header">
-            <div class="saas-heading saas-heading-sm">Edit Role for <span id="editRoleUserName"></span></div>
+            <div class="saas-heading saas-heading-sm">Change role: <span id="editRoleUserName"></span></div>
             <button type="button" aria-label="Close" onclick="closeModal('editRoleModal')" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg"></i></button>
         </div>
         <form data-guard-unsaved id="editRoleForm" method="POST" data-biometric-reauth="change this role" data-biometric-reauth-scope="admin.sensitive" action="">
@@ -170,7 +142,7 @@
             <div class="saas-card-body" style="padding:24px;">
 
                 <div class="saas-form-group" style="margin-bottom:16px;">
-                    <label class="saas-label">System Role</label>
+                    <label class="saas-label" for="editRoleSelect">Role</label>
                     <select name="role" id="editRoleSelect" class="saas-input saas-select" onchange="toggleSubRole(this.value)">
                         <option value="admin">Administrator</option>
                         <option value="teacher">Teacher</option>
@@ -180,7 +152,7 @@
                 </div>
 
                 <div class="saas-form-group" id="adminSubRoleGroup" style="display:none; margin-bottom:16px;">
-                    <label class="saas-label">Admin access</label>
+                    <label class="saas-label" for="editSubRoleSelect">Admin access</label>
                     <select name="admin_sub_role" id="editSubRoleSelect" class="saas-input saas-select">
                         <option value="admin">Administrator (full access)</option>
                         <option value="auditor">Auditor (view only)</option>
@@ -190,7 +162,7 @@
             </div>
             <div class="saas-card-body" style="border-top:1px solid var(--saas-border); display:flex; justify-content:flex-end; gap:12px; background:rgba(0,0,0,0.02);">
                 <button type="button" class="saas-btn saas-btn-secondary" onclick="closeModal('editRoleModal')">Cancel</button>
-                <button type="submit" class="saas-btn saas-btn-primary">Save Changes</button>
+                <button type="submit" class="saas-btn saas-btn-primary">Save role</button>
             </div>
         </form>
     </div>

@@ -6,6 +6,9 @@
 <style>
     #map { height: 400px; width: 100%; border-radius: 12px; z-index: 1; }
     .gps-pin { display: grid; place-items: end center; color: #b3202c; font-size: 2.125rem; line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+    .gps-map-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .gps-map-head p { flex: 1 1 220px; margin: 0; }
+    .gps-map-head .btn { min-height: 44px; font-size: 0.8125rem; }
 </style>
 @endpush
 
@@ -21,18 +24,27 @@
             </header>
             <div class="card">
                 <div class="card-body" style="padding:20px;">
-                    <div class="af-flash-banner is-info" role="status">
-                        <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
-                        <span><strong>Current School Location:</strong> <span id="display-lat">{{ $currentLat }}</span>°N, <span id="display-lng">{{ $currentLng }}</span>°E (<span id="display-radius">{{ $currentRadius }}</span>m radius)</span>
+                    <div class="gps-map-head">
+                        <p>Drag the pin, or click the map, to where the school is.</p>
+                        <button type="button" id="getCurrentLocation" class="btn btn-outline-secondary">
+                            <i class="bi bi-crosshair" aria-hidden="true"></i> <span>Use my current location</span>
+                        </button>
                     </div>
-                    
-                    <div class="mb-4">
-                        <div id="map"></div>
-                        <div class="text-muted mt-2 small"><i class="bi bi-info-circle"></i> Drag the marker or click on the map to set the school location.</div>
-                    </div>
+                    <div id="map" class="mb-4"></div>
 
                     <form data-guard-unsaved method="POST" action="{{ route('admin.gps.update') }}">
                         @csrf
+                        
+                        <div class="mb-3">
+                            <label for="radius" class="form-label">How near students must be (meters)</label>
+                            <input type="number" class="form-control @error('radius') is-invalid @enderror" 
+                                   id="radius" name="radius" value="{{ old('radius', $currentRadius) }}" 
+                                   min="10" max="1000" required>
+                            <div class="form-text">From 10 to 1000 meters.</div>
+                            @error('radius')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
                         
                         <div class="row">
                             <div class="col-md-6">
@@ -58,30 +70,8 @@
                             </div>
                         </div>
                         
-                        <div class="mb-3">
-                            <label for="radius" class="form-label">Allowed Radius (meters)</label>
-                            <input type="number" class="form-control @error('radius') is-invalid @enderror" 
-                                   id="radius" name="radius" value="{{ old('radius', $currentRadius) }}" 
-                                   min="10" max="1000" required>
-                            <div class="form-text">Students must be within this distance to clock in (10-1000 meters)</div>
-                            @error('radius')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-                        
-                        <div class="mb-3">
-                            <button type="button" id="getCurrentLocation" class="btn btn-outline-secondary">
-                                <i class="bi bi-crosshair"></i> Use My Current Location
-                            </button>
-                        </div>
-                        
                         <div class="ac-form-actions">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="bi bi-check-circle"></i> Update GPS Settings
-                            </button>
-                            <button type="button" class="btn btn-outline-info" onclick="document.getElementById('getCurrentLocation').click()">
-                                <i class="bi bi-speedometer2"></i> Test GPS Signal
-                            </button>
+                            <button type="submit" class="btn btn-primary">Save location</button>
                         </div>
                     </form>
                 </div>
@@ -131,8 +121,6 @@ document.addEventListener('DOMContentLoaded', function() {
     function updateInputs(lat, lng) {
         document.getElementById('latitude').value = lat.toFixed(6);
         document.getElementById('longitude').value = lng.toFixed(6);
-        document.getElementById('display-lat').innerText = lat.toFixed(6);
-        document.getElementById('display-lng').innerText = lng.toFixed(6);
     }
     
     marker.on('dragend', function(e) {
@@ -150,7 +138,6 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('radius').addEventListener('input', function(e) {
         let r = Math.min(1000, Math.max(10, parseFloat(e.target.value) || 10));
         circle.setRadius(r);
-        document.getElementById('display-radius').innerText = r;
     });
 
     document.getElementById('latitude').addEventListener('input', function(e) {
@@ -161,7 +148,6 @@ document.addEventListener('DOMContentLoaded', function() {
         marker.setLatLng(newLatLng);
         circle.setLatLng(newLatLng);
         map.setView(newLatLng);
-        document.getElementById('display-lat').innerText = lat.toFixed(6);
     });
 
     document.getElementById('longitude').addEventListener('input', function(e) {
@@ -172,18 +158,19 @@ document.addEventListener('DOMContentLoaded', function() {
         marker.setLatLng(newLatLng);
         circle.setLatLng(newLatLng);
         map.setView(newLatLng);
-        document.getElementById('display-lng').innerText = lng.toFixed(6);
     });
     
     document.getElementById('getCurrentLocation').addEventListener('click', async function() {
         const btn = this;
+        const text = btn.querySelector('span');
+        const say = (words) => { text.textContent = words; };
+        const ready = () => { btn.disabled = false; say('Use my current location'); };
         btn.disabled = true;
-        btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Locking GPS...';
+        say('Finding you…');
 
         if (!navigator.geolocation || !window.GpsSampler) {
-            window.showAfToast?.('GPS capture is not supported on this device or browser.', 'error');
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-crosshair"></i> Use My Current Location';
+            window.showAfToast?.('This device or browser cannot share its location.', 'error');
+            ready();
             return;
         }
 
@@ -195,24 +182,20 @@ document.addEventListener('DOMContentLoaded', function() {
             minClusterSamples: 3,
             maxSamples: 6,
             allowSingleFallback: true,
-            onSample: ({ estimate, bestRawAccuracy, sampleCount }) => {
-                if (estimate) {
-                    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Averaging (±' + Math.round(estimate.acc) + 'm, ' + sampleCount + ')...';
-                } else if (Number.isFinite(bestRawAccuracy)) {
-                    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Refining (±' + Math.round(bestRawAccuracy) + 'm)...';
-                }
+            onSample: ({ estimate, bestRawAccuracy }) => {
+                const meters = estimate ? estimate.acc : bestRawAccuracy;
+                if (Number.isFinite(meters)) say('Finding you… (within ' + Math.round(meters) + ' m)');
             },
         });
 
         if (!result.ok || !result.fix || result.fix.acc > 50) {
             const msg = result.reason === 'permission_denied'
-                ? 'GPS Error: Permission denied'
+                ? 'Location is blocked. Allow it in the browser, then try again.'
                 : (Number.isFinite(result.bestRawAccuracy)
-                    ? 'GPS accuracy is too low (±' + Math.round(result.bestRawAccuracy) + 'm). Move near a window or use a device with GPS.'
-                    : 'GPS Error: Unable to obtain a reliable fix');
+                    ? 'This is only correct within ' + Math.round(result.bestRawAccuracy) + ' m. Move near a window or use a phone, then try again.'
+                    : 'Your location could not be found. Try again near a window.');
             window.showAfToast?.(msg, 'error', 5200);
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-crosshair"></i> Use My Current Location';
+            ready();
             return;
         }
 
@@ -226,15 +209,8 @@ document.addEventListener('DOMContentLoaded', function() {
         map.setView(newLatLng, 17);
 
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-check-circle"></i> Updated (±' + Math.round(result.fix.acc) + 'm)';
-        btn.classList.remove('btn-outline-secondary');
-        btn.classList.add('btn-success');
-
-        setTimeout(() => {
-            btn.innerHTML = '<i class="bi bi-crosshair"></i> Use My Current Location';
-            btn.classList.remove('btn-success');
-            btn.classList.add('btn-outline-secondary');
-        }, 2500);
+        say('Pin moved. Save to keep it.');
+        setTimeout(ready, 4000);
     });
 });
 </script>

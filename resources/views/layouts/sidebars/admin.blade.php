@@ -7,7 +7,7 @@
     $canMutate = $canMutate ?? (bool) $adminUser?->canMutateAsAdmin();
     $canViewAuditLogs = $canViewAuditLogs ?? (bool) $adminUser?->canViewAdminAuditLogs();
     $unlinkedParentsCount = (int) ($unlinkedParentsCount ?? $shell['unlinkedParentsCount'] ?? 0);
-    $isAcademicRoute = $isAcademicRoute ?? (\App\Support\AdminNavigation::academicContext($routeName, $adminUser) !== null);
+    $openTab = \App\Support\AdminNavigation::academicContext($routeName, $adminUser)['label'] ?? null;
     $isSettingsMode = $isSettingsMode ?? request()->routeIs(
         'admin.profile*',
         'admin.settings*',
@@ -48,11 +48,11 @@
                     'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
                 ],
                 [
-                    'label' => 'Permissions',
-                    'title' => 'Permissions',
+                    'label' => 'Users',
+                    'title' => 'Users',
                     'href' => route('admin.roles.index'),
                     'active' => request()->routeIs('admin.roles*'),
-                    'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+                    'icon' => \App\Support\AdminNavigation::icon('admin.teachers'),
                 ],
                 [
                     'label' => 'Privacy & Terms',
@@ -76,28 +76,28 @@
         ];
         $backLink = [
             'href' => route('admin.dashboard'),
-            'label' => 'Back to Operations',
+            'label' => 'Back to dashboard',
             'title' => 'Dashboard',
             'dataTitle' => 'Dashboard',
-            'ariaLabel' => 'Back to Operations',
+            'ariaLabel' => 'Back to dashboard',
             'class' => 'af-nav-back',
         ];
     } else {
         $primaryItems = [
             [
-                'label' => 'School Operations',
+                'label' => 'Dashboard',
                 'title' => 'Dashboard',
                 'href' => route('admin.dashboard'),
                 'active' => request()->routeIs('admin.dashboard'),
-                'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>',
+                'icon' => \App\Support\AdminNavigation::icon('admin.dashboard'),
             ],
-            [
-                'label' => 'Academic Management',
-                'title' => 'Academic Management',
-                'href' => route('admin.academic.overview'),
-                'active' => $isAcademicRoute,
-                'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>',
-            ],
+            ...array_map(fn (array $tab): array => [
+                'label' => $tab['label'],
+                'title' => $tab['label'],
+                'href' => route($tab['items'][0][1]),
+                'active' => $tab['label'] === $openTab,
+                'icon' => \App\Support\AdminNavigation::icon($tab['items'][0][1]),
+            ], \App\Support\AdminNavigation::academicTabs($adminUser)),
             [
                 'label' => 'Reports & Analytics',
                 'title' => 'Reports & analytics',
@@ -132,8 +132,8 @@
 
         if ($canViewAuditLogs) {
             $primaryItems[] = [
-                'label' => 'Audit Logs',
-                'title' => 'Audit logs',
+                'label' => 'Audit log',
+                'title' => 'Audit log',
                 'href' => route('admin.activity.log'),
                 'active' => request()->routeIs('admin.activity.log*'),
                 'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg>',

@@ -26,19 +26,19 @@ class AdminWorkspaceTest extends TestCase
         $this->actingAs($admin)->withSession(['admin_2fa_verified' => true]);
 
         $academicPages = [
-            [route('admin.academic.overview'), 'Overview'],
+            [route('admin.academic.overview'), 'Classes'],
             [route('admin.students'), 'Students'],
             [route('admin.student.create'), 'Students'],
             [route('admin.student', $student), 'Students'],
             [route('admin.student.edit', $student), 'Students'],
             [route('admin.teachers'), 'Teachers'],
             [route('admin.teacher.edit', $teacher), 'Teachers'],
-            [route('admin.class-schedules.index'), 'Classes & Sections'],
-            [route('admin.sections.index'), 'Classes & Sections'],
-            [route('admin.subjects'), 'Classes & Sections'],
-            [route('admin.subjects.edit', $subject), 'Classes & Sections'],
-            [route('admin.enrollments.index', $subject), 'Classes & Sections'],
-            [route('admin.subjects.assistants.index', $subject), 'Classes & Sections'],
+            [route('admin.class-schedules.index'), 'Classes'],
+            [route('admin.sections.index'), 'Classes'],
+            [route('admin.subjects'), 'Classes'],
+            [route('admin.subjects.edit', $subject), 'Classes'],
+            [route('admin.enrollments.index', $subject), 'Classes'],
+            [route('admin.subjects.assistants.index', $subject), 'Classes'],
             [route('admin.attendance'), 'Attendance'],
             [route('admin.attendance', ['tab' => 'records', 'search' => 'workspace']), 'Attendance'],
             [route('admin.excuses'), 'Attendance'],
@@ -50,16 +50,13 @@ class AdminWorkspaceTest extends TestCase
             $dom = new \DOMDocument();
             $dom->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
             $xpath = new \DOMXPath($dom);
-            $tabs = $xpath->query('//nav[@aria-label="Academic Management tabs"]/a');
-            $this->assertSame(['Overview', 'Students', 'Teachers', 'Classes & Sections', 'Attendance'], array_map(
-                static fn (\DOMNode $tab) => trim($tab->textContent),
-                iterator_to_array($tabs)
-            ));
-            $this->assertSame($label, trim($xpath->evaluate('string(//nav[@aria-label="Academic Management tabs"]/a[@aria-current])')), $url);
-            $sidebar = $xpath->query('//aside[@id="sidebar"]//a[contains(@data-title, "Academic Management")][@aria-current]');
-            $this->assertSame(1, $sidebar->length);
-            $this->assertSame(route('admin.academic.overview'), $sidebar->item(0)->getAttribute('href'));
-            $this->assertSame(0, $xpath->query('//aside[@id="sidebar"]//a[@data-title="Students" or @data-title="Teachers" or @data-title="Attendance records"]')->length);
+            // Every one of these pages is one click away in the side menu, with its own item lit.
+            $lit = $xpath->query('//aside[@id="sidebar"]//a[@aria-current]');
+            $this->assertSame(1, $lit->length, $url);
+            $this->assertSame($label, $lit->item(0)->getAttribute('data-title'), $url);
+            $this->assertSame(1, $xpath->query('//aside[@id="sidebar"]//a[@data-title="Attendance"]')->length);
+            // The page's own tabs appear only where there is something to choose.
+            $this->assertSame(in_array($label, ['Classes', 'Attendance'], true), $xpath->query('//nav[@aria-label="'.$label.' tools"]/a')->length > 1, $url);
         }
     }
 
@@ -171,14 +168,14 @@ class AdminWorkspaceTest extends TestCase
         $approve = route('admin.excuse.approve', $excuse);
 
         $this->actingAs($this->user('admin', 'auditor'))->get(route('admin.dashboard'))->assertOk()
-            ->assertSee('Recent audit activity')->assertSee('Faculty workshop')
+            ->assertSee('Audit log and backup status')->assertSee('Faculty workshop')
             ->assertDontSee($approve)->assertDontSee(route('admin.system-health.index'));
         $this->postJson($approve)->assertForbidden();
         $this->assertSame('pending', $excuse->fresh()->status);
 
         $this->flushSession();
         $this->actingAs($this->user('admin', 'admin'))->get(route('admin.dashboard'))->assertOk()
-            ->assertSee('Recent audit activity')->assertSee($approve)
+            ->assertSee('Audit log and backup status')->assertSee($approve)
             ->assertSee(route('admin.excuses', ['status' => 'pending']));
         $this->post($approve)->assertSessionHas('success');
         $this->assertSame('approved', $excuse->fresh()->status);

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attendance;
+use App\Models\ExcuseSubmission;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -15,7 +18,7 @@ class ActivityLogController extends Controller
 {
     public function index(Request $request)
     {
-        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only administrators and auditors can view activity logs.');
+        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only administrators and auditors can view the audit log.');
 
         $query = $this->buildQuery($request);
         $logs = $query->paginate(20)->withQueryString();
@@ -66,17 +69,17 @@ class ActivityLogController extends Controller
 
     public function export(Request $request)
     {
-        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only administrators and auditors can export activity logs.');
+        abort_if(!Auth::user()?->canViewAdminAuditLogs(), 403, 'Unauthorized. Only administrators and auditors can export the audit log.');
 
         $baseQuery = $this->buildQuery($request)->orderByDesc('id');
-        $filename = 'activity-logs-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.csv';
+        $filename = 'audit-log-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.csv';
         $maxRows = 10000;
         $chunkSize = 500;
 
         activity('security')
             ->causedBy(Auth::user())
             ->withProperties(['ip' => $request->ip(), 'filename' => $filename])
-            ->log('Exported activity logs CSV');
+            ->log('Exported audit log CSV');
 
         $exporter = new ActivityLogExport(clone $baseQuery);
 
@@ -128,8 +131,17 @@ class ActivityLogController extends Controller
         if (is_string($rawSearch) && trim($rawSearch) !== '') {
             $escaped = addcslashes(mb_substr(trim($rawSearch), 0, 100), '%_\\');
             $like = "%{$escaped}%";
-            $query->where(function ($q) use ($like) {
-                $q->whereLike('description', $like, caseSensitive: false)
+            // The list names the person an entry is about, so their name must find it too.
+            $people = User::withTrashed()->whereLike('name', $like, caseSensitive: false)->limit(50)->pluck('id');
+            $query->where(function ($q) use ($like, $people) {
+                if ($people->isNotEmpty()) {
+                    $q->orWhere(fn ($about) => $about->where('subject_type', User::class)->whereIn('subject_id', $people))
+                      ->orWhere(fn ($about) => $about->where('subject_type', Attendance::class)
+                          ->whereIn('subject_id', Attendance::withTrashed()->select('id')->whereIn('user_id', $people)))
+                      ->orWhere(fn ($about) => $about->where('subject_type', ExcuseSubmission::class)
+                          ->whereIn('subject_id', ExcuseSubmission::query()->select('id')->whereIn('user_id', $people)));
+                }
+                $q->orWhereLike('description', $like, caseSensitive: false)
                   ->orWhereLike('subject_type', $like, caseSensitive: false)
                   ->orWhereLike('log_name', $like, caseSensitive: false)
                   ->orWhereHas('causer', function ($userQuery) use ($like) {
