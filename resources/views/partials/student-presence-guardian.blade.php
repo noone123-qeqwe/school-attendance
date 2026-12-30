@@ -124,6 +124,7 @@
                         this.syncActiveSession(false);
                     }
                 }
+                this.syncLiveDistance();
             });
 
             window.addEventListener('online', () => {
@@ -248,8 +249,69 @@
             if (this.resyncTimer) { clearTimeout(this.resyncTimer); this.resyncTimer = null; }
             if (this.endHideTimer) { clearTimeout(this.endHideTimer); this.endHideTimer = null; }
             this.activeSession = null;
+            this.syncLiveDistance();
             this.syncAppCheck();
             if (this.container) this.container.style.display = 'none';
+        }
+
+        // Follows the student between the server checks, so the distance changes as they walk.
+        // Runs only while the page is open on screen, because it keeps the GPS on.
+        syncLiveDistance() {
+            const wanted = !document.hidden && this.shouldRunGpsHeartbeats(this.activeSession)
+                && typeof navigator.geolocation?.watchPosition === 'function' && !!window.GpsSampler;
+            if (wanted && this.liveWatchId == null) {
+                this.liveWatchId = navigator.geolocation.watchPosition(
+                    (position) => this.onLivePosition(position), () => {},
+                    { enableHighAccuracy: true, timeout: 20000, maximumAge: 2000 }
+                );
+            } else if (!wanted && this.liveWatchId != null) {
+                navigator.geolocation.clearWatch(this.liveWatchId);
+                this.liveWatchId = null;
+                this.live = null;
+            }
+        }
+
+        hasFreshLiveDistance() {
+            return !!this.live && Date.now() - this.live.at < 10000;
+        }
+
+        onLivePosition(position) {
+            const session = this.activeSession;
+            if (!this.shouldRunGpsHeartbeats(session) || session.classroom_lat == null || session.classroom_lng == null) return;
+            const fix = window.GpsSampler.normalizeSample(position);
+            if (!fix || fix.acc > this.maxAcceptableAccuracyForRadius(session.radius)) return;
+
+            const measured = window.GpsSampler.distanceMeters(fix.lat, fix.lng, Number(session.classroom_lat), Number(session.classroom_lng));
+            // GPS wanders a few meters even when the phone lies still, so small changes are smoothed.
+            const last = this.hasFreshLiveDistance() ? this.live.distance : null;
+            const distance = last === null || Math.abs(measured - last) > 2 * fix.acc
+                ? measured
+                : last + (measured - last) * (fix.acc <= 10 ? 0.6 : 0.35);
+            this.live = { distance, at: Date.now(), checked: this.live ? this.live.checked : distance };
+            this.showLiveDistance();
+
+            // Tell the server, and so the teacher, soon after the student really moved.
+            const radius = Number(session.radius);
+            const moved = Math.abs(distance - this.live.checked) >= 10
+                || (distance > radius) !== (this.live.checked > radius);
+            if (moved && !this.isChecking && Date.now() - (this.lastPingAt || 0) >= 15000) this.pingNow(false);
+        }
+
+        showLiveDistance() {
+            const meters = Math.round(this.live.distance);
+            if (this.distanceVal) this.distanceVal.textContent = `${meters}m`;
+            const status = this.activeSession.monitoring_status || 'active';
+            if (this.subTitleEl && ['active', 'warning'].includes(status)) {
+                this.subTitleEl.textContent = this.distanceText(meters, this.activeSession.status);
+            }
+        }
+
+        distanceText(meters, status) {
+            if (this.activeSession?.monitoring_status === 'warning') return `${meters}m away. Return to classroom immediately.`;
+            const radius = Number(this.activeSession?.radius);
+            return radius > 0 && meters > radius
+                ? `${meters}m from class. Stay within ${Math.round(radius)}m.`
+                : `In class (${meters}m) • Status: ${status || 'Present'}`;
         }
 
         // How much the student needs to see the panel. Closing it hides this level and the calmer
@@ -362,6 +424,7 @@
             }
 
             this.isChecking = true;
+            if (this.live) this.live.checked = this.live.distance;
 
             try {
                 if (!navigator.geolocation) {
@@ -585,6 +648,7 @@
             if (this.activeSession) {
                 this.activeSession.monitoring_status = 'completed';
             }
+            this.syncLiveDistance();
             this.syncAppCheck();
             if (this.pulseDot) {
                 this.pulseDot.style.background = '#94a3b8';
@@ -617,7 +681,8 @@
             const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             if (this.lastCheckedVal) this.lastCheckedVal.textContent = nowTime;
 
-            const rawDist = data.distance !== undefined && data.distance !== null
+            // The server answers with the distance of a few seconds ago. The live one is newer.
+            const rawDist = this.hasFreshLiveDistance() ? this.live.distance : data.distance !== undefined && data.distance !== null
                 ? data.distance
                 : (data.last_distance !== undefined && data.last_distance !== null ? data.last_distance : null);
             const numericDist = rawDist !== null && Number.isFinite(Number(rawDist)) ? Math.round(Number(rawDist)) : null;
@@ -629,6 +694,10 @@
             if (this.activeSession && data) {
                 if (data.status !== undefined) this.activeSession.status = data.status;
                 if (data.monitoring_status !== undefined) this.activeSession.monitoring_status = data.monitoring_status;
+                if (data.classroom_lat != null && data.classroom_lng != null) {
+                    this.activeSession.classroom_lat = data.classroom_lat;
+                    this.activeSession.classroom_lng = data.classroom_lng;
+                }
                 if (data.radius !== undefined) {
                     this.activeSession.radius = data.radius;
                     if (this.radiusVal) {
@@ -638,6 +707,7 @@
                 }
             }
 
+            this.syncLiveDistance();
             this.locationBlocked = false;
             this.refreshVisibility();
             this.vibrateIfOutside();
@@ -749,7 +819,7 @@
                 }
                 if (this.subTitleEl) {
                     this.subTitleEl.textContent = numericDist !== null
-                        ? `${numericDist}m away. Return to classroom immediately.`
+                        ? this.distanceText(numericDist, data.status)
                         : (data.message || 'Location alert active. Keep GPS enabled inside the classroom.');
                     this.subTitleEl.style.color = '#fde68a';
                 }
@@ -773,7 +843,7 @@
                 this.titleEl.style.color = '#f3e7cd';
             }
             if (this.subTitleEl) {
-                this.subTitleEl.textContent = numericDist !== null ? `In class (${numericDist}m) • Status: ${data.status || 'Present'}` : 'Presence confirmed inside classroom.';
+                this.subTitleEl.textContent = numericDist !== null ? this.distanceText(numericDist, data.status) : 'Presence confirmed inside classroom.';
                 this.subTitleEl.style.color = '#b39b82';
             }
             if (this.graceContainer) this.graceContainer.style.display = 'none';

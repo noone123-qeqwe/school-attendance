@@ -269,4 +269,15 @@ class WeakSignalPresenceTest extends TestCase
         $this->attendance->update(['method' => 'manual', 'status' => 'Escaped', 'monitoring_status' => 'escaped']);
         $this->assertSame([], $this->alerts());
     }
+
+    public function test_the_student_page_learns_the_center_and_a_center_that_moved(): void
+    {
+        $this->actingAs($this->student)->getJson(route('student.presence.active'))->assertOk()
+            ->assertJsonPath('classroom_lat', self::LAT)->assertJsonPath('classroom_lng', self::LNG);
+
+        $this->session->update(['classroom_lat' => self::LAT + 10 / self::METERS_PER_DEGREE]);
+        $response = $this->ping(['latitude' => self::LAT, 'longitude' => self::LNG, 'accuracy' => 8, 'location_timestamp_ms' => now()->getTimestampMs()]);
+        $response->assertJsonPath('monitoring_status', 'active')->assertJsonPath('distance', 10);
+        $this->assertEqualsWithDelta(self::LAT + 10 / self::METERS_PER_DEGREE, $response->json('classroom_lat'), 0.000001);
+    }
 }

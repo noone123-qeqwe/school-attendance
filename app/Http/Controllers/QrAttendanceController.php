@@ -2041,6 +2041,7 @@ class QrAttendanceController extends Controller
         // Evaluate accuracy ceiling, classroom coordinates, Haversine distance, boundary uncertainty,
         // and grace-period transitions atomically inside the locked session/attendance transaction
         // so concurrent updateSessionLocation() / stopTeacherSession() calls cannot race.
+        $center = null;
         $response = DB::transaction(function () use (
             $attendance,
             $session,
@@ -2055,7 +2056,8 @@ class QrAttendanceController extends Controller
             $enforceLockedSessionAndGrace,
             $warningMeta,
             $noStore,
-            &$broadcastEvent
+            &$broadcastEvent,
+            &$center
         ) {
             $lockedSession = AttendanceSession::whereKey($session->id)->lockForUpdate()->first();
             $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->first();
@@ -2094,6 +2096,8 @@ class QrAttendanceController extends Controller
                     'message' => 'Teacher laptop session center is unavailable. Ask the instructor to update the location.'
                 ], $warningMeta($locked, $graceMinutes)), 200, $noStore);
             }
+
+            $center = ['classroom_lat' => $schoolLat, 'classroom_lng' => $schoolLng];
 
             $distance = $this->distance($studentLat, $studentLng, $schoolLat, $schoolLng);
             $clampedDistance = LocationIntegrityService::clampMetricMeters($distance) ?? 0.0;
@@ -2285,7 +2289,8 @@ class QrAttendanceController extends Controller
 
         $broadcastIfNeeded();
 
-        return $response;
+        // The student's page measures the distance itself between checks. The teacher can move the center.
+        return $center ? $response->setData($response->getData(true) + $center) : $response;
     }
 
     // ─────────────────────────────────────────
@@ -2462,6 +2467,8 @@ class QrAttendanceController extends Controller
             'radius'                  => $effectiveRadius,
             'grace_period_minutes'    => $graceMinutes,
             'session_ends_at'         => $session->session_ends_at->timestamp,
+            'classroom_lat'           => $session->classroom_lat !== null ? (float) $session->classroom_lat : null,
+            'classroom_lng'           => $session->classroom_lng !== null ? (float) $session->classroom_lng : null,
             'last_distance'           => $attendance->last_distance_meters !== null ? round((float) $attendance->last_distance_meters) : null,
             'outside_since'           => $attendance->outside_since ? $attendance->outside_since->toIso8601String() : null,
             'remaining_grace_seconds' => $remainingSeconds,
