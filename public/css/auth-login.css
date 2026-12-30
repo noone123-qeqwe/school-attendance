@@ -2565,11 +2565,12 @@ html.login-page .login-layout { background: transparent; }
     .login-page .glass-link-row { margin-top: 2px; padding-top: 5px; }
 }
 
-/* The logo is already in the top corner. */
+/* Shorter still: a smaller logo and tighter rows, so everything fits. */
 @media (min-width: 900px) and (min-aspect-ratio: 11/10) and (max-height: 680px) {
     html.login-page .login-layout { padding-top: calc(60px + var(--sat)); }
     .login-page .auth-scene { padding-block: 12px 10px; }
-    .login-page .login-card-seal { display: none; }
+    .login-page .login-card-seal { margin-bottom: 3px; }
+    .login-page .login-card-seal img { width: 34px; height: 34px; }
     .login-page .login-heading { margin-bottom: 8px; }
     .login-page .glass-title { font-size: 1.5rem; }
     .login-page .glass-sub { margin-top: 2px; }
@@ -2580,4 +2581,9 @@ html.login-page .login-layout { background: transparent; }
     .login-page .glass-divider { margin-block: 6px; }
     .login-page #fingerprintSection .fp-row { min-height: 50px !important; padding-block: 5px !important; }
     .login-page .login-recovery-row { margin-top: 2px; }
+}
+
+/* No room left above the title; the logo is still in the top corner. */
+@media (min-width: 900px) and (min-aspect-ratio: 11/10) and (max-height: 630px) {
+    .login-page .login-card-seal { display: none; }
 }
