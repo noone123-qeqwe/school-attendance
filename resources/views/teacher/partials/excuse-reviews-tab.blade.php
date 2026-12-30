@@ -286,7 +286,7 @@
                 @forelse($excuseSubmissions as $excuse)
                     <tr data-excuse-id="{{ $excuse->id }}" @class(['row-compact' => $excuse->status !== 'pending'])>
                         <td style="width: 44px; text-align: center;" data-label="Select" @class(['row-skip' => $excuse->status !== 'pending'])>
-                            <input type="checkbox" class="excuse-row-checkbox form-check-input" value="{{ $excuse->id }}" aria-label="Select excuse from {{ $excuse->user?->name ?? 'archived student' }}" data-status="{{ $excuse->status }}" {{ $excuse->status !== 'pending' ? 'disabled' : '' }} style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); cursor: pointer;">
+                            <label class="tick-area"><input type="checkbox" class="excuse-row-checkbox form-check-input" value="{{ $excuse->id }}" aria-label="Select excuse from {{ $excuse->user?->name ?? 'archived student' }}" data-status="{{ $excuse->status }}" {{ $excuse->status !== 'pending' ? 'disabled' : '' }} style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); cursor: pointer;"></label>
                         </td>
                         <td data-label="Student">
                             @php
@@ -816,6 +816,7 @@ function markRowApprovedUi(excuseId) {
         badge.textContent = 'Approved';
         badge.className = 'status-badge status-approved';
         badge.removeAttribute('style');
+        window.Motion.pulse(badge);
     }
     const actions = row.querySelector('.excuse-actions');
     if (actions) {
@@ -916,8 +917,7 @@ if (bulkApproveForm) {
         const ids = getSelectedExcuseIds();
         if (ids.length === 0) return;
         const submitBtn = this.querySelector('button[type="submit"]');
-        if (submitBtn?.disabled) return;
-        if (submitBtn) submitBtn.disabled = true;
+        if (!window.Motion.busy(submitBtn)) return;
 
         try {
             const formData = new FormData(this);
@@ -939,7 +939,7 @@ if (bulkApproveForm) {
         } catch (err) {
             window.showToast?.(err.message || 'Failed to execute bulk approval.', 'error');
         } finally {
-            if (submitBtn) submitBtn.disabled = false;
+            window.Motion.idle(submitBtn);
         }
     });
 }
@@ -951,8 +951,7 @@ if (bulkRejectForm) {
         const ids = getSelectedExcuseIds();
         if (ids.length === 0) return;
         const submitBtn = this.querySelector('button[type="submit"]');
-        if (submitBtn?.disabled) return;
-        if (submitBtn) submitBtn.disabled = true;
+        if (!window.Motion.busy(submitBtn)) return;
 
         try {
             const formData = new FormData(this);
@@ -967,12 +966,10 @@ if (bulkRejectForm) {
                 }
             });
             await parseExcuseJson(res);
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkRejectModal')).hide();
-            location.reload();
+            window.Motion.reload('Selected excuses declined.');
         } catch (err) {
             window.showToast?.(err.message || 'Could not decline the selected excuses.', 'error');
-        } finally {
-            if (submitBtn) submitBtn.disabled = false;
+            window.Motion.idle(submitBtn);
         }
     });
 }
@@ -981,8 +978,7 @@ if (bulkRejectForm) {
 document.getElementById('approveExcuseForm')?.addEventListener('submit', async function(e) {
     e.preventDefault();
     const submitBtn = this.querySelector('button[type="submit"]');
-    if (submitBtn?.disabled) return;
-    if (submitBtn) submitBtn.disabled = true;
+    if (!window.Motion.busy(submitBtn)) return;
 
     try {
         const formData = new FormData(this);
@@ -1002,7 +998,7 @@ document.getElementById('approveExcuseForm')?.addEventListener('submit', async f
     } catch (error) {
         window.showToast?.(error.message || 'An error occurred while approving the excuse.', 'error');
     } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        window.Motion.idle(submitBtn);
     }
 });
 
@@ -1010,8 +1006,7 @@ document.getElementById('approveExcuseForm')?.addEventListener('submit', async f
 document.getElementById('rejectExcuseForm')?.addEventListener('submit', async function(e) {
     e.preventDefault();
     const submitBtn = this.querySelector('button[type="submit"]');
-    if (submitBtn?.disabled) return;
-    if (submitBtn) submitBtn.disabled = true;
+    if (!window.Motion.busy(submitBtn)) return;
 
     try {
         const formData = new FormData(this);
@@ -1024,12 +1019,10 @@ document.getElementById('rejectExcuseForm')?.addEventListener('submit', async fu
             }
         });
         await parseExcuseJson(res);
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('rejectExcuseModal')).hide();
-        location.reload();
+        window.Motion.reload('Excuse declined.');
     } catch (error) {
         window.showToast?.(error.message || 'Could not decline the excuse.', 'error');
-    } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        window.Motion.idle(submitBtn);
     }
 });
 </script>

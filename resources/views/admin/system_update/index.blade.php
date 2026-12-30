@@ -334,7 +334,7 @@
                         <i class="bi bi-terminal-fill me-1 text-gold"></i> Update log
                     </div>
                     <div class="terminal-actions">
-                        <button type="button" class="term-btn" onclick="copyTerminalLogs()" title="Copy logs to clipboard">
+                        <button type="button" class="term-btn" onclick="copyTerminalLogs(this)" title="Copy logs to clipboard">
                             <i class="bi bi-clipboard"></i> Copy
                         </button>
                         <button type="button" class="term-btn" onclick="clearTerminalLogs()" title="Clear terminal">
@@ -505,7 +505,7 @@
                 <div class="secret-token-box">
                     <span class="secret-label">Private link:</span>
                     <code class="secret-code" id="maintSecretDisplay">Made when you turn this on</code>
-                    <button type="button" class="copy-token-btn" onclick="copyBypassLink()" title="Copy the private link">
+                    <button type="button" class="copy-token-btn" onclick="copyBypassLink(this)" title="Copy the private link">
                         <i class="bi bi-clipboard"></i>
                     </button>
                 </div>
@@ -557,7 +557,7 @@
                 </button>
                 <form action="{{ route('admin.backups.create') }}" method="POST" style="margin:0;">
                     @csrf
-                    <button type="submit" class="hero-btn-primary" onclick="this.disabled=true; this.innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span> Making backup…'; this.form.submit();">
+                    <button type="submit" class="hero-btn-primary" data-busy="Making backup…">
                         <span class="btn-glow-layer"></span>
                         <span class="btn-shimmer-sweep"></span>
                         <i class="bi bi-cloud-arrow-up-fill me-1"></i>
@@ -669,7 +669,7 @@
                             </td>
                             <td style="text-align: right;">
                                 <div class="vault-actions-cluster">
-                                    <form action="{{ route('admin.backups.download', $backup) }}" method="POST" style="margin:0; display:inline;" data-biometric-reauth="download this backup" data-biometric-reauth-scope="admin.sensitive" >
+                                    <form action="{{ route('admin.backups.download', $backup) }}" method="POST" style="margin:0; display:inline;" data-no-busy data-biometric-reauth="download this backup" data-biometric-reauth-scope="admin.sensitive" >
                                         @csrf
                                         <button type="submit" class="vault-btn vault-btn-download" title="Download this backup">
                                             <i class="bi bi-download"></i>
@@ -862,7 +862,7 @@
                 <button type="button" class="saas-btn saas-btn-secondary" onclick="document.getElementById('uploadRestoreModal').style.display='none'">
                     Cancel
                 </button>
-                <button type="submit" class="hero-btn-primary" onclick="this.disabled=true; this.innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span> Restoring Database...'; this.form.submit();">
+                <button type="submit" class="hero-btn-primary" data-busy="Restoring database…">
                     <i class="bi bi-arrow-counterclockwise me-1"></i> Upload & Restore Now
                 </button>
             </div>
@@ -1016,29 +1016,19 @@ function clearTerminalLogs() {
     `;
 }
 
-function copyTerminalLogs() {
-    const term = document.getElementById('terminalLogsBody');
-    const text = term.innerText;
-    navigator.clipboard.writeText(text).then(() => {
-        showToast('Update log copied.', 'success');
-    }).catch(() => {
-        showToast('The log could not be copied.', 'warning');
-    });
+function copyTerminalLogs(button) {
+    window.Motion.copy(document.getElementById('terminalLogsBody').innerText, button, { done: 'Update log copied.', failed: 'The log could not be copied.' });
 }
 
 window.__activeMaintenanceSecret = null;
 
-function copyBypassLink() {
+function copyBypassLink(button) {
     if (!window.__activeMaintenanceSecret) {
         showToast('Close the system for maintenance first to get the private link.', 'info');
         return;
     }
     const url = window.location.origin + '/' + encodeURIComponent(window.__activeMaintenanceSecret);
-    navigator.clipboard.writeText(url).then(() => {
-        showToast('Private link copied.', 'success');
-    }).catch(() => {
-        showToast('The private link could not be copied.', 'warning');
-    });
+    window.Motion.copy(url, button, { done: 'Private link copied.', failed: 'The private link could not be copied.' });
 }
 
 // Modal Trigger
@@ -1535,10 +1525,8 @@ async function submitDiagnosticTestEmail(event) {
         return;
     }
 
-    if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Sending…';
-    }
+    if (!window.Motion.busy(submitBtn, 'Sending…')) return;
+    let sent = false;
     showToast(`Sending a test email to ${targetEmail}…`, 'info');
 
     try {
@@ -1554,6 +1542,7 @@ async function submitDiagnosticTestEmail(event) {
 
         const data = await res.json();
         if (data.success) {
+            sent = true;
             const msg = `Email accepted by ${data.provider || 'provider'} for ${targetEmail} (Message ID: ${data.message_id || 'N/A'}). Check Inbox or Spam.`;
             showToast(msg, 'success', 6000);
             if (resultEl) {
@@ -1579,10 +1568,8 @@ async function submitDiagnosticTestEmail(event) {
             resultEl.hidden = false;
         }
     } finally {
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Send Test Email';
-        }
+        if (sent) window.Motion.saved(submitBtn, 'Sent');
+        else window.Motion.idle(submitBtn);
     }
 }
 </script>

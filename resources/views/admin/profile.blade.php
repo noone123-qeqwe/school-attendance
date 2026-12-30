@@ -487,12 +487,8 @@ function admCollectOtp() {
 
 function admRequestOtp() {
     const btn = document.getElementById('admSendOtpBtn');
-    const resetBtn = () => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
-    };
-    btn.disabled = true;
-    btn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Sending...';
+    const resetBtn = () => window.Motion.idle(btn);
+    window.Motion.busy(btn, 'Sending…');
     fetch('{{ route("otp.change.send") }}', {
         method: 'POST',
         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json', 'Accept': 'application/json' }
@@ -517,11 +513,6 @@ function admRequestOtp() {
 }
 
 function admCancelOtp() {
-    const btn = document.getElementById('admSendOtpBtn');
-    if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send OTP to Email';
-    }
     document.getElementById('admOtpStep1').style.display = 'block';
     document.getElementById('admOtpStep2').style.display = 'none';
     admDigits.forEach(d => d.value = '');
@@ -544,12 +535,8 @@ function admRequestEmailOtp() {
         return;
     }
     const btn = document.getElementById('admSendEmailOtpBtn');
-    const resetEmailBtn = () => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send Verification OTP';
-    };
-    btn.disabled = true;
-    btn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Sending...';
+    const resetEmailBtn = () => window.Motion.idle(btn);
+    window.Motion.busy(btn, 'Sending…');
     fetch('{{ route("otp.email.send") }}', {
         method: 'POST',
         headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -579,11 +566,6 @@ function admRequestEmailOtp() {
 }
 
 function admCancelEmailOtp() {
-    const btn = document.getElementById('admSendEmailOtpBtn');
-    if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-send-fill me-2"></i>Send Verification OTP';
-    }
     document.getElementById('admEmailStep1').style.display = 'block';
     document.getElementById('admEmailStep2').style.display = 'none';
     admEmailDigits.forEach(d => d.value = '');

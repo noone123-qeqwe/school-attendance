@@ -153,6 +153,7 @@
                 event.preventDefault();
                 if (submit.disabled || !form.reportValidity()) return;
                 submit.disabled = true;
+                window.Motion?.busy(submit, 'Checking…');
                 error.hidden = true;
                 try {
                     const { response, data } = await requestGrant(scope, input.value, controller.signal);
@@ -175,6 +176,7 @@
                         input.focus();
                     }
                 } finally {
+                    window.Motion?.idle(submit);
                     submit.disabled = false;
                 }
             };

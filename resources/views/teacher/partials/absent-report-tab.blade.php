@@ -332,12 +332,5 @@
         customMessageDiv.style.display = isCustom ? 'block' : 'none';
         if (customMessageInput) customMessageInput.required = isCustom;
     });
-
-    [excuseForm, warningForm].forEach((form) => {
-        form?.addEventListener('submit', () => {
-            const btn = form.querySelector('button[type="submit"]');
-            if (btn) btn.disabled = true;
-        });
-    });
 })();
 </script>

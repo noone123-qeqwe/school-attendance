@@ -31,7 +31,7 @@
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px; background: var(--af-surface-2); padding: 6px 14px; border-radius: 8px; border: 1px solid var(--af-border);">
                     <span style="font-family: 'Courier New', monospace; font-weight: 800; font-size: 1.25rem; color: var(--af-text); letter-spacing: 1px;" id="copyIdCreate">{{ session('created_student_id') }}</span>
-                    <button type="button" class="af-btn af-btn-primary" style="padding: 4px 10px; font-size: 0.75rem;" onclick="navigator.clipboard.writeText('{{ session('created_student_id') }}'); this.innerText='Copied!';">
+                    <button type="button" class="af-btn af-btn-primary" style="padding: 4px 10px; font-size: 0.75rem;" data-copy="{{ session('created_student_id') }}" data-copy-done="Student ID copied.">
                         <i class="bi bi-clipboard me-1"></i>Copy
                     </button>
                 </div>

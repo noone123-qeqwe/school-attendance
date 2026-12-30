@@ -53,7 +53,8 @@ let calendarMonthRequest;
 calendarGrid.addEventListener('click', event => {
     const day = event.target.closest('button[data-date]');
     if (day) {
-        scalDayClick(day.dataset.date);
+        // The pressed day grows into the day's panel. Arrow keys change it at once.
+        window.Motion.grow(day, document.querySelector('[data-calendar-day]'), () => scalDayClick(day.dataset.date));
         calendarRevealDay();
         return;
     }

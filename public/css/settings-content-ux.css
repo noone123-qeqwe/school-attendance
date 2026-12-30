@@ -532,16 +532,6 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
     }
 }
 
-@media (prefers-reduced-motion: no-preference) and (max-width: 767.98px) {
-    body.sf-body .sf-settings-root[data-mobile-view="detail"] .sf-settings-panel.active {
-        animation: sfSettingsPanelEnter 180ms ease-out both;
-    }
-
-    @keyframes sfSettingsPanelEnter {
-        from { opacity: 0; transform: translateY(5px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-}
 
 /* On a phone the sections sit straight on the page, with one Save button at the end. */
 @media (max-width: 767.98px) {

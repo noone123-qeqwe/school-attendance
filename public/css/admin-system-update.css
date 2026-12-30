@@ -170,7 +170,6 @@
     display: none;
     flex-direction: column;
     gap: 24px;
-    animation: fadeInPane 0.25s ease;
 }
 
 .maintenance-tab-pane.active {

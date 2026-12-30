@@ -120,7 +120,7 @@
                 </div>
             </div>
 
-            <div class="pf-form-actions">
+            <div class="pf-form-actions stick-actions">
                 <a href="{{ route('parent.excuses') }}" class="pf-btn pf-btn-ghost">Cancel</a>
                 <button type="submit" id="submitBtn" class="pf-btn pf-btn-primary">Submit Excuse Letter</button>
             </div>

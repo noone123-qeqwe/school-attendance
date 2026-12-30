@@ -133,7 +133,7 @@
                 @if($user->student_number)
                     <button type="button"
                             class="sf-btn sf-btn-secondary sf-btn-sm sf-mono"
-                            onclick="navigator.clipboard?.writeText('{{ $user->student_number }}'); window.showToast?.('Student ID copied!', 'info');"
+                            data-copy="{{ $user->student_number }}" data-copy-done="Student ID copied."
                             title="Copy Student ID"
                             aria-label="Copy Student ID">
                         <span>ID {{ $user->student_number }}</span>
@@ -274,7 +274,7 @@
                 <div id="emailStep1">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);margin-bottom:12px;">
                         <span class="sf-mono" id="displayUserEmail" style="font-size:0.78125rem;color:var(--sf-text);">{{ $user->email }}</span>
-                        <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" onclick="navigator.clipboard?.writeText('{{ $user->email }}'); window.showToast?.('Email copied!', 'info');">Copy</button>
+                        <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" data-copy="{{ $user->email }}" data-copy-done="Email copied.">Copy</button>
                     </div>
                     <label class="sf-label" for="inputNewEmail">New Gmail address</label>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">

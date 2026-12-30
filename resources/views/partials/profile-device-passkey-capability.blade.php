@@ -772,8 +772,7 @@ async function loadDevices() {
                         ev.preventDefault();
                         const nextName = input.value.trim();
                         if (!nextName) return;
-                        saveBtn.disabled = true;
-                        saveBtn.textContent = 'Saving\u2026';
+                        if (!window.Motion.busy(saveBtn)) return;
                         try {
                             const updated = await renameDevicePasskey(d.credential_id, nextName);
                             const resolvedName = updated?.device?.device_name || nextName;
@@ -781,11 +780,11 @@ async function loadDevices() {
                             renameBtn.setAttribute('aria-label', 'Rename ' + resolvedName);
                             revokeBtn.setAttribute('aria-label', 'Remove ' + resolvedName);
                             restore();
+                            window.Motion.pulse(nameEl);
                             showPasskeyMessage('Device name updated.', 'success');
                             if (typeof window.showToast === 'function') window.showToast('Device name updated.', 'success');
                         } catch (err) {
-                            saveBtn.disabled = false;
-                            saveBtn.textContent = 'Save';
+                            window.Motion.idle(saveBtn);
                             showPasskeyMessage(err.message || 'Could not rename this device.', 'error');
                         }
                     });

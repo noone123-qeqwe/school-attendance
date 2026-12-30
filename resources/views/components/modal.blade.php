@@ -34,7 +34,7 @@
     {{-- Modal Backdrop --}}
     <div
         class="ds-modal-backdrop"
-        style="position: fixed; inset: 0; background: rgba(10, 5, 5, 0.75); backdrop-filter: blur(8px); transition: opacity 0.25s ease;"
+        style="position: fixed; inset: 0; background: rgba(10, 5, 5, 0.75); backdrop-filter: blur(8px);"
         @if(!$persistent)
             onclick="closeDsModal('{{ $id }}')"
         @endif
@@ -44,7 +44,7 @@
     {{-- Modal Dialog Panel --}}
     <div
         class="ds-modal-panel"
-        style="position: relative; width: 100%; {{ $maxWidthStyle }} background: var(--ds-surface, #1E1515); border: 1px solid var(--ds-border, rgba(212, 175, 55, 0.25)); border-radius: var(--ds-radius-xl, 20px); box-shadow: var(--ds-shadow-lg, 0 20px 50px rgba(0,0,0,0.6)); overflow: hidden; z-index: 1051; transform: scale(0.96); transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.25s ease;"
+        style="position: relative; width: 100%; {{ $maxWidthStyle }} background: var(--ds-surface, #1E1515); border: 1px solid var(--ds-border, rgba(212, 175, 55, 0.25)); border-radius: var(--ds-radius-xl, 20px); box-shadow: var(--ds-shadow-lg, 0 20px 50px rgba(0,0,0,0.6)); overflow: hidden; z-index: 1051;"
     >
         @if($title || $icon)
             <header style="display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 24px; border-bottom: 1px solid var(--ds-border-subtle, rgba(255,255,255,0.08));">
@@ -86,34 +86,25 @@
 </div>
 
 <script @cspNonce>
+// How it moves is in css/motion.css, the same as every other dialog.
 if (typeof window.openDsModal === 'undefined') {
+    let opener = null;
     window.openDsModal = function(id) {
         const modal = document.getElementById(id);
         if (!modal) return;
+        opener = document.activeElement;
         modal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
-        requestAnimationFrame(() => {
-            const panel = modal.querySelector('.ds-modal-panel');
-            if (panel) {
-                panel.style.transform = 'scale(1)';
-                panel.style.opacity = '1';
-            }
-        });
-        modal.focus();
+        modal.focus({ preventScroll: true });
     };
 
     window.closeDsModal = function(id) {
         const modal = document.getElementById(id);
         if (!modal) return;
-        const panel = modal.querySelector('.ds-modal-panel');
-        if (panel) {
-            panel.style.transform = 'scale(0.96)';
-            panel.style.opacity = '0';
-        }
-        setTimeout(() => {
-            modal.style.display = 'none';
-            document.body.style.overflow = '';
-        }, 200);
+        modal.style.display = 'none';
+        document.body.style.overflow = '';
+        if (opener?.isConnected) opener.focus({ preventScroll: true });
+        opener = null;
     };
 }
 </script>

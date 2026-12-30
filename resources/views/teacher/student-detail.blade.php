@@ -244,11 +244,6 @@
         if (warnModalEl) bootstrap.Modal.getOrCreateInstance(warnModalEl).show();
     });
 
-    warnForm?.addEventListener('submit', () => {
-        const btn = warnForm.querySelector('button[type="submit"]');
-        if (btn) btn.disabled = true;
-    });
-
     document.querySelectorAll('[data-delete-note-form]').forEach((form) => {
         form.addEventListener('submit', async (e) => {
             if (form.dataset.confirmed === 'true') return;
@@ -263,7 +258,7 @@
                 if (!res.confirmed) return;
             }
             form.dataset.confirmed = 'true';
-            form.submit();
+            form.requestSubmit();
         });
     });
 })();

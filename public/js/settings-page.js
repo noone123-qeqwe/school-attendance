@@ -53,7 +53,7 @@ window.scrollStabs = function(direction) {
     const distance = 160;
     nav.scrollBy({
         left: direction === 'right' ? distance : -distance,
-        behavior: 'smooth'
+        behavior: 'auto'
     });
     setTimeout(updateStabsScrollArrows, 200);
 };
@@ -145,7 +145,7 @@ window.switchSecuritySub = function(subKey, btn) {
     // 8. If switching to a specific sub-section, scroll smoothly to it
     if (subKey !== 'all' && sections[subKey]) {
         try {
-            sections[subKey].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            sections[subKey].scrollIntoView({ block: 'nearest' });
         } catch (e) {}
     }
 };
@@ -166,7 +166,7 @@ window.switchTab = function(id, btn) {
         if (secStab) {
             secStab.classList.add('active');
             if (typeof secStab.scrollIntoView === 'function') {
-                secStab.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                secStab.scrollIntoView({ inline: 'center', block: 'nearest' });
             }
         }
 
@@ -192,7 +192,7 @@ window.switchTab = function(id, btn) {
     if (targetBtn) {
         targetBtn.classList.add('active');
         if (typeof targetBtn.scrollIntoView === 'function') {
-            targetBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            targetBtn.scrollIntoView({ inline: 'center', block: 'nearest' });
         }
     }
 
@@ -918,13 +918,8 @@ function setAccountEditProgress(id, currentStep) {
 }
 
 function setAccountButtonBusy(button, busy, busyLabel) {
-    if (!button) return;
-    if (!button.dataset.idleHtml) button.dataset.idleHtml = button.innerHTML;
-    button.disabled = busy;
-    button.setAttribute('aria-busy', busy ? 'true' : 'false');
-    button.innerHTML = busy
-        ? '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' + busyLabel
-        : button.dataset.idleHtml;
+    if (busy) window.Motion.busy(button, busyLabel);
+    else window.Motion.idle(button);
 }
 
 function setupAccountOtpInputs(inputs) {
@@ -1177,15 +1172,7 @@ function copyAllRecoveryCodes(btn) {
         return;
     }
     const codes = Array.from(chips).map(el => el.textContent.trim()).join('\n');
-    navigator.clipboard.writeText(codes).then(() => {
-        const orig = btn.innerHTML;
-        btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied!';
-        if (typeof showToast === 'function') showToast('Recovery codes copied to clipboard!', 'success');
-        if (window.triggerHaptic) window.triggerHaptic('success');
-        setTimeout(() => { btn.innerHTML = orig; }, 2000);
-    }).catch(() => {
-        if (typeof showToast === 'function') showToast('Failed to copy to clipboard.', 'error');
-    });
+    window.Motion.copy(codes, btn, { done: 'Recovery codes copied.' });
 }
 
 function downloadRecoveryCodes() {
@@ -1393,7 +1380,7 @@ function initSettingsSearch() {
         rows.forEach((r, idx) => {
             r.classList.toggle('selected', idx === selectedIndex);
             if (idx === selectedIndex) {
-                r.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                r.scrollIntoView({ block: 'nearest' });
             }
         });
     }
@@ -1630,12 +1617,7 @@ function copyParentLinkCode(btn) {
     const codeEl = document.getElementById('parentCodeValue');
     if (!codeEl) return;
     const code = codeEl.textContent.trim();
-    navigator.clipboard.writeText(code).then(() => {
-        const orig = btn.innerHTML;
-        btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied!';
-        if (typeof showToast === 'function') showToast('Code copied to clipboard!', 'success');
-        setTimeout(() => { btn.innerHTML = orig; }, 2000);
-    });
+    window.Motion.copy(code, btn, { done: 'Code copied.' });
 }
 
 window.generateParentLinkCode = generateParentLinkCode;

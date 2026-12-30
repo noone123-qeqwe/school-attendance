@@ -2609,7 +2609,6 @@ a.pf-kpi-card:hover {
 }
 .pf-settings-panel.active {
     display: block;
-    animation: pfViewFade 180ms var(--pf-ease) backwards;
 }
 .pf-setting-row {
     padding: 12px 0;

@@ -118,7 +118,7 @@
 <script @cspNonce>
 (function () {
     const filterSelect = document.getElementById('correctionStatusSelectFilter');
-    filterSelect?.addEventListener('change', () => filterSelect.form?.submit());
+    filterSelect?.addEventListener('change', () => filterSelect.form?.requestSubmit());
 
     document.querySelectorAll('[data-correction-form]').forEach((form) => {
         form.addEventListener('submit', async (e) => {
@@ -128,7 +128,6 @@
 
             const mode = form.getAttribute('data-correction-form');
             const student = form.getAttribute('data-student-name') || 'this student';
-            const btn = form.querySelector('button[type="submit"]');
 
             if (typeof window.tfConfirm === 'function') {
                 const isReject = mode === 'reject';
@@ -152,8 +151,7 @@
 
             form.dataset.submitting = 'true';
             form.dataset.confirmed = 'true';
-            if (btn) btn.disabled = true;
-            form.submit();
+            form.requestSubmit();
         });
     });
 })();

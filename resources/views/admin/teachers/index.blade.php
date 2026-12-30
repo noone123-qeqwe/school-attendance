@@ -253,7 +253,7 @@ document.addEventListener('keydown', function(e) {
 @if($canMutate)
 <!-- Import CSV Modal -->
 <div class="saas-modal-backdrop" id="teacherImportModal" style="display:none; position:fixed; inset:0; background:var(--af-overlay); backdrop-filter:blur(6px); z-index:2100; align-items:center; justify-content:center; padding:16px;">
-    <div style="background:var(--af-surface); border:1px solid var(--af-border-strong); border-radius:16px; width:100%; max-width:520px; padding:24px; box-shadow:var(--af-shadow-modal); color:var(--af-text); position:relative;">
+    <div class="mo-dialog-card" style="background:var(--af-surface); border:1px solid var(--af-border-strong); border-radius:16px; width:100%; max-width:520px; padding:24px; box-shadow:var(--af-shadow-modal); color:var(--af-text); position:relative;">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h4 style="margin:0; font-weight:700; color:var(--af-text); display:flex; align-items:center; gap:10px; font-size:1.15rem;">
                 <i class="bi bi-file-earmark-arrow-up" style="color:var(--af-rose);"></i> Bulk Import Instructors

@@ -1025,21 +1025,26 @@ function openHcalDateDetails(dateKey, formattedDate) {
         body.innerHTML = html;
     }
 
-    document.getElementById('hcalDetailsModalOverlay').classList.add('active');
+    const overlay = document.getElementById('hcalDetailsModalOverlay');
+    window.Motion.grow(hcalTile(), overlay.querySelector('.hcal-modal'), () => overlay.classList.add('active'));
 }
 
-function closeHcalDetailsModal() {
+const hcalTile = () => document.querySelector(`.af-cal-tile[data-hcal-date="${selectedHcalDate}"]`);
+
+// Shrinks back into its day, unless another dialog opens next.
+function closeHcalDetailsModal(shrink = true) {
     const overlay = document.getElementById('hcalDetailsModalOverlay');
-    if (overlay) overlay.classList.remove('active');
+    if (!overlay?.classList.contains('active')) return;
+    window.Motion.grow(shrink && overlay.querySelector('.hcal-modal'), hcalTile, () => overlay.classList.remove('active'));
 }
 
 function addEventForCurrentDate() {
-    closeHcalDetailsModal();
+    closeHcalDetailsModal(false);
     openHcalModal(selectedHcalDate);
 }
 
 function editFromDetails(id, name, desc, type, date) {
-    closeHcalDetailsModal();
+    closeHcalDetailsModal(false);
     openHcalEditModal(id, name, desc, type, date);
 }
 

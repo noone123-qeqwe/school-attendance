@@ -158,8 +158,8 @@
 </div>
 
 <!-- Edit Role Modal -->
-<div class="saas-modal-backdrop" id="editRoleModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); z-index:9999; align-items:center; justify-content:center; opacity:0; transition:opacity 0.2s;">
-    <div class="saas-card" style="width:100%; max-width:500px; transform:scale(0.95); transition:transform 0.2s;">
+<div class="saas-modal-backdrop" id="editRoleModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); z-index:9999; align-items:center; justify-content:center;">
+    <div class="saas-card" style="width:100%; max-width:500px;">
         <div class="saas-card-header">
             <div class="saas-heading saas-heading-sm">Edit Role for <span id="editRoleUserName"></span></div>
             <button type="button" aria-label="Close" onclick="closeModal('editRoleModal')" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg"></i></button>
@@ -199,23 +199,15 @@
 
 @push('scripts')
 <script @cspNonce>
+    // The movement is in css/motion.css, shared by every dialog.
     function openModal(id) {
         const modal = document.getElementById(id);
-        const card = modal.querySelector('.saas-card');
-        modal.style.display = 'flex';
-        void modal.offsetWidth;
-        modal.style.opacity = '1';
-        card.style.transform = 'scale(1)';
+        if (modal) modal.style.display = 'flex';
     }
 
     function closeModal(id) {
         const modal = document.getElementById(id);
-        const card = modal.querySelector('.saas-card');
-        modal.style.opacity = '0';
-        card.style.transform = 'scale(0.95)';
-        setTimeout(() => {
-            modal.style.display = 'none';
-        }, 200);
+        if (modal) modal.style.display = 'none';
     }
 
     function openEditRoleModal(userId, role, subRole, name) {

@@ -18,7 +18,7 @@
     <x-card title="Requests" icon="bi bi-pencil-square">
         <x-slot name="headerActions">
             <form method="GET" class="d-flex gap-2 align-items-center m-0">
-                <select name="status" class="saas-input saas-select" aria-label="Status" onchange="this.form.submit()">
+                <select name="status" class="saas-input saas-select" aria-label="Status" onchange="this.form.requestSubmit()">
                     <option value="">All statuses</option>
                     <option value="pending"  {{ request('status')=='pending'  ? 'selected' : '' }}>Pending</option>
                     <option value="approved" {{ request('status')=='approved' ? 'selected' : '' }}>Approved</option>
@@ -34,10 +34,10 @@
         </form>
         @if($corrections->contains('status', 'pending'))
         <div class="ac-bulk">
-            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.approve') }}')" class="ac-act is-emerald">
+            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.approve') }}', this)" class="ac-act is-emerald">
                 <i class="bi bi-check2-all" aria-hidden="true"></i> Approve selected
             </button>
-            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.reject') }}')" class="ac-act is-danger">
+            <button type="button" onclick="submitBulk('{{ route('admin.corrections.bulk.reject') }}', this)" class="ac-act is-danger">
                 <i class="bi bi-x-lg" aria-hidden="true"></i> Decline selected
             </button>
             <label>
@@ -71,7 +71,7 @@
                         @if($canMutate)
                         <td class="row-skip">
                             @if($correction->status === 'pending')
-                            <input type="checkbox" name="ids[]" value="{{ $correction->id }}" aria-label="Select the request of {{ $correction->user?->name }}" form="bulkForm" class="correction-cb" style="accent-color:var(--gold);">
+                            <label class="tick-area"><input type="checkbox" name="ids[]" value="{{ $correction->id }}" aria-label="Select the request of {{ $correction->user?->name }}" form="bulkForm" class="correction-cb" style="accent-color:var(--gold);"></label>
                             @endif
                         </td>
                         @endif
@@ -159,12 +159,12 @@
 function toggleAll(cb) {
     document.querySelectorAll('.correction-cb').forEach(el => el.checked = cb.checked);
 }
-function submitBulk(url) {
+function submitBulk(url, button) {
     const checked = document.querySelectorAll('.correction-cb:checked');
     if (checked.length === 0) { window.showAfToast?.('Select at least one pending correction.', 'warning'); return; }
     const form = document.getElementById('bulkForm');
     form.action = url;
-    form.submit();
+    if (window.Motion.busy(button)) form.submit();
 }
 </script>
 @endif

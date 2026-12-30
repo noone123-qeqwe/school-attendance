@@ -1097,39 +1097,8 @@
                 });
             }
 
-            // Swipe-down to dismiss
-            var sheet = document.getElementById('moreSheet');
-            if (!sheet) return;
-            var startY = 0, currentY = 0, isDragging = false;
-            sheet.addEventListener('touchstart', function(e) {
-                if (e.target.closest('.more-sheet-close, #moreSheetCloseBtn, button, a')) return;
-                if (sheet.scrollTop > 0) return;
-                startY = e.touches[0].clientY;
-                currentY = startY;
-                isDragging = true;
-            }, { passive: true });
-
-            sheet.addEventListener('touchmove', function(e) {
-                if (!isDragging) return;
-                currentY = e.touches[0].clientY;
-                var diff = currentY - startY;
-                if (diff > 0) {
-                    sheet.style.transform = 'translateY(' + diff + 'px)';
-                    sheet.style.transition = 'none';
-                }
-            }, { passive: true });
-
-            sheet.addEventListener('touchend', function(e) {
-                if (!isDragging) return;
-                isDragging = false;
-                var diff = currentY - startY;
-                sheet.style.transition = '';
-                if (diff > 80) {
-                    window.closeMoreSheet();
-                } else {
-                    sheet.style.transform = '';
-                }
-            });
+            // Follows the finger down, gives less and less upward
+            window.Motion?.sheet(document.getElementById('moreSheet'), { close: window.closeMoreSheet });
 
             // Ensure body scrolling is never stuck
             const anyOpenModal = document.querySelector('.modal.show, .premium-drawer.open, .more-sheet.open, .sidebar.open');

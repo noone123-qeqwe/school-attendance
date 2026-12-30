@@ -1405,7 +1405,7 @@
             }
 
             form.dataset.submitting = 'true';
-            if (btn) btn.disabled = true;
+            window.Motion.busy(btn, isDecline ? 'Declining…' : 'Approving…');
 
             try {
                 const response = await fetch(form.action, {
@@ -1420,26 +1420,21 @@
                 });
                 const data = await response.json().catch(() => ({}));
                 if (response.ok && data.success === true) {
-                    if (typeof window.showToast === 'function') {
-                        window.showToast(data.message || (isDecline ? 'Excuse declined.' : 'Excuse approved.'), 'success', 2600);
-                    }
-                    const card = form.closest('.tf-excuse-item');
-                    card?.querySelectorAll('button').forEach(button => { button.disabled = true; });
-                    if (card) card.style.opacity = '0.45';
-                    setTimeout(() => window.location.reload(), 450);
+                    form.closest('.tf-excuse-item')?.querySelectorAll('button').forEach(button => { button.disabled = true; });
+                    window.Motion.reload(data.message || (isDecline ? 'Excuse declined.' : 'Excuse approved.'));
                 } else {
                     if (typeof window.showToast === 'function') {
                         window.showToast(data.message || 'Unable to process excuse right now. Please try again.', 'error', 4000);
                     }
                     form.dataset.submitting = 'false';
-                    if (btn) btn.disabled = false;
+                    window.Motion.idle(btn);
                 }
             } catch {
                 if (typeof window.showToast === 'function') {
                     window.showToast('Network error while updating excuse. Please retry.', 'error', 4000);
                 }
                 form.dataset.submitting = 'false';
-                if (btn) btn.disabled = false;
+                window.Motion.idle(btn);
             }
         });
     });

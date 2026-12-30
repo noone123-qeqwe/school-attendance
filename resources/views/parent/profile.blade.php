@@ -615,16 +615,16 @@
         const shell = document.getElementById('pfSettingsShell');
         if (shell) shell.dataset.mobileView = 'detail';
         syncMobileHeader('detail', id);
-        document.getElementById('mainContent')?.scrollTo({ top: 0, behavior: 'smooth' });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        document.getElementById('mainContent')?.scrollTo({ top: 0, behavior: 'auto' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
     function closeMobileSettingsSection() {
         const shell = document.getElementById('pfSettingsShell');
         if (shell) shell.dataset.mobileView = 'hub';
         syncMobileHeader('hub', '');
-        document.getElementById('mainContent')?.scrollTo({ top: 0, behavior: 'smooth' });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        document.getElementById('mainContent')?.scrollTo({ top: 0, behavior: 'auto' });
+        window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
     window.switchTab = switchTab;
@@ -845,10 +845,7 @@
                 btn.setAttribute('aria-pressed', show ? 'true' : 'false');
                 btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
                 const ic = btn.querySelector('i');
-                if (ic) {
-                    ic.classList.toggle('bi-eye', show);
-                    ic.classList.toggle('bi-eye-slash', !show);
-                }
+                if (ic) window.Motion.swapIcon(btn, () => { ic.className = show ? 'bi bi-eye' : 'bi bi-eye-slash'; });
             });
         });
 
@@ -968,15 +965,7 @@
 
         document.getElementById('copyRecoveryCodesBtn')?.addEventListener('click', (e) => {
             if (!generatedRecoveryCodes.length) return;
-            const btn = e.currentTarget;
-            navigator.clipboard?.writeText(generatedRecoveryCodes.join('\n'))
-                .then(() => {
-                    const prev = btn.textContent;
-                    btn.textContent = 'Copied!';
-                    setTimeout(() => { btn.textContent = prev; }, 1800);
-                    window.showToast?.('Recovery codes copied', 'success');
-                })
-                .catch(() => window.showToast?.('Copy failed', 'error'));
+            window.Motion.copy(generatedRecoveryCodes.join('\n'), e.currentTarget, { done: 'Recovery codes copied.' });
         });
 
         document.getElementById('printRecoveryCodesBtn')?.addEventListener('click', () => {

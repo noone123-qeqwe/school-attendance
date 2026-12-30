@@ -62,8 +62,7 @@
             @if($authUser->student_number)
                 <button type="button"
                         class="sf-profile-id-pill sf-mono"
-                        data-copy-id="{{ $authUser->student_number }}"
-                        onclick="navigator.clipboard?.writeText(this.dataset.copyId); window.showToast?.('Student ID copied!', 'info');"
+                        data-copy="{{ $authUser->student_number }}" data-copy-done="Student ID copied."
                         title="Copy Student ID">
                     <span>ID {{ $authUser->student_number }}</span>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

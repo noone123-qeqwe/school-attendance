@@ -2345,14 +2345,9 @@ body.tf-body .teacher-settings-back:hover {
     border-color: var(--tf-border-strong);
     color: var(--tf-text);
 }
-@keyframes tsPanelReveal {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
-}
 body.tf-body .spanel { display: none; flex-direction: column; gap: 16px; }
 body.tf-body .spanel.active {
     display: flex;
-    animation: tsPanelReveal 180ms var(--tf-ease) both;
 }
 
 body.tf-body .settings-mobile-nav {

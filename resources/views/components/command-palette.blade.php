@@ -246,7 +246,7 @@
             el.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
             if (isMatch && typeof el.scrollIntoView === 'function') {
                 try {
-                    el.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+                    el.scrollIntoView({ inline: 'nearest', block: 'nearest' });
                 } catch (err) {
                     el.scrollIntoView(true);
                 }

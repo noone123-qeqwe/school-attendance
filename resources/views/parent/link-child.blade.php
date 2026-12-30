@@ -213,6 +213,7 @@ async function confirmUnlinkChild(studentId, studentName) {
         return;
     }
 
+    showStatus('Disconnecting ' + studentName + '…', false);
     try {
         const response = await fetch('{{ route("parent.link.unlink") }}', {
             method: 'POST',
@@ -225,10 +226,7 @@ async function confirmUnlinkChild(studentId, studentName) {
         });
         const data = await response.json();
         if (data.success) {
-            const tile = document.getElementById('child-tile-' + studentId);
-            if (tile) tile.style.opacity = '0.35';
-            showStatus(data.message || 'Student unlinked successfully.', false);
-            setTimeout(() => window.location.reload(), 900);
+            window.Motion.reload(data.message || 'Student unlinked.');
         } else {
             showStatus(data.message || 'Failed to unlink student.', true);
         }
@@ -304,7 +302,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const data = await response.json();
             if (data.success) {
                 showStatus(data.message + ' Redirecting to overview...', false);
-                setTimeout(() => { window.location.href = '{{ route("parent.dashboard") }}'; }, 1000);
+                window.Motion.reload(data.message, '{{ route("parent.dashboard") }}');
             } else {
                 showStatus(data.message || 'Invalid or expired code.', true);
                 btnVerifyCode.disabled = false;
@@ -386,7 +384,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const data = await response.json();
             if (data.success) {
                 showStatus(data.message + ' Redirecting to overview...', false);
-                setTimeout(() => { window.location.href = '{{ route("parent.dashboard") }}'; }, 1000);
+                window.Motion.reload(data.message, '{{ route("parent.dashboard") }}');
             } else {
                 showStatus(data.message || 'That confirmation code is invalid or has expired.', true);
                 btnVerifyOtp.disabled = false;

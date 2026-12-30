@@ -133,7 +133,9 @@
         if (!close.title) close.title = 'Close';
         let opened = false;
         let trigger = null;
-        const visible = () => getComputedStyle(dialog).display !== 'none' && getComputedStyle(dialog).visibility !== 'hidden';
+        // A closing dialog stays drawn while it fades, so the state is read from what was asked for.
+        const shut = () => dialog.style.display === 'none' || (dialog.matches('.sch-modal-backdrop') && !dialog.classList.contains('show')) || (dialog.matches('.hcal-modal-overlay') && !dialog.classList.contains('active'));
+        const visible = () => !shut() && getComputedStyle(dialog).display !== 'none' && getComputedStyle(dialog).visibility !== 'hidden';
         const focusables = () => [...dialog.querySelectorAll('a[href], button, input:not([type="hidden"]), select, textarea, [tabindex="0"]')].filter(el => !el.disabled && el.getClientRects().length);
         const sync = () => {
             const isOpen = visible();

@@ -241,7 +241,7 @@
             if (!res.confirmed) return;
         }
 
-        btn.disabled = true;
+        if (!window.Motion.busy(btn)) return;
         try {
             const res = await fetch(cfg.url, {
                 method: cfg.method,
@@ -255,9 +255,9 @@
             if (!res.ok || !data.success) {
                 throw new Error(data.message || 'Unable to update notification.');
             }
-            location.reload();
+            window.Motion.reload(data.message);
         } catch (err) {
-            btn.disabled = false;
+            window.Motion.idle(btn);
             window.showToast?.(err.message || 'Could not complete notification action.', 'error');
         }
     });

@@ -2,7 +2,7 @@
 @section('page-title', 'Attendance Correction Requests')
 
 @section('content')
-<div class="animate-fade-up" style="max-width:1100px; margin:0 auto;">
+<div style="max-width:1100px; margin:0 auto;">
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
         <div>
             <h1 data-same-title class="saas-heading saas-heading-lg mb-1" style="font-weight: 800; color: #f3e7cd; font-size: clamp(1.4rem, 2.5vw, 1.85rem);">
@@ -24,7 +24,7 @@
     <x-card title="Requests for Your Classes" icon="bi bi-pencil-square">
         <x-slot name="headerActions">
             <form method="GET" class="d-flex gap-2 align-items-center m-0">
-                <select name="status" aria-label="Filter correction requests by status" class="form-select form-select-sm" style="background:#140d07; border:1px solid rgba(207,164,111,0.3); color:#f3ede4; border-radius:8px; padding:6px 28px 6px 12px; font-weight:600; cursor:pointer;" onchange="this.form.submit()">
+                <select name="status" aria-label="Filter correction requests by status" class="form-select form-select-sm" style="background:#140d07; border:1px solid rgba(207,164,111,0.3); color:#f3ede4; border-radius:8px; padding:6px 28px 6px 12px; font-weight:600; cursor:pointer;" onchange="this.form.requestSubmit()">
                     <option value="">All Statuses</option>
                     <option value="pending"  {{ request('status')=='pending'  ? 'selected' : '' }}>Pending</option>
                     <option value="approved" {{ request('status')=='approved' ? 'selected' : '' }}>Approved</option>

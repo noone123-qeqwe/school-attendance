@@ -44,7 +44,12 @@
             selectChild(panels[0].dataset.parentChildPanel);
         }
         tabs.forEach((tab, index) => {
-            tab.addEventListener('click', () => selectChild(tab.dataset.parentChildTab));
+            // The pressed child grows into their overview. Arrow keys change it at once.
+            tab.addEventListener('click', () => {
+                const id = tab.dataset.parentChildTab, panel = panels.find(item => item.dataset.parentChildPanel === id);
+                if (tab.classList.contains('active') || !window.Motion) selectChild(id);
+                else window.Motion.grow(tab, panel, () => selectChild(id));
+            });
             tab.addEventListener('keydown', event => {
                 let next;
                 if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
@@ -104,40 +109,5 @@
         });
     }
 
-    const readButton = document.getElementById('markAllReadBtn');
-    const feedback = document.getElementById('parentNotificationFeedback');
-    readButton?.addEventListener('click', async () => {
-        if (readButton.disabled) return;
-        readButton.disabled = true;
-        readButton.setAttribute('aria-busy', 'true');
-        if (feedback) feedback.textContent = 'Marking alerts as read…';
-        try {
-            const response = await fetch(readButton.dataset.readUrl, {
-                method: 'POST', credentials: 'same-origin',
-                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
-            });
-            const data = await response.json();
-            if (!response.ok || !data.success) throw new Error('Unable to mark alerts as read. Please try again.');
-            document.querySelectorAll('[data-parent-unread-count], [data-parent-alert-new]').forEach(node => { node.hidden = true; });
-            const topDot = document.getElementById('topNavNotifDot');
-            if (topDot) topDot.hidden = true;
-            const markBtn = document.getElementById('pfNotifMarkAllBtn');
-            if (markBtn) markBtn.hidden = true;
-            document.querySelectorAll('.pf-notif-dd-item.is-unread').forEach(el => {
-                el.classList.remove('is-unread');
-                const d = el.querySelector('.pf-notif-dd-dot');
-                if (d) d.style.opacity = '0.25';
-            });
-            document.querySelectorAll('[data-parent-alert-unread]').forEach(node => {
-                node.dataset.parentAlertUnread = 'false';
-            });
-            if (feedback) feedback.textContent = 'All alerts are marked as read.';
-            window.refreshNotificationBell?.();
-        } catch (_) {
-            if (feedback) feedback.textContent = 'Unable to mark alerts as read. Check your connection and try again.';
-        } finally {
-            readButton.disabled = false;
-            readButton.removeAttribute('aria-busy');
-        }
-    });
+    document.getElementById('markAllReadBtn')?.addEventListener('click', () => window.markAllRead?.());
 })();

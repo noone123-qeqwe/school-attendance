@@ -39,8 +39,12 @@
     ];
 @endphp
 
+{{-- The three everyday reports stay in view, with the chosen one. The others wait behind "More reports". --}}
+@php
+    $moreReports = collect($teacherReportTabs)->slice(3)->except($type);
+@endphp
 <nav class="teacher-report-navigation" aria-label="Attendance report type">
-    @foreach($teacherReportTabs as $key => $meta)
+    @foreach(collect($teacherReportTabs)->except($moreReports->keys()) as $key => $meta)
         <a href="{{ route('teacher.reports', array_merge(request()->except(['page']), ['type' => $key])) }}"
            class="tf-btn {{ $type === $key ? 'tf-btn-maroon' : 'tf-btn-ghost' }} tf-btn-sm"
            @if($type === $key) aria-current="page" @endif>
@@ -48,6 +52,11 @@
             <span>{{ $meta['label'] }}</span>
         </a>
     @endforeach
+    <x-action-menu text="More reports">
+        @foreach($moreReports as $key => $meta)
+            <a href="{{ route('teacher.reports', array_merge(request()->except(['page']), ['type' => $key])) }}"><i class="bi bi-{{ $meta['icon'] }}" aria-hidden="true"></i> {{ $meta['label'] }}</a>
+        @endforeach
+    </x-action-menu>
 </nav>
 
 <div class="tf-card">

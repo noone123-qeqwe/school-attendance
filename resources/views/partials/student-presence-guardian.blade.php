@@ -335,7 +335,9 @@
                 this.detailsEl.style.display = this.isCollapsed ? 'none' : 'block';
             }
             if (this.toggleIcon) {
-                this.toggleIcon.className = this.isCollapsed ? 'bi bi-chevron-down' : 'bi bi-chevron-up';
+                window.Motion.swapIcon(this.toggleIcon.parentElement, () => {
+                    this.toggleIcon.className = this.isCollapsed ? 'bi bi-chevron-down' : 'bi bi-chevron-up';
+                });
             }
             const toggleBtn = document.getElementById('presenceToggleBtn');
             if (toggleBtn) {

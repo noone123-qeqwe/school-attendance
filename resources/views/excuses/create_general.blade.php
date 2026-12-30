@@ -102,7 +102,7 @@
                 </div>
             </div>
 
-            <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 16px;border-top:1px solid var(--sf-border);background:var(--sf-surface-2);border-radius:0 0 14px 14px;">
+            <div class="stick-actions" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 16px;border-top:1px solid var(--sf-border);background:var(--sf-surface-2);border-radius:0 0 14px 14px;">
                 <a href="{{ route('excuses') }}" class="sf-btn sf-btn-ghost">Cancel</a>
                 <button type="submit" id="submitBtn" class="sf-btn sf-btn-primary">Submit Excuse Letter</button>
             </div>

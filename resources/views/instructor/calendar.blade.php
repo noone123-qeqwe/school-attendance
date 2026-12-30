@@ -1014,7 +1014,7 @@
     gridEl?.addEventListener('click', (e) => {
         const cell = e.target.closest('button[data-date]');
         if (cell) {
-            renderAgenda(cell.dataset.date);
+            window.Motion.grow(cell, document.querySelector('#tfCalendarApp .tf-cal-agenda-card'), () => renderAgenda(cell.dataset.date));
             revealAgenda();
             return;
         }
@@ -1069,7 +1069,7 @@
         const formData = new FormData(form);
         formData.append('_method', 'PUT');
 
-        if (submitBtn) submitBtn.disabled = true;
+        if (!window.Motion.busy(submitBtn, 'Saving…')) return;
         try {
             const res = await fetch(RESCHEDULE_BASE + '/' + encodeURIComponent(id), {
                 method: 'POST',
@@ -1092,7 +1092,7 @@
         } catch (err) {
             window.showToast?.('Network error while rescheduling event.', 'error');
         } finally {
-            if (submitBtn) submitBtn.disabled = false;
+            window.Motion.idle(submitBtn);
         }
     });
 

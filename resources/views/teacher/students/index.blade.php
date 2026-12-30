@@ -236,7 +236,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('form[data-live-search] input[name="search"]').forEach(input => {
         const form = input.closest('form');
         if (!form) return;
-        input.addEventListener('input', debounce(() => form.submit(), 450));
+        input.addEventListener('input', debounce(() => form.requestSubmit(), 450));
     });
     const warnModalEl = document.getElementById('warningModal');
     const warnForm = document.getElementById('warningForm');
@@ -261,11 +261,6 @@ document.addEventListener('DOMContentLoaded', function () {
             syncCustomMsg();
             if (warnModalEl) bootstrap.Modal.getOrCreateInstance(warnModalEl).show();
         });
-    });
-
-    warnForm?.addEventListener('submit', () => {
-        const submitBtn = warnForm.querySelector('button[type="submit"]');
-        if (submitBtn) submitBtn.disabled = true;
     });
 });
 </script>

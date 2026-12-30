@@ -48,11 +48,22 @@
     </div>
 </div>
 
-<nav class="admin-view-tabs directory-status-tabs" aria-label="Report type">
-    @foreach($reportTypes as $key => $label)
-        <a href="{{ $urlFor($key) }}" @if($type === $key) aria-current="page" @endif>{{ $label }}</a>
-    @endforeach
-</nav>
+{{-- The three everyday reports stay in view, with the chosen one. The others wait behind "More reports". --}}
+@php
+    $moreReports = collect($reportTypes)->slice(3)->except($type);
+@endphp
+<div class="report-types">
+    <nav class="admin-view-tabs directory-status-tabs" aria-label="Report type">
+        @foreach(collect($reportTypes)->except($moreReports->keys()) as $key => $label)
+            <a href="{{ $urlFor($key) }}" @if($type === $key) aria-current="page" @endif>{{ $label }}</a>
+        @endforeach
+    </nav>
+    <x-action-menu text="More reports">
+        @foreach($moreReports as $key => $label)
+            <a href="{{ $urlFor($key) }}">{{ $label }}</a>
+        @endforeach
+    </x-action-menu>
+</div>
 
 <div class="saas-card">
     <div class="saas-card-header">

@@ -133,7 +133,7 @@
                 if (!res.confirmed) return;
             }
             form.dataset.confirmed = 'true';
-            form.submit();
+            form.requestSubmit();
         });
     });
 })();

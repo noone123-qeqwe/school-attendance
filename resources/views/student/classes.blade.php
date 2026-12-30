@@ -602,6 +602,15 @@
         return total ? credited + ' of ' + total + ' attended or excused' : 'No attendance yet';
     }
 
+    // The pressed class grows into its details, and the details shrink back to it.
+    let openedFrom = null;
+    const details = () => window.matchMedia('(max-width: 767.98px)').matches
+        ? document.querySelector('#sfMobileCourseModal .sf-modal-card') : drawer;
+    function openFrom(card) {
+        openedFrom = card;
+        window.Motion.grow(card, details, () => openCourseDetail(card.getAttribute('data-course-code')));
+    }
+
     function openCourseDetail(code) {
         const course = byCode[code];
         if (!course) return;
@@ -650,7 +659,26 @@
         setTimeout(() => document.getElementById('sfDrawerCloseBtn')?.focus({ preventScroll: true }), 40);
     }
 
-    window.closeCourseDrawer = function () {
+    const shrinkBack = (from, close) => {
+        const card = openedFrom;
+        openedFrom = null;
+        window.Motion.grow(card && from, () => card, close);
+    };
+    // student-frontend.js opens and closes every dialog; this one also shrinks back.
+    document.addEventListener('DOMContentLoaded', () => {
+        const closeModal = window.closeSfModal;
+        window.closeSfModal = (id) => {
+            const card = id === 'sfMobileCourseModal' && document.querySelector('#sfMobileCourseModal.open .sf-modal-card');
+            if (card) shrinkBack(card, () => closeModal(id));
+            else closeModal(id);
+        };
+    });
+    window.closeCourseDrawer = () => {
+        if (drawer?.classList.contains('open')) shrinkBack(drawer, closeDrawer);
+        else closeDrawer();
+    };
+
+    function closeDrawer() {
         const wasOpen = drawer?.classList.contains('open');
         drawer?.classList.remove('open');
         drawer?.setAttribute('aria-hidden', 'true');
@@ -665,13 +693,13 @@
             setTimeout(() => prev.focus({ preventScroll: true }), 20);
         }
         drawerPrevFocus = null;
-    };
+    }
 
     document.getElementById('sfDrawerCloseBtn')?.addEventListener('click', window.closeCourseDrawer);
     drawerBackdrop?.addEventListener('click', window.closeCourseDrawer);
 
     document.querySelectorAll('[data-course-code]').forEach((el) => {
-        el.addEventListener('click', () => openCourseDetail(el.getAttribute('data-course-code')));
+        el.addEventListener('click', () => openFrom(el));
     });
 
     // Deep-link from Command Palette (?course=CODE)

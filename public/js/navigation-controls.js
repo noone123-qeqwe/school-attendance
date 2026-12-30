@@ -114,12 +114,15 @@
     forms.forEach((form) => {
         const overlay = overlayOf(form);
         if (!overlay) return;
-        new MutationObserver(() => {
+        const fresh = () => {
             if (shown(overlay)) return;
             started.delete(form);
             sent.delete(form);
             overlay.removeAttribute('data-open-on-load');
-        }).observe(overlay, { attributes: true, attributeFilter: ['class', 'style', 'open'] });
+        };
+        new MutationObserver(fresh).observe(overlay, { attributes: true, attributeFilter: ['class', 'style', 'open'] });
+        // A closing pop-up is still drawn for a moment while it fades.
+        overlay.addEventListener('transitionend', fresh);
     });
 
     // Answers on the press itself: the browser may send a dialog's close event late.

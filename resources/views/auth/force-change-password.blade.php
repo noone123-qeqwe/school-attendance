@@ -96,8 +96,8 @@
             btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
             var icon = btn.querySelector('i');
             if (icon) {
-                icon.classList.toggle('bi-eye', show);
-                icon.classList.toggle('bi-eye-slash', !show);
+                const swap = function () { icon.className = show ? 'bi bi-eye' : 'bi bi-eye-slash'; };
+                if (window.Motion) window.Motion.swapIcon(btn, swap); else swap();
             }
         });
     });
@@ -196,8 +196,8 @@
             btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
             var icon = btn.querySelector('i');
             if (icon) {
-                icon.classList.toggle('bi-eye', show);
-                icon.classList.toggle('bi-eye-slash', !show);
+                const swap = function () { icon.className = show ? 'bi bi-eye' : 'bi bi-eye-slash'; };
+                if (window.Motion) window.Motion.swapIcon(btn, swap); else swap();
             }
         });
     });
@@ -295,8 +295,8 @@
             btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
             var icon = btn.querySelector('i');
             if (icon) {
-                icon.classList.toggle('bi-eye', show);
-                icon.classList.toggle('bi-eye-slash', !show);
+                const swap = function () { icon.className = show ? 'bi bi-eye' : 'bi bi-eye-slash'; };
+                if (window.Motion) window.Motion.swapIcon(btn, swap); else swap();
             }
         });
     });
@@ -394,8 +394,8 @@
             btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
             var icon = btn.querySelector('i');
             if (icon) {
-                icon.classList.toggle('bi-eye', show);
-                icon.classList.toggle('bi-eye-slash', !show);
+                const swap = function () { icon.className = show ? 'bi bi-eye' : 'bi bi-eye-slash'; };
+                if (window.Motion) window.Motion.swapIcon(btn, swap); else swap();
             }
         });
     });

@@ -644,7 +644,7 @@
         const recordId = recordIdInput?.value;
         if (!recordId) return;
         if (modalErrorEl) modalErrorEl.hidden = true;
-        if (saveBtn) saveBtn.disabled = true;
+        if (!window.Motion.busy(saveBtn, 'Saving…')) return;
 
         try {
             const data = await submitAttendanceOverride(recordId, {
@@ -655,6 +655,7 @@
             if (modalEl && typeof bootstrap !== 'undefined') {
                 bootstrap.Modal.getOrCreateInstance(modalEl).hide();
             }
+            window.Motion.pulse(document.getElementById('statusBtn_' + recordId));
             showRecordsFeedback(data.message || 'Attendance correction saved.', 'success');
         } catch (err) {
             if (modalErrorEl) {
@@ -662,7 +663,7 @@
                 modalErrorEl.hidden = false;
             }
         } finally {
-            if (saveBtn) saveBtn.disabled = false;
+            window.Motion.idle(saveBtn);
         }
     });
 })();

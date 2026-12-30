@@ -612,14 +612,6 @@
         z-index: 1 !important;
     }
 
-    /* ── CARD ENTRANCE ANIMATION ── */
-    .spanel.active .sc {
-        animation: mobileCardSlideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both !important;
-    }
-    .spanel.active .sc:nth-child(2) { animation-delay: 0.04s !important; }
-    .spanel.active .sc:nth-child(3) { animation-delay: 0.08s !important; }
-    .spanel.active .sc:nth-child(4) { animation-delay: 0.12s !important; }
-
     /* ── DEVICE LOCK ALERT & ACTIONS ── */
     #deviceLockedAlert {
         flex-direction: column !important;
@@ -725,11 +717,6 @@
     .sp {
         padding-bottom: max(36px, calc(var(--sab, env(safe-area-inset-bottom)) + 24px)) !important;
     }
-}
-
-@keyframes mobileCardSlideIn {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
 }
 
 /* EXTRA SMALL (400px and below) */

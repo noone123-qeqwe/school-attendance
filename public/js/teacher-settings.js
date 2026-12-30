@@ -80,32 +80,6 @@
         }
     }
 
-    function copyTextSafe(text) {
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-            return navigator.clipboard.writeText(text).catch(() => fallbackCopyText(text));
-        }
-        return fallbackCopyText(text);
-    }
-
-    function fallbackCopyText(text) {
-        return new Promise((resolve, reject) => {
-            try {
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                ta.setAttribute('readonly', '');
-                ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
-                document.body.appendChild(ta);
-                ta.select();
-                const ok = document.execCommand('copy');
-                document.body.removeChild(ta);
-                if (ok) resolve();
-                else reject(new Error('Clipboard unavailable'));
-            } catch (err) {
-                reject(err);
-            }
-        });
-    }
-
     function setEditProgress(id, step) {
         const progress = document.getElementById(id);
         if (!progress) return;
@@ -123,13 +97,8 @@
     }
 
     function setButtonBusy(button, busy, busyLabel) {
-        if (!button) return;
-        if (!button.dataset.idleHtml) button.dataset.idleHtml = button.innerHTML;
-        button.disabled = busy;
-        button.setAttribute('aria-busy', busy ? 'true' : 'false');
-        button.innerHTML = busy
-            ? '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' + busyLabel
-            : button.dataset.idleHtml;
+        if (busy) window.Motion.busy(button, busyLabel);
+        else window.Motion.idle(button);
     }
 
     function startResendCooldown(button, seconds) {
@@ -203,7 +172,7 @@
         const activePill = root.querySelector('.settings-mobile-pill.active');
         if (activePill && typeof activePill.scrollIntoView === 'function') {
             try {
-                activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                activePill.scrollIntoView({ inline: 'center', block: 'nearest' });
             } catch (e) {}
         }
 
@@ -623,15 +592,7 @@
 
                 chip.append(codeSpan, iconSpan);
                 chip.addEventListener('click', () => {
-                    copyTextSafe(code).then(() => {
-                        chip.classList.add('is-copied');
-                        iconSpan.className = 'bi bi-check2 recovery-code-copy-icon';
-                        if (typeof window.showToast === 'function') window.showToast('Recovery code copied!', 'success', 2200);
-                        setTimeout(() => {
-                            chip.classList.remove('is-copied');
-                            iconSpan.className = 'bi bi-copy recovery-code-copy-icon';
-                        }, 1800);
-                    }).catch(() => {});
+                    window.Motion.copy(code, chip, { done: 'Recovery code copied.' });
                 });
                 container.appendChild(chip);
             });
@@ -727,16 +688,7 @@
             copyAllBtn.addEventListener('click', () => {
                 const list = getRenderedRecoveryCodes();
                 if (!list.length) return;
-                copyTextSafe(list.join('\n')).then(() => {
-                    const orig = copyAllBtn.innerHTML;
-                    copyAllBtn.innerHTML = '<i class="bi bi-check2" aria-hidden="true"></i><span>Copied</span>';
-                    if (typeof window.showToast === 'function') window.showToast('All recovery codes copied!', 'success');
-                    setTimeout(() => { copyAllBtn.innerHTML = orig; }, 2000);
-                }).catch(() => {
-                    if (typeof window.showToast === 'function') {
-                        window.showToast('Unable to copy automatically. Use Download TXT instead.', 'warning');
-                    }
-                });
+                window.Motion.copy(list.join('\n'), copyAllBtn, { done: 'All recovery codes copied.', failed: 'Unable to copy automatically. Use Download TXT instead.' });
             });
         }
 
@@ -802,33 +754,6 @@
                 }
             });
         }
-
-        root.querySelectorAll('[data-copy-text]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const text = btn.getAttribute('data-copy-text') || '';
-                const label = btn.getAttribute('data-copy-label') || 'Value';
-                if (!text) return;
-                copyTextSafe(text).then(() => {
-                    const icon = btn.querySelector('i');
-                    if (icon) {
-                        const prev = icon.className;
-                        btn.classList.add('is-copied');
-                        icon.className = 'bi bi-check2';
-                        setTimeout(() => {
-                            btn.classList.remove('is-copied');
-                            icon.className = prev;
-                        }, 1800);
-                    }
-                    if (typeof window.showToast === 'function') {
-                        window.showToast(label + ' copied!', 'success');
-                    }
-                }).catch(() => {
-                    if (typeof window.showToast === 'function') {
-                        window.showToast('Could not copy ' + label.toLowerCase() + '.', 'warning');
-                    }
-                });
-            });
-        });
 
         if (registerFpBtn) {
             registerFpBtn.addEventListener('click', () => {

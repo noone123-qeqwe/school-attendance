@@ -227,7 +227,11 @@
     /* ── 5. Notifications Bell Dropdown Polling ───────────────────────────── */
     let notifFetching = false;
 
+    let unread = null;
+    const unreadTotal = () => unread ?? (parseInt(document.querySelector('[data-parent-unread-count]:not([hidden])')?.textContent, 10) || 0);
+
     function syncUnreadBadges(count) {
+        unread = count;
         const dot = document.getElementById('topNavNotifDot');
         if (dot) dot.hidden = count <= 0;
         document.querySelectorAll('[data-parent-unread-count]').forEach((badge) => {
@@ -310,78 +314,85 @@
         }
     };
 
-    window.markAllRead = async function () {
-        const readUrl = document.body.dataset.notifReadUrl;
-        if (!readUrl) return;
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-        try {
-            const res = await fetch(readUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' },
+    // Shows alerts as read at once, and returns the way back in case the server says no.
+    function showAlertsRead(cards, count) {
+        const undo = [];
+        const set = (el, key, value) => {
+            const before = el[key];
+            undo.push(() => { el[key] = before; });
+            el[key] = value;
+        };
+        document.querySelectorAll('#topNavNotifDot, #pfNotifMarkAllBtn, [data-parent-unread-count], [data-unread-label]').forEach((el) => {
+            const { hidden, textContent } = el, hasChildren = el.children.length > 0;
+            undo.push(() => { el.hidden = hidden; if (!hasChildren) el.textContent = textContent; });
+        });
+        syncUnreadBadges(count);
+        cards.forEach((card) => {
+            const before = card.dataset.parentAlertUnread;
+            undo.push(() => { card.dataset.parentAlertUnread = before; });
+            card.dataset.parentAlertUnread = 'false';
+            card.querySelectorAll('[data-parent-alert-new], [data-mark-alert-read]').forEach((el) => set(el, 'hidden', true));
+        });
+        if (count === 0) {
+            document.querySelectorAll('.pf-notif-dd-item.is-unread').forEach((row) => {
+                const dot = row.querySelector('.pf-notif-dd-dot');
+                row.classList.remove('is-unread');
+                if (dot) dot.style.opacity = '0.25';
+                undo.push(() => { row.classList.add('is-unread'); if (dot) dot.style.opacity = ''; });
             });
-            if (res.ok) {
-                syncUnreadBadges(0);
-                document.querySelectorAll('[data-parent-alert-new]').forEach((el) => {
-                    el.hidden = true;
-                });
-                document.querySelectorAll('[data-parent-alert-unread]').forEach((node) => {
-                    node.dataset.parentAlertUnread = 'false';
-                });
-                document.querySelectorAll('.pf-notif-dd-item.is-unread').forEach((el) => {
-                    el.classList.remove('is-unread');
-                    const d = el.querySelector('.pf-notif-dd-dot');
-                    if (d) d.style.opacity = '0.25';
-                });
-                const feedback = document.getElementById('parentNotificationFeedback');
-                if (feedback) feedback.textContent = 'All alerts are marked as read.';
-                document.querySelectorAll('[data-mark-alert-read]').forEach((btn) => {
-                    btn.remove();
-                });
-                window.showToast('All alerts marked as read', 'success', 2600);
-            }
+        }
+        return () => undo.reverse().forEach((step) => step());
+    }
+
+    function sendRead(body) {
+        return fetch(document.body.dataset.notifReadUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify(body),
+        }).then(async (res) => {
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) throw new Error(data.message || 'HTTP ' + res.status);
+            return data;
+        });
+    }
+
+    const unreadCards = () => [...document.querySelectorAll('[data-parent-alert-unread="true"]')];
+    let markingAllRead = false;
+    window.markAllRead = async function () {
+        if (!document.body.dataset.notifReadUrl || markingAllRead) return;
+        markingAllRead = true;
+        const feedback = document.getElementById('parentNotificationFeedback');
+        const undo = showAlertsRead(unreadCards(), 0);
+        try {
+            await sendRead({});
+            if (feedback) feedback.textContent = 'All alerts are marked as read.';
+            window.showToast('All alerts marked as read', 'success', 2600);
+            window.refreshNotificationBell();
         } catch (e) {
-            window.showToast('Could not mark alerts as read', 'error');
+            undo();
+            if (feedback) feedback.textContent = 'The alerts are still unread. Check your connection and try again.';
+            window.showToast('Could not mark alerts as read. Please try again.', 'error');
+        } finally {
+            markingAllRead = false;
         }
     };
 
     window.markSingleAlertRead = async function (notificationId, triggerEl) {
-        const readUrl = document.body.dataset.notifReadUrl;
-        if (!readUrl || !notificationId) return;
-        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-        if (triggerEl) {
-            triggerEl.disabled = true;
-            triggerEl.textContent = 'Saving...';
-        }
+        const card = triggerEl?.closest('[data-parent-alert-unread]');
+        if (!document.body.dataset.notifReadUrl || !notificationId || card?.dataset.parentAlertUnread === 'false') return;
+        const undo = showAlertsRead(card ? [card] : [], Math.max(0, unreadTotal() - 1));
         try {
-            const res = await fetch(readUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrf,
-                    Accept: 'application/json',
-                },
-                body: JSON.stringify({ notification_id: Number(notificationId) }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.success) throw new Error(data.message || 'Failed');
-            if (typeof data.unread_count === 'number') {
-                syncUnreadBadges(data.unread_count);
-            }
-            const card = triggerEl?.closest('[data-parent-alert-unread]');
-            if (card) {
-                card.dataset.parentAlertUnread = 'false';
-                card.querySelectorAll('[data-parent-alert-new]').forEach((dot) => { dot.hidden = true; });
-            }
-            triggerEl?.remove();
+            const data = await sendRead({ notification_id: Number(notificationId) });
+            if (typeof data.unread_count === 'number') syncUnreadBadges(data.unread_count);
             window.showToast('Alert marked as read', 'success', 2000);
         } catch (e) {
-            if (triggerEl) {
-                triggerEl.disabled = false;
-                triggerEl.textContent = 'Mark read';
-            }
-            window.showToast('Could not mark alert as read', 'error');
+            undo();
+            window.showToast('Could not mark the alert as read. Please try again.', 'error');
         }
     };
 
@@ -715,7 +726,7 @@
 
         document.querySelectorAll('[data-auto-submit]').forEach((el) => {
             el.addEventListener('change', () => {
-                el.closest('form')?.submit();
+                el.closest('form')?.requestSubmit();
             });
         });
 

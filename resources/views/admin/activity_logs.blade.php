@@ -176,10 +176,7 @@
             dialog.showModal();
         });
 
-        copy.addEventListener('click', () => navigator.clipboard.writeText(raw.textContent).then(() => {
-            copy.textContent = 'Copied';
-            setTimeout(() => { copy.textContent = 'Copy technical data'; }, 2000);
-        }));
+        copy.addEventListener('click', () => window.Motion.copy(raw.textContent, copy, { done: '' }));
 
         // One day and a period cannot apply together: the last one chosen wins.
         const preset = document.getElementById('auditPreset');

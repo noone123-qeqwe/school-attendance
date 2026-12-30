@@ -80,8 +80,8 @@
 </div>
 
 <!-- Add Course Modal -->
-<div class="saas-modal-backdrop" id="addCourseModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); z-index:9999; align-items:center; justify-content:center; opacity:0; transition:opacity 0.2s;">
-    <div class="saas-card" style="width:100%; max-width:500px; transform:scale(0.95); transition:transform 0.2s;" id="addCourseCard">
+<div class="saas-modal-backdrop" id="addCourseModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); z-index:9999; align-items:center; justify-content:center;">
+    <div class="saas-card" style="width:100%; max-width:500px;" id="addCourseCard">
         <div class="saas-card-header">
             <div class="saas-heading saas-heading-sm">Add New Course</div>
             <button onclick="closeModal('addCourseModal')" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg"></i></button>
@@ -127,23 +127,15 @@
 
 @push('scripts')
 <script @cspNonce>
+    // The movement is in css/motion.css, shared by every dialog.
     function openModal(id) {
         const modal = document.getElementById(id);
-        const card = modal.querySelector('.saas-card');
-        modal.style.display = 'flex';
-        void modal.offsetWidth;
-        modal.style.opacity = '1';
-        card.style.transform = 'scale(1)';
+        if (modal) modal.style.display = 'flex';
     }
 
     function closeModal(id) {
         const modal = document.getElementById(id);
-        const card = modal.querySelector('.saas-card');
-        modal.style.opacity = '0';
-        card.style.transform = 'scale(0.95)';
-        setTimeout(() => {
-            modal.style.display = 'none';
-        }, 200);
+        if (modal) modal.style.display = 'none';
     }
 </script>
 @endpush

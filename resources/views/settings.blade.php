@@ -231,7 +231,7 @@
                             <div class="info-val academic-spec-value" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                                 <span style="font-family:'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.03em;">{{ Auth::user()->student_number ?: 'Not Assigned' }}</span>
                                 @if(Auth::user()->student_number)
-                                <button type="button" class="sec-copy-btn copy-student-id-btn" onclick="if (window.StudentMotion && window.StudentMotion.copyWithMorph) { window.StudentMotion.copyWithMorph(this, '{{ Auth::user()->student_number }}', 'Unable to copy Student ID.'); } else { navigator.clipboard.writeText('{{ Auth::user()->student_number }}'); if (typeof showToast === 'function') showToast('Student ID copied!', 'info'); }" title="Copy Student ID" aria-label="Copy Student ID">
+                                <button type="button" class="sec-copy-btn copy-student-id-btn" data-copy="{{ Auth::user()->student_number }}" data-copy-done="Student ID copied." title="Copy Student ID" aria-label="Copy Student ID">
                                     <span class="sm-morph-content"><i class="bi bi-clipboard" aria-hidden="true"></i><span>Copy</span></span>
                                 </button>
                                 @endif
@@ -407,7 +407,7 @@
                             <div class="sec-input-display mb-2">
                                 <i class="bi bi-envelope-at-fill me-2" style="color:#D4AF37;" aria-hidden="true"></i>
                                 <span class="sec-input-val" id="displayUserEmail">{{ Auth::user()->email }}</span>
-                                <button type="button" onclick="navigator.clipboard.writeText('{{ Auth::user()->email }}'); if(typeof showToast==='function') showToast('Email address copied!','info');" class="sec-copy-btn" title="Copy email" aria-label="Copy current email address">
+                                <button type="button" data-copy="{{ Auth::user()->email }}" data-copy-done="Email address copied." class="sec-copy-btn" title="Copy email" aria-label="Copy current email address">
                                     <i class="bi bi-clipboard" aria-hidden="true"></i>
                                 </button>
                             </div>

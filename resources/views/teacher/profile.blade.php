@@ -117,8 +117,8 @@
                                 @if($teacher->employee_id)
                                     <button type="button"
                                             class="ts-copy-btn"
-                                            data-copy-text="{{ $teacher->employee_id }}"
-                                            data-copy-label="Employee ID"
+                                            data-copy="{{ $teacher->employee_id }}"
+                                            data-copy-done="Employee ID copied."
                                             title="Copy Employee ID"
                                             aria-label="Copy Employee ID">
                                         <i class="bi bi-clipboard" aria-hidden="true"></i>
@@ -136,8 +136,8 @@
                                 <span class="ts-spec-value-text">{{ $teacher->email }}</span>
                                 <button type="button"
                                         class="ts-copy-btn"
-                                        data-copy-text="{{ $teacher->email }}"
-                                        data-copy-label="Email address"
+                                        data-copy="{{ $teacher->email }}"
+                                        data-copy-done="Email address copied."
                                         title="Copy Email Address"
                                         aria-label="Copy Email Address">
                                     <i class="bi bi-clipboard" aria-hidden="true"></i>
@@ -251,8 +251,8 @@
                                     <span class="ts-input-val">{{ $teacher->email }}</span>
                                     <button type="button"
                                             class="ts-copy-btn"
-                                            data-copy-text="{{ $teacher->email }}"
-                                            data-copy-label="Email address"
+                                            data-copy="{{ $teacher->email }}"
+                                            data-copy-done="Email address copied."
                                             title="Copy email"
                                             aria-label="Copy current email address">
                                         <i class="bi bi-clipboard" aria-hidden="true"></i>

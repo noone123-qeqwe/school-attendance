@@ -6,6 +6,10 @@
     --mo-in: 180ms;
     --mo-out: 120ms;
     --mo-press: 100ms;
+    --mo-swap: 160ms;
+    --mo-reveal: 220ms;
+    --mo-grow: 240ms;
+    --mo-spring: cubic-bezier(0.34, 1.45, 0.5, 1);
     --mo-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --mo-press-size: .97;
     --mo-icon-size: .9;
@@ -66,6 +70,10 @@
     pointer-events: none;
 }
 
+/* The check in a success message draws itself, also after a page that saved and loaded again. */
+@keyframes mo-draw-small { from { stroke-dashoffset: 9; } }
+:root :is(.sf-toast, .tf-toast, .pf-toast).is-success svg path { stroke-dasharray: 9; animation: mo-draw-small .42s .08s ease-out backwards; }
+
 /* ── Sign-in ── */
 @keyframes mo-nudge {
     25% { translate: -4px; }
@@ -85,6 +93,45 @@
 
 /* ── Sections that open ── */
 details[open]::details-content { animation: mo-fade var(--mo-in) ease; }
+/* "More details" are uncovered from the top the first time, and simply appear after that. Tables never are. */
+@keyframes mo-uncover { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes mo-uncover-row { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+details.more[open]::details-content { animation: mo-uncover var(--mo-reveal) var(--mo-ease); }
+details.more:is(.mo-seen, :has(table))[open]::details-content { animation: none; }
+
+/* ── Charts and empty-page pictures: uncovered once, when the page opens ── */
+:root :is(.overview-distribution, .tf-kpi-spark, .sf-att-bar) { animation: mo-uncover-row var(--mo-reveal) var(--mo-ease); }
+:root :is(.sf-empty-icon-box, .pf-empty-icon, .empty-state-icon-box, .empty-state > div:first-child:has(> i, > svg)) { animation: mo-uncover var(--mo-reveal) var(--mo-ease); }
+@keyframes mo-uncover-up { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+:root .af-trend-bars .af-trend-track { animation: mo-uncover-up var(--mo-reveal) var(--mo-ease); }
+
+/* ── A button at work, then done ── */
+@keyframes mo-turn { to { rotate: 360deg; } }
+@keyframes mo-draw { from { stroke-dashoffset: 1; } }
+:root .mo-busy { cursor: progress; }
+:root :is(.mo-busy, .mo-done) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+.mo-spin { flex: none; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: mo-turn .8s linear infinite; }
+.mo-check { flex: none; width: 1.15em; height: 1.15em; }
+/* The same drawing as the check after a fingerprint or face check-in. */
+.mo-check path { stroke-dasharray: 1; animation: mo-draw .42s .08s ease-out backwards; }
+.mo-check-box { display: inline-flex; flex: none; align-items: center; justify-content: center; vertical-align: middle; }
+.mo-check-box .mo-check { width: 100%; height: 100%; }
+.mo-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mo-ghost { pointer-events: none; }
+
+/* ── The same card grows into its details ── */
+.mo-growing { view-transition-name: none; }
+.mo-growing::view-transition { pointer-events: none; }
+.mo-growing :is(.sf-modal-card, .sf-drawer, .hcal-modal) { transition: none !important; }
+/* While it shrinks back, only the shrinking card shows. */
+.mo-growing .sf-modal-backdrop:not(.open) .sf-modal-card, .mo-growing .sf-drawer:not(.open), .mo-growing .hcal-modal-overlay:not(.active) .hcal-modal { visibility: hidden; }
+::view-transition-group(mo-card) { animation-duration: var(--mo-grow); animation-timing-function: var(--mo-ease); }
+::view-transition-old(mo-card), ::view-transition-new(mo-card) { height: 100%; width: 100%; object-fit: cover; object-position: top; overflow: clip; animation-duration: var(--mo-swap); }
+
+/* ── Sheets that follow the finger ── */
+:root .mo-dragging { transition: none !important; }
+:root .mo-spring { transition: translate 300ms var(--mo-spring) !important; }
+#moreSheet .af-modal-head { touch-action: none; }
 
 /* ── Menus, dialogs and tab contents: arrive and leave ── */
 @supports (transition-behavior: allow-discrete) {
@@ -108,7 +155,7 @@ details[open]::details-content { animation: mo-fade var(--mo-in) ease; }
         @starting-style { opacity: 0; scale: var(--mo-menu-size); }
     }
 
-    /* A few dialogs are shown with style="display:flex" instead of .open, so those are left alone. */
+    /* Dialogs opened with .open. The ones opened another way follow below, with the same movement. */
     :root :is(.sf-modal-backdrop, .tf-modal-backdrop, .pf-modal-backdrop, .af-modal-backdrop, .sf-drawer-backdrop):not([style*="display"]) {
         animation: none;
         transition: opacity var(--mo-out) ease, display var(--mo-out) allow-discrete;
@@ -145,12 +192,51 @@ details[open]::details-content { animation: mo-fade var(--mo-in) ease; }
         :root dialog[open]::backdrop { opacity: 0; }
     }
 
-    :root [role="tabpanel"]:not([hidden]) {
-        transition: opacity 140ms ease;
+    /* Dialogs opened with style="display:flex", .show, .active or [hidden]. */
+    :root :is(.saas-modal-backdrop, .custom-modal-overlay, .ds-modal, .sf-modal-backdrop[style*="display"], .sch-modal-backdrop, .hcal-modal-overlay, .lam-modal-backdrop) {
+        opacity: 1;
+        animation: none;
+        transition: opacity var(--mo-in) ease, display var(--mo-in) allow-discrete;
         @starting-style { opacity: 0; }
+        > :is(.saas-card, .mo-dialog-card, .sf-modal-card, .custom-modal-dialog, .ds-modal-panel, .sch-modal-card, .hcal-modal, .lam-modal-card) {
+            animation: none;
+            transform: none;
+            transition: translate var(--mo-in) var(--mo-ease), scale var(--mo-in) var(--mo-ease);
+            @starting-style { translate: 0 var(--mo-rise); scale: var(--mo-card-size); }
+        }
+    }
+    :root :is(.saas-modal-backdrop, .custom-modal-overlay, .ds-modal, .sf-modal-backdrop):is([style*="display: none"], [style*="display:none"]),
+    :root .sch-modal-backdrop:not(.show),
+    :root .hcal-modal-overlay:not(.active),
+    :root .lam-modal-backdrop[hidden] {
+        opacity: 0;
+        pointer-events: none;
+        transition-duration: var(--mo-out);
+        > :is(.saas-card, .mo-dialog-card, .sf-modal-card, .custom-modal-dialog, .ds-modal-panel, .sch-modal-card, .hcal-modal, .lam-modal-card) {
+            translate: 0 var(--mo-rise);
+            scale: var(--mo-card-size);
+            transition-duration: var(--mo-out);
+        }
     }
 }
+/* Bootstrap's dialogs: the same distance and time. */
+:root .modal.fade { transition: opacity var(--mo-out) linear; }
+:root .modal.fade .modal-dialog { transform: translateY(var(--mo-rise)) scale(var(--mo-card-size)) !important; transition: transform var(--mo-out) var(--mo-ease) !important; }
+:root .modal.show .modal-dialog { transform: none !important; transition-duration: var(--mo-in) !important; }
+:root .modal-backdrop.fade { transition: opacity var(--mo-out) linear !important; }
+/* The page keeps its scrollbar behind a dialog, so making room for it would push everything sideways. */
+:root body.modal-open { padding-right: 0 !important; }
+
+/* ── Used many times a day, so nothing waits for a movement: search results, tabs and rows ── */
+:root :is(.cmd-palette-item, .sf-cmd-item, .tf-cmd-item, .pf-cmd-item, .cmd-cat-pill),
+:root :is(.cmd-palette-item, .sf-cmd-item, .tf-cmd-item, .pf-cmd-item) * { transition: none !important; }
+:root :is(.spanel, .sf-settings-panel, .pf-settings-panel, .maintenance-tab-pane, .tab-pane).active { animation: none; }
+:root .tab-pane.fade { transition: none; }
 
 @media (prefers-reduced-motion: reduce) {
     :root .login-alerts > .glass-alert { animation: mo-fade 120ms ease; }
+    :root :is(.overview-distribution, .tf-kpi-spark, .sf-att-bar, .sf-empty-icon-box, .pf-empty-icon, .empty-state-icon-box, .empty-state > div:first-child, .af-trend-track, .mo-check path, .sf-toast svg path, .tf-toast svg path, .pf-toast svg path) { animation: none !important; }
+    details.more[open]::details-content { animation: none; }
+    :root .mo-spin { animation: none; border-right-color: currentColor; opacity: .6; }
+    :root .mo-spring { transition: none !important; }
 }

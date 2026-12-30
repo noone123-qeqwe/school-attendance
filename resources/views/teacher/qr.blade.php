@@ -202,7 +202,7 @@
     $assistantNames = $studentAssistants->pluck('student.name')->filter()->join(', ');
 @endphp
 
-<div class="container-fluid ent-fade-up px-2 px-sm-3">
+<div class="container-fluid px-2 px-sm-3">
     <div id="mainSection" class="lam-page-wrap">
         {{-- 1. Compact Top Utility Strip (Breadcrumb + Submissions + Chime) --}}
         <nav class="lam-utility-bar" aria-label="Attendance session utilities">
@@ -853,49 +853,21 @@ function playClockInChime() {
     } catch (_) {}
 }
 
-function copyTextWithFallback(value, successMsg, failTitle) {
-    const legacyCopy = () => {
-        try {
-            const ta = document.createElement('textarea');
-            ta.value = value;
-            ta.setAttribute('readonly', '');
-            ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
-            document.body.appendChild(ta);
-            ta.select();
-            const ok = document.execCommand('copy');
-            document.body.removeChild(ta);
-            if (ok) {
-                showTeacherToast(successMsg, 'success');
-                return;
-            }
-        } catch (_) {}
-        showTeacherToast(`${failTitle}: ${value}`, 'info');
-    };
-
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(value).then(() => {
-            showTeacherToast(successMsg, 'success');
-        }).catch(legacyCopy);
-    } else {
-        legacyCopy();
-    }
-}
-
-function copyScanLink() {
+function copyScanLink(event) {
     if (!currentSession || !currentSession.scan_url) {
         showTeacherToast('No active session URL to copy', 'error');
         return;
     }
-    copyTextWithFallback(currentSession.scan_url, 'Attendance scan URL copied to clipboard!', 'Copy Attendance URL');
+    window.Motion.copy(currentSession.scan_url, event?.currentTarget, { done: 'Attendance link copied.', failed: `Copy this link: ${currentSession.scan_url}` });
 }
 
-function copySessionCode() {
+function copySessionCode(event) {
     if (!currentSession || !currentSession.session_code) {
         showTeacherToast('No active attendance code to copy', 'error');
         return;
     }
     const cleanCode = currentSession.session_code;
-    copyTextWithFallback(cleanCode, `Attendance code (${cleanCode}) copied to clipboard!`, 'Copy Attendance Code');
+    window.Motion.copy(cleanCode, event?.currentTarget, { done: `Attendance code ${cleanCode} copied.`, failed: `Attendance code: ${cleanCode}` });
 }
 
 function openProjectorMode() {
@@ -1088,7 +1060,7 @@ emergencyQrBtn?.addEventListener('click', async () => {
         });
         if (!res.confirmed) return;
     }
-    emergencyQrBtn.disabled = true;
+    window.Motion.busy(emergencyQrBtn, 'Switching…');
     try {
         const template = @json(route('teacher.qr.emergency', ['session' => '__SESSION__']));
         const response = await fetch(template.replace('__SESSION__', encodeURIComponent(sessionId)), {
@@ -1119,7 +1091,7 @@ emergencyQrBtn?.addEventListener('click', async () => {
     } catch (error) {
         showTeacherToast(error.message || 'Unable to generate emergency QR.', 'error');
     } finally {
-        emergencyQrBtn.disabled = false;
+        window.Motion.idle(emergencyQrBtn);
     }
 });
 
@@ -1144,6 +1116,7 @@ async function releaseStudents(student = null) {
             : window.confirm(message);
         if (!confirmed || isEndingSession || sessionId !== (currentSession?.session_id || currentSession?.id)) return;
 
+        window.Motion.busy(releaseBtn, 'Releasing…');
         const template = @json(route('teacher.qr.release', ['session' => '__SESSION__']));
         const response = await fetch(template.replace('__SESSION__', encodeURIComponent(sessionId)), {
             method: 'POST',
@@ -1167,6 +1140,7 @@ async function releaseStudents(student = null) {
         showTeacherToast('Could not confirm the release. Check the student list before students leave.', 'warning');
     } finally {
         isReleasingStudents = false;
+        window.Motion.idle(releaseBtn);
         if (releaseBtn) releaseBtn.disabled = false;
     }
 }

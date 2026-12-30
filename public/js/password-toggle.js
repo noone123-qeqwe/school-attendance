@@ -133,7 +133,9 @@
             input.value = currentValue;
         }
 
-        syncButtonVisualState(button, input);
+        const sync = () => syncButtonVisualState(button, input);
+        if (button && window.Motion) window.Motion.swapIcon(button, sync);
+        else sync();
 
         if (isCurrentlyFocused) {
             try {

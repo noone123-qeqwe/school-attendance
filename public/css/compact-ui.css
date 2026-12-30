@@ -417,3 +417,38 @@ body.af-body .admin-inbox-actions :is(.saas-btn, a) { min-height: 32px; padding-
     .has-filter-toggle.is-many > .filter-toggle[aria-expanded="true"] { border-color: var(--oc-border-strong); color: var(--oc-text); }
     .has-filter-toggle.is-many:not(.is-open) > .is-extra:has(select, input) { display: none !important; }
 }
+
+/* ── Fingers: everything to press is at least 44px, and a tick box answers in its whole corner ── */
+.tick-area { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin: -11px; cursor: pointer; }
+@media screen and (max-width: 767.98px), (pointer: coarse) {
+    :root body :is(.sf-icon-btn, .tf-icon-btn, .pf-icon-btn, .af-icon-btn) { min-width: 44px; min-height: 44px; }
+    :root body .action-menu .action-menu-btn { min-width: 44px; min-height: 44px; }
+    :root body #mainContent :is(.saas-btn, .btn:not(.btn-close), .ac-act, .btn-gold, .btn-outline-custom, .mini-action-btn, .vault-btn, .pagination .page-link, .sf-segmented-btn, .tf-sched-tab, .af-filter-pill, .admin-breadcrumb a) { min-width: 44px; min-height: 44px; }
+    :root body #mainContent :is(.sf-input, .tf-input, .pf-input, .sf-select, .tf-select, .pf-select, .saas-input, details > summary) { min-height: 44px; }
+    :root body #mainContent .copy-token-btn { min-width: 44px; min-height: 44px; }
+    :root body .temp-session-banner :is(summary, button) { min-width: 44px; min-height: 44px; }
+    :root body #mainContent :is(.tf-mc-title-link, .tf-schedule-name-link) { position: relative; }
+    :root body #mainContent :is(.tf-mc-title-link, .tf-schedule-name-link)::before { content: ''; position: absolute; inset: 50% 0 auto; height: 44px; translate: 0 -50%; }
+}
+
+/* The main button of a long form stays in view, above the phone's bottom bar (the page keeps that space free). */
+@media screen and (max-width: 767.98px) {
+    :root body .stick-actions { position: sticky; bottom: 4px; z-index: 6; border: 1px solid var(--oc-border-strong) !important; border-radius: var(--cu-radius) !important; background: var(--oc-surface) !important; padding: 10px !important; margin-inline: 8px; margin-bottom: 8px; }
+    :root body .stick-actions > [type="submit"] { flex: 2; }
+    :root body .texc-card:has(.stick-actions) { overflow: clip; }
+    :root body .texc-footer.stick-actions > .texc-footer-note { display: none; }
+    :root body .texc-footer.stick-actions > .texc-footer-actions { width: 100%; }
+    :root body .texc-footer-actions > [type="submit"] { flex: 2; }
+}
+@media (max-width: 767.98px), (pointer: coarse) {
+    :root body.af-body #mainContent .admin-qr-select { min-width: 44px; min-height: 44px; }
+    :root body.af-body #mainContent label:has(> :is(#selectAll, #selectAllQR)) { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+}
+/* Report types: the everyday ones, then the menu with the rest, on one line. */
+.report-types { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+:root body.af-body .report-types > .admin-view-tabs { margin: 0; }
+/* The live class page: Show QR Code, End Session and the way back. */
+@media (max-width: 767.98px), (pointer: coarse) {
+    :root #mainContent .lam-btn { min-height: 44px; }
+    :root #mainContent .lam-breadcrumb-link { display: inline-flex; align-items: center; min-height: 44px; }
+}

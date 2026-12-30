@@ -69,8 +69,8 @@
                 <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--af-emerald); font-weight: 700;">Student ID:</div>
                 <div style="font-size: 1.3rem; font-family: var(--af-font-mono); font-weight: 800; color: var(--af-text); letter-spacing: 1px;" id="createdStudentIdVal">{{ session('created_student_id') }}</div>
             </div>
-            <button type="button" class="af-btn af-btn-emerald" id="btnCopyCreatedId" onclick="copyCreatedId('{{ session('created_student_id') }}')" title="Copy to clipboard">
-                <i class="bi bi-clipboard" id="copyIdIcon" aria-hidden="true"></i> <span id="copyIdText">Copy ID</span>
+            <button type="button" class="af-btn af-btn-emerald" data-copy="{{ session('created_student_id') }}" data-copy-done="Student ID copied." title="Copy to clipboard">
+                <i class="bi bi-clipboard" aria-hidden="true"></i> <span>Copy ID</span>
             </button>
         </div>
     </div>
@@ -295,36 +295,12 @@ function closeImportModal() {
         modal.style.display = 'none';
     }
 }
-
-function copyCreatedId(id) {
-    if (!navigator.clipboard) {
-        const temp = document.createElement('textarea');
-        temp.value = id;
-        document.body.appendChild(temp);
-        temp.select();
-        document.execCommand('copy');
-        document.body.removeChild(temp);
-    } else {
-        navigator.clipboard.writeText(id).catch(err => console.error('Copy failed', err));
-    }
-    const icon = document.getElementById('copyIdIcon');
-    const txt = document.getElementById('copyIdText');
-    const btn = document.getElementById('btnCopyCreatedId');
-    if (icon) icon.className = 'bi bi-check2 me-1';
-    if (txt) txt.textContent = 'Copied!';
-    if (btn) btn.style.background = '#86efac';
-    setTimeout(() => {
-        if (icon) icon.className = 'bi bi-clipboard me-1';
-        if (txt) txt.textContent = 'Copy ID';
-        if (btn) btn.style.background = '#22c55e';
-    }, 2500);
-}
 </script>
 
 @unless($isReadOnlyAuditor)
 <!-- Import CSV Modal -->
 <div class="saas-modal-backdrop" id="importModal" style="display:none; position:fixed; inset:0; background:var(--af-overlay); backdrop-filter:blur(6px); z-index:2100; align-items:center; justify-content:center; padding:16px;">
-    <div style="background:var(--af-surface); border:1px solid var(--af-border-strong); border-radius:16px; width:100%; max-width:520px; padding:24px; box-shadow:var(--af-shadow-modal); color:var(--af-text); position:relative;">
+    <div class="mo-dialog-card" style="background:var(--af-surface); border:1px solid var(--af-border-strong); border-radius:16px; width:100%; max-width:520px; padding:24px; box-shadow:var(--af-shadow-modal); color:var(--af-text); position:relative;">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h4 style="margin:0; font-weight:700; color:var(--af-text); display:flex; align-items:center; gap:10px; font-size:1.15rem;">
                 <i class="bi bi-file-earmark-arrow-up" style="color:var(--af-rose);"></i> Bulk Import Students

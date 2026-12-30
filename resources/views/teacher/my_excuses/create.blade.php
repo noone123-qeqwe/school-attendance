@@ -173,7 +173,7 @@
                     </div>
                 </div>
 
-                <div class="texc-footer">
+                <div class="texc-footer stick-actions">
                     <span class="texc-footer-note">
                         <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Sent directly for administrative review
                     </span>
