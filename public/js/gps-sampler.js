@@ -326,6 +326,27 @@
             + (inApp ? 'this app' : 'your browser') + ', Permissions, Location, and turn on Use precise location. Then try again.';
     }
 
+    /**
+     * How to measure a room once and for all. An open room is done in seconds. A basement or a room with thick
+     * walls gets up to 40 s, because phones there often start far too rough and improve slowly.
+     */
+    function roomSurveyOptions(neededAccuracy) {
+        const startedAt = Date.now();
+        return {
+            timeoutMs: 40000,
+            settleMs: 8000,
+            targetAccuracy: 10,
+            // Rough readings would pull the average away from the room while it claims to be exact.
+            maxAcceptableAccuracy: neededAccuracy,
+            minClusterSamples: 8,
+            maxSamples: 10,
+            isConclusive(estimate) {
+                // A phone lying still may send one or two readings and then go quiet.
+                return estimate.acc <= 10 || estimate.totalSamples < 3 || Date.now() - startedAt >= 20000;
+            },
+        };
+    }
+
     function capturePosition(options) {
         const opts = options || {};
         const geo = opts.geolocation || (typeof navigator !== 'undefined' ? navigator.geolocation : null);
@@ -667,6 +688,7 @@
         shouldReplaceContinuousFix,
         mergeContinuousSamples,
         capturePosition,
+        roomSurveyOptions,
         locationAdvice,
     };
 });

@@ -240,7 +240,7 @@ async function lastCheck(sensor) {
     vm.runInContext(verifySource, world.sandbox);
     let result = null;
     world.sandbox.getFreshStablePosition().then((value) => { result = value; });
-    await world.run(20000, () => result);
+    await world.run(30000, () => result);
     const inside = Boolean(result.fix) && Math.abs(result.fix.lat - LAT) * METERS_PER_DEGREE + result.fix.acc <= 50;
     return { inside, seconds: world.elapsed() };
 }
@@ -255,11 +255,85 @@ test('the check after the face scan keeps measuring while the answer is unclear'
 });
 
 test('more time never lets an outside or unclear place in', async () => {
-    for (const fix of [{ north: 90, acc: 8 }, { north: 45, acc: 10 }, { north: 20, acc: 40 }]) {
+    for (const [fix, limit] of [[{ north: 90, acc: 8 }, 10.1], [{ north: 45, acc: 10 }, 20.1], [{ north: 20, acc: 40 }, 20.1]]) {
         const result = await lastCheck(() => ({ delay: 1, ...fix }));
         assert.equal(result.inside, false);
-        assert.ok(result.seconds <= 10.1, `took ${result.seconds}s`);
+        assert.ok(result.seconds <= limit, `took ${result.seconds}s`);
     }
+});
+
+test('the check after the face scan waits for a phone under trees', async () => {
+    const trees = await lastCheck((elapsed) => ({ delay: 1, north: elapsed < 14 ? 35 : 8, acc: elapsed < 14 ? 30 : 14 }));
+    assert.equal(trees.inside, true);
+    assert.ok(trees.seconds > 10 && trees.seconds <= 20.1, `took ${trees.seconds}s`);
+});
+
+// The first scan was refused in a class with a 25 m area. Now the student scans again.
+async function scanAgain(sensor, seconds = 40, refusal = 'location_uncertain') {
+    const world = openCamera(sensor);
+    world.sandbox.refusal = { error_type: refusal, gps_config: { classroom_lat: LAT, classroom_lng: LNG, radius_meters: 25 } };
+    vm.runInContext('noteLocationRefusal(refusal)', world.sandbox);
+    const result = await pointCameraAt(world, 3, seconds);
+    const off = Math.abs(result.location.lat - LAT) * METERS_PER_DEGREE;
+    return { inside: off + result.location.acc <= 25, held: world.elapsed() - 3, text: result.text, now: world.elapsed() };
+}
+
+test('after an unclear result the next scan measures until the phone is surely in the room', async () => {
+    // Fifth floor under trees: 20 m off and only exact to 24 m, then better after 17 s without any step between.
+    const trees = (elapsed) => ({ delay: 1, north: elapsed < 17 ? 20 : 6, acc: elapsed < 17 ? 24 : 11 });
+    const first = openCamera(trees);
+    assert.ok((await pointCameraAt(first, 3)).location.acc > 12);
+    const again = await scanAgain(trees);
+    assert.equal(again.inside, true);
+    assert.ok(again.held <= 25.2, `held ${again.held}s`);
+    assert.equal(again.text, `code-${Math.floor(again.now / 15)}`);
+    // The phone says it is exact, but it is too far off at first.
+    assert.equal((await scanAgain((elapsed) => ({ delay: 1, north: elapsed < 12 ? 30 : 5, acc: 9 }), 40, 'outside_classroom')).inside, true);
+});
+
+test('the longer scan ends in time, is quick when the signal is good, and lets nobody in from outside', async () => {
+    const good = await scanAgain(() => ({ delay: 1, north: 4, acc: 9 }));
+    assert.ok(good.inside && good.held <= 0.5, `held ${good.held}s`);
+    for (const fix of [{ north: 60, acc: 8 }, { north: 5, acc: 30 }]) {
+        const never = await scanAgain(() => ({ delay: 1, ...fix }));
+        assert.equal(never.inside, false);
+        assert.ok(never.held <= 25.5, `held ${never.held}s`);
+    }
+    // Moved away from the code: it is sent while it still works.
+    assert.ok((await scanAgain(() => ({ delay: 1, north: 5, acc: 30 }), 0.3)).held <= 3.6);
+});
+
+// A teacher saves a room. 25 m is needed.
+async function survey(sensor) {
+    const world = createWorld(sensor);
+    let outcome = null;
+    vm.runInContext('GpsSampler.capturePosition({ maxAcceptableAccuracy: 250, ...GpsSampler.roomSurveyOptions(25) })', world.sandbox)
+        .then((value) => { outcome = value; });
+    await world.run(60000, () => outcome);
+    return { acc: outcome.fix?.acc ?? Infinity, off: Math.abs((outcome.fix?.lat ?? 0) - LAT) * METERS_PER_DEGREE, seconds: world.elapsed() };
+}
+
+test('a room can be saved in any kind of building, and the time fits the signal', async () => {
+    const open = await survey(() => ({ delay: 1, north: 0, acc: 5 }));
+    assert.ok(open.acc <= 10 && open.seconds <= 9, JSON.stringify(open));
+    const thickWalls = await survey(() => ({ delay: 1, north: 0, acc: 18 }));
+    assert.ok(thickWalls.acc <= 25 && thickWalls.seconds >= 20 && thickWalls.seconds <= 22, JSON.stringify(thickWalls));
+    // A basement: 90 m at first, good enough only after half a minute. It used to give up at 15 s.
+    const basement = await survey((elapsed) => ({ delay: 1, north: elapsed < 28 ? 30 : 2, acc: elapsed < 28 ? 90 - elapsed * 2 : 16 }));
+    assert.ok(basement.acc <= 25 && basement.seconds <= 40.1, JSON.stringify(basement));
+    assert.ok(basement.off < 10, JSON.stringify(basement));
+    const quiet = await survey((_, index) => (index === 0 ? { delay: 1, north: 0, acc: 12 } : null));
+    assert.ok(quiet.acc <= 25 && quiet.seconds <= 9.1, JSON.stringify(quiet));
+});
+
+test('a room whose signal never gets good enough is not saved as exact', async () => {
+    const never = await survey(() => ({ delay: 1, north: 0, acc: 45 }));
+    assert.ok(never.acc > 25 && never.seconds <= 40.1, JSON.stringify(never));
+    const silent = await survey(() => null);
+    assert.equal(silent.acc, Infinity);
+    // Readings that jump around are never averaged into a false exact place.
+    const jumping = await survey((_, index) => ({ delay: 1, north: index % 2 ? 60 : -60, acc: 40 }));
+    assert.ok(jumping.acc > 25, JSON.stringify(jumping));
 });
 
 test('the scan request cannot hang forever on a stalled connection', () => {
@@ -275,7 +349,7 @@ test('the class center is averaged from several readings, and a silent phone sti
     const capture = async (sensor) => {
         const world = createWorld(sensor);
         let outcome = null;
-        vm.runInContext(`(() => { const patient = true, TEACHER_MAX_INDOOR_ACCURACY_METERS = 250; return GpsSampler.capturePosition(${options}); })()`, world.sandbox)
+        vm.runInContext(`(() => { const patient = true, survey = null, TEACHER_MAX_INDOOR_ACCURACY_METERS = 250; return GpsSampler.capturePosition(${options}); })()`, world.sandbox)
             .then((value) => { outcome = value; });
         await world.run(20000, () => outcome);
         return { outcome, waited: world.elapsed() };

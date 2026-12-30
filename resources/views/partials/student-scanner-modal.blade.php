@@ -565,9 +565,29 @@ const CODE_HOLD_NO_PROGRESS_MS = 3500;
 const CODE_LAST_SEEN_MS = 3000;
 let heldCode = null;
 
+// Upper floors, thick walls and trees make a phone slow or wrong at first. After such a refusal the next scan
+// knows where the room is, and measures until the phone is surely inside it. The rule itself stays the same.
+const CODE_HOLD_WEAK_SIGNAL_MS = 25000;
+const WEAK_SIGNAL_MEMORY_MS = 600000;
+let weakSignalRoom = null;
+
+function noteLocationRefusal(data) {
+    const room = data?.gps_config;
+    if (!['location_uncertain', 'unreliable_gps', 'outside_classroom'].includes(data?.error_type)) return;
+    if (!room || room.classroom_lat == null || room.classroom_lng == null || !(Number(room.radius_meters) > 0)) return;
+    weakSignalRoom = { lat: Number(room.classroom_lat), lng: Number(room.classroom_lng), radius: Number(room.radius_meters), at: Date.now() };
+}
+
+function isSurelyInRoom(location, room) {
+    return window.GpsSampler.distanceMeters(location.lat, location.lng, room.lat, room.lng) + location.acc <= room.radius;
+}
+
 function locationMayStillImprove(now) {
     if (!scannerGpsVerificationEnabled || studentLocationWatchId === null || lastStudentGpsError?.reason === 'permission_denied') return false;
     const fresh = studentGeoCoords && now - studentGeoTimestamp < 5500;
+    if (weakSignalRoom && window.GpsSampler && now - weakSignalRoom.at < WEAK_SIGNAL_MEMORY_MS) {
+        return !(fresh && isSurelyInRoom(studentGeoCoords, weakSignalRoom)) && now - heldCode.since <= CODE_HOLD_WEAK_SIGNAL_MS;
+    }
     if (fresh && studentGeoCoords.acc <= STUDENT_GOOD_ACCURACY_METERS) return false;
     if (now - heldCode.since > CODE_HOLD_MAX_MS) return false;
     if (fresh && studentGeoCoords.acc < heldCode.bestAcc * 0.9) {
@@ -583,7 +603,9 @@ function onCameraCode(text) {
     if (!heldCode) heldCode = { since: now, progressAt: now, bestAcc: Infinity, timer: null };
     clearTimeout(heldCode.timer);
     if (locationMayStillImprove(now)) {
-        updateScannerGpsStatus('searching', 'Code found. Hold still while your location gets exact...');
+        updateScannerGpsStatus('searching', weakSignalRoom
+            ? 'Weak signal. Keep the code in view and stay near a window...'
+            : 'Code found. Hold still while your location gets exact...');
         // The phone was moved away from the code: send it while it still works.
         heldCode.timer = setTimeout(() => sendHeldCode(text), CODE_LAST_SEEN_MS);
         return;
@@ -1250,6 +1272,7 @@ async function onQrScanSuccess(decodedText, method = 'qr', locationWaited = fals
                     message: localMsg,
                 };
             }
+            noteLocationRefusal(data);
             renderScanError(data);
         }
     } catch (error) {
@@ -1262,6 +1285,7 @@ async function onQrScanSuccess(decodedText, method = 'qr', locationWaited = fals
 }
 
 function renderScanSuccess(data) {
+    weakSignalRoom = null;
     clearAutoCloseTimer();
     const codeBtn = document.getElementById('codeSubmitBtn');
     if (codeBtn) { codeBtn.disabled = false; codeBtn.textContent = 'Check in'; }

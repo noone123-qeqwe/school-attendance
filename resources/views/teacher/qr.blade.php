@@ -1709,6 +1709,8 @@ async function markRoomOnMap(rough, saved = null) {
 let roomPlaces = @json($roomPlaces ?? []);
 let roomPlaceShown = Math.max(0, roomPlaces.findIndex((room) => room.now));
 let roomPlaceBusy = false;
+// A student's distance and the phone's error together must fit in the area, so little room is left from here on.
+const WEAK_ROOM_ACCURACY_METERS = 15;
 let roomPlaceChanging = false;
 
 function renderRoomPlace(message = '') {
@@ -1728,6 +1730,7 @@ function renderRoomPlace(message = '') {
     document.getElementById('roomPlaceStatus').textContent = message || (saved
         ? saved.checked
             ? `Location set ${saved.set_at || 'earlier'}${saved.shared ? ' by another class in this room' : ''}. Students must be within ${DEFAULT_GPS_RADIUS} m.`
+                + (saved.accuracy >= WEAK_ROOM_ACCURACY_METERS ? ' The signal here is weak, so students may need to check in near a window or the door.' : '')
             : `Saved by itself when a class started, ${saved.set_at || 'earlier'}. Not in the room that time? Tap Change.`
         : 'Location not set yet. Set it once so students are checked in the right place.');
     const show = (id, visible) => {
@@ -1740,6 +1743,19 @@ function renderRoomPlace(message = '') {
     show('roomPlaceMap', open);
 }
 
+// Tells the teacher how the measuring goes, and what helps in a room with a weak signal.
+function showRoomProgress({ estimate, latest }) {
+    const accuracy = Math.round(estimate?.acc ?? latest.acc);
+    renderRoomPlace(accuracy <= TEACHER_PRECISE_ACCURACY_METERS
+        ? `Exact to about ${accuracy} m. Keep still...`
+        : `Weak signal here, about ${accuracy} m. Turn on Wi-Fi and move toward a window or the door, but stay in the room...`);
+}
+
+function measureRoom() {
+    renderRoomPlace('Finding this room. Stand near the middle and keep still...');
+    return captureTeacherLocation({ patient: true, survey: showRoomProgress });
+}
+
 async function setRoomPlace(source) {
     const room = roomPlaces[roomPlaceShown];
     if (!room || roomPlaceBusy) return;
@@ -1747,16 +1763,29 @@ async function setRoomPlace(source) {
     try {
         let place;
         if (source === 'device') {
-            renderRoomPlace('Finding this room. Stay still for a few seconds...');
-            place = await captureTeacherLocation({ patient: true });
+            place = await measureRoom();
             if (currentSession || isStartingSession) return;
-            if (!place) {
-                showTeacherToast(teacherLocationIssue === 'permission_denied'
-                    ? 'Location is blocked on this phone. Allow it in your phone settings, or mark the room on the map.'
-                    : 'Your phone could not find its place. Move near a window and try again, or mark the room on the map.', 'error');
+            if (!place && teacherLocationIssue === 'permission_denied') {
+                showTeacherToast('Location is blocked on this phone. Allow it in your phone settings, or mark the room on the map.', 'error');
                 return;
             }
-        } else {
+            if (!isPreciseTeacherFix(place)) {
+                // Some rooms never get a good signal. The map works in all of them.
+                const rough = place;
+                renderRoomPlace('The signal in this room is too weak.');
+                const answer = await window.tfConfirm({
+                    title: 'The signal here is too weak',
+                    message: (rough ? `Your phone only knows its place to about ${Math.round(rough.accuracy)} m, and ${TEACHER_PRECISE_ACCURACY_METERS} m is needed.` : 'Your phone could not find its place.')
+                        + ' You can mark the room on the map instead.',
+                    confirmText: 'Mark on the map',
+                    cancelText: 'Not now',
+                    tone: 'primary',
+                });
+                if (!answer?.confirmed || currentSession || isStartingSession) return;
+                source = 'map';
+            }
+        }
+        if (source === 'map') {
             renderRoomPlace('Opening the map...');
             try {
                 place = await markRoomOnMap(teacherLocation, room.saved);
@@ -1791,9 +1820,8 @@ async function setRoomPlace(source) {
             if (!answer?.confirmed) return;
             // A phone's reading may be too old after the question.
             if (source === 'device' && Date.now() - place.timestamp > 10000) {
-                renderRoomPlace('Finding this room. Stay still for a few seconds...');
-                place = await captureTeacherLocation({ patient: true });
-                if (!place) {
+                place = await measureRoom();
+                if (!isPreciseTeacherFix(place)) {
                     showTeacherToast('Your phone could not find its place. Please try again.', 'error');
                     return;
                 }
@@ -1913,7 +1941,7 @@ function captureStandardWifiFallback(signal) {
  * never the first one. A phone that stays silent after one reading still finishes.
  * Patient waits longer for satellites. It is used when the teacher asks for it, not while a session starts.
  */
-function captureTeacherLocation({ patient = false } = {}) {
+function captureTeacherLocation({ patient = false, survey = null } = {}) {
     if (!navigator.geolocation || !window.GpsSampler) {
         teacherLocation = null;
         teacherLocationIssue = 'unavailable';
@@ -1937,6 +1965,7 @@ function captureTeacherLocation({ patient = false } = {}) {
         allowSingleFallback: true,
         requireClusterIfDisagreeing: false,
         maxSamples: patient ? 10 : 5,
+        ...(survey ? { ...window.GpsSampler.roomSurveyOptions(TEACHER_PRECISE_ACCURACY_METERS), onSample: survey } : {}),
     }).then(async (result) => {
         if (requestSerial !== locationRequestSerial || result.reason === 'aborted') return null;
 

@@ -260,9 +260,10 @@ async function getFreshStablePosition(signal, options) {
             );
         });
     }
+    var startedAt = Date.now();
     var result = await window.GpsSampler.capturePosition({
         signal: signal,
-        timeoutMs: 10000,
+        timeoutMs: 20000,
         settleMs: 4500,
         maxAgeMs: maxAgeMs,
         targetAccuracy: GPS_QUICK_ACCEPT,
@@ -272,11 +273,14 @@ async function getFreshStablePosition(signal, options) {
         maxSamples: 5,
         requireClusterIfDisagreeing: true,
         maxSpreadMeters: GPS_MAX_SPREAD_METERS,
-        // This check comes after the face or fingerprint. A reading that is not surely inside gets the full
-        // time to improve, because failing here means starting over. The rule itself stays the same.
+        // This check comes after the face or fingerprint. A reading that is not surely inside more time
+        // to improve, because failing here means starting over: 10 s when it is surely outside, and 20 s when it
+        // is unclear, as on upper floors and under trees. The rule itself stays the same.
         isConclusive: function(estimate) {
-            return RADIUS_METERS <= 0 || CLASSROOM_LAT === null || CLASSROOM_LNG === null
-                || calculateDistance(estimate.lat, estimate.lng, CLASSROOM_LAT, CLASSROOM_LNG) + estimate.acc <= RADIUS_METERS;
+            if (RADIUS_METERS <= 0 || CLASSROOM_LAT === null || CLASSROOM_LNG === null) return true;
+            var distance = calculateDistance(estimate.lat, estimate.lng, CLASSROOM_LAT, CLASSROOM_LNG);
+            return distance + estimate.acc <= RADIUS_METERS
+                || (distance - estimate.acc > RADIUS_METERS && Date.now() - startedAt >= 9500);
         },
     });
     return {
