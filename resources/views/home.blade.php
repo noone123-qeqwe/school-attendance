@@ -54,7 +54,7 @@
     @endif
 
     @if($todayHoliday)
-        <div class="sf-flash" style="background:var(--sf-teal-bg);border:1px solid var(--sf-teal-border);color:var(--sf-teal);margin-bottom:0;">
+        <div class="sf-flash" data-alert-banner data-alert-key="student-holiday" data-alert-version="{{ today()->toDateString() }}:{{ $todayHoliday->name }}" data-alert-label="Dismiss holiday notice" style="background:var(--sf-teal-bg);border:1px solid var(--sf-teal-border);color:var(--sf-teal);margin-bottom:0;">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"/><path d="m6.8 14-3.5 2"/><path d="m20.7 16-3.5-2"/><path d="M6.8 10 3.3 8"/><path d="m20.7 8-3.5 2"/><path d="m9 22 3-8 3 8"/><path d="M8 22h8"/><circle cx="12" cy="12" r="4"/></svg>
             <div>
                 <strong>{{ $todayHoliday->name }}</strong>

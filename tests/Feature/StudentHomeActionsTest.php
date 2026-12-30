@@ -153,7 +153,8 @@ class StudentHomeActionsTest extends TestCase
         Schedule::create(['subject_id' => $subject->id, 'day' => 'Wednesday', 'start_time' => '10:00:00', 'end_time' => '11:00:00']);
         Holiday::create(['name' => 'School holiday', 'date' => '2026-11-25', 'is_active' => true, 'type' => 'school', 'created_by' => $student->id]);
         $response = $this->actingAs($student)->get(route('home'))->assertOk()
-            ->assertSee('School holiday')->assertDontSee('>Happening now<', false);
+            ->assertSee('School holiday')->assertDontSee('>Happening now<', false)
+            ->assertSee('data-alert-key="student-holiday" data-alert-version="2026-11-25:School holiday"', false);
         $this->assertNull($response->viewData('currentSlot'));
         $this->assertCount(0, $response->viewData('todaySchedule'));
         $this->assertSame(0, $response->viewData('unresolvedAbsencesCount'));
