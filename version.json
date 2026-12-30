@@ -1,33 +1,33 @@
 {
-    "version": "9.1.327",
-    "installed_version": "9.1.327",
-    "release_id": "20261230.016",
-    "build": "20261230.016",
-    "commit": "53b2258",
+    "version": "9.1.328",
+    "installed_version": "9.1.328",
+    "release_id": "20261230.017",
+    "build": "20261230.017",
+    "commit": "a77f620",
     "release_date": "2026-12-30",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.327",
+        "version": "9.1.328",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Show a readable time in the teacher's check-in alert"
+            "Let teachers mark the room on a map when their laptop cannot find it"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.327",
-            "build": "20261230.016",
+            "version": "9.1.328",
+            "build": "20261230.017",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.327",
-            "build": "20261230.016",
-            "sw_version": "v20261230016",
+            "version": "9.1.328",
+            "build": "20261230.017",
+            "sw_version": "v20261230017",
             "min_supported_version": null
         },
         "android": {
