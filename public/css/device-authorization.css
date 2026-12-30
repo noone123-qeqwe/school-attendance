@@ -308,10 +308,9 @@ body.device-auth-page {
 
 .da-camera-box {
     position: relative;
-    /* Takes the camera's shape (js/face-camera-capture.js fitPreview), so the picture fills it. */
-    --camera-stage-h: clamp(230px, 72svh, 640px);
-    width: min(100%, calc(var(--camera-stage-h) * var(--camera-aspect, 0.75)));
-    aspect-ratio: var(--camera-aspect, 0.75);
+    /* Always square. The camera picture fills it and its longer side is cut off evenly. */
+    width: min(100%, clamp(230px, 72svh, 640px));
+    aspect-ratio: 1;
     border-radius: 18px;
     overflow: hidden;
     background: #070305;
@@ -323,8 +322,12 @@ body.device-auth-page {
 }
 
 .da-camera-box video {
-    width: 100%;
-    height: 100%;
+    /* Keeps the camera's shape (js/face-camera-capture.js fitPreview) and reaches past the box,
+       so the face outline still lands on the face. object-fit: cover would misplace it. */
+    flex: none;
+    width: max(100%, calc(100% * var(--camera-aspect, 1)));
+    height: auto;
+    aspect-ratio: var(--camera-aspect, 1);
     object-fit: contain;
     transform: scaleX(-1);
 }

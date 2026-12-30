@@ -77,9 +77,13 @@ try {
                 await new Promise(done => setTimeout(done, 150));
                 const scale = Math.min(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight), box = video.parentElement.getBoundingClientRect();
                 return { barX: video.clientWidth - video.videoWidth * scale, barY: video.clientHeight - video.videoHeight * scale,
+                    gapX: box.width - video.clientWidth, gapY: box.height - video.clientHeight,
+                    offX: video.offsetLeft * 2 + video.clientWidth - video.parentElement.clientWidth, offY: video.offsetTop * 2 + video.clientHeight - video.parentElement.clientHeight,
                     width: box.width, height: box.height, room: video.parentElement.parentElement.clientWidth, wide: document.documentElement.scrollWidth - innerWidth };
             })()`);
             assert.ok(r.barX < 3 && r.barY < 3, `${page} ${width}x${height}: empty space beside the picture ${JSON.stringify(r)}`);
+            assert.ok(r.gapX < 3 && r.gapY < 3 && Math.abs(r.offX) < 3 && Math.abs(r.offY) < 3, `${page} ${width}x${height}: the picture must cover the box from its middle ${JSON.stringify(r)}`);
+            if (page === 'device') assert.ok(Math.abs(r.width - r.height) < 1, `The sign-in box must be square ${JSON.stringify(r)}`);
             assert.ok(r.wide <= 0 && r.height <= height * .73 + 1 && r.width > 120, JSON.stringify(r));
             if (process.env.SHOTS) {
                 const { writeFileSync } = await import('node:fs');
