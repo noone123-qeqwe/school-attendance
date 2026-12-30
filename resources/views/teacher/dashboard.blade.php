@@ -226,7 +226,8 @@
 
     {{-- ── 3. Conditional Holiday Banner ──────────────────────────────────── --}}
     @if(!empty($todayHoliday))
-        <section class="tf-dash-banner is-holiday" aria-label="Holiday notice">
+        <section class="tf-dash-banner is-holiday" aria-label="Holiday notice"
+                 data-alert-banner data-alert-key="teacher-holiday" data-alert-version="{{ today()->toDateString() }}:{{ $todayHoliday->name }}" data-alert-label="Dismiss holiday notice">
             <div class="tf-dash-banner-icon" aria-hidden="true">
                 <i class="bi bi-calendar-heart"></i>
             </div>

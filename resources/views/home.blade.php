@@ -17,6 +17,14 @@
 
     $atRiskSubjects = $attendanceStanding['at_risk_subjects'] ?? [];
     $attentionCount = ($deviceLocked ? 1 : 0) + $activeWarnings->count() + $unresolvedAbsencesCount + count($atRiskSubjects);
+    // Closing the short notice lasts until something in it changes.
+    $attentionVersion = implode('|', [
+        $deviceLocked ? 'locked' : '',
+        $activeWarnings->sortBy('id')->map(fn ($warning) => $warning->id . ':' . $warning->updated_at?->format('U.u'))->implode(','),
+        $unresolvedAbsencesCount . ':' . $unresolvedAbsences->pluck('id')->implode(','),
+        collect($atRiskSubjects)->pluck('code')->sort()->implode(','),
+    ]);
+    $onlyWarnings = $attentionCount > 0 && $attentionCount === $activeWarnings->count();
 @endphp
 
 <div class="sf-dash-stack dashboard-content">
@@ -184,11 +192,14 @@
             @endif
 
             @if($attentionCount)
-                <a href="#studentTasks" class="sf-alert-jump">
-                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                    {{ $deviceLocked ? 'Attendance device locked' : 'Needs your attention (' . $attentionCount . ')' }}
-                    <i class="bi bi-arrow-down" aria-hidden="true"></i>
-                </a>
+                <div class="sf-alert-jump" data-alert-banner data-alert-key="student-attention"
+                     data-alert-version="{{ $attentionVersion }}" data-alert-label="Dismiss attention notice">
+                    <a href="#studentTasks">
+                        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                        {{ $deviceLocked ? 'Attendance device locked' : 'Needs your attention (' . $attentionCount . ')' }}
+                        <i class="bi bi-arrow-down" aria-hidden="true"></i>
+                    </a>
+                </div>
             @endif
 
             {{-- Today's schedule and recent records --}}
@@ -335,7 +346,7 @@
             @include('partials.student-dashboard-stats')
 
             {{-- Needs Your Attention --}}
-            <section id="studentTasks" tabindex="-1" class="sf-card {{ $attentionCount ? 'has-alerts' : '' }}" aria-label="Needs your attention">
+            <section id="studentTasks" tabindex="-1" class="sf-card {{ $attentionCount ? 'has-alerts' : '' }}" aria-label="Needs your attention" @if($onlyWarnings) data-alert-group @endif>
                 <div class="sf-card-head">
                     <h2 class="sf-card-title">Needs your attention</h2>
                     <span class="sf-pill sf-mono {{ $attentionCount === 0 ? 'is-emerald' : 'is-danger' }}">{{ $attentionCount }}</span>

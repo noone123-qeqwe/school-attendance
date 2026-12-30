@@ -160,6 +160,32 @@ class StudentHomeActionsTest extends TestCase
         $this->assertSame(0, $response->viewData('unresolvedAbsencesCount'));
     }
 
+    public function test_every_attention_notice_can_be_closed_until_it_changes(): void
+    {
+        $student = $this->student('one');
+        $warning = \App\Models\Warning::create(['user_id' => $student->id, 'subject_code' => 'General', 'type' => 'warning', 'message' => 'Automated System Warning: 29 unexcused absences.']);
+        $page = function () use ($student): string {
+            \Illuminate\Support\Facades\Cache::flush();
+
+            return (string) $this->actingAs($student)->get(route('home'))->assertOk()->getContent();
+        };
+        $version = function (string $html, string $key): string {
+            $this->assertSame(1, preg_match('/data-alert-key="' . $key . '"\s+data-alert-version="([^"]+)"/', $html, $match), $key);
+
+            return $match[1];
+        };
+        $first = $page();
+        $this->assertStringContainsString('1 Attendance Warning', $first);
+        $this->assertStringNotContainsString('sf-attention-item" data-alert-required', $first);
+
+        $this->travel(1)->minutes();
+        $warning->update(['message' => 'Automated System Warning: 30 unexcused absences.']);
+        $second = $page();
+        foreach (['student-attention', 'student-attendance-warnings'] as $key) {
+            $this->assertNotSame($version($first, $key), $version($second, $key), $key);
+        }
+    }
+
     public function test_historical_record_remains_visible_after_subject_is_removed(): void
     {
         $student = $this->student('one');

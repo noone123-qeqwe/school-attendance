@@ -39,7 +39,8 @@
     <h1 class="visually-hidden">School Operations</h1>
     @if($expiredSessions > 0)
         <div role="status">
-            <x-alert-banner class="alert-card critical" :required="true">
+            <x-alert-banner class="alert-card critical" alert-key="admin-expired-sessions"
+                            :version="today()->toDateString() . ':' . $expiredSessions" dismiss-label="Dismiss expired session notice">
                 <i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>
                 <span>{{ $expiredSessions }} QR session(s) have expired but are still marked active.</span>
             </x-alert-banner>
@@ -86,7 +87,8 @@
     </section>
 
     @if(($kpi['studentsWithRecentAbsenceWarnings'] ?? 0) > 0)
-        <div class="af-dashboard-alert" role="status">
+        <div class="af-dashboard-alert" role="status" data-alert-banner data-alert-key="admin-absence-warnings"
+             data-alert-version="{{ today()->toDateString() }}:{{ $kpi['studentsWithRecentAbsenceWarnings'] }}" data-alert-label="Dismiss absence warnings">
             <span class="af-dashboard-alert-icon" aria-hidden="true"><i class="bi bi-exclamation-triangle-fill"></i></span>
             <span><strong>{{ number_format($kpi['studentsWithRecentAbsenceWarnings']) }} {{ Str::plural('student', $kpi['studentsWithRecentAbsenceWarnings']) }} flagged</strong> for 3+ unexcused absences or late arrivals in one subject in the last 30 days.</span>
             <a href="{{ route('admin.early-warnings') }}" class="af-link">Review warnings &rarr;</a>

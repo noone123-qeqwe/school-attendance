@@ -123,13 +123,14 @@
         order: -4;
         grid-column: 1 / -1;
         color: var(--sf-amber-text);
-        padding: 8px 14px;
+        padding: 0 14px;
         min-height: 44px;
         font-size: 0.8125rem;
         font-weight: 600;
         border-radius: 10px;
         background: var(--sf-amber-bg);
     }
+    .sf-alert-jump > a { display: flex; flex: 1; align-items: center; gap: 8px; min-height: 44px; color: inherit; }
     .sf-alert-jump i:last-child { margin-left: auto; }
     .sf-dash-grid #today-schedule { order: -3; }
     .sf-dash-grid .sf-standing { order: -2; }
