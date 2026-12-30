@@ -10,7 +10,8 @@ return [
     'threads' => (string) env('FACE_MATCH_THREADS', '1'),
     'diagnostics' => (bool) env('FACE_MATCH_DIAGNOSTICS', false),
     'reference_cache_ttl' => max(0, (int) env('FACE_MATCH_REFERENCE_CACHE_TTL', 86400)),
-    'attendance_enabled' => (bool) env('FACE_ATTENDANCE_LIVENESS_ENABLED', false),
+    // Face check-in for students with consent and a saved face. Set to false to switch it off.
+    'attendance_enabled' => (bool) env('FACE_ATTENDANCE_LIVENESS_ENABLED', true),
     'attendance_pad_threshold' => env('FACE_ATTENDANCE_PAD_THRESHOLD', 0.90),
     // MiniFASNet anti-spoof models. For these user IDs both must pass attendance_pad_threshold,
     // in place of attendance_pad_model, at registration, sign-in and face check-in.

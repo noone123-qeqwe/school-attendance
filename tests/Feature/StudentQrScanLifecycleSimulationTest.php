@@ -319,6 +319,24 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
                 ->assertOk()
                 ->assertSee($subject->code);
 
+            // The page offers face beside the fingerprint, or a way to set it up. Switched off, it shows neither.
+            foreach (['attendance_pad_model', 'detector_model', 'recognizer_model'] as $model) {
+                config()->set('face_match.'.$model, __FILE__);
+            }
+            $page = fn () => $this->withHeaders(['X-Device-Key' => $aliceDeviceKey])->get(route('qr.scan', ['token' => $token]))->assertOk();
+            config()->set('face_match.attendance_enabled', false);
+            $page()->assertDontSee('id="btnMethodFace"', false)->assertDontSee('id="faceSetupOption"', false);
+            config()->set('face_match.attendance_enabled', true);
+            $page()->assertDontSee('id="btnMethodFace"', false)->assertSee('id="faceSetupOption"', false)
+                ->assertSee(route('settings.biometrics.face'), false);
+            ob_start();
+            imagejpeg(imagecreatetruecolor(200, 200));
+            $jpeg = (string) ob_get_clean();
+            app(\App\Services\ProfileFacePhotoService::class)->saveCameraViews($alice, ['front' => $jpeg, 'left' => $jpeg, 'right' => $jpeg]);
+            app(\App\Services\FaceAttendanceConsent::class)->update($alice, $alice, 'adult_student');
+            $page()->assertSee('id="btnMethodFace"', false)->assertDontSee('id="faceSetupOption"', false)
+                ->assertSee('"activeMethod":"fingerprint"', false);
+
             // 6. Browser fetches WebAuthn QR verification challenge via POST /qr/verify-options
             // Preserve the signed-in browser session across the JSON options and completion requests.
             $this->withCredentials()->withCookie(config('session.cookie'), app('session')->getId());

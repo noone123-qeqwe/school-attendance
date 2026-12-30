@@ -78,11 +78,11 @@
         {{-- Method Selector (when both face and fingerprint available) --}}
         @if(!empty($hasFaceMethod) && !empty($hasFingerprint))
         <div class="method-selector" id="methodSelector" style="display: none;">
-            <button type="button" class="method-btn @if($defaultMethod === 'face') active @endif" id="btnMethodFace" onclick="switchMethod('face')">
-                <i class="bi bi-person-bounding-box"></i> Live Face Match
-            </button>
             <button type="button" class="method-btn @if($defaultMethod === 'fingerprint') active @endif" id="btnMethodFp" onclick="switchMethod('fingerprint')">
                 <i class="bi bi-fingerprint"></i> Fingerprint
+            </button>
+            <button type="button" class="method-btn @if($defaultMethod === 'face') active @endif" id="btnMethodFace" onclick="switchMethod('face')">
+                <i class="bi bi-person-bounding-box"></i> Live Face Match
             </button>
         </div>
         @endif
@@ -161,6 +161,15 @@
         <button class="retry-btn" id="retryFpBtn" onclick="doFingerprint()">
             <i class="bi bi-fingerprint"></i> Try Fingerprint Again
         </button>
+
+        @if(!empty($canSetUpFace))
+        <div id="faceSetupOption" style="display: none; margin-top: 12px;">
+            <a href="{{ route('settings.biometrics.face') }}" class="btn-retry-face" style="text-decoration: none;">
+                <i class="bi bi-person-bounding-box" aria-hidden="true"></i> Set up face verification
+            </a>
+            <p class="v-sub" style="margin: 8px 0 0;">Save your face once, then scan the class code again.</p>
+        </div>
+        @endif
 
         {{-- Hidden form --}}
         <form id="attendanceForm" action="{{ route('qr.confirm') }}" method="POST" style="display:none;">

@@ -862,6 +862,8 @@ function startBiometric() {
     if (selector && HAS_FACE_METHOD && HAS_FINGERPRINT) {
         selector.style.display = 'flex';
     }
+    var faceSetup = document.getElementById('faceSetupOption');
+    if (faceSetup) faceSetup.style.display = 'block';
 
     // Never automatically invoke a biometric prompt without explicit user interaction.
     if (ACTIVE_METHOD === 'face' && HAS_FACE_METHOD) {

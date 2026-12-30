@@ -2566,7 +2566,9 @@ class QrAttendanceController extends Controller
             'hasProfilePhoto' => $hasCustomPhoto,
             'hasFaceMethod'   => $hasCustomPhoto,
             'hasFingerprint'  => $hasCredentials,
-            'defaultMethod'   => $hasCustomPhoto ? 'face' : 'fingerprint',
+            // The phone's own fingerprint check is quicker, so face is the second choice.
+            'defaultMethod'   => $hasCredentials ? 'fingerprint' : 'face',
+            'canSetUpFace'    => !$hasCustomPhoto && $this->faceAttendanceCanBeSetUp(),
             'faceAdditionalFactor' => Setting::get('face_verification_additional_factor', 'none'),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -3289,6 +3291,14 @@ class QrAttendanceController extends Controller
         return $this->faceAttendanceApproved($student)
             && app(LiveProfileFaceMatcher::class)->attendanceReady()
             && app(ProfileFacePhotoService::class)->hasCameraEnrollment($student);
+    }
+
+    /** The school offers face check-in, so a student without it only has to save their face. */
+    private function faceAttendanceCanBeSetUp(): bool
+    {
+        return config('face_match.attendance_enabled')
+            && app(\App\Services\FeatureFlagService::class)->enabled('feature.face_verification')
+            && app(LiveProfileFaceMatcher::class)->attendanceReady();
     }
 
     private function faceAttendanceApproved(User $student): bool
