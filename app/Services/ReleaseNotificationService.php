@@ -32,7 +32,7 @@ class ReleaseNotificationService
             return false;
         }
 
-        $message = "Smart Classroom Attendance has been updated to version {$version}.";
+        $message = "The Smart Classroom Attendance System has been updated to version {$version}.";
         foreach ($notes as $note) {
             if (!is_string($note) || trim($note) === '') {
                 continue;

@@ -157,7 +157,7 @@ class ChangelogService
             'version_tag' => $versionTag,
             'version_display' => 'VERSION ' . ltrim($version, 'v'),
             'title' => $release['title'] ?? 'Software Update Available',
-            'description' => $release['description'] ?? 'A new version of Smart Attendance is ready.',
+            'description' => $release['description'] ?? 'A new version of the Smart Classroom Attendance System is ready.',
             'features' => $features,
             'improvements' => $improvements,
             'bugFixes' => $bugFixes,

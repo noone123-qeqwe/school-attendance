@@ -176,4 +176,23 @@ class LoginPageUiTest extends TestCase
         $this->assertStringContainsString('aria-describedby="loginErrorAlert"', $html);
         $this->assertStringContainsString('id="rememberDevice"', $html);
     }
+
+    public function test_every_page_before_sign_in_uses_one_name_and_one_label_for_the_terms(): void
+    {
+        foreach (['login', 'register', 'otp.forgot.form'] as $page) {
+            $html = html_entity_decode((string) $this->get(route($page))->assertOk()->getContent());
+            $this->assertStringContainsString('Smart Classroom Attendance System', $html, $page);
+            $this->assertStringNotContainsString('Colleges Mobo', $html, $page);
+            $this->assertStringNotContainsString('Terms of Service', $html, $page);
+            $this->assertStringNotContainsString('Privacy Policy</a>', $html, $page);
+            $this->assertStringContainsString('Terms & Conditions</a>', $html, $page);
+        }
+        $this->get(route('login'))->assertSee('Use your fingerprint or face');
+    }
+
+    public function test_the_welcome_screen_button_says_where_it_goes(): void
+    {
+        $this->get(route('intro'))->assertOk()
+            ->assertSee('<span id="skipBtnLabel">Sign in</span>', false)->assertDontSee('Intelligent Attendance');
+    }
 }

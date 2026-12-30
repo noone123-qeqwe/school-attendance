@@ -37,13 +37,13 @@
     }
 
     $mobileSubTitle = match (true) {
-        request()->routeIs('parent.calendar*', 'parent.attendance.calendar', 'parent.child') => $selectedChildItem['section_label'] ?? 'Osmeña Colleges Mobo',
+        request()->routeIs('parent.calendar*', 'parent.attendance.calendar', 'parent.child') => $selectedChildItem['section_label'] ?? 'Osmeña Colleges',
         request()->routeIs('parent.schedule') => $selectedChildItem['name'] ?? 'Weekly Timetable',
         request()->routeIs('parent.excuses', 'parent.excuse.show') => $pendingExcuses . ' Pending',
         request()->routeIs('parent.notifications*') => $unreadAlerts . ' Unread',
         request()->routeIs('parent.link*') => $childrenCount . ' Linked',
         request()->routeIs('parent.profile*') => 'Parent / Guardian',
-        default => 'Osmeña Colleges Mobo',
+        default => 'Osmeña Colleges',
     };
 
     $showGlobalChildSwitcher = !empty($childrenList) && !request()->routeIs('parent.profile*', 'parent.link*', 'parent.excuses*', 'parent.child.excuse', 'parent.excuse.show', 'parent.notifications*');
@@ -473,7 +473,7 @@
             <div class="pf-modal-head">
                 <div>
                     <h3 id="logoutConfirmTitle">Sign out?</h3>
-                    <p>End your current Smart Attendance guardian session</p>
+                    <p>You can sign in again at any time</p>
                 </div>
                 <button type="button" class="pf-modal-close" data-close-modal="logoutConfirmModal" aria-label="Close">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>

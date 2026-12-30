@@ -355,7 +355,7 @@ function scalRenderDay(dateStr) {
         const baseSub = scalDataState !== 'ready' ? ''
             : evts.length > 0
             ? (evts.length + ' ' + (evts.length === 1 ? 'activity' : 'activities'))
-            : 'Clear day — no logs or notices';
+            : '';
         subEl.textContent = [rel, baseSub].filter(Boolean).join(' · ');
     }
 
@@ -409,7 +409,7 @@ function scalRenderDay(dateStr) {
         const msg = document.createElement('div');
         msg.className = 'sf-cal-empty-day';
         const copy = document.createElement('div');
-        copy.textContent = 'No check-ins, absences, or campus notices on this date.';
+        copy.textContent = 'Nothing on this day.';
         msg.appendChild(copy);
 
         const nextCampus = scalCampusHighlights().find(h => h.dateStr > dateStr);

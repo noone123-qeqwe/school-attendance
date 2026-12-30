@@ -275,8 +275,8 @@
     <!-- Animated Branding -->
     <div class="branding" data-skip-intro>
         <img src="{{ asset('images/logo-288.webp') }}" class="intro-logo" id="introLogo" alt="" width="96" height="96" hidden>
-        <h1>{{ config('app.name', 'Smart Classroom') }}</h1>
-        <p id="introTagline">Intelligent Attendance</p>
+        <h1>{{ config('app.name') }}</h1>
+        <p id="introTagline">Osmeña Colleges</p>
         <p class="intro-status" id="introStatus" role="status" aria-live="polite" hidden>{{ Auth::check() ? 'Opening your dashboard…' : 'Opening sign-in…' }}</p>
         <p class="intro-recovery" id="introRecovery" hidden>The next page is taking longer than usual. Tap “Continue now” to try again.</p>
     </div>
@@ -287,8 +287,8 @@
     </div>
 
     <!-- Skip button -->
-    <a href="{{ $destUrl }}" class="skip-btn" id="skipBtn" aria-label="Skip Intro Video">
-        <span id="skipBtnLabel">Skip Intro</span>
+    <a href="{{ $destUrl }}" class="skip-btn" id="skipBtn" aria-label="{{ Auth::check() ? 'Open your dashboard' : 'Sign in' }}">
+        <span id="skipBtnLabel">{{ Auth::check() ? 'Open dashboard' : 'Sign in' }}</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="9 18 15 12 9 6"></polyline>
         </svg>

@@ -22,7 +22,7 @@
             <a href="{{ url('/') }}" class="brand-logo">
                 <img src="{{ asset('images/logo-288.webp') }}" alt="Osmeña Colleges 1948" class="brand-crest">
                 <span class="brand-copy">
-                    <span class="brand-title">Smart Classroom Attendance</span>
+                    <span class="brand-title">Smart Classroom Attendance System</span>
                     <span class="brand-sub">Osmeña Colleges</span>
                 </span>
             </a>
@@ -389,7 +389,7 @@
                     @include('partials.get-app-link', ['class' => 'auth-links'])
 
                     <div class="reg-legal-footer">
-                        <a href="{{ route('privacy') }}">Privacy Policy</a>
+                        <a href="{{ route('privacy') }}">Privacy Notice</a>
                         <span class="reg-legal-sep" aria-hidden="true">·</span>
                         <a href="{{ route('terms') }}">Terms &amp; Conditions</a>
                     </div>

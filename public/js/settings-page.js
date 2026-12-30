@@ -1182,7 +1182,7 @@ function downloadRecoveryCodes() {
         return;
     }
     const codes = Array.from(chips).map(el => el.textContent.trim()).join('\n');
-    const content = "SMART ATTENDANCE - EMERGENCY RECOVERY CODES\nGenerated: " + new Date().toLocaleString() + "\nAccount: " + String((window.__SETTINGS_CONFIG__ || {}).userEmail || '') + "\n\n" + codes + "\n\nStore these keys in a safe, offline location.";
+    const content = "SMART CLASSROOM ATTENDANCE SYSTEM - EMERGENCY RECOVERY CODES\nGenerated: " + new Date().toLocaleString() + "\nAccount: " + String((window.__SETTINGS_CONFIG__ || {}).userEmail || '') + "\n\n" + codes + "\n\nStore these keys in a safe, offline location.";
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

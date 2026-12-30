@@ -161,9 +161,6 @@ body::after {
     color: var(--oc-text, #F3F0EC);
     letter-spacing: -0.015em;
     line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .brand-sub {
@@ -1567,4 +1564,10 @@ body::after {
     .reg-grid-2 { margin-bottom: 10px; }
     .role-card { min-height: 54px; padding-block: 7px; }
     .registration-footer { margin-top: 10px; padding-top: 10px; }
+}
+
+/* Phones: every link under the form is 44px high to tap. */
+@media (max-width: 899px), (pointer: coarse) {
+    .registration-footer { gap: 0; }
+    .registration-footer a { display: inline-flex; align-items: center; min-height: 44px; }
 }

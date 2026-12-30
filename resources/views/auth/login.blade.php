@@ -59,8 +59,8 @@
     <div class="login-topbar-brand">
         <img src="{{ asset('images/logo-288.webp') }}" alt="" class="glass-logo">
         <div class="login-topbar-copy">
-            <div class="login-topbar-title">Smart Classroom Attendance</div>
-            <div class="login-topbar-sub">Osme&ntilde;a Colleges Mobo</div>
+            <div class="login-topbar-title">Smart Classroom Attendance System</div>
+            <div class="login-topbar-sub">Osme&ntilde;a Colleges</div>
         </div>
     </div>
     <div class="campus-caption">
@@ -70,84 +70,7 @@
     </div>
 </header>
 
-<!-- Footer Info Modals -->
-<div id="footerModalOverlay" style="display:none;position:fixed;inset:0;height:var(--oc-usable-h,auto);background:rgba(0,0,0,0.65);z-index:99999;backdrop-filter:blur(6px);opacity:0;transition:opacity 0.25s;">
-    <div id="footerModalContent" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.95);background:linear-gradient(145deg,#1a1218 0%,#0d0a0f 100%);border:1px solid rgba(207,164,111,0.25);border-radius:20px;padding:32px;max-width:520px;width:92%;max-height:80%;overflow-y:auto;color:#f3e7cd;box-shadow:0 25px 60px rgba(0,0,0,0.5);transition:transform 0.25s;">
-        <button type="button" id="footerModalCloseBtn" aria-label="Close" style="position:absolute;top:14px;right:14px;background:rgba(255,255,255,0.08);border:none;color:#b39b82;width:32px;height:32px;border-radius:50%;font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
-        <div id="footerModalBody"></div>
-    </div>
-</div>
 <script @cspNonce>
-const footerModals = {
-    privacy: `<h3 style="margin:0 0 16px;color:#cfa46f;font-size:1.2rem;"><i class="bi bi-shield-lock-fill me-2"></i>Privacy Policy</h3>
-        <p style="color:#b39b82;line-height:1.7;font-size:0.9rem;">The Smart Classroom Attendance System collects only the data necessary for attendance tracking. This includes:</p>
-        <ul style="color:#b39b82;line-height:1.9;font-size:0.85rem;padding-left:20px;">
-            <li>Student information (name, ID, course, section)</li>
-            <li>Attendance records (timestamps, location data during scan)</li>
-            <li>Device identifiers for binding verification</li>
-            <li>Biometric credential IDs (WebAuthn — no biometric data is stored)</li>
-        </ul>
-        <p style="color:#b39b82;line-height:1.7;font-size:0.9rem;">Your data is stored securely and is only accessible to authorized school personnel. We do not share personal data with third parties.</p>`,
-    terms: `<h3 style="margin:0 0 16px;color:#cfa46f;font-size:1.2rem;"><i class="bi bi-file-earmark-text-fill me-2"></i>Terms of Service</h3>
-        <p style="color:#b39b82;line-height:1.7;font-size:0.9rem;">By using the Smart Classroom Attendance System, you agree to:</p>
-        <ul style="color:#b39b82;line-height:1.9;font-size:0.85rem;padding-left:20px;">
-            <li>Use the system only for legitimate attendance purposes</li>
-            <li>Not share your login credentials with others</li>
-            <li>Not attempt to manipulate or falsify attendance records</li>
-            <li>Report any system issues to the school administration</li>
-            <li>Comply with the institution's academic policies</li>
-        </ul>
-        <p style="color:#b39b82;line-height:1.7;font-size:0.9rem;">Violations may result in disciplinary action as determined by the institution.</p>`
-};
-function showFooterModal(type) {
-    var body = document.getElementById('footerModalBody');
-    if (body) body.innerHTML = footerModals[type] || '';
-    const overlay = document.getElementById('footerModalOverlay');
-    if (overlay) {
-        overlay.style.display = 'block';
-        requestAnimationFrame(() => {
-            overlay.style.opacity = '1';
-            var content = document.getElementById('footerModalContent');
-            if (content) content.style.transform = 'translate(-50%,-50%) scale(1)';
-        });
-    }
-}
-function closeFooterModal() {
-    const overlay = document.getElementById('footerModalOverlay');
-    if (!overlay) return;
-    overlay.style.opacity = '0';
-    var content = document.getElementById('footerModalContent');
-    if (content) content.style.transform = 'translate(-50%,-50%) scale(0.95)';
-    setTimeout(() => { overlay.style.display = 'none'; }, 250);
-}
-window.showFooterModal = showFooterModal;
-window.closeFooterModal = closeFooterModal;
-
-document.addEventListener('DOMContentLoaded', function() {
-    document.querySelectorAll('[data-footer-modal]').forEach(function(link) {
-        link.addEventListener('click', function(e) {
-            e.preventDefault();
-            var type = link.getAttribute('data-footer-modal');
-            showFooterModal(type);
-        });
-    });
-    var overlay = document.getElementById('footerModalOverlay');
-    if (overlay) {
-        overlay.addEventListener('click', function(e) {
-            if (e.target === overlay) {
-                closeFooterModal();
-            }
-        });
-    }
-    var closeBtn = document.getElementById('footerModalCloseBtn');
-    if (closeBtn) {
-        closeBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            closeFooterModal();
-        });
-    }
-});
-
 function syncPasswordToggleButton(button, input) {
     if (!button || !input) return;
     const isVisible = input.type === 'text';
@@ -427,7 +350,7 @@ if (document.readyState === 'loading') {
                         </span>
                         <span class="fp-row-copy">
                             <span class="fp-row-label" id="fpLabel">Sign in with Biometrics</span>
-                            <span class="fp-row-description" id="fpRowHint">Use this device’s secure sign-in options</span>
+                            <span class="fp-row-description" id="fpRowHint">Use your fingerprint or face</span>
                         </span>
                         <svg class="fp-row-arrow" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
@@ -473,8 +396,8 @@ if (document.readyState === 'loading') {
     <small class="login-footer-copyright"><span class="login-footer-copyright-main">&copy; {{ date('Y') }} Osme&ntilde;a Colleges.</span> <span class="login-footer-copyright-rights">All rights reserved.</span></small>
     <div class="login-footer-right">
         <nav class="login-footer-links" aria-label="Legal links">
-            <a href="{{ route('privacy') }}"><i class="bi bi-shield-lock" aria-hidden="true"></i>Privacy Policy</a>
-            <a href="{{ route('terms') }}"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Terms of Service</a>
+            <a href="{{ route('privacy') }}"><i class="bi bi-shield-lock" aria-hidden="true"></i>Privacy Notice</a>
+            <a href="{{ route('terms') }}"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>Terms &amp; Conditions</a>
         </nav>
     </div>
 </footer>

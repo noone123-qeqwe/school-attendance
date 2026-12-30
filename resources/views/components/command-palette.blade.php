@@ -104,7 +104,7 @@
                 <span><kbd>ESC</kbd> Close</span>
             </div>
             <div class="cmd-palette-footer-brand">
-                <i class="bi bi-shield-check" aria-hidden="true"></i> Smart Attendance Command
+                <i class="bi bi-shield-check" aria-hidden="true"></i> Smart Classroom Attendance System
             </div>
         </div>
     </div>

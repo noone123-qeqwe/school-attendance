@@ -339,10 +339,6 @@
                             @endif
                         </span>
                     </button>
-                    @else
-                    <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" data-trigger-logout>
-                        Sign out
-                    </button>
                     @endunless
                 </div>
             </header>
@@ -448,7 +444,7 @@
             <div class="sf-modal-head">
                 <div>
                     <h3 id="logoutConfirmTitle">Sign out?</h3>
-                    <p>End your current Smart Attendance session</p>
+                    <p>You can sign in again at any time</p>
                 </div>
                 <button type="button" class="sf-modal-close" data-close-modal="logoutConfirmModal" aria-label="Close">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>

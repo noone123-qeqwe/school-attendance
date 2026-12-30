@@ -2511,7 +2511,7 @@ html.login-page .login-layout { background: transparent; }
 @media (pointer: coarse) {
     #forgotPasswordLink,
     #useRecoveryCodeLink,
-    html body .glass-link-row a { display: inline-flex; align-items: center; min-height: 40px; }
+    html body .glass-link-row a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
 /* Sign-in messages float over the page, so showing or closing one never moves the form. */
@@ -2586,4 +2586,16 @@ html.login-page .login-layout { background: transparent; }
 /* No room left above the title; the logo is still in the top corner. */
 @media (min-width: 900px) and (min-aspect-ratio: 11/10) and (max-height: 630px) {
     .login-page .login-card-seal { display: none; }
+}
+
+/* Phones: every text link is 44px high to tap. The spacing comes from the links, so the look stays the same. */
+@media (max-width: 899px), (pointer: coarse) {
+    .login-page .login-forgot-row > :is(.glass-forgot-link, #loginDeviceChoice .glass-remember-label),
+    .login-page .login-recovery-row button,
+    .login-page .glass-link-row a { display: inline-flex; align-items: center; min-height: 44px; padding-block: 0; }
+    .login-page .login-recovery-row { margin: 0; }
+    .login-page .login-topbar-title { text-wrap: balance; }
+    .login-page .glass-link-row { margin-top: 0; padding-top: 0; }
+    .login-page .login-recovery-row + *, .login-page form + .glass-link-row { margin-top: 2px; }
+    .login-page .login-footer-links a { min-height: 44px; }
 }

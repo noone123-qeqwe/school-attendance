@@ -290,7 +290,6 @@
 
     /* Headings and single, full-size panels keep the whole row. */
     .sf-content .sf-settings-panel.active > :not(.sf-card),
-    .sf-content #tab-profile > .sf-card:last-of-type:nth-child(even),
     .sf-content #tab-recovery > .sf-card { grid-column: 1 / -1; }
 
     .tf-content .teacher-settings #tab-preferences > .ts-card:first-of-type { grid-row: span 2; height: 100%; }

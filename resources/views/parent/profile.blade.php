@@ -256,7 +256,7 @@
                             </div>
                             <div class="pf-list-row">
                                 <span class="pf-card-sub">Campus</span>
-                                <span style="font-size:0.75rem;font-weight:500;">Osmeña Colleges Mobo</span>
+                                <span style="font-size:0.75rem;font-weight:500;">Osmeña Colleges</span>
                             </div>
                             <div class="pf-list-row">
                                 <span class="pf-card-sub">Email</span>
@@ -977,7 +977,7 @@
             }
             const items = generatedRecoveryCodes.map((c, i) => '<li style="padding:6px 0;font-family:monospace;font-size:0.9375rem;">' + String(i + 1).padStart(2, '0') + '. ' + c + '</li>').join('');
             w.document.write('<!doctype html><html><head><title>Recovery Codes</title></head><body style="font-family:sans-serif;padding:28px;color:#180C10;">'
-                + '<h2 style="margin:0 0 6px;color:#4E1C28;">Osmeña Colleges Mobo — Guardian Recovery Codes</h2>'
+                + '<h2 style="margin:0 0 6px;color:#4E1C28;">Osmeña Colleges — Guardian Recovery Codes</h2>'
                 + '<p style="margin:0 0 18px;font-size:0.8125rem;color:#555;">Account: {{ e($user->email) }} · Each code works once.</p>'
                 + '<ul style="list-style:none;padding:0;columns:2;">' + items + '</ul>'
                 + '</body></html>');
@@ -989,7 +989,7 @@
         document.getElementById('downloadRecoveryCodesBtn')?.addEventListener('click', () => {
             if (!generatedRecoveryCodes.length) return;
             const blob = new Blob([
-                'Osmeña Colleges Mobo — Guardian Recovery Codes\nAccount: {{ $user->email }}\n\n' + generatedRecoveryCodes.join('\n')
+                'Osmeña Colleges — Guardian Recovery Codes\nAccount: {{ $user->email }}\n\n' + generatedRecoveryCodes.join('\n')
             ], { type: 'text/plain;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');

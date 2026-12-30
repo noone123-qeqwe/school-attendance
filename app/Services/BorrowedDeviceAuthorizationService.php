@@ -265,7 +265,7 @@ class BorrowedDeviceAuthorizationService
 
             $otp = Otp::generateWithExpiry($userId, $purpose, $expireMinutes, null, $cooldownSeconds);
             $plainCode = (string) $otp->plainCode();
-            $smsText = "Smart Classroom Attendance: Your device authorization code is {$plainCode}. Expires in {$expireMinutes} minutes. Never share this code.";
+            $smsText = "Smart Classroom Attendance System: Your device authorization code is {$plainCode}. Expires in {$expireMinutes} minutes. Never share this code.";
 
             $delivered = $sms->send($normalizedPhone, $smsText);
             if (!$delivered) {

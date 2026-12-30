@@ -48,7 +48,7 @@ class WebauthnService
             'publicKey' => [
                 'challenge' => $encodedChallenge,
                 'rp' => [
-                    'name' => config('app.name', 'Smart Attendance'),
+                    'name' => config('app.name'),
                     'id' => $this->rpId(),
                 ],
                 'user' => [

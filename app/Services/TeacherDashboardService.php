@@ -13,6 +13,7 @@ use App\Models\StudentAssistantAttendanceReport;
 use App\Models\Subject;
 use App\Models\User;
 use App\Models\Warning;
+use App\Support\Greeting;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -322,15 +323,8 @@ class TeacherDashboardService
             ->get();
 
         // 13. Hero Greeting & Dynamic Status Summary
-        $greetHour = $nowManila->hour;
-        $greeting = $greetHour < 12 ? 'Good morning' : ($greetHour < 17 ? 'Good afternoon' : 'Good evening');
-
-        $rawNameParts = preg_split('/\s+/', trim((string) ($teacher->name ?? 'Teacher'))) ?: [];
-        $honorifics = ['prof.', 'prof', 'dr.', 'dr', 'mr.', 'mr', 'ms.', 'ms', 'mrs.', 'mrs', 'engr.', 'engr'];
-        $firstName = $rawNameParts[0] ?? 'Teacher';
-        if (in_array(strtolower($firstName), $honorifics, true) && isset($rawNameParts[1])) {
-            $firstName = $rawNameParts[1];
-        }
+        $greeting = Greeting::at($nowManila);
+        $firstName = Greeting::firstName($teacher->name) ?: 'Teacher';
 
         $todayRows = $scheduleData['todayRows'];
         $upcomingRows = $scheduleData['upcomingRows'];

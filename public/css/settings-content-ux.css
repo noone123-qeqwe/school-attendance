@@ -312,54 +312,6 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
         touch-action: manipulation;
     }
 
-    /* Profile: keep the identity and editable contact field readable at 320px. */
-    body.sf-body #tab-profile .sf-profile-hero {
-        align-items: center;
-        gap: 12px 8px;
-        padding: 16px;
-    }
-
-    body.sf-body #tab-profile :is(.sf-avatar-cam-btn, .ppm-action-buttons) {
-        flex: 1 1 112px;
-    }
-
-    body.sf-body #tab-profile .ppm-btn-remove {
-        width: 100%;
-    }
-
-    /* Place both photo actions on one row. */
-    body.sf-body #tab-profile :is(.sf-avatar-cam-btn, .ppm-action-buttons) {
-        order: 1;
-        flex: 1 1 calc(50% - 6px);
-        min-width: 0;
-        align-self: stretch;
-    }
-
-    body.sf-body #tab-profile .ppm-action-buttons {
-        display: flex;
-    }
-
-    body.sf-body #tab-profile :is(.sf-avatar-cam-btn, .ppm-btn-remove) {
-        min-width: 0;
-        min-height: 44px;
-        padding-inline: 8px;
-        font-size: 0.75rem;
-    }
-
-    body.sf-body #tab-profile .ppm-btn-remove {
-        height: auto;
-    }
-
-    body.sf-body #tab-profile #phoneHint {
-        order: 0;
-    }
-
-    body.sf-body #tab-profile .sf-academic-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 12px 10px;
-        padding: 15px;
-    }
-
     body.sf-body #personalInfoForm .sf-card-body > div:first-of-type {
         display: grid !important;
         grid-template-columns: minmax(0, 1fr);
@@ -516,10 +468,6 @@ body.admin-portal .admin-settings-section > summary:focus-visible {
 }
 
 @media (max-width: 360px) {
-    body.sf-body #tab-profile .sf-academic-grid {
-        grid-template-columns: minmax(0, 1fr) !important;
-    }
-
     body.sf-body #tab-recovery .sf-settings-head > div:last-child {
         grid-template-columns: minmax(0, 1fr);
     }

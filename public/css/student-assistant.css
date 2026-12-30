@@ -89,8 +89,8 @@
 }
 .assistant-button { padding: 10px 16px; border: 1px solid transparent; border-radius: 10px; }
 .assistant-button > i, .assistant-text-link > i { flex: none; }
-.assistant-button--primary { background: #FAF8F5; color: #7A1A1A; border-color: #FAF8F5; font-weight: 750; }
-.assistant-button--primary:hover { background: #FFFFFF; color: #561313; }
+.assistant-button--primary { background: var(--sf-brand); color: #FFFFFF; border-color: rgba(216, 190, 196, 0.35); font-weight: 750; }
+.assistant-button--primary:hover { background: var(--sf-brand-hover); color: #FFFFFF; }
 .assistant-button--secondary { background: var(--surface-soft); color: var(--text-primary); border-color: var(--student-border-strong, var(--surface-border)); }
 .assistant-button--secondary:hover { background: var(--surface-hover); color: var(--text-primary); }
 .assistant-button:disabled { opacity: .55; cursor: wait; }

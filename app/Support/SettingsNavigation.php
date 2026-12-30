@@ -39,7 +39,7 @@ class SettingsNavigation
     /**
      * Settings sidebar groups matching the Account, Security & attendance, and App structure.
      *
-     * @return array<string, list<array{destination: string, icon: string, label: string, description: string}>>
+     * @return array<string, list<array{destination: string, icon: string, label: string, description: string, href?: string|null}>>
      */
     public static function groups(?User $user): array
     {
@@ -88,8 +88,10 @@ class SettingsNavigation
             [
                 'destination' => 'profile',
                 'icon' => 'bi-person-circle',
-                'label' => 'Profile',
+                'label' => $user?->isStudent() ? 'My Profile' : 'Profile',
                 'description' => $user?->isStudent() ? 'Photo and school information' : 'Photo and account information',
+                // A student's details are shown once, on their profile page.
+                'href' => $user?->isStudent() ? route('profile') : null,
             ],
         ];
 

@@ -2,7 +2,7 @@
 
 @section('portal-title', 'Policy Management')
 @section('page-title', 'Privacy & Terms')
-@section('page-sub', 'Manage, version, and publish Privacy Policy and Terms & Conditions')
+@section('page-sub', 'Manage, version, and publish Privacy Notice and Terms & Conditions')
 
 @section('content')
 <style>

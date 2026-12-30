@@ -49,7 +49,7 @@
         && strtolower((string) config('broadcasting.connections.reverb.options.scheme', 'https')) === 'https';
 
     $isGateRoute = request()->routeIs('admin.2fa.*', 'password.change.form') || (bool) ($adminUser?->must_change_password);
-    $schoolDisplayName = (string) config('app.name', 'Smart Attendance');
+    $schoolDisplayName = (string) config('app.name');
     try {
         $configuredSchool = trim((string) \App\Models\Setting::get('school_name', ''));
         if ($configuredSchool !== '') {

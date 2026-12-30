@@ -27,12 +27,14 @@
     foreach ($settingsGroups as $groupLabel => $items) {
         $sectionItems = [];
         foreach ($items as $item) {
+            $href = $item['href'] ?? null;
             $sectionItems[] = [
-                'type' => 'button',
+                'type' => $href ? 'link' : 'button',
+                'href' => $href,
                 'label' => $item['label'],
-                'active' => $item['destination'] === 'profile',
+                'active' => $item['destination'] === ($isStudentUser ? 'credentials' : 'profile'),
                 'extraClass' => 'settings-sidebar-item',
-                'attrs' => [
+                'attrs' => $href ? [] : [
                     'data-settings-page' => $item['destination'],
                     'aria-controls' => $contentId,
                 ],

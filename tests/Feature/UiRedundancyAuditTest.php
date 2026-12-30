@@ -301,9 +301,9 @@ class UiRedundancyAuditTest extends TestCase
             'student_number' => '2026-DEDUPE-1',
         ]);
 
-        // 1. Settings: single Change photo trigger, desktop-only Compact Sidebar, cached external CSS
+        // 1. Settings: no photo or details here (they are on My Profile), desktop-only Compact Sidebar, cached external CSS
         $settingsHtml = $this->actingAs($student)->get(route('settings'))->assertOk()->getContent();
-        $this->assertSame(1, substr_count($settingsHtml, 'for="ppmFileInput"'));
+        $this->assertStringNotContainsString('for="ppmFileInput"', $settingsHtml);
         $this->assertStringNotContainsString('id="ppmCameraBadge"', $settingsHtml);
         $this->assertStringNotContainsString('id="ppmHoverOverlay"', $settingsHtml);
         $this->assertMatchesRegularExpression('/sf-setting-row\s+sf-desktop-only[\s\S]*id="compactToggle"/', $settingsHtml);

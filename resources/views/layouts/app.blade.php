@@ -431,7 +431,7 @@
     @auth
         <x-modal id="logoutConfirmModal" title="Sign out?" icon="bi-box-arrow-right" maxWidth="sm">
             <p style="margin: 0; color: var(--ds-text-secondary, #D1C5B4); line-height: 1.55;">
-                Are you sure you want to sign out of your Smart Attendance session?
+                Are you sure you want to sign out?
             </p>
             <x-slot:footer>
                 <button type="button" class="btn btn-sm" id="cancelLogoutModalBtn"

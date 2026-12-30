@@ -8,7 +8,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>{{ isset($status) && $status === 'success' ? 'Excuse Submitted Successfully' : 'Excuse Submission Status' }} - Smart Classroom Attendance</title>
+    <title>{{ isset($status) && $status === 'success' ? 'Excuse Submitted Successfully' : 'Excuse Submission Status' }} - Smart Classroom Attendance System</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -353,7 +353,7 @@
 
             <div class="result-footer">
                 <i class="bi bi-shield-check" style="color:#D8BEC4;"></i>
-                <span>Osmeña Colleges Mobo &bull; Smart Classroom Attendance</span>
+                <span>Osmeña Colleges &bull; Smart Classroom Attendance System</span>
             </div>
         </div>
     </div>

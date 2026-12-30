@@ -4,5 +4,5 @@
 
 @section('content')
     <h1 id="error-title">Service Unavailable</h1>
-    <p>Smart Attendance is temporarily unavailable. Please check again in a few minutes.</p>
+    <p>The Smart Classroom Attendance System is temporarily unavailable. Please check again in a few minutes.</p>
 @endsection

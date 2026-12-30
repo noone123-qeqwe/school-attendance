@@ -30,8 +30,8 @@
 <body>
 
     <div class="header">
-        <h1>Osmeña Colleges Mobo</h1>
-        <p>Official Student Attendance Report</p>
+        <h1>Osmeña Colleges</h1>
+        <p>Mobo Campus · Official Student Attendance Report</p>
     </div>
 
     <table class="info-table">

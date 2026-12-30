@@ -3330,39 +3330,6 @@ body.sf-gate-mode .sf-main-wrap {
     min-width: 0;
 }
 
-/* Keep the photo actions in their own row, even when removal becomes available. */
-#tab-profile .sf-profile-hero {
-    position: relative;
-    justify-content: flex-start;
-    gap: 12px;
-}
-
-#tab-profile .ppm-container {
-    display: contents !important;
-}
-
-#tab-profile .sf-profile-identity {
-    flex: 1 1 calc(100% - 80px);
-    min-width: 0;
-    font-size: 0.8125rem;
-    color: var(--sf-text-secondary);
-    overflow-wrap: anywhere;
-}
-
-#tab-profile .sf-profile-identity h2 {
-    font-size: 1.0625rem;
-    font-weight: 700;
-    line-height: 1.3;
-    margin: 0 0 3px;
-    color: var(--sf-text);
-}
-
-#tab-profile .sf-profile-identity button {
-    margin-top: 5px;
-    max-width: 100%;
-    white-space: normal;
-}
-
 .sf-contact-details,
 .sf-contact-details dd {
     margin: 0;
@@ -3377,52 +3344,6 @@ body.sf-gate-mode .sf-main-wrap {
 .sf-contact-details dd + dt,
 .sf-contact-details + .sf-label {
     margin-top: 16px;
-}
-
-#tab-profile .sf-avatar-cam-btn,
-#tab-profile .ppm-action-buttons {
-    align-self: stretch;
-}
-
-#tab-profile .ppm-action-buttons {
-    order: 1;
-    margin: 0 !important;
-}
-
-#tab-profile .sf-avatar-cam-btn,
-#tab-profile .ppm-btn-remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-height: 44px;
-    margin: 0;
-    padding: 8px 10px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    border-radius: 10px;
-    cursor: pointer;
-}
-
-#tab-profile .ppm-btn-remove {
-    height: 100%;
-}
-
-#tab-profile .sf-avatar-cam-btn {
-    background: var(--sf-cta-bg);
-    color: var(--sf-cta-text);
-}
-
-#tab-profile .sf-avatar-cam-btn svg {
-    width: 16px;
-    height: 16px;
-}
-
-#tab-profile #phoneHint {
-    flex-basis: 100%;
-    order: 1;
-    font-size: 0.75rem;
-    color: var(--sf-text-muted);
 }
 
 /* Academic Record 4-Col Grid */

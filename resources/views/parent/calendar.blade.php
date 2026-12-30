@@ -435,7 +435,7 @@ function scalRenderDay(dateStr) {
         box.className = 'pf-inspector-empty';
         box.textContent = scalDataState === 'error'
             ? 'Attendance and events could not load. Click Retry below the calendar.'
-            : 'Clear day — no absences, check-ins, or campus notices.';
+            : 'Nothing on this day.';
         content.append(box);
         return;
     }

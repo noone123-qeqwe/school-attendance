@@ -415,11 +415,11 @@
         width: 100%;
         min-height: 48px;
         padding: 13px 18px;
-        background: #FAF8F5;
-        color: #7A1A1A;
+        background: var(--sf-brand);
+        color: #FFFFFF;
         font-weight: 800;
         font-size: 0.94rem;
-        border: 1px solid #FAF8F5;
+        border: 1px solid rgba(216, 190, 196, 0.35);
         border-radius: 10px;
         cursor: pointer;
         display: flex;
@@ -430,7 +430,7 @@
         transition: background-color 0.15s ease, color 0.15s ease;
     }
 
-    .btn-verify-face:hover { background: #FFFFFF; color: #561313; }
+    .btn-verify-face:hover { background: var(--sf-brand-hover); color: #FFFFFF; }
     .btn-verify-face:disabled { opacity: 0.58; cursor: not-allowed; transform: none; }
 
     .btn-retry-face {
@@ -540,11 +540,11 @@
         min-height: 48px;
         padding: 13px 18px;
         margin-top: 16px;
-        background: #FAF8F5;
-        color: #7A1A1A;
+        background: var(--sf-brand);
+        color: #FFFFFF;
         font-weight: 800;
         font-size: 0.92rem;
-        border: 1px solid #FAF8F5;
+        border: 1px solid rgba(216, 190, 196, 0.35);
         border-radius: 10px;
         cursor: pointer;
         display: none;
@@ -554,7 +554,7 @@
         transition: background-color 0.15s ease;
     }
 
-    .retry-btn:hover { background: #FFFFFF; }
+    .retry-btn:hover { background: var(--sf-brand-hover); }
 
     .spin {
         display: inline-block;
@@ -709,13 +709,13 @@
 
     .outside-range-btn-primary {
         min-height: 48px;
-        background: #FAF8F5;
-        color: #7A1A1A;
+        background: var(--sf-brand);
+        color: #FFFFFF;
         font-weight: 800;
         font-size: 0.92rem;
         padding: 12px 20px;
         border-radius: 10px;
-        border: 1px solid #FAF8F5;
+        border: 1px solid rgba(216, 190, 196, 0.35);
         cursor: pointer;
         transition: background-color 0.15s ease;
         display: flex;
@@ -723,7 +723,7 @@
         justify-content: center;
     }
 
-    .outside-range-btn-primary:hover { background: #FFFFFF; }
+    .outside-range-btn-primary:hover { background: var(--sf-brand-hover); }
 
     .outside-range-btn-secondary {
         min-height: 46px;

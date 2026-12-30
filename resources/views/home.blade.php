@@ -12,8 +12,7 @@
     $user = Auth::user();
     $shell = $studentShellData ?? ['initials' => 'ST', 'shortName' => $user->name];
 
-    $hourNow = now()->hour;
-    $greetingText = $hourNow < 12 ? 'Good Morning' : ($hourNow < 18 ? 'Good Afternoon' : 'Good Evening');
+    $greetingText = \App\Support\Greeting::at(now());
 
     $atRiskSubjects = $attendanceStanding['at_risk_subjects'] ?? [];
     $attentionCount = ($deviceLocked ? 1 : 0) + $activeWarnings->count() + $unresolvedAbsencesCount + count($atRiskSubjects);
@@ -72,7 +71,7 @@
     @endif
 
     <header class="sf-identity-strip">
-        <h1 class="sf-identity-name"><span id="studentGreeting">{{ $greetingText }}</span>, {{ $user->name }}</h1>
+        <h1 class="sf-identity-name"><span id="studentGreeting">{{ $greetingText }}</span>, {{ \App\Support\Greeting::firstName($user->name) }}</h1>
     </header>
 
     <div class="sf-dash-grid">
@@ -518,9 +517,9 @@
     const manilaHour = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', hourCycle: 'h23' });
     function tickLiveTimers() {
         if (document.hidden) return;
-        // The page can stay open past noon or 6 PM. Same hours as $greetingText above.
+        // The page can stay open past noon or 6 PM. Same hours as App\Support\Greeting.
         const hour = Number(manilaHour.format(new Date()));
-        const text = hour < 12 ? 'Good Morning' : (hour < 18 ? 'Good Afternoon' : 'Good Evening');
+        const text = hour < 12 ? 'Good morning' : (hour < 18 ? 'Good afternoon' : 'Good evening');
         if (greeting.textContent !== text) greeting.textContent = text;
 
         const el = document.getElementById('sfHeroCountdown');

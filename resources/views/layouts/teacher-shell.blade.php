@@ -290,7 +290,7 @@
                                 <span id="teacherClock" class="tf-mono" title="Campus Local Time">{{ now('Asia/Manila')->format('g:i A') }}</span>
                             </div>
                         @else
-                            <div class="tf-topbar-mobile-sub">Osmeña Colleges Mobo</div>
+                            <div class="tf-topbar-mobile-sub">Osmeña Colleges</div>
                         @endif
                     </div>
                 </div>
@@ -458,7 +458,7 @@
             <div class="tf-modal-head">
                 <div>
                     <h3 id="logoutConfirmTitle">Sign out?</h3>
-                    <p>End your current Smart Attendance teacher session</p>
+                    <p>You can sign in again at any time</p>
                 </div>
                 <button type="button" class="tf-modal-close" data-close-modal="logoutConfirmModal" aria-label="Close">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>

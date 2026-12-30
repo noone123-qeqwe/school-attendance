@@ -695,7 +695,7 @@
         const countLabel = dataState !== 'ready' ? ''
             : dayEvents.length
             ? (dayEvents.length + ' scheduled ' + (dayEvents.length === 1 ? 'item' : 'items'))
-            : 'Clear day';
+            : '';
         document.getElementById('tfAgendaDateSub').textContent = [relTag, countLabel].filter(Boolean).join(' · ');
         document.getElementById('tfAgendaCountPill').hidden = dataState !== 'ready';
         document.getElementById('tfAgendaCountPill').textContent = dayEvents.length + ' ' + (dayEvents.length === 1 ? 'item' : 'items');
@@ -720,7 +720,7 @@
             const msg = document.createElement('div');
             msg.className = 'tf-cal-empty-copy';
             msg.textContent = activeFilter === 'all'
-                ? 'No campus events, exams, or holidays scheduled.'
+                ? 'Nothing on this day.'
                 : 'No ' + (TYPE_LABELS[activeFilter] || activeFilter).toLowerCase() + ' items on this date.';
             box.appendChild(msg);
 

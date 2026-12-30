@@ -115,7 +115,7 @@
                            name="identifier"
                            id="identifier"
                            class="field-input has-leading-icon"
-                           placeholder="e.g. 1234567, user@gmail.com, or 09248901234"
+                           placeholder="e.g. 1234567"
                            value="{{ $resolvedIdentifierInput }}"
                            required
                            autocomplete="username"
@@ -140,7 +140,7 @@
         </div>
 
         <div class="recovery-legal-footer">
-            <a href="{{ route('privacy') }}" target="_blank">Privacy Policy</a>
+            <a href="{{ route('privacy') }}" target="_blank">Privacy Notice</a>
             <span class="recovery-legal-sep" aria-hidden="true">&middot;</span>
             <a href="{{ route('terms') }}" target="_blank">Terms &amp; Conditions</a>
         </div>

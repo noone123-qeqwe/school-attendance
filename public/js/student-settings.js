@@ -7,7 +7,8 @@
     const root = document.querySelector('[data-student-settings]');
     if (!root) return;
 
-    const validPages = ['profile', 'family', 'credentials', 'biometrics', 'device', 'recovery', 'preferences'];
+    const validPages = ['family', 'credentials', 'biometrics', 'device', 'recovery', 'preferences'];
+    const firstPage = 'credentials';
     const aliases = {
         security: 'credentials',
         'security-all': 'credentials',
@@ -42,13 +43,13 @@
 
     window.studentSettingsRememberReturn = function () {
         try {
-            sessionStorage.setItem(returnKey, root.dataset.studentView || 'profile');
+            sessionStorage.setItem(returnKey, root.dataset.studentView || firstPage);
         } catch (e) {}
     };
 
     function navigate(requested, options = {}) {
         let page = aliases[requested] || requested;
-        if (!validPages.includes(page)) page = 'profile';
+        if (!validPages.includes(page)) page = firstPage;
 
         root.dataset.studentView = page;
 
@@ -139,7 +140,10 @@
 
     function syncFromHash() {
         const raw = location.hash.replace(/^#(?:tab-)?/, '');
-        if (raw) {
+        if (raw === 'profile') {
+            // Old links to the profile details, which now live on their own page.
+            location.replace(root.dataset.profileUrl);
+        } else if (raw) {
             navigate(raw, { fromHistory: true, fromHash: true });
         } else if (isMobile()) {
             setMobileView('hub');
@@ -157,11 +161,9 @@
         } catch (e) {}
 
         if (root.dataset.settingsFeedback === 'true') {
-            const dest = root.dataset.settingsPhoneError === 'true'
-                ? 'profile'
-                : ((root.dataset.settingsEmailError === 'true' || root.dataset.settingsPasswordError === 'true')
-                    ? 'credentials'
-                    : (returned || 'profile'));
+            const dest = ['settingsPhoneError', 'settingsEmailError', 'settingsPasswordError'].some((key) => root.dataset[key] === 'true')
+                ? 'credentials'
+                : (returned || firstPage);
             navigate(dest, { fromFeedback: true });
 
             if (root.dataset.settingsEmailError === 'true' && root.dataset.settingsEmailAddressError !== 'true') {
@@ -177,7 +179,7 @@
         } else if (location.hash) {
             syncFromHash();
         } else {
-            navigate('profile', { openDetail: false });
+            navigate(firstPage, { openDetail: false });
             if (isMobile()) {
                 setMobileView('hub');
             }

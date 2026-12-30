@@ -44,7 +44,7 @@ class ReleaseNotificationDeliveryTest extends TestCase
                 ->assertJsonPath('unread_count', 1)
                 ->assertJsonPath('notifications.0.type', 'system_update')
                 ->assertJsonPath('notifications.0.is_read', false)
-                ->assertJsonPath('notifications.0.message', 'Smart Classroom Attendance has been updated to version 9.1.189. What’s new: Improved release alerts.');
+                ->assertJsonPath('notifications.0.message', 'The Smart Classroom Attendance System has been updated to version 9.1.189. What’s new: Improved release alerts.');
 
             Event::assertDispatched(LiveNotification::class, fn (LiveNotification $event): bool => (int) $event->userId === (int) $user->id);
         }

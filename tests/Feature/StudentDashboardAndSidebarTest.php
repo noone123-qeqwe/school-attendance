@@ -366,8 +366,10 @@ class StudentDashboardAndSidebarTest extends TestCase
         // Default application sidebar links are absent while on Settings
         $this->assertStringNotContainsString('Classes & Schedule', $sidebarText);
         $this->assertStringNotContainsString('Excuse Submissions', $sidebarText);
-        $this->assertStringContainsString('data-settings-page="profile"', $sidebarHtml);
-        $this->assertSame('Profile', trim($xpath->evaluate('string(//h1[@id="studentSettingsPageTitle"])')));
+        // The details live on the profile page only, so Settings links there.
+        $this->assertStringNotContainsString('data-settings-page="profile"', $sidebarHtml);
+        $this->assertStringContainsString('href="' . route('profile') . '"', $sidebarHtml);
+        $this->assertSame('Email, phone & password', trim($xpath->evaluate('string(//h1[@id="studentSettingsPageTitle"])')));
         $this->assertStringContainsString('data-settings-page="recovery"', $sidebarHtml);
 
         // The settings identify fingerprint passkey and facial verification options.
@@ -606,12 +608,12 @@ class StudentDashboardAndSidebarTest extends TestCase
     {
         $student = $this->createStudent();
 
-        foreach (['11:59' => 'Good Morning', '12:00' => 'Good Afternoon', '17:59' => 'Good Afternoon', '18:00' => 'Good Evening'] as $time => $greeting) {
+        foreach (['11:59' => 'Good morning', '12:00' => 'Good afternoon', '17:59' => 'Good afternoon', '18:00' => 'Good evening'] as $time => $greeting) {
             $this->travelTo(\Carbon\Carbon::parse("2026-12-29 {$time}", 'Asia/Manila'));
             $this->flushSession();   // hours pass, and an idle session is signed out
             $page = $this->actingAs($student)->get(route('home'))->assertOk()->getContent();
             $this->assertSame(1, preg_match('/<header class="sf-identity-strip">(.*?)<\/header>/s', $page, $top));
-            $this->assertSame("{$greeting}, Mark Santos", trim(strip_tags($top[1])), $time);
+            $this->assertSame("{$greeting}, Mark", trim(strip_tags($top[1])), $time);
         }
     }
 
@@ -1095,10 +1097,11 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->actingAs($student)
             ->get(route('settings'))
             ->assertOk()
-            ->assertSee('aria-label="Copy Student ID"', false)
-            ->assertSee('sf-academic-grid', false)
+            ->assertDontSee('sf-academic-grid', false)
             ->assertSee('sf-setting-row', false)
             ->assertDontSee('sf-theme-picker', false);
+        $this->get(route('profile'))->assertOk()
+            ->assertSee('title="Copy Student ID"', false)->assertSee('sf-academic-grid', false);
 
         $frontendCss = file_get_contents(public_path('css/student-frontend.css'));
         $this->assertNotFalse($frontendCss);
@@ -1107,7 +1110,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->assertStringContainsString('.sf-switch', $frontendCss);
     }
 
-    public function test_student_settings_profile_photo_card_avoids_profile_summary_collision_and_provides_change_photo_action(): void
+    public function test_student_photo_and_details_are_on_the_profile_page_and_settings_links_there(): void
     {
         $student = $this->createStudent([
             'email' => 'student.photocard@gmail.com',
@@ -1117,14 +1120,10 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->actingAs($student)
             ->get(route('settings'))
             ->assertOk()
-            ->assertSee('class="sf-avatar-cam-btn"', false)
-            ->assertSeeInOrder(['Change photo', 'Account email', $student->email, 'Phone number', 'Change password'])
-            ->assertSee('for="ppmFileInput"', false)
-            ->assertSee('Change photo', false)
-            ->assertDontSee('id="ppmCameraBadge"', false)
-            ->assertDontSee('id="ppmHoverOverlay"', false);
+            ->assertSee('<a href="' . route('profile') . '" class="sf-mobile-settings-row">', false)
+            ->assertSeeInOrder(['Account email', $student->email, 'Phone number', 'Change password'])
+            ->assertDontSee('Change photo');
 
-        // Standalone student profile page still keeps its summary hero intact
         $this->actingAs($student)
             ->get(route('profile'))
             ->assertOk()

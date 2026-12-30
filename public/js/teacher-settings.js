@@ -696,7 +696,7 @@
             downloadBtn.addEventListener('click', () => {
                 const list = getRenderedRecoveryCodes();
                 if (!list.length) return;
-                const content = 'SMART ATTENDANCE - EMERGENCY RECOVERY CODES\n'
+                const content = 'SMART CLASSROOM ATTENDANCE SYSTEM - EMERGENCY RECOVERY CODES\n'
                     + 'Generated: ' + new Date().toLocaleString() + '\n'
                     + 'Account: ' + String(config.userEmail || '') + '\n\n'
                     + list.join('\n') + '\n\nStore these keys in a safe, offline location.';

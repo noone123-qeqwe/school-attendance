@@ -9,18 +9,14 @@
     $hasFace = !empty($hasCameraFaceEnrollment);
     $activeBioCount = ($activePasskeysCount > 0 ? 1 : 0) + ($hasFace ? 1 : 0);
     $installedVer = app(\App\Services\VersionService::class)->getInstalledVersion();
-    $academicLine = collect([
-        $user->course,
-        $user->year_level ? 'Year ' . $user->year_level : null,
-        $user->semester ? 'Sem ' . $user->semester : null,
-    ])->filter()->implode(' · ');
 @endphp
 
 <div class="sf-settings-container sf-settings-root student-settings"
      id="studentSettingsContent"
      data-student-settings="{{ $user->id }}"
-     data-student-view="profile"
+     data-student-view="credentials"
      data-mobile-view="hub"
+     data-profile-url="{{ route('profile') }}"
      data-settings-feedback="{{ $errors->any() || session('success') ? 'true' : 'false' }}"
      data-settings-phone-error="{{ $errors->has('phone') ? 'true' : 'false' }}"
      data-settings-phone-error-message="{{ $errors->first('phone') }}"
@@ -43,13 +39,13 @@
         <div>
             <div class="sf-mobile-settings-group-label">Account</div>
             <div class="sf-mobile-settings-group">
-                <button type="button" class="sf-mobile-settings-row" data-settings-page="profile">
+                <a href="{{ route('profile') }}" class="sf-mobile-settings-row">
                     <span class="sf-mobile-settings-row-left">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
-                        <span>Profile</span>
+                        <span>My Profile</span>
                     </span>
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--sf-text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
+                </a>
                 <button type="button" class="sf-mobile-settings-row" data-settings-page="family">
                     <span class="sf-mobile-settings-row-left">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -113,66 +109,6 @@
             </div>
         </div>
     </nav>
-
-    {{-- ── PANEL 1: PROFILE ── --}}
-    <section class="sf-settings-panel spanel active" id="tab-profile" data-panel-key="profile">
-        <div class="sf-settings-head">
-            <div>
-                <h1 id="studentSettingsPageTitle">Profile</h1>
-                <p>Update your photo and contact details.</p>
-            </div>
-        </div>
-
-        <div class="sf-card sf-profile-hero">
-            <x-profile-photo-manager :user="$user" :size="68" avatar-id="settingsAvatarDisplay" :show-overlay-trigger="false" />
-            <div class="sf-profile-identity">
-                <h2>{{ $user->name }}</h2>
-                @if($academicLine !== '')
-                    <div>{{ $academicLine }}</div>
-                @endif
-                @if($user->student_number)
-                    <button type="button"
-                            class="sf-btn sf-btn-secondary sf-btn-sm sf-mono"
-                            data-copy="{{ $user->student_number }}" data-copy-done="Student ID copied."
-                            title="Copy Student ID"
-                            aria-label="Copy Student ID">
-                        <span>ID {{ $user->student_number }}</span>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-                    </button>
-                @endif
-            </div>
-            <label for="ppmFileInput" class="sf-avatar-cam-btn" tabindex="0" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }" role="button" title="Change photo" aria-label="Change photo">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                Change photo
-            </label>
-        </div>
-
-        {{-- Academic Record --}}
-        <div class="sf-card">
-            <div class="sf-card-head">
-                <h3 class="sf-card-title">Academic record</h3>
-                <span class="sf-pill">Managed by Registrar</span>
-            </div>
-            <div class="sf-academic-grid">
-                <div class="sf-academic-cell">
-                    <small>Student ID</small>
-                    <strong class="sf-mono">{{ $user->student_number ?: 'Not Assigned' }}</strong>
-                </div>
-                <div class="sf-academic-cell">
-                    <small>Program</small>
-                    <strong>{{ $user->course ?: '—' }}</strong>
-                </div>
-                <div class="sf-academic-cell">
-                    <small>Year Level</small>
-                    <strong>{{ $user->year_level ? 'Year ' . $user->year_level : '—' }}</strong>
-                </div>
-                <div class="sf-academic-cell">
-                    <small>Semester</small>
-                    <strong>{{ $user->semester ? 'Semester ' . $user->semester : '—' }}</strong>
-                </div>
-            </div>
-        </div>
-    </section>
 
     {{-- ── PANEL 2: GUARDIANS ── --}}
     <section class="sf-settings-panel spanel" id="tab-family" data-panel-key="family">
@@ -254,10 +190,10 @@
     </section>
 
     {{-- ── PANEL 3: EMAIL, PHONE & PASSWORD ── --}}
-    <section class="sf-settings-panel spanel" id="tab-credentials" data-panel-key="credentials">
+    <section class="sf-settings-panel spanel active" id="tab-credentials" data-panel-key="credentials">
         <div class="sf-settings-head">
             <div>
-                <h1>Email, phone &amp; password</h1>
+                <h1 id="studentSettingsPageTitle">Email, phone &amp; password</h1>
                 <p>Keep your contact details current. Changing your email or password needs a one-time code.</p>
             </div>
         </div>
