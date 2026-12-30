@@ -7,6 +7,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Support\NotificationLevel;
 use App\Services\SubjectScheduleService;
+use App\Support\ScheduleDays;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\File;
@@ -215,5 +216,40 @@ class FormAndHistoryUiTest extends TestCase
             $path = resource_path("views/{$view}.blade.php");
             $this->assertDoesNotMatchRegularExpression('/Manage devices|Est\. 1948/i', File::get($path), $view);
         }
+    }
+
+    public function test_a_schedule_reads_as_days_and_hours(): void
+    {
+        $slot = fn (string $day, ?string $from, ?string $to) => (object) ['day' => $day, 'start_time' => $from, 'end_time' => $to];
+
+        $this->assertSame('Tue 1:00–2:00 PM', ScheduleDays::label([$slot('Tuesday', '13:00:00', '14:00:00')]));
+        $this->assertSame('Mon, Thu 11:00 AM–12:30 PM; Sun 8:00–9:00 AM', ScheduleDays::label([
+            $slot('Sunday', '08:00', '09:00'), $slot('Thursday', '11:00', '12:30'), $slot('Monday', '11:00', '12:30'),
+        ]));
+        $this->assertSame('Fri', ScheduleDays::label([$slot('Friday', null, null)]));
+        $this->assertSame('', ScheduleDays::label([]));
+    }
+
+    public function test_the_attendance_pdf_and_its_preview_go_straight_to_the_table(): void
+    {
+        $student = $this->account('student', ['name' => 'Preview Student', 'student_number' => '9900777']);
+        Subject::create(['code' => 'PDF101', 'name' => 'Printing', 'year_level' => '1', 'semester' => '1']);
+        for ($i = 1; $i <= 12; $i++) {
+            Attendance::create(['user_id' => $student->id, 'subject_code' => 'PDF101', 'date' => sprintf('2026-01-%02d', $i), 'status' => $i < 12 ? 'Present' : 'Late']);
+        }
+        $admin = $this->account('admin');
+
+        $preview = $this->actingAs($admin)->get(route('admin.attendance.preview', ['subject' => 'PDF101', 'date_from' => '2026-01-01']))->assertOk()
+            ->assertSee('From: Jan 1, 2026 · Class: PDF101')->assertSee('12 records: 11 present, 1 late, 0 absent, 0 excused')
+            ->assertSee('Showing the first 10.')->assertSee('all 12.')
+            ->assertDontSee('Applied Filters')->assertDontSee('Total Records')->getContent();
+        $this->assertSame(10, substr_count($preview, '9900777'));
+
+        $this->get(route('admin.attendance.preview', ['subject' => 'NONE']))->assertOk()
+            ->assertSee('No attendance records match these filters.')->assertDontSee('0 records');
+
+        $pdf = view('admin.attendance.pdf', ['logs' => Attendance::with('user', 'subject')->get(), 'filters' => ['subject' => 'PDF101']])->render();
+        $this->assertStringContainsString('12 records: 11 present', $pdf);
+        $this->assertStringNotContainsString('class="stats-grid"', $pdf);
     }
 }

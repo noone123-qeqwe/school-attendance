@@ -22,17 +22,6 @@
 
     $adminContext = $adminUser ? \App\Support\AdminNavigation::context($adminUser, $routeName) : ['title' => 'Dashboard', 'group' => 'Workspace'];
     $openTabPage = \App\Support\AdminNavigation::academicContext($routeName, $adminUser)['items'][0][1] ?? null;
-    $isSettingsMode = request()->routeIs(
-        'admin.profile*',
-        'admin.settings*',
-        'admin.admins*',
-        'admin.admin.*',
-        'admin.roles*',
-        'admin.policies*',
-        'admin.system-update*',
-        'admin.system-health*',
-        'admin.backups*'
-    );
 
     $resolvedPageTitle = html_entity_decode(trim((string) View::yieldContent('page-title')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     if ($resolvedPageTitle === '' || strcasecmp($resolvedPageTitle, 'Dashboard') === 0) {

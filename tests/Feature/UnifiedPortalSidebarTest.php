@@ -207,8 +207,9 @@ class UnifiedPortalSidebarTest extends TestCase
             ->assertOk()
             ->getContent();
         $profileSidebar = $this->extractSidebar($profileHtml);
-        $this->assertStringContainsString('Back to dashboard', $profileSidebar['text']);
-        $this->assertStringContainsString('Account & 2FA', $profileSidebar['text']);
+        // The account page is the only setting an auditor has, so the normal menu stays.
+        $this->assertStringContainsString('School Calendar', $profileSidebar['text']);
+        $this->assertStringNotContainsString('Back to dashboard', $profileSidebar['text']);
         $this->assertStringNotContainsString('Administrators', $profileSidebar['text']);
         $this->assertStringNotContainsString('Users', $profileSidebar['text']);
     }

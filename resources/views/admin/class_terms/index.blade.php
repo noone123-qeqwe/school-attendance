@@ -89,7 +89,7 @@
                     <td><label @if($canEdit) for="class{{ $class->id }}" @endif style="margin:0; overflow-wrap:anywhere;"><strong>{{ $class->code }}</strong><span class="saas-text-muted" style="display:block; font-size:0.85rem;">{{ $class->name }}</span></label></td>
                     <td>{{ trim("{$class->course} Year {$class->year_level} {$class->section}") }}</td>
                     <td>{{ $class->instructorUser->name ?? 'No teacher' }}</td>
-                    <td>{{ $class->days ? $class->days . ' ' . substr((string) $class->start_time, 0, 5) . '–' . substr((string) $class->end_time, 0, 5) : 'No schedule' }}</td>
+                    <td>{{ \App\Support\ScheduleDays::label($class->schedules) ?: 'No schedule' }}</td>
                 </tr>
                 @empty
                 <tr><td colspan="{{ $canEdit ? 5 : 4 }}" style="text-align:center; padding:40px 20px;">{{ $from ? 'No classes here.' : 'Every ' . $semesters[$semester] . ' class has a term.' }}</td></tr>

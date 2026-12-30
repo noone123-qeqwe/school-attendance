@@ -169,13 +169,9 @@
     </x-data-table>
 
     @if($records->hasPages())
-    <div class="mt-4 d-flex justify-content-between align-items-center">
-        <div style="color: #b39b82; font-size: 0.85rem;">
-            Showing {{ $records->firstItem() ?? 0 }} to {{ $records->lastItem() ?? 0 }} of {{ $records->total() }} records
-        </div>
-        <div>
-            {{ $records->links('pagination::bootstrap-5') }}
-        </div>
+    <div class="ac-foot">
+        <span style="color: #b39b82;">Showing {{ $records->firstItem() ?? 0 }} to {{ $records->lastItem() ?? 0 }} of {{ $records->total() }} records</span>
+        {{ $records->links('pagination::bootstrap-5') }}
     </div>
     @endif
 
@@ -243,13 +239,9 @@
     </x-data-table>
 
     @if($logs->hasPages())
-    <div class="mt-4 d-flex justify-content-between align-items-center">
-        <div style="color: #b39b82; font-size: 0.85rem;">
-            Showing {{ $logs->firstItem() ?? 0 }} to {{ $logs->lastItem() ?? 0 }} of {{ $logs->total() }} results
-        </div>
-        <div>
-            {{ $logs->links('pagination::bootstrap-5') }}
-        </div>
+    <div class="ac-foot">
+        <span style="color: #b39b82;">Showing {{ $logs->firstItem() ?? 0 }} to {{ $logs->lastItem() ?? 0 }} of {{ $logs->total() }} results</span>
+        {{ $logs->links('pagination::bootstrap-5') }}
     </div>
     @endif
     @endif

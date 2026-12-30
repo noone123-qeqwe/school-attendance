@@ -8,39 +8,20 @@
 This document contains {{ $logs->count() }} attendance {{ Str::plural('record', $logs->count()) }}
 @endsection
 
+{{-- A small title line, so the table starts near the top of the page. --}}
+@section('additional-styles')
+        .pdf-header { padding: 12px 40px 10px; }
+        .pdf-header-logo, .pdf-header .school-tagline { display: none; }
+        .pdf-header .school-name { font-size: 11px; margin-bottom: 2px; }
+        .pdf-header .report-title { font-size: 16px; }
+        .pdf-content { padding: 14px 40px 30px; }
+        .report-line { margin-bottom: 8px; font-size: 11px; color: #333; }
+        .pdf-table th { padding: 8px; }
+@endsection
+
 @section('content')
-    <!-- Filters (if any) -->
-    @if(!empty(array_filter($filters)))
-    <div class="info-section">
-        <div class="info-title">Applied Filters</div>
-        <div class="filter-tags">
-            @if(!empty($filters['date']))
-                @php
-                    try {
-                        $formattedFilterDate = \Carbon\Carbon::parse($filters['date'])->format('M d, Y');
-                    } catch (\Throwable) {
-                        $formattedFilterDate = (string) $filters['date'];
-                    }
-                @endphp
-                <div class="filter-tag"><strong>Date:</strong> {{ $formattedFilterDate }}</div>
-            @endif
-            @if(!empty($filters['student_name']))
-                <div class="filter-tag"><strong>Student:</strong> {{ $filters['student_name'] }}</div>
-            @endif
-            @if(!empty($filters['status']))
-                <div class="filter-tag"><strong>Status:</strong> {{ $filters['status'] }}</div>
-            @endif
-            @if(!empty($filters['year_level']))
-                <div class="filter-tag"><strong>Year:</strong> {{ $filters['year_level'] }}</div>
-            @endif
-            @if(!empty($filters['semester']))
-                <div class="filter-tag"><strong>Semester:</strong> {{ match(strtolower(trim((string) $filters['semester']))) { '1', '1st', '1st semester' => '1st', '2', '2nd', '2nd semester' => '2nd', '3', 'summer', 'midyear', 'summer term' => 'Summer', default => (string) $filters['semester'] } }}</div>
-            @endif
-            @if(!empty($filters['subject']))
-                <div class="filter-tag"><strong>Subject:</strong> {{ $filters['subject'] }}</div>
-            @endif
-        </div>
-    </div>
+    @if(array_filter($filters))
+    <div class="report-line">@include('admin.attendance._filter-text')</div>
     @endif
 
     @if($logs->count() > 0)
@@ -53,28 +34,7 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
         $absentCount = $logs->filter(fn ($l) => !(bool) $l->excused && in_array($l->status, ['Absent', 'Escaped'], true))->count();
     @endphp
     
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-number">{{ $totalRecords }}</div>
-            <div class="stat-label">Total Records</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-number">{{ $presentCount }}</div>
-            <div class="stat-label">Present</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-number">{{ $lateCount }}</div>
-            <div class="stat-label">Late</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-number">{{ $absentCount }}</div>
-            <div class="stat-label">Absent</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-number">{{ $excusedCount }}</div>
-            <div class="stat-label">Excused</div>
-        </div>
-    </div>
+    <div class="report-line">{{ $totalRecords }} {{ Str::plural('record', $totalRecords) }}: {{ $presentCount }} present, {{ $lateCount }} late, {{ $absentCount }} absent, {{ $excusedCount }} excused</div>
 
     <!-- Attendance Table -->
     <table class="pdf-table">

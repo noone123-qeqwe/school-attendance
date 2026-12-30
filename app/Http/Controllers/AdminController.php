@@ -45,6 +45,9 @@ use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
 {
+    /** The most attendance records one PDF holds. */
+    private const ATTENDANCE_PDF_LIMIT = 2000;
+
     use SanitizesExport;
 
     // ─────────────────────────────────────────
@@ -1620,7 +1623,7 @@ class AdminController extends Controller
     {
         $filters = $this->sanitizeAttendanceExportFilters($request);
         $query = $reportService->recordsQuery($filters);
-        $logs = $query->limit(2000)->get();
+        $logs = $query->limit(self::ATTENDANCE_PDF_LIMIT)->get();
 
         $filename = 'attendance-logs-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
         return app(\App\Services\PdfReport::class)->respond('admin.attendance.pdf', compact('logs', 'filters'), $filename, $logs->count());
@@ -1630,10 +1633,12 @@ class AdminController extends Controller
     {
         $filters = $this->sanitizeAttendanceExportFilters($request);
         $query = $reportService->recordsQuery($filters);
-        $logs = $query->limit(500)->get();
+        $summary = $reportService->summarizeQuery($query);
+        $logs = $query->limit(10)->get();
+        $pdfLimit = self::ATTENDANCE_PDF_LIMIT;
 
         return response()
-            ->view('admin.attendance.preview', compact('logs', 'filters'))
+            ->view('admin.attendance.preview', compact('logs', 'filters', 'summary', 'pdfLimit'))
             ->header('Cache-Control', 'private, no-store');
     }
 
