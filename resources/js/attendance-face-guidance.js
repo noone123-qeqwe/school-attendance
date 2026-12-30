@@ -1,7 +1,7 @@
 import { FaceDetector, FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import {
     buildAdaptiveCaption, captureMessages, captureQuality, createDetectionView, createBestPictureHold, createQualityHysteresis, createStabilityWindow,
-    createGuideTracker, describeLighting, detectCameraQualityProfile, drawPreview, fullFaceBox, getOvalBounds, inspectFace, inspectLandmarks,
+    createGuideTracker, describeLighting, detectCameraQualityProfile, drawPreview, easeMovement, fullFaceBox, getOvalBounds, inspectFace, inspectLandmarks,
     isLightIssue, measureSurroundings, resolveCaptureLimits, retryDetectionClean, retryLandmarksClean,
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
@@ -33,6 +33,9 @@ export function getFaceVerificationDiagnostics() { return verificationDiagnostic
 export function clearFaceVerificationDiagnostics() { verificationDiagnostics.clear(); }
 
 export function getFaceGuidanceDiagnostics() { return diagnostics.snapshot(); }
+// Why the server refused the last scan on this page. The next one then waits for a better picture.
+let lastRefusal = '';
+export function noteScanResult(code) { lastRefusal = typeof code === 'string' ? code : ''; }
 let lastQuality = null;
 export function getFaceCaptureDiagnostics() { return lastQuality && { ...lastQuality }; }
 export function clearFaceGuidanceDiagnostics() { diagnostics.clear(); lastQuality = null; }
@@ -386,10 +389,13 @@ export async function captureSequence({
     const stability = createStabilityWindow(baseLimits);
     const hysteresis = createQualityHysteresis({ graceMs: 420, livenessMode });
     // Phones have cleaner cameras and passed in dimmer light, so only computers wait for a better picture.
-    // Phones only get the "move back" part: their cameras cope with a far or dim face.
+    // Phones only get the "move back" and backlight parts: their cameras cope with a far or dim face.
+    // After a refusal over the person or the light, phones ask for more room and light as well.
+    const careful = /^LIVENESS_|LIGHTING|IMAGE_QUALITY/.test(lastRefusal);
     const pictureHold = livenessMode
-        ? createBestPictureHold({ closeOnly: !globalThis.matchMedia?.('(pointer: fine)')?.matches }) : null;
-    const stack = createFrameStack({ video, wait: waitWithSignal });
+        ? createBestPictureHold({ careful, closeOnly: !globalThis.matchMedia?.('(pointer: fine)')?.matches }) : null;
+    // Taking a sample waits for more camera frames. Keep the outline on the face meanwhile.
+    const stack = createFrameStack({ video, wait: (ms, signal) => { sampler.glance(); return waitWithSignal(ms, signal); } });
     const farFaces = createFarFaceFinder();
     let countdownEnd = 0;
     let poseCheckedAt = -Infinity;
@@ -421,6 +427,7 @@ export async function captureSequence({
     });
     const surroundView = document.createElement('canvas');
     let surroundings = null, surroundingsAt = -Infinity, lightIssueAt = null;
+    let struggleSince = null;
     let deliveredFps = null, framesAtStart = null;
     // The advertised rate is only a promise. Dim rooms and busy USB ports often deliver less.
     const measureDelivery = now => {
@@ -585,7 +592,7 @@ export async function captureSequence({
             const zone = guideTracker?.observe(detections.length === 1 ? detections[0].boundingBox : null,
                 canvas.width, canvas.height, frameLimits, now) || null;
             // The outline shows the detection itself, not the smoothed area used by the checks.
-            sampler.checked(detections, canvas, now);
+            sampler.checked(detections, canvas, videoTime * 1000);
             const sample = detections.length === 1
                 ? inspectFace(canvas, ctx, detections[0], frameLimits, hysteresis.holdState, zone)
                 : {
@@ -600,7 +607,8 @@ export async function captureSequence({
             if (sample.positioned) lighting?.observeFace?.(sample.faceLuma, sample.bright);
             else lighting?.observeFace?.();
             sample.zone = zone;
-            const advised = !frames.length && Boolean(pictureHold?.apply(sample, now, Boolean(lightState?.roomLightSettling)));
+            const advised = !frames.length && Boolean(pictureHold?.apply(sample, now, Boolean(lightState?.roomLightSettling),
+                sample.positioned ? readSurroundings(sample, now) : null));
             if (!isLightIssue(sample.code)) lightIssueAt = null;
             else lightIssueAt ??= now;
             const correctingLight = lightIssueAt !== null && now - lightIssueAt < 1500
@@ -636,11 +644,17 @@ export async function captureSequence({
                 (!sample.message && Math.hypot(sample.cx - lastGood.cx, sample.cy - lastGood.cy) > (livenessMode ? 0.18 : 0.14))))) {
                 reset();
             }
-            const stable = stability.observe(sample, now, frameLimits);
+            // Count only time with a good picture in which the person could not hold still.
+            if (sample.message) struggleSince = null;
+            else struggleSince ??= now;
+            const stable = stability.observe(sample, now,
+                livenessMode && struggleSince !== null ? easeMovement(frameLimits, now - struggleSince) : frameLimits);
             const rawGateReady = frames.length ? stable.sampleReady : stable.ready;
             let initialPose;
             if (rawGateReady && !frames.length && !countdownEnd && now - poseCheckedAt >= 450) {
-                initialPose = inspectLandmarks(findLandmarks(canvas), canvas.width, canvas.height, frameLimits, zone);
+                const points = findLandmarks(canvas);
+                sampler.learn(traceOutline(points, canvas.width, canvas.height), detections[0], videoTime * 1000);
+                initialPose = inspectLandmarks(points, canvas.width, canvas.height, frameLimits, zone);
                 poseCheckedAt = now;
                 if (initialPose.message) {
                     Object.assign(sample, initialPose, { positioned: false, sharp: false });
@@ -932,7 +946,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             drawPreview(video, canvas, ctx, limits);
             const points = landmarker.detect(canvas);
             const edge = outline && traceOutline(points, canvas.width, canvas.height);
-            if (edge) outline.track(edge, now);
+            if (edge) outline.track(edge, previousTime * 1000);
             else sampler.look();
             const step = tracker.observe(turnPoints(points, canvas.width, canvas.height), now);
             if (step.failed) throw new Error('The turns did not follow the arrows. Try again: look straight, wait for each arrow, then turn.');

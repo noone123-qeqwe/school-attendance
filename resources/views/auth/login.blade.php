@@ -2513,6 +2513,7 @@ async function startFaceVerificationLogin(identifier) {
 
         var loginRes = loginFetch.response;
         var loginData = loginFetch.data;
+        guidance.noteScanResult?.(loginData?.success ? null : loginData?.code);
         if (!loginRes.ok || !loginData || !loginData.success) {
             faceDiagnosticOutcome = loginRes.status >= 500 ? 'error' : 'rejected';
             var failMsg = (loginData && loginData.message) || 'Face verification did not match. Try again in even lighting.';

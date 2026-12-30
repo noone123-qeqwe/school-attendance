@@ -1203,6 +1203,8 @@ function resetFaceSubmission() {
 
 function handleFaceError(message, code) {
     resetFaceSubmission();
+    // The next scan asks for what this one was missing.
+    if (code) faceGuidanceModulePromise?.then(mod => mod.noteScanResult?.(code)).catch(() => {});
     const oval = document.getElementById('faceOvalGuide');
     if (oval) {
         oval.className = 'face-oval-guide mismatch';

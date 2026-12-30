@@ -321,11 +321,14 @@ export const isLightIssue = code => LIGHT_CODES.has(code);
  * Explain why a frame failed its lighting check. This only chooses the advice.
  * inspectFace() alone decides whether a frame is good enough to use.
  */
+// A background this much brighter than the face means the light is behind the person.
+const backlitBy = 45;
+
 export function describeLighting(sample, surroundings = null) {
     if (!isLightIssue(sample?.code)) return null;
     if (sample.code === 'OVEREXPOSED_IMAGE') return { issue: 'bright', message: 'Too bright. Move away from direct glare.' };
     const face = Number.isFinite(sample.faceLuma) ? sample.faceLuma : sample.brightness;
-    if (Number.isFinite(surroundings) && Number.isFinite(face) && surroundings - face >= 45) {
+    if (Number.isFinite(surroundings) && Number.isFinite(face) && surroundings - face >= backlitBy) {
         return { issue: 'backlit', message: 'Bright light behind you. Turn to face it.' };
     }
     if (sample.sideDifference > 55) return { issue: 'uneven', message: 'Turn toward the light to even out the shadows.' };
@@ -345,22 +348,29 @@ export const pictureShare = ({ width, height }) => Math.max(height * 1.19, width
 // or dim. Ask for a better picture first, for a few seconds per scan in all. This never blocks a scan.
 export function createBestPictureHold({
     // Phones show less around the face, so they ask for more room (see docs/biometric-face-architecture.md).
-    minOvalShare = .66, closeOnly = false, maxPictureShare = closeOnly ? .60 : .68, minBrightness = 115, maxMs = 10000,
+    // After a refusal phones also ask for light.
+    minOvalShare = .66, closeOnly = false, careful = false,
+    maxPictureShare = closeOnly ? (careful ? .55 : .60) : .68, minBrightness = closeOnly ? 90 : 115, maxMs = 10000,
 } = {}) {
     let since = null;
     return {
-        apply(sample, now, lightChanging = false) {
+        apply(sample, now, lightChanging = false, surroundings = null) {
             if (!sample || sample.code || sample.state !== 'valid') return false;
             const close = pictureShare(sample) > maxPictureShare;
             const far = !closeOnly && sample.width < sample.ovalRx * 2 * minOvalShare;
-            const dim = !closeOnly && sample.brightness < minBrightness;
-            if (!close && !far && !dim && (closeOnly || !lightChanging)) return false;
+            const dim = (!closeOnly || careful) && sample.brightness < minBrightness;
+            const face = Number.isFinite(sample.faceLuma) ? sample.faceLuma : sample.brightness;
+            // A bright wall is fine. Only a face that is dark in the picture as well needs to turn.
+            const backlit = Number.isFinite(surroundings) && face < 80 && surroundings - face >= backlitBy;
+            if (!close && !far && !dim && !backlit && (closeOnly || !lightChanging)) return false;
             since ??= now;
             if (now - since >= maxMs) return false;
             Object.assign(sample, { state: 'adjust' }, close
                 ? { code: 'FACE_TOO_CLOSE', message: 'Move back a little.' }
                 : far
                 ? { code: 'FACE_TOO_SMALL', message: 'Move a little closer.' }
+                : backlit
+                ? { code: 'INSUFFICIENT_LIGHTING', message: 'Bright light behind you. Turn to face it.' }
                 : { code: 'INSUFFICIENT_LIGHTING', message: lightChanging
                     ? 'Adjusting to your lighting…' : 'Add light in front of you for a better scan.' });
             return true;
@@ -1028,6 +1038,18 @@ export function buildAdaptiveCaption(sample, {
 }
 
 // Strict consecutive-frame stability gate: any failing frame or excessive movement immediately clears progress.
+/**
+ * Some places never let a person hold still, such as a moving bus or a shaky hand. After a few
+ * seconds without a steady moment, allow more movement. Blur is still refused, and the server's own
+ * limit on movement between samples (.16) stays well above this.
+ */
+export function easeMovement(limits, strugglingMs) {
+    const ease = 1 + .5 * Math.max(0, Math.min(1, (strugglingMs - 4000) / 4000));
+    if (!(ease > 1)) return limits;
+    return Object.freeze({ ...limits, maxDrift: limits.maxDrift * ease, maxSizeChange: limits.maxSizeChange * ease,
+        maxFrameStep: limits.maxFrameStep * ease, maxFrameSizeStep: limits.maxFrameSizeStep * ease });
+}
+
 // One dark or soft sample refuses a whole scan, and the first one was often taken while the camera
 // was still adjusting. Wait for the picture to settle too, but never for long.
 export const settleRules = Object.freeze({ maxLightChange: .08, minFocusShare: .5, maxMs: 1500 });
@@ -1064,7 +1086,8 @@ export function createStabilityWindow(limits = captureQuality) {
             clear();
         }
         history.push({ cx: sample.cx, cy: sample.cy, width: sample.width, light: sample.faceLuma, focus: sample.focus, time });
-        while (history.length > eff.window) history.shift();
+        // Keep enough history to cover the steady time, or quick looks could never reach it.
+        while (history.length > eff.window && time - history[1].time >= eff.steadyMs) history.shift();
         const good = history.length;
         const span = good > 1 ? time - history[0].time : 0;
         const sampleReady = !moving && good >= eff.sampleStreak;

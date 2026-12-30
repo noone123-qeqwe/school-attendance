@@ -284,9 +284,42 @@ test('the first sample waits for light and focus to settle, but never for long',
     assert.equal(brightening[5], false);
     assert.equal(brightening.at(-1), true);
     assert.equal(run([...repeat(5, () => face(118, 200)), face(118, 40)]).at(-1), false, 'a sudden blur is not sampled');
+    // A fast device looks every 60 ms, so its short history must still cover the whole steady time.
+    const fast = context.createStabilityWindow({ ...context.captureQuality, window: 7, required: 5, steadyMs: 380 });
+    const seen = repeat(20, i => fast.observe(face(Math.min(118, 95 + i * 3), 60), i * 60).ready);
+    assert.equal(seen[7], false);
+    assert.equal(seen.at(-1), true, 'a scan that had to settle still starts');
     const flicker = run(repeat(24, i => face(i % 2 ? 100 : 130, 60)));
     assert.equal(flicker[12], false);
     assert.equal(flicker.at(-1), true, 'flickering light never blocks a scan');
+});
+
+test('a person who cannot hold still gets more room to move after a few seconds, within the server limit', () => {
+    const { context } = camera();
+    const limits = context.resolveCaptureLimits(context.captureQuality, { livenessMode: true });
+    assert.equal(context.easeMovement(limits, 3000), limits);
+    const eased = context.easeMovement(limits, 60000);
+    assert.ok(Math.abs(eased.maxFrameStep - limits.maxFrameStep * 1.5) < 1e-9);
+    assert.ok(eased.maxDrift < .16 && eased.maxSizeChange < .22);
+    for (const key of ['focus', 'brightnessMin', 'confidence', 'required', 'steadyMs']) assert.equal(eased[key], limits[key]);
+});
+
+test('phones notice light from behind, and ask for more after a refusal', () => {
+    const { context } = camera();
+    const seen = (size, brightness) => ({ code: null, state: 'valid', message: null, brightness, faceLuma: brightness,
+        ovalRx: .4, width: size * 4 / 3, height: size });
+    const phone = options => context.createBestPictureHold({ closeOnly: true, ...options });
+    const dark = seen(.3, 60);
+    assert.equal(phone().apply(dark, 0, false, 150), true);
+    assert.match(dark.message, /light behind you/);
+    assert.equal(phone().apply(seen(.3, 110), 0, false, 200), false, 'a white wall behind a visible face is fine');
+    assert.equal(phone().apply(seen(.3, 80), 0), false);
+    assert.equal(phone({ careful: true }).apply(seen(.3, 80), 0), true);
+    assert.equal(phone().apply(seen(.48, 120), 0), false);
+    const retry = phone({ careful: true }), near = seen(.48, 120);
+    assert.equal(retry.apply(near, 0), true);
+    assert.equal(near.message, 'Move back a little.');
+    assert.equal(retry.apply(seen(.48, 80), 10000), false, 'it is still only advice');
 });
 
 test('no brightness, sharpness or position score can override a failed gate', () => {
@@ -1189,6 +1222,16 @@ test('the frame rests on a still face and keeps up with a moving one', () => {
     assert.equal(moving.moving(last), true);
     assert.equal(moving.where(last + 5000).cx, moving.where(last + 70).cx, 'it never runs far ahead of the last detection');
     assert.equal(moving.moving(last + 5000), false);
+    // A full check and a quick look can read the same frame, and a slow check can finish late.
+    const twice = context.createFaceFollower();
+    for (let i = 0; i < 10; i++) {
+        twice.see(face(.5), i * 100);
+        twice.see(face(.53), i * 100);
+        assert.ok(Math.abs(twice.where(i * 100 + 70).cx - .515) < .03, 'one frame says nothing about speed: ' + twice.where(i * 100 + 70).cx);
+    }
+    const before = twice.where(900).cx;
+    twice.see(face(.2), 700);
+    assert.equal(twice.where(900).cx, before, 'an older frame changes nothing');
     moving.reset();
     assert.equal(moving.where(last), null);
 });
@@ -1216,6 +1259,28 @@ test('the outline is followed between checks, never cleared by a miss, and stops
     const before = tracked;
     await sampler.rest(400);
     assert.equal(tracked, before, 'it gave up');
+
+    // The scan's own detailed look gives slow devices the real edge too.
+    const lines = [], points = [[.4, .4], [.6, .4], [.5, .5], [.5, .6]].map(([x, y]) => ({ x, y }));
+    sampler = context.createOutlineSampler({ video, outline: { track: face => lines.push(face.shape) }, wait: async () => {},
+        measure: () => ({ shape: 'plain' }), detect: () => [{ keypoints: points }] });
+    const picture = { width: 640, height: 480 };
+    sampler.checked([{ keypoints: points }], picture, 0);
+    sampler.learn({ cx: .5, cy: .5, rx: .1, ry: .2, tilt: 0, shape: 'edge' }, { keypoints: points }, 0);
+    sampler.checked([{ keypoints: points }], picture, 1000);
+    sampler.checked([{ keypoints: points }], picture, 5000);
+    assert.deepEqual(lines, ['plain', 'edge', 'plain']);
+
+    // An older edge is reused while the head looks the same way, but not once it has turned.
+    const kept = [];
+    let turn = 0;
+    sampler = context.createOutlineSampler({ video, outline: { track: face => kept.push(face.shape) }, wait: async () => {},
+        measure: () => ({ shape: 'plain', turn }), detect: () => [{ keypoints: points }] });
+    sampler.learn({ cx: .5, cy: .5, rx: .1, ry: .2, tilt: 0, shape: 'edge' }, { keypoints: points }, 0);
+    sampler.checked([{ keypoints: points }], picture, 1000);
+    turn = .4;
+    sampler.checked([{ keypoints: points }], picture, 1100);
+    assert.deepEqual(kept, ['edge', 'plain']);
 
     // The slow edge search runs now and then. In between its line is carried along.
     let traced = 0, traceTakes = 30, shapes = [];

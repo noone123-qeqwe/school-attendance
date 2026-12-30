@@ -406,6 +406,7 @@
                 ...(turnFrames ? { turn_frames: turnFrames } : {}),
             }, signal);
 
+            mod.noteScanResult?.(verData?.success ? null : verData?.code);
             if (!verRes.ok || !verData?.success) {
                 throw refusal(verData, 'Face verification failed. Please try again.');
             }

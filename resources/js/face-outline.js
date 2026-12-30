@@ -39,13 +39,18 @@ export function createFaceFollower({ rest = .12, chase = 1, chaseAt = .08, learn
             if (!at) {
                 at = { ...face };
                 speed = Object.fromEntries(tracked.map(key => [key, 0]));
+            } else if (now < time && time - now < 1000) {
+                // A slow check of an older frame. A newer one has been seen already.
+                return;
             } else {
-                const dt = Math.max(1, Math.min(250, now - time)), next = {};
+                // The same frame can be read twice. That corrects the position but says nothing about speed.
+                const fresh = now > time;
+                const dt = fresh ? Math.max(12, Math.min(250, now - time)) : 0, next = {};
                 for (const key of tracked) {
                     const guess = at[key] + speed[key] * dt, miss = face[key] - guess;
                     const real = Math.min(1, Math.abs(miss) / unit(key) / chaseAt) ** 1.6;
                     next[key] = guess + miss * (rest + (chase - rest) * real);
-                    speed[key] = speed[key] * .8 + miss / dt * real * learn * Math.max(1, Math.min(3, dt / 33));
+                    if (fresh) speed[key] = speed[key] * .8 + miss / dt * real * learn * Math.max(1, Math.min(3, dt / 33));
                 }
                 at = { ...next, shape: face.shape };
             }
@@ -243,30 +248,38 @@ export function createOutlineSampler({ video, outline, detect, measure, trace, w
     let cost = 8, looks = 0, off = !outline || !ctx, lastTime = -1;
     let tracing = Boolean(trace), traceCost = 0, traces = 0, triedAt = -Infinity, anchor = null;
 
+    const keep = (edge, face, width, height, now) => {
+        anchor = { edge, points: face.keypoints, at: now, turn: measure(face, width, height)?.turn || 0 };
+    };
     // Returns how long tracing took.
     function follow(found, image, width, height, now) {
         const [face] = found, started = performance.now();
-        // While samples are taken the face is still. Its last line is good enough, and the scan stays fast.
+        // While samples are taken the last line is moved along instead of traced again, so the scan stays fast.
         const resting = outline.ready && anchor;
-        if (tracing && !resting && now - triedAt >= Math.max(200, traceCost * 6)) {
+        if (tracing && !resting && (now < triedAt || now - triedAt >= Math.max(200, traceCost * 6))) {
             triedAt = now;
             let edge = null;
             try { edge = trace(image, width, height); } catch (_) { tracing = false; }
-            if (edge) anchor = { edge, points: face.keypoints, at: now };
+            if (edge) keep(edge, face, image.width, image.height, now);
             // The first trace includes one-time setup.
             const took = performance.now() - started;
             if (edge && traces++) traceCost += (took - traceCost) * (traces > 2 ? .3 : 1);
             if (traceCost > traceTooSlowMs) tracing = false;
         }
-        const carried = anchor && (resting || now - anchor.at < 700)
+        const plain = measure(face, width, height);
+        // The detector's points keep an older line in place far better than a plain head shape would,
+        // until the head turns: then its edge is a different one.
+        const age = anchor ? Math.abs(now - anchor.at) : Infinity;
+        const turned = anchor && Math.abs((plain?.turn || 0) - anchor.turn) > .15;
+        const carried = age < 700 || ((resting || age < 3000) && !turned)
             ? carryOutline(anchor.edge, anchor.points, face.keypoints, width, height) : null;
-        outline.track(carried || measure(face, width, height), now);
+        outline.track(carried || plain, now);
         return performance.now() - started;
     }
     function look() {
         if (off || video.readyState < 2 || video.currentTime === lastTime) return;
         lastTime = video.currentTime;
-        const { videoWidth: w, videoHeight: h } = video, scale = 320 / Math.max(w, h);
+        const { videoWidth: w, videoHeight: h } = video, shot = video.currentTime * 1000, scale = 320 / Math.max(w, h);
         if (!(scale > 0) || !Number.isFinite(scale)) return;
         const width = Math.round(w * scale), height = Math.round(h * scale);
         if (view.width !== width || view.height !== height) { view.width = width; view.height = height; }
@@ -276,7 +289,7 @@ export function createOutlineSampler({ video, outline, detect, measure, trace, w
             ctx.drawImage(video, 0, 0, width, height);
             const found = detect(view);
             // A miss here is not proof that the face left. The full check decides that.
-            if (found?.length === 1) extra = follow(found, view, width, height, started);
+            if (found?.length === 1) extra = follow(found, view, width, height, shot);
         } catch (_) { off = true; return; }
         // The first look includes one-time setup.
         if (looks++) cost += (performance.now() - started - extra - cost) * .2;
@@ -288,6 +301,12 @@ export function createOutlineSampler({ video, outline, detect, measure, trace, w
     }
     return {
         look,
+        /** A look only where it is quick, for moments when the scan itself is waiting for camera frames. */
+        glance() { if (cost < 15) look(); },
+        /** Reuses the detailed points of a check, which slow devices cannot look for separately. */
+        learn(edge, face, now) {
+            if (outline && edge && face) keep(edge, face, video.videoWidth, video.videoHeight, now);
+        },
         /** Takes the faces found by a full check of `image`. */
         checked(found, image, now) {
             if (!outline) return;
@@ -328,7 +347,8 @@ export function createFaceOutline(video, mirrored) {
     let shown = null, frame = 0, last = 0, seenAt = -Infinity, ready = false, closed = 0;
     const draw = now => {
         frame = 0;
-        const face = follower.where(now);
+        // Aim at the frame on screen, not at the present: the picture itself lags behind the clock.
+        const face = follower.where(video.currentTime * 1000);
         const target = face && placeOutline(face, video, mirrored);
         if (!target) return;
         const dt = Math.min(100, Math.max(0, now - last));
@@ -361,14 +381,15 @@ export function createFaceOutline(video, mirrored) {
         });
         // Lines keep their weight on a small far face and on a large near one.
         svg.style.setProperty('--face-outline-width', Math.max(2.5, Math.min(4.5, box.rx * .045)).toFixed(2) + 'px');
-        if (left > .2 || follower.moving(now)) frame = requestAnimationFrame(draw);
+        if (left > .2 || follower.moving(video.currentTime * 1000)) frame = requestAnimationFrame(draw);
     };
     const redraw = () => {
         if (frame || svg.dataset.visible !== '1') return;
         last = performance.now();
         frame = requestAnimationFrame(draw);
     };
-    function track(next, now = performance.now()) {
+    /** `now` is the video time of the picture the face was found in, in milliseconds. */
+    function track(next, now = video.currentTime * 1000) {
         if (next) {
             // A face that was gone appears in place instead of sliding in from its old position.
             if (svg.dataset.visible !== '1') {

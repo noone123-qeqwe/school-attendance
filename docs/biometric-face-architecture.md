@@ -145,6 +145,8 @@ All local camera flows (registration, login, attendance, borrowed device, peer c
 - **Outline tracking:** between quality checks the outline runs the face detector on a 320 px copy, up to 30 times a
   second. The landmark model takes about 40-55 ms on a 2018 laptop, so a second copy in video mode traces the edge up to
   5 times a second, and `carryOutline()` moves that line with the detector's eye, nose and mouth points in between.
+  Positions are timed by the video frame they came from, so the line is drawn for the frame on screen. While a sample is
+  taken, quick devices keep looking (`glance()`), and the scan's own landmark check hands its edge over with `learn()`.
   Devices with 2 GB of memory or 2 cores, or where tracing takes over 110 ms, use a plain head shape instead. The
   outline stops itself where even the detector takes over 28 ms a look. Head turns reuse the landmarks already found there.
 - **Checked area:** `createGuideTracker()` moves and resizes an unseen oval to fit the face, within `guideRange`. A dead band ignores
@@ -374,6 +376,18 @@ One account made nine scans on one phone that day, and one passed. The three hea
 - **Server faults.** `MATCHER_TIMEOUT` no longer uses up a try, and on device authorization `MATCHER_UNAVAILABLE` no longer does either.
 
 No server limit changed. One phone photo in the same webcam videos also scored higher on V1SE with more of the scene, but V2 kept nearly all of its pictures out (at most 13% passed both, 4% at 2.8 times). Not yet measured: live scans with the new picture shape, and photos held up to a phone.
+
+### Outline accuracy and surroundings, 30 December 2026
+
+The drawn line was compared with a full landmark check of the exact video frame on screen, using webcam videos in a phone-sized page.
+
+- **Outline.** In a 10 fps webcam clip with a turning head, the line was more than 15% of the face's width off in about 24% of readings (4 runs), and in about 4% after the change (3 runs). It now goes by the time of the video frame, ignores a second reading of the same frame when it learns the speed, and reuses an older edge only while the head has not turned (`turned`). Clips of a face looking forward measured about the same as before. Single runs differ a lot, so compare several.
+- **Light from behind.** Phones now also show "Bright light behind you. Turn to face it." when the face is dark (below 80) and the background at least 45 brighter.
+- **After a refusal.** When the server refuses a scan over the live-person check, light or picture quality, `noteScanResult()` makes the next scan on a phone ask for more room (.55 instead of .60) and more light (90).
+- **No steady moment.** After 4 seconds of good pictures without a finished scan, `easeMovement()` allows up to 1.5 times the movement. It stays below the server's own limit.
+- **Fast devices in changing light.** `createStabilityWindow()` keeps enough history to cover the steady time. Before this, a scan that had to wait for the light could never start.
+
+The advice stops after 10 seconds per scan and never blocks one. No server limit changed. Not yet measured on a real phone.
 
 ### Device authorization without a code, 23 December 2026
 
