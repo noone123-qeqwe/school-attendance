@@ -151,13 +151,11 @@ class AttendanceCorrectionController extends Controller
                 if (in_array($actualStatus, ['Present', 'Late'], true) && empty($attendance->time_in)) {
                     $updatePayload['time_in'] = Attendance::manualTimeIn(null, $attendance->date);
                 }
-                $attendance->update($updatePayload);
-
-                activity()
-                    ->performedOn($attendance)
-                    ->causedBy($teacher)
-                    ->withProperties(['reason' => 'Correction Approved: ' . $lockedCorrection->reason, 'old_status' => $oldStatus, 'new_status' => $targetStatus])
-                    ->log("Attendance corrected to {$targetStatus}. Reviewer notes: {$request->notes}");
+                Attendance::auditedAs(
+                    "Attendance corrected to {$targetStatus}. Reviewer notes: {$request->notes}",
+                    ['reason' => 'Correction Approved: ' . $lockedCorrection->reason, 'old_status' => $oldStatus, 'new_status' => $targetStatus],
+                    fn (): Attendance => tap($attendance)->update($updatePayload),
+                );
 
                 return ['already_processed' => false, 'attendance' => $attendance, 'target_status' => $targetStatus];
             }

@@ -136,7 +136,7 @@ class AttendanceScheduleWindowTest extends TestCase
     public function test_each_reason_is_explained_with_the_next_class(): void
     {
         $this->assertSame(
-            'This subject is not scheduled right now. Attendance opens at 8:00 AM.',
+            'This class is not scheduled right now. Attendance opens at 8:00 AM.',
             $this->periodAt('2027-01-11 07:00:00')->fullMessage()
         );
         $this->assertSame('Attendance is open until 10:00 AM.', $this->periodAt('2027-01-11 09:00:00')->fullMessage());

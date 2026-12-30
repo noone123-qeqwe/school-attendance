@@ -8,20 +8,13 @@
 This document contains {{ $logs->count() }} attendance {{ Str::plural('record', $logs->count()) }}
 @endsection
 
-{{-- A small title line, so the table starts near the top of the page. --}}
 @section('additional-styles')
-        .pdf-header { padding: 12px 40px 10px; }
-        .pdf-header-logo, .pdf-header .school-tagline { display: none; }
-        .pdf-header .school-name { font-size: 11px; margin-bottom: 2px; }
-        .pdf-header .report-title { font-size: 16px; }
-        .pdf-content { padding: 14px 40px 30px; }
-        .report-line { margin-bottom: 8px; font-size: 11px; color: #333; }
-        .pdf-table th { padding: 8px; }
+@include('partials.pdf-small-header')
 @endsection
 
 @section('content')
-    @if(array_filter($filters))
-    <div class="report-line">@include('admin.attendance._filter-text')</div>
+    @if($filterLine = \App\Support\AttendanceFilterText::line($filters))
+    <div class="report-line">{{ $filterLine }}</div>
     @endif
 
     @if($logs->count() > 0)

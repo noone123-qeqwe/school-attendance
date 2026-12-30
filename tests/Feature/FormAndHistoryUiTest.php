@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\NotificationLevel;
 use App\Services\SubjectScheduleService;
 use App\Support\ScheduleDays;
+use Spatie\Activitylog\Models\Activity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\File;
@@ -251,5 +252,53 @@ class FormAndHistoryUiTest extends TestCase
         $pdf = view('admin.attendance.pdf', ['logs' => Attendance::with('user', 'subject')->get(), 'filters' => ['subject' => 'PDF101']])->render();
         $this->assertStringContainsString('12 records: 11 present', $pdf);
         $this->assertStringNotContainsString('class="stats-grid"', $pdf);
+    }
+
+    public function test_a_hand_made_attendance_change_is_one_audit_entry_with_the_reason_and_the_values(): void
+    {
+        $teacher = $this->account('teacher');
+        $student = $this->account('student', ['name' => 'Audit Student', 'student_number' => '9900778']);
+        Subject::create(['code' => 'AUD101', 'name' => 'Audits', 'year_level' => '1', 'semester' => '1', 'instructor_id' => $teacher->id]);
+        $record = Attendance::create(['user_id' => $student->id, 'subject_code' => 'AUD101', 'date' => '2026-01-05', 'status' => 'Present', 'time_in' => '08:00:00']);
+        $entries = fn () => Activity::where('subject_type', Attendance::class)->where('subject_id', $record->id)->orderBy('id')->get();
+        $this->assertCount(1, $entries());
+
+        // By the teacher, then by an administrator.
+        $this->actingAs($teacher)->postJson(route('teacher.attendance.override', $record), ['status' => 'Late', 'reason' => 'Came in late'])->assertOk();
+        $this->assertCount(2, $entries());
+        $entry = $entries()->last();
+        $this->assertSame('updated', $entry->event);
+        $this->assertSame($teacher->id, $entry->causer_id);
+        $this->assertSame('Attendance status overridden from Present to Late. Reason: Came in late', $entry->description);
+        $this->assertSame(['Present', 'Late', 'Came in late'], [$entry->properties['old']['status'], $entry->properties['attributes']['status'], $entry->properties['reason']]);
+
+        $this->flushSession();
+        $admin = $this->account('admin', ['admin_sub_role' => 'admin']);
+        $this->actingAs($admin)->post(route('admin.attendance.override', $record), ['status' => 'Absent', 'reason' => 'Checked again'])->assertSessionHas('success');
+        $this->flushSession();
+        $this->assertCount(3, $entries());
+        $this->assertStringContainsString('changed from Late to Absent. Reason: Checked again', $entries()->last()->description);
+        $this->assertSame($admin->id, $entries()->last()->causer_id);
+
+        // Nothing changed, but the action is still kept, and later changes get their own words back.
+        $this->actingAs($teacher)->postJson(route('teacher.attendance.override', $record), ['status' => 'Absent', 'reason' => 'Same again'])->assertOk();
+        $this->assertCount(4, $entries());
+        $this->assertStringContainsString('Same again', $entries()->last()->description);
+        $record->refresh()->update(['status' => 'Present']);
+        $this->assertSame('updated', $entries()->last()->description);
+    }
+
+    public function test_the_system_tagline_is_gone_and_the_administrators_list_has_no_idle_tick_boxes(): void
+    {
+        $teacher = $this->account('teacher');
+        $admin = $this->account('admin', ['admin_sub_role' => 'admin']);
+        Subject::create(['code' => 'TAG101', 'name' => 'Taglines', 'year_level' => '1', 'semester' => '1', 'instructor_id' => $teacher->id]);
+
+        foreach ([[$teacher, 'teacher.attendance.preview'], [$teacher, 'teacher.students.preview'], [$admin, 'admin.attendance.preview'], [$admin, 'admin.students.preview']] as [$user, $page]) {
+            $this->flushSession();
+            $this->actingAs($user)->get(route($page))->assertOk()->assertDontSee('Biometric-Based');
+        }
+        $this->assertStringNotContainsString('Biometric-Based', view('layouts.pdf')->render());
+        $this->actingAs($admin)->get(route('admin.admins'))->assertOk()->assertSee($admin->name)->assertDontSee('admin-checkbox');
     }
 }

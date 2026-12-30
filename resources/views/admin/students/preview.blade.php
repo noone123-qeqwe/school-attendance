@@ -30,7 +30,6 @@
             <div style="background:white;padding:40px 32px 36px 32px;text-align:center;border-radius:16px;border:1px solid #e5e7eb;position:relative;">
                 <img src="{{ asset('images/logo.png') }}" alt="{{ config('app.name') }} logo" style="width:72px;height:72px;object-fit:contain;margin:0 auto 18px;">
                 <h1 style="font-size:2rem;font-weight:800;margin:0 0 8px 0;color:#111827;">{{ config('app.name') }}</h1>
-                <p style="font-size:1rem;color:#4b5563;margin:0 0 18px 0;">{{ config('app.subtitle', 'QR, GPS, and Biometric-Based Attendance Monitoring') }}</p>
                 <h2 style="font-size:1.4rem;font-weight:700;margin:0 0 6px 0;color:#991b1b;">Students Directory Report</h2>
                 <p style="font-size:.95rem;color:#6b7280;margin:8px 0 0 0;">Generated on {{ now()->format('F d, Y \a\t g:i A') }}</p>
             </div>

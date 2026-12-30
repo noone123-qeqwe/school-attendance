@@ -5,59 +5,14 @@
 @section('footer-title', 'Teacher Attendance Report')
 @section('footer-details', 'This report contains ' . $attendanceRecords->count() . ' attendance record' . ($attendanceRecords->count() !== 1 ? 's' : '') . ' for ' . $teacher->name)
 
-@section('content')
-    <!-- Teacher Information -->
-    <div class="info-section">
-        <div class="info-title">Teacher Information</div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
-            <div>
-                <strong style="color: #800000;">Name:</strong> {{ $teacher->name }}
-            </div>
-            @if($teacher->employee_id)
-            <div>
-                <strong style="color: #800000;">Employee ID:</strong> {{ $teacher->employee_id }}
-            </div>
-            @endif
-            @if($teacher->department)
-            <div>
-                <strong style="color: #800000;">Department:</strong> {{ $teacher->department }}
-            </div>
-            @endif
-            <div>
-                <strong style="color: #800000;">Total Classes:</strong> {{ $teacherSubjects->count() }}
-            </div>
-        </div>
-    </div>
+@section('additional-styles')
+@include('partials.pdf-small-header')
+@endsection
 
-    <!-- Applied Filters -->
-    @if(!empty(array_filter($filters)))
-    <div class="info-section">
-        <div class="info-title">Applied Filters</div>
-        <div class="filter-tags">
-            @if(!empty($filters['date']))
-                @php
-                    try {
-                        $formattedFilterDate = \Carbon\Carbon::parse($filters['date'])->format('M d, Y');
-                    } catch (\Throwable) {
-                        $formattedFilterDate = (string) $filters['date'];
-                    }
-                @endphp
-                <div class="filter-tag"><strong>Date:</strong> {{ $formattedFilterDate }}</div>
-            @endif
-            @if(!empty($filters['student_name']))
-                <div class="filter-tag"><strong>Student Name:</strong> {{ $filters['student_name'] }}</div>
-            @endif
-            @if(!empty($filters['status']))
-                <div class="filter-tag"><strong>Status:</strong> {{ $filters['status'] }}</div>
-            @endif
-            @if(!empty($filters['subject']))
-                <div class="filter-tag"><strong>Class:</strong> {{ $filters['subject'] }}</div>
-            @endif
-            @if(!empty($filters['session_id']))
-                <div class="filter-tag"><strong>Session:</strong> {{ $filters['session_id'] === 'manual' ? 'Manual / Unlinked' : '#' . $filters['session_id'] }}</div>
-            @endif
-        </div>
-    </div>
+@section('content')
+    <div class="report-line">{{ collect(['Teacher' => $teacher->name, 'Employee ID' => $teacher->employee_id, 'Department' => $teacher->department, 'Classes' => $teacherSubjects->count()])->filter()->map(fn ($value, $name) => "{$name}: {$value}")->implode(' · ') }}</div>
+    @if($filterLine = \App\Support\AttendanceFilterText::line($filters))
+    <div class="report-line">{{ $filterLine }}</div>
     @endif
 
     @if($attendanceRecords->count() > 0)
@@ -70,28 +25,7 @@
         $absentCount = $attendanceRecords->filter(fn ($r) => !(bool) $r->excused && in_array($r->status, ['Absent', 'Escaped'], true))->count();
     @endphp
     
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-number">{{ $totalRecords }}</div>
-            <div class="stat-label">Total Records</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-number">{{ $presentCount }}</div>
-            <div class="stat-label">Present</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-number">{{ $lateCount }}</div>
-            <div class="stat-label">Late</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-number">{{ $absentCount }}</div>
-            <div class="stat-label">Absent</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-number">{{ $excusedCount }}</div>
-            <div class="stat-label">Excused</div>
-        </div>
-    </div>
+    <div class="report-line">{{ $totalRecords }} {{ Str::plural('record', $totalRecords) }}: {{ $presentCount }} present, {{ $lateCount }} late, {{ $absentCount }} absent, {{ $excusedCount }} excused</div>
 
     <!-- Attendance Records Table -->
     <table class="pdf-table">

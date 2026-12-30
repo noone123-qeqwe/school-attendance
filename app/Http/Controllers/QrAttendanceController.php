@@ -1565,34 +1565,33 @@ class QrAttendanceController extends Controller
 
             $timeIn = $isAbsent ? null : ($existing && $existing->time_in ? $existing->time_in : $nowManila->format('H:i:s'));
 
-            $att = Attendance::updateOrCreateRecord(
-                [
-                    'user_id'      => $student->id,
-                    'subject_code' => $session->subject_code,
-                    'date'         => $sessionDateManila,
-                ],
-                [
-                    'status'                    => $request->status,
-                    'time_in'                   => $timeIn,
-                    'session_id'                => $session->id,
-                    'subject_id'                => $subject->id,
-                    'subject_name'              => $subject->name,
-                    'class'                     => $subject->section ?? $student->section ?? 'Regular',
-                    'method'                    => 'manual',
-                    'excused'                   => false,
-                    'excuse_note'               => null,
-                    'academic_year_id'          => \App\Models\AcademicYear::currentId(),
-                    'outside_since'             => $isEscaped ? ($existing->outside_since ?? $nowApp) : null,
-                    'consecutive_outside_count' => $isEscaped ? 3 : 0,
-                    'escaped_at'                => $isEscaped ? $nowApp : null,
-                    'monitoring_status'         => $isEscaped ? 'escaped' : ($isAbsent ? 'inactive' : 'manual_verified'),
-                ]
+            $att = Attendance::auditedAs(
+                "Teacher override: {$student->name} marked as {$request->status} for {$session->subject_code}",
+                [],
+                fn (): Attendance => Attendance::updateOrCreateRecord(
+                    [
+                        'user_id'      => $student->id,
+                        'subject_code' => $session->subject_code,
+                        'date'         => $sessionDateManila,
+                    ],
+                    [
+                        'status'                    => $request->status,
+                        'time_in'                   => $timeIn,
+                        'session_id'                => $session->id,
+                        'subject_id'                => $subject->id,
+                        'subject_name'              => $subject->name,
+                        'class'                     => $subject->section ?? $student->section ?? 'Regular',
+                        'method'                    => 'manual',
+                        'excused'                   => false,
+                        'excuse_note'               => null,
+                        'academic_year_id'          => \App\Models\AcademicYear::currentId(),
+                        'outside_since'             => $isEscaped ? ($existing->outside_since ?? $nowApp) : null,
+                        'consecutive_outside_count' => $isEscaped ? 3 : 0,
+                        'escaped_at'                => $isEscaped ? $nowApp : null,
+                        'monitoring_status'         => $isEscaped ? 'escaped' : ($isAbsent ? 'inactive' : 'manual_verified'),
+                    ]
+                ),
             );
-
-            activity()
-                ->performedOn($att)
-                ->causedBy(Auth::user())
-                ->log("Teacher override: {$student->name} marked as {$request->status} for {$session->subject_code}");
 
             try {
                 broadcast(new TeacherAttendanceUpdated(

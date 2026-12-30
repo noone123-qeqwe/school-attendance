@@ -54,7 +54,6 @@
         <table class="saas-table ac-table">
             <thead>
                 <tr>
-                    <th style="width:40px;"><input type="checkbox" aria-label="Select all administrators" style="accent-color:var(--saas-primary);" onclick="document.querySelectorAll('.admin-checkbox').forEach(c => c.checked = this.checked)"></th>
                     <th>Name</th>
                     <th>Role</th>
                     <th>Employee ID</th>
@@ -65,7 +64,6 @@
             <tbody>
                 @forelse($admins as $admin)
                 <tr class="row-compact">
-                    <td class="row-skip"><input type="checkbox" class="admin-checkbox" aria-label="Select {{ $admin->name }}" name="selected_admins[]" value="{{ $admin->id }}" style="accent-color:var(--saas-primary);"></td>
                     <td class="ac-lead">
                         <div class="ac-person">
                             <span class="af-avatar" style="width:36px;height:36px;font-size:0.75rem;">
@@ -106,7 +104,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" style="text-align:center; padding:48px 20px;">
+                    <td colspan="5" style="text-align:center; padding:48px 20px;">
                         <i class="bi bi-shield-lock saas-text-muted" style="font-size:3rem; margin-bottom:16px; display:block; opacity:0.5;"></i>
                         <div class="saas-heading" style="font-size:1.1rem; margin-bottom:8px;">No Admins found</div>
                         <p class="saas-text-muted" style="margin-bottom:20px; max-width:400px; margin-inline:auto;">There are no Admins matching your criteria.</p>

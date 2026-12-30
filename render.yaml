@@ -17,8 +17,6 @@ services:
     envVars:
       - key: APP_NAME
         value: "Smart Classroom Attendance System"
-      - key: APP_SUBTITLE
-        value: "QR, GPS, and Biometric-Based Attendance Monitoring"
       - key: APP_ENV
         value: production
       - key: APP_DEBUG

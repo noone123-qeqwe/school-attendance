@@ -75,14 +75,8 @@
         .pdf-header .school-name {
             font-size: 22px;
             font-weight: 800;
-            margin-bottom: 4px;
-            color: #1f2937;
-        }
-        
-        .pdf-header .school-tagline {
-            font-size: 12px;
-            color: #4b5563;
             margin-bottom: 12px;
+            color: #1f2937;
         }
         
         .pdf-header .report-title {
@@ -267,7 +261,6 @@
             <div class="pdf-header-logo"></div>
             <div class="pdf-header-text">
                 <div class="school-name">{{ config('app.name', 'School Attendance') }}</div>
-                <div class="school-tagline">{{ config('app.subtitle', 'QR, GPS, and Biometric-Based Attendance Monitoring') }}</div>
                 <div class="report-title">@yield('report-title', 'Report')</div>
                 <div class="date">Generated on {{ now()->format('F d, Y \a\t g:i A') }}</div>
             </div>

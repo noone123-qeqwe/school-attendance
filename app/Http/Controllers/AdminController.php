@@ -1536,9 +1536,8 @@ class AdminController extends Controller
         $reason = trim($validated['reason']);
         $isExcused = $newStatus === 'Excused';
         $actualStatus = $isExcused ? 'Absent' : $newStatus;
-        $oldStatus = '';
 
-        DB::transaction(function () use ($attendance, $actualStatus, $isExcused, $reason, &$oldStatus): void {
+        DB::transaction(function () use ($attendance, $actualStatus, $newStatus, $isExcused, $reason): void {
             $locked = Attendance::whereKey($attendance->id)->lockForUpdate()->firstOrFail();
             $oldStatus = $locked->status . ($locked->excused ? ' (Excused)' : '');
 
@@ -1558,7 +1557,12 @@ class AdminController extends Controller
                 $updatePayload['time_in'] = Attendance::manualTimeIn(null, $locked->date);
             }
 
-            $locked->update($updatePayload);
+            $studentName = $attendance->user->name ?? 'Student';
+            Attendance::auditedAs(
+                "Admin override: Attendance ID #{$attendance->id} for {$studentName} changed from {$oldStatus} to {$newStatus}. Reason: {$reason}",
+                ['old_status' => $oldStatus, 'new_status' => $newStatus, 'reason' => $reason],
+                fn (): Attendance => tap($locked)->update($updatePayload),
+            );
         });
 
         $attendance->refresh();
@@ -1568,13 +1572,6 @@ class AdminController extends Controller
             AnalyticsService::forgetTeacherDashboardCache((int) $subject->instructor_id, $attendance->date?->toDateString());
         }
         AnalyticsService::forgetAdminDashboardCache();
-
-        $studentName = $attendance->user->name ?? 'Student';
-        activity()
-            ->performedOn($attendance)
-            ->causedBy(Auth::user())
-            ->withProperties(['old_status' => $oldStatus, 'new_status' => $newStatus, 'reason' => $reason])
-            ->log("Admin override: Attendance ID #{$attendance->id} for {$studentName} changed from {$oldStatus} to {$newStatus}. Reason: {$reason}");
 
         return back()->with('success', "Attendance record updated to {$newStatus}.");
     }

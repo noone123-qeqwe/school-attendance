@@ -74,6 +74,9 @@
     }
     body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label] > * { grid-column: 2; justify-self: start; max-width: 100%; }
     body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label]::before { grid-row: 1 / span 6; padding-top: 2px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+}
+/* Only the folded rows of a phone lead with the name; a tablet card shows every label. */
+@media screen and (max-width: 767.98px) {
     body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody tr.row-compact > td:is(:first-child:not(.row-skip), .row-skip + *) { display: block; }
 }
 
@@ -506,3 +509,8 @@ body.af-body .admin-inbox-actions :is(.saas-btn, a) { min-height: 32px; padding-
 .tick-line > small { grid-column: 2; color: var(--oc-text-secondary); }
 .tc-name-link { color: inherit; text-decoration: none; }
 .tc-name-link:hover { color: var(--oc-accent); text-decoration: underline; }
+
+/* Very narrow phones: titles such as "Announcements" need the room; search stays on the dashboard. */
+@media (max-width: 365.98px) {
+    body.af-body #topHeader:has(.mobile-back-btn) .af-mobile-search-btn { display: none; }
+}

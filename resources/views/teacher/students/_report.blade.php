@@ -9,7 +9,6 @@
         <div style="text-align:center;margin-bottom:24px;padding-bottom:16px;border-bottom:2px solid #e2e8f0;">
             <img src="{{ $forPdf ? ('file://' . public_path('images/logo.png')) : asset('images/logo.png') }}" alt="Logo" style="width:68px;height:68px;border-radius:50%;border:3px solid #800000;margin:0 auto 12px auto;display:block;">
             <h1 style="font-size:1.5rem;font-weight:800;color:#1e293b;margin:0;">{{ config('app.name') }}</h1>
-            <p style="font-size:.9rem;color:#64748b;margin:4px 0 0 0;">{{ config('app.subtitle', 'QR, GPS, and Biometric-Based Attendance Monitoring') }}</p>
             <h2 style="font-size:1.2rem;font-weight:700;color:#800000;margin:16px 0 0 0;">My Students List Report</h2>
             <p style="font-size:.8rem;color:#94a3b8;margin:4px 0 0 0;">Generated on {{ now()->format('F d, Y \a\t h:i A') }}</p>
             <p style="font-size:.8rem;color:#94a3b8;margin:4px 0 0 0;">Teacher: {{ $teacher->name }}</p>

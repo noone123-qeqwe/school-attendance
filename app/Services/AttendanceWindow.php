@@ -202,7 +202,7 @@ final class AttendanceWindow
         }
         if ($todaySlots->contains(fn (array $slot) => $slot[0]->gt($now))) {
             return $make(AttendancePeriod::NOT_YET,
-                'This subject is not scheduled right now. Attendance opens at ' . $next[0]->format('g:i A') . '.');
+                'This class is not scheduled right now. Attendance opens at ' . $next[0]->format('g:i A') . '.');
         }
 
         return $make(AttendancePeriod::ENDED, 'The attendance period has ended.');

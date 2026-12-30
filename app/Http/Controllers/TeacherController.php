@@ -40,6 +40,9 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class TeacherController extends Controller
 {
+    /** The most attendance records one PDF holds. */
+    private const ATTENDANCE_PDF_LIMIT = 2000;
+
     // ─────────────────────────────────────────
     // TEACHER DASHBOARD
     // ─────────────────────────────────────────
@@ -586,7 +589,7 @@ class TeacherController extends Controller
         $filters = $this->sanitizeAttendanceExportFilters($request);
         $query = $reportService->recordsQuery($filters, $subjectCodes);
 
-        $attendanceRecords = $query->limit(2000)->get();
+        $attendanceRecords = $query->limit(self::ATTENDANCE_PDF_LIMIT)->get();
 
         $prefix = $scopedSubject ? strtolower($scopedSubject->code) . '-' : 'teacher-';
         $filename = $prefix . 'attendance-records-' . now('Asia/Manila')->format('Y-m-d-H-i-s') . '.pdf';
@@ -628,7 +631,7 @@ class TeacherController extends Controller
 
         $attendanceRecords = (clone $baseQuery)->limit(10)->get();
 
-        return view('teacher.attendance.preview', compact('attendanceRecords', 'summary', 'filters', 'teacher', 'teacherSubjects', 'scopedSubject'));
+        return view('teacher.attendance.preview', compact('attendanceRecords', 'summary', 'filters', 'teacher', 'teacherSubjects', 'scopedSubject') + ['pdfLimit' => self::ATTENDANCE_PDF_LIMIT]);
     }
 
     public function overrideAttendance(Request $request, Attendance $attendance)
@@ -677,17 +680,15 @@ class TeacherController extends Controller
                 $attendance->consecutive_outside_count = 0;
             }
         }
-        $attendance->save();
+        Attendance::auditedAs(
+            "Attendance status overridden from {$oldStatus} to {$newStatus}. Reason: {$reason}",
+            ['reason' => $reason, 'old_status' => $oldStatus, 'new_status' => $newStatus],
+            fn (): Attendance => tap($attendance)->save(),
+        );
 
         SidebarComposer::forgetStudentCache((int) $attendance->user_id);
         SidebarComposer::forgetTeacherCache((int) $teacher->id);
         AnalyticsService::forgetTeacherDashboardCache((int) $teacher->id, $attendance->date?->toDateString());
-
-        activity()
-            ->performedOn($attendance)
-            ->causedBy($teacher)
-            ->withProperties(['reason' => $reason, 'old_status' => $oldStatus, 'new_status' => $newStatus])
-            ->log("Attendance status overridden from {$oldStatus} to {$newStatus}. Reason: {$reason}");
 
         return response()->json([
             'success' => true,

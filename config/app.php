@@ -3,7 +3,6 @@
 return [
 
     'name' => env('APP_NAME', 'Smart Classroom Attendance System'),
-    'subtitle' => env('APP_SUBTITLE', 'QR, GPS, and Biometric-Based Attendance Monitoring'),
 
     'env' => env('APP_ENV', 'production'),
 

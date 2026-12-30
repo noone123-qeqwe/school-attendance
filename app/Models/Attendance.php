@@ -274,6 +274,45 @@ class Attendance extends Model
                 ->orWhereNotNull('deleted_at')));
     }
 
+    /** @var array{description: string, properties: array<string, mixed>}|null Words for the entry being written. */
+    private static ?array $auditNote = null;
+
+    /**
+     * Runs a change made by hand and writes it to the audit log once: in these words, with the values
+     * before and after. Without this the model adds a second, wordless entry for the same change.
+     *
+     * @param array<string, mixed> $properties
+     * @param \Closure(): self $change
+     */
+    public static function auditedAs(string $description, array $properties, \Closure $change): self
+    {
+        self::$auditNote = ['description' => $description, 'properties' => $properties];
+        try {
+            $record = $change();
+            $unused = self::$auditNote;
+        } finally {
+            self::$auditNote = null;
+        }
+
+        // Nothing that the log follows was different, but the action still belongs in it.
+        if ($unused !== null) {
+            activity()->performedOn($record)->causedBy(auth()->user())->withProperties($properties)->log($description);
+        }
+
+        return $record;
+    }
+
+    /** Called by the activity log just before it saves an entry about this record. */
+    public function tapActivity(\Spatie\Activitylog\Contracts\Activity $activity, string $eventName): void
+    {
+        if (self::$auditNote === null || ! in_array($eventName, ['created', 'updated'], true)) {
+            return;
+        }
+        $activity->description = self::$auditNote['description'];
+        $activity->properties = collect($activity->properties)->merge(self::$auditNote['properties']);
+        self::$auditNote = null;
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()

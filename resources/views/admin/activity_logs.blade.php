@@ -135,6 +135,7 @@
             <div><dt>When</dt><dd data-fill="time"></dd></div>
             <div><dt>About</dt><dd data-fill="thing"></dd></div>
             <div><dt>IP address</dt><dd data-fill="ip"></dd></div>
+            <div id="auditReason" hidden><dt>Reason</dt><dd></dd></div>
         </dl>
         <div class="pg-changes" id="auditChanges"></div>
         <details class="pg-raw"><summary>Technical data</summary><pre id="auditRaw"></pre></details>
@@ -165,6 +166,10 @@
             const { old = null, attributes = null, ...rest } = JSON.parse(button.dataset.shown || '{}');
             document.getElementById('auditDetailsTitle').textContent = button.dataset.title;
             dialog.querySelectorAll('[data-fill]').forEach((node) => { node.textContent = button.dataset[node.dataset.fill]; });
+
+            const reason = document.getElementById('auditReason');
+            reason.hidden = !(old && rest.reason) || button.dataset.title.includes(rest.reason);
+            reason.lastElementChild.textContent = show(rest.reason);
 
             const table = document.createElement('table');
             const keys = [...new Set([...Object.keys(attributes || {}), ...Object.keys(old || {})])];
