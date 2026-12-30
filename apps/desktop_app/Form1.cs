@@ -12,7 +12,7 @@ namespace SmartAttendance;
 
 public partial class Form1 : Form
 {
-    private const string AppUrl = "https://school-attendance-j2h9.onrender.com";
+    private const string AppUrl = "https://school-attendance-0vpm.onrender.com";
     private WebView2? webView;
     private Panel? splashPanel;
     private Label? statusLabel;

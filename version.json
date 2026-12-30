@@ -31,19 +31,18 @@
             "min_supported_version": null
         },
         "android": {
-            "version": "9.1.29",
-            "version_code": 20946,
+            "version": "9.1.30",
+            "version_code": 20947,
             "min_version_code": null,
             "min_supported_version": null,
             "priority": "minor",
             "download_url": "/download/apk",
-            "sha256": "d0d8195ba1f2554acd017c7f0680e479fbcdb8a0f4b9c60bf823fee5cba91cf0",
+            "sha256": "7fad6c13ac6ef594b0e4f0e0925661c4d8e6c3bba7f8e7d9d461cae430c9e654",
             "size_bytes": 4608941,
             "signing_cert_sha256": "A9764C0152CE3110E79DE0DEA9F6AC32F19781F20E09E682A9D2F0C507109983",
             "distribution": "direct",
             "release_notes": [
-                "Warns and vibrates when you leave the class area during class",
-                "Keeps checking your class location while the phone is locked"
+                "Opens the new website address"
             ]
         },
         "desktop": {

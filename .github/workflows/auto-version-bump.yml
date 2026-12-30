@@ -146,7 +146,7 @@ jobs:
           EXPECTED_VERSION: ${{ steps.bump.outputs.new_version }}
         run: |
           sleep 10
-          LIVE_JSON="$(curl -fsS --max-time 20 "https://school-attendance-j2h9.onrender.com/pwa/version" || true)"
+          LIVE_JSON="$(curl -fsS --max-time 20 "https://school-attendance-0vpm.onrender.com/pwa/version" || true)"
           if [[ -n "$LIVE_JSON" ]]; then
             echo "Live manifest response received for release v${EXPECTED_VERSION} (Render deploys asynchronously)."
             echo "$LIVE_JSON" | head -c 400
