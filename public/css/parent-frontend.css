@@ -3744,9 +3744,6 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     html.oc-kb-open .pf-content {
         padding-bottom: calc(24px + var(--oc-keyboard-inset, 0px));
     }
-    body.pf-body .pwa-install-banner {
-        bottom: calc(104px + var(--sab, env(safe-area-inset-bottom, 0px)));
-    }
     body.pf-body .ppm-toast {
         bottom: calc(104px + var(--sab, env(safe-area-inset-bottom, 0px)));
     }

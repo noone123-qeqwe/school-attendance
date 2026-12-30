@@ -10,25 +10,6 @@
     $swQueryVer = $swQueryVer ?? ('v' . preg_replace('/[^0-9]/', '', (string) $swCacheVer) . '_' . $swFileMtime);
     $initialChangelog = $initialChangelog ?? app(\App\Services\ChangelogService::class)->getRelease((string) $latestVersion);
 @endphp
-@unless(request()->routeIs('login', 'register'))
-<!-- Floating PWA Install Banner -->
-<div class="pwa-install-banner" id="pwaInstallBanner" style="display: none;" data-alert-controls>
-    <div class="pwa-banner-icon">
-        <img src="/images/icons/icon-72x72.png" alt="Smart Attendance">
-    </div>
-    <div class="pwa-banner-content">
-        <div class="pwa-banner-title">Smart Attendance</div>
-        <div class="pwa-banner-subtitle">Quick check-in and alerts</div>
-    </div>
-    <div class="pwa-banner-actions">
-        <button type="button" class="pwa-btn-install pwa-install-trigger" id="pwaBannerInstallBtn">Get app</button>
-    </div>
-    <button type="button" class="alert-dismiss-button" id="pwaBannerCloseBtn" aria-label="Dismiss install banner">
-        <span aria-hidden="true">&times;</span>
-    </button>
-</div>
-@endunless
-
 <!-- Universal PWA Install & Download Modal (Android, iOS & Desktop) -->
 <div class="pwa-ios-modal" id="pwaIosModal" role="dialog" aria-modal="true" aria-labelledby="pwaModalTitle">
     <div class="pwa-ios-sheet">

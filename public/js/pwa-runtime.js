@@ -1056,7 +1056,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     // ── 1.2 DOM Health: Ensure PWA Modals & Overlays live in document.body ──
     function ensurePwaModalsInBody() {
         if (!document.body) return false;
-        ['pwaInstallBanner', 'pwaIosModal', 'pwaUpdateBackdrop', 'pwaSystemUpdatePopup', 'pwaUpdatePill', 'pwaSystemUpdatedToast', 'pwaNetworkToast'].forEach(function(id) {
+        ['pwaIosModal', 'pwaUpdateBackdrop', 'pwaSystemUpdatePopup', 'pwaUpdatePill', 'pwaSystemUpdatedToast', 'pwaNetworkToast'].forEach(function(id) {
             const el = document.getElementById(id);
             if (el && el.parentElement !== document.body) {
                 document.body.appendChild(el);
@@ -2249,49 +2249,17 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         return false;
     }
 
-    function scheduleInstallBanner() {
-        if (__PWA_CFG__.isAuthenticated) {
-            // Suppress install banner and prompts completely on authenticated dashboard/portal
-            return;
-        }
-        if (checkIsStandalone() || appInstalledNow) return;
-        if (sessionStorage.getItem('pwa_banner_dismissed') === 'true') return;
-        const dismissedUntil = localStorage.getItem('pwa_banner_dismissed_until');
-        if (dismissedUntil && Date.now() < parseInt(dismissedUntil, 10)) return;
-
-        setTimeout(() => {
-            if (checkIsStandalone() || appInstalledNow) return;
-            if (document.body.classList.contains('pwa-guide-open') || sessionStorage.getItem('pwa_banner_dismissed') === 'true') return;
-            const banner = document.getElementById('pwaInstallBanner');
-            if (banner && banner.style.display !== 'flex') {
-                banner.style.display = 'flex';
-            }
-        }, 2200);
-    }
-
-    function hideInstallBanner(dismissDays = 0) {
-        const banner = document.getElementById('pwaInstallBanner');
-        if (banner) banner.style.display = 'none';
-        sessionStorage.setItem('pwa_banner_dismissed', 'true');
-        if (dismissDays > 0) {
-            localStorage.setItem('pwa_banner_dismissed_until', String(Date.now() + dismissDays * 86400000));
-        }
-    }
-
     function syncPwaInstallVisibility() {
         const triggers = document.querySelectorAll('.pwa-install-trigger');
-        const banner = document.getElementById('pwaInstallBanner');
         const downloadRow = document.getElementById('smartAppDownloadRow');
         if (__PWA_CFG__.isAuthenticated) {
-        // On authenticated dashboard/portal: ensure no install triggers or banner are visible
+        // On authenticated dashboard/portal: ensure no install triggers are visible
         triggers.forEach(el => { el.style.setProperty('display', 'none', 'important'); el.style.visibility = 'hidden'; });
-        if (banner) banner.style.display = 'none';
         if (downloadRow) downloadRow.style.display = 'none';
         } else {
         const standalone = checkIsStandalone();
         if (standalone || appInstalledNow) {
             triggers.forEach(el => { el.style.setProperty('display', 'none', 'important'); el.style.visibility = 'hidden'; });
-            if (banner) banner.style.display = 'none';
             if (downloadRow) downloadRow.style.display = 'none';
             return;
         }
@@ -2301,19 +2269,15 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                 if (related && related.length > 0) {
                     appInstalledNow = true;
                     triggers.forEach(el => { el.style.setProperty('display', 'none', 'important'); el.style.visibility = 'hidden'; });
-                    if (banner) banner.style.display = 'none';
                     if (downloadRow) downloadRow.style.display = 'none';
                 }
             }).catch(() => {});
         }
 
         triggers.forEach(el => {
-            if (el.id === 'pwaBannerInstallBtn') return;
             el.style.setProperty('display', el.getAttribute('data-display') || 'inline-flex', 'important');
             el.style.visibility = 'visible';
         });
-
-        scheduleInstallBanner();
         }
     }
 
@@ -2418,7 +2382,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                 }
 
                 // A started download may still be blocked or cancelled, so it does not count as installed.
-                hideInstallBanner(1);
 
                 if (window.triggerHaptic) {
                     window.triggerHaptic('success');
@@ -2476,8 +2439,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     function showPwaGuideModal(forceMode = null) {
         ensurePwaModalsInBody();
         const modal = document.getElementById('pwaIosModal');
-        const banner = document.getElementById('pwaInstallBanner');
-        if (banner) banner.style.display = 'none';
         const titleEl = document.getElementById('pwaModalTitle');
         const badgeEl = document.getElementById('pwaHeroBadge');
         const verifiedEl = document.getElementById('pwaHeroVerified');
@@ -2830,10 +2791,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
     function closePwaGuideModal() {
         const modal = document.getElementById('pwaIosModal');
-        const wasOpen = document.body.classList.contains('pwa-guide-open');
         if (modal) modal.style.display = 'none';
         document.body.classList.remove('pwa-guide-open');
-        if (wasOpen) hideInstallBanner();
         localStorage.setItem('pwa_ios_prompt_dismissed', 'true');
     }
 
@@ -2874,7 +2833,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                 
                 if (choice && choice.outcome === 'accepted') {
                     appInstalledNow = true;
-                    hideInstallBanner(30);
                     const isAndroidDevice = /android/.test(ua);
                     if (isAndroidDevice) {
                         showNetworkToast('Smart Attendance installed', 'online', 'Swipe up to open your App Drawer, then long-press to add it to Home.', 5500);
@@ -2925,7 +2883,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
                         const choice = await promptEvent.userChoice;
                         if (choice && choice.outcome === 'accepted') {
                             appInstalledNow = true;
-                            hideInstallBanner(30);
                             showNetworkToast('Smart Attendance installed', 'online', 'Check your App Drawer (swipe up) or Home screen.', 5500);
                             syncPwaInstallVisibility();
                             return;
@@ -2970,14 +2927,6 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             } else {
                 triggerPwaInstall(installTrigger);
             }
-            return;
-        }
-
-        // Close floating banner
-        const closeBannerTrigger = target.closest('#pwaBannerCloseBtn');
-        if (closeBannerTrigger) {
-            e.preventDefault();
-            hideInstallBanner(3);
             return;
         }
 
@@ -3051,10 +3000,8 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
 
     window.addEventListener('appinstalled', () => {
         deferredPrompt = null;
-        const installBanner = document.getElementById('pwaInstallBanner');
         const iosModal = document.getElementById('pwaIosModal');
         const downloadRow = document.getElementById('smartAppDownloadRow');
-        if (installBanner) installBanner.style.display = 'none';
         if (iosModal) iosModal.style.display = 'none';
         document.body.classList.remove('pwa-guide-open');
         if (downloadRow) downloadRow.style.display = 'none';

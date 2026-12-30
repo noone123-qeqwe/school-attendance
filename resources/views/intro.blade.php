@@ -214,9 +214,6 @@
             to { opacity: 1; }
         }
 
-        /* The install card opens at the top here, clear of the title and the skip button. */
-        body #pwaInstallBanner { top: calc(16px + var(--sat, env(safe-area-inset-top, 0px))); bottom: auto; }
-
         /* Progress bar */
         .progress-bar-container {
             position: fixed;

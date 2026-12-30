@@ -124,13 +124,12 @@ try {
     const size = (width, height) => command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 769 });
     await size(390, 800);
     await command('Page.navigate', { url: base + '/' });
-    await waitFor(() => evaluate("document.readyState === 'complete' && document.getElementById('pwaInstallBanner')?.style.display === 'flex'"));
+    await waitFor(() => evaluate("document.readyState === 'complete' && typeof window.showPwaGuideModal === 'function'"));
     await evaluate("window.showPwaGuideModal()");
     await waitFor(() => evaluate("document.getElementById('pwaIosModal')?.style.display === 'flex'"));
-    assert.equal(await evaluate("getComputedStyle(document.getElementById('pwaInstallBanner')).display"), 'none');
     await evaluate("document.getElementById('pwaModalCloseIcon').click()");
     await waitFor(() => evaluate("document.getElementById('pwaIosModal')?.style.display === 'none'"));
-    console.log('Mobile install guide keeps the floating banner hidden');
+    console.log('Mobile install guide opens and closes');
     await go('/login');
     await identify(accounts[0], false);
     await signIn(accounts[0], 'temporary');

@@ -2307,7 +2307,7 @@
     }
 
     /* Native button spring */
-    button:active, .btn:active, .quick-action-btn:active, .action-btn:active, .pwa-btn-install:active, .pwa-btn-update-apply:active {
+    button:active, .btn:active, .quick-action-btn:active, .action-btn:active, .pwa-btn-update-apply:active {
         transform: scale(0.96) translate3d(0, 0, 0) !important;
         transition: transform 0.08s ease-out !important;
     }

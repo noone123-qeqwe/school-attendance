@@ -12,7 +12,7 @@ const chrome = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Applica
     '/usr/bin/google-chrome'].find(path => path && existsSync(path));
 if (!chrome) throw new Error('Set CHROME_PATH to a Chromium executable.');
 const partial = readFileSync(join(root, 'resources/views/partials/pwa-body.blade.php'), 'utf8');
-const markup = partial.slice(partial.indexOf('<!-- Floating PWA Install Banner -->'),
+const markup = partial.slice(partial.indexOf('<!-- Universal PWA Install'),
     partial.indexOf('<!-- Automatic "System Updated'))
     .replace(/@endunless/g, '').replace(/\{\{[\s\S]*?\}\}/g, 'test');
 const files = new Map([
@@ -72,23 +72,23 @@ try {
         assert.ok(await evaluate("document.querySelector('.sf-toast').getAnimations({subtree:true}).length === 0 && !document.querySelector('.sf-toast-bar')"));
         await evaluate("document.querySelector('.sf-toast').click()");
         await waitFor(() => evaluate("!document.querySelector('.sf-toast')"));
-        await waitFor(() => evaluate("getComputedStyle(document.querySelector('#pwaInstallBanner')).display === 'flex'"));
-        assert.equal(await evaluate("document.querySelectorAll('.pwa-banner-actions > *').length"), 1);
-        await evaluate("document.querySelector('#pwaBannerInstallBtn').click()");
+        // Nothing opens by itself; the guide opens only from the link.
         await sleep(2500);
-        assert.equal(await evaluate("getComputedStyle(document.querySelector('#pwaInstallBanner')).display"), 'none');
+        assert.ok(await evaluate("!document.querySelector('#pwaInstallBanner')"));
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('#pwaIosModal')).display"), 'none');
+        await evaluate("document.querySelector('#smartAppDownloadRow a').click()");
         assert.ok(await evaluate("document.querySelector('#pwaModalDownloadApkBtn').offsetWidth > 0 && !document.querySelector('#pwaHeroTagline').textContent.includes('&amp;')"));
         assert.ok(await evaluate("document.querySelector('.pwa-ios-sheet').scrollWidth <= innerWidth"));
         await evaluate("document.querySelector('#pwaModalCloseIcon').click()");
-        assert.equal(await evaluate("getComputedStyle(document.querySelector('#pwaInstallBanner')).display"), 'none');
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('#pwaIosModal')).display"), 'none');
         // Someone who had the app and deleted it: the old saved note must not hide the ways to get it back.
         await evaluate("sessionStorage.clear(); localStorage.clear(); localStorage.setItem('pwa_app_installed', 'true'); localStorage.setItem('pwa_apk_downloaded', 'true'); location.href = '/?again=${width}'".replace('${width}', width));
-        await waitFor(() => evaluate(`location.search === '?again=${width}' && document.readyState === 'complete' && getComputedStyle(document.querySelector('#pwaInstallBanner')).display === 'flex'`));
+        await waitFor(() => evaluate(`location.search === '?again=${width}' && document.readyState === 'complete' && typeof showPwaGuideModal === 'function'`));
         assert.ok(await evaluate("document.querySelector('#smartAppDownloadRow a').offsetWidth > 0"));
         await evaluate("document.querySelector('#smartAppDownloadRow a').click()");
         assert.ok(await evaluate("location.pathname === '/' && document.querySelector('#pwaModalDownloadApkBtn').dataset.action === 'download' && document.querySelector('#pwaModalDownloadApkBtn').offsetWidth > 0"));
         await evaluate("sessionStorage.clear(); localStorage.clear()");
-        console.log(`Install guide and banner passed at ${width}px`);
+        console.log(`Install guide passed at ${width}px`);
     }
 } finally {
     socket?.close();

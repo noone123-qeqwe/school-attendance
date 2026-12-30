@@ -342,7 +342,7 @@ if (document.readyState === 'loading') {
                 <img src="{{ asset('images/logo-288.webp') }}" alt="">
             </div>
             <h1 class="glass-title" id="loginTitle">Welcome Back</h1>
-            <p class="glass-sub" id="loginIntro">Sign in with your ID number, email, or mobile</p>
+            <p class="glass-sub" id="loginIntro" hidden></p>
         </header>
 
         <!-- Single unified form -->
@@ -703,12 +703,12 @@ var recoveryForm = document.getElementById('recoveryForm');
 var loginTitle = document.getElementById('loginTitle');
 var loginIntro = document.getElementById('loginIntro');
 var defaultLoginTitle = loginTitle.textContent;
-var defaultLoginIntro = loginIntro.textContent;
 function showSignInForm(recovering) {
     loginForm.style.display = recovering ? 'none' : 'block';
     recoveryForm.style.display = recovering ? 'block' : 'none';
     loginTitle.textContent = recovering ? 'Account recovery' : defaultLoginTitle;
-    loginIntro.textContent = recovering ? 'Sign in with one of your saved recovery codes.' : defaultLoginIntro;
+    loginIntro.textContent = recovering ? 'Sign in with one of your saved recovery codes.' : '';
+    loginIntro.hidden = !recovering;
     var recoveryId = document.getElementById('recoveryIdentifier');
     if (recovering) {
         recoveryId.value = idInput.value;
