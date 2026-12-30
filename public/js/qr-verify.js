@@ -272,6 +272,12 @@ async function getFreshStablePosition(signal, options) {
         maxSamples: 5,
         requireClusterIfDisagreeing: true,
         maxSpreadMeters: GPS_MAX_SPREAD_METERS,
+        // This check comes after the face or fingerprint. A reading that is not surely inside gets the full
+        // time to improve, because failing here means starting over. The rule itself stays the same.
+        isConclusive: function(estimate) {
+            return RADIUS_METERS <= 0 || CLASSROOM_LAT === null || CLASSROOM_LNG === null
+                || calculateDistance(estimate.lat, estimate.lng, CLASSROOM_LAT, CLASSROOM_LNG) + estimate.acc <= RADIUS_METERS;
+        },
     });
     return {
         ok: Boolean(result.ok && result.fix),
@@ -1391,10 +1397,13 @@ function showLocationUncertainError(dist, accuracy, customTitle, customMessage) 
     var numericAcc = Number(accuracy);
     var hasMetrics = Number.isFinite(numericDist) && Number.isFinite(numericAcc) && numericAcc > 0;
     var detailSummary = hasMetrics
-        ? 'Reading (~' + Math.round(numericDist) + 'm from center, ±' + Math.round(numericAcc) + 'm uncertainty) overlaps the ' + RADIUS_METERS + 'm classroom boundary.'
-        : 'The indoor location reading is too close to the boundary to decide.';
+        ? (numericDist <= RADIUS_METERS
+            ? 'You seem to be in the room, but your phone is not sure enough yet.'
+            : 'Your phone is not sure if you are in the room.')
+            + ' It shows about ' + Math.round(numericDist) + 'm from the room (±' + Math.round(numericAcc) + 'm, limit ' + RADIUS_METERS + 'm).'
+        : 'Your phone is not sure if you are in the room.';
     document.getElementById('vSub').textContent = customMessage || detailSummary;
-    showMsg('err', customMessage || (detailSummary + ' Try again with location services on and Wi-Fi enabled, or ask your instructor for an approved attendance fallback.'), 'bi bi-exclamation-triangle-fill');
+    showMsg('err', customMessage || (detailSummary + ' Stay still, near a window if you can, with Wi-Fi on, and try again. If it keeps happening, tell your teacher.'), 'bi bi-exclamation-triangle-fill');
     var btn = document.getElementById('retryFpBtn');
     btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
     btn.onclick = function() { startGPS(); };

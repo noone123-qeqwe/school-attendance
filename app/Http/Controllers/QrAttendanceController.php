@@ -311,7 +311,9 @@ class QrAttendanceController extends Controller
             ->where('starts_at', '<=', now())->where('expires_at', '>=', now())
             ->get()->filter(fn ($assignment) => $assignment->isActive());
 
-        return view('teacher.qr', compact('subject', 'activeSessionPayload', 'studentAssistants', 'gpsVerificationEnabled', 'attendancePeriod'));
+        return view('teacher.qr', compact('subject', 'activeSessionPayload', 'studentAssistants', 'gpsVerificationEnabled', 'attendancePeriod') + [
+            'roomPlaces' => $gpsVerificationEnabled ? app(\App\Services\ClassLocationService::class)->rooms($subject) : [],
+        ]);
     }
     // ─────────────────────────────────────────
     // Teacher: Start QR session
@@ -528,6 +530,20 @@ class QrAttendanceController extends Controller
     private function outsideClassMessage(float $distance, int $radius): string
     {
         return 'You are ' . round($distance) . 'm from the place set for this class (limit ' . $radius . 'm). If you are in the room, the class location may be wrong. Ask your teacher to set the room location again.';
+    }
+
+    private function unclearPlaceMessage(float $distance, int $radius, float $accuracy): string
+    {
+        $reading = ' It shows about ' . round($distance) . 'm from the room (±' . round($accuracy) . 'm, limit ' . $radius . 'm).';
+
+        return $distance <= $radius
+            ? 'You seem to be in the room, but your phone is not sure enough yet.' . $reading . ' Stay still, near a window if you can, and try again. If it keeps happening, tell your teacher.'
+            : 'Your phone is not sure if you are in the room.' . $reading . ' Go inside, stay still for a few seconds and try again. If you are already in the room, tell your teacher.';
+    }
+
+    private function weakSignalMessage(float $accuracy): string
+    {
+        return 'Your phone only knows its place to about ' . round($accuracy) . ' m, which is not exact enough. Turn on precise location and Wi-Fi, move near a window, and try again.';
     }
 
     /** A student assistant goes back to the class they are running. */
@@ -752,7 +768,7 @@ class QrAttendanceController extends Controller
         }
         $session = $outcome;
         if ($hasLocation && $locationSource === 'device' && $session->subject && $session->getAllowedRadius() > 0) {
-            app(\App\Services\ClassLocationService::class)->remember($session->subject, (float) $newLat, (float) $newLng, (float) $request->teacher_accuracy);
+            app(\App\Services\ClassLocationService::class)->remember($session->subject, (float) $newLat, (float) $newLng, (float) $request->teacher_accuracy, true);
         }
         if ($hasMapPlace && $session->subject && $session->getAllowedRadius() > 0) {
             app(\App\Services\ClassLocationService::class)->rememberMarked($session->subject, (float) $newLat, (float) $newLng);
@@ -3124,7 +3140,7 @@ class QrAttendanceController extends Controller
                     'max_accuracy' => round($maxAccuracy),
                     'radius'       => $radiusMeters,
                     'gps_config'   => $liveGpsConfig,
-                    'message'      => 'GPS signal accuracy is too low (±' . round($studentAccuracy) . 'm; needs ±' . round($maxAccuracy) . 'm or better) to verify your classroom location. Please move near a window, enable High Accuracy GPS, and try again.'
+                    'message'      => $this->weakSignalMessage($studentAccuracy)
                 ], 422, $noStore);
             }
 
@@ -3161,7 +3177,7 @@ class QrAttendanceController extends Controller
                         'accuracy' => round($studentAccuracy),
                         'radius' => $radiusMeters,
                         'gps_config' => $liveGpsConfig,
-                        'message' => 'Your GPS reading (~' . round($distance) . 'm from center with ±' . round($studentAccuracy) . 'm uncertainty) overlaps the ' . $radiusMeters . 'm classroom boundary. Wait for a clearer fix and retry, or ask your instructor for help.',
+                        'message' => $this->unclearPlaceMessage($distance, $radiusMeters, $studentAccuracy),
                     ], 422, $noStore);
                 }
                 if ($distance > $radiusMeters) {
@@ -4129,7 +4145,7 @@ class QrAttendanceController extends Controller
                     'accuracy'     => round($accuracy),
                     'max_accuracy' => round($maxAccuracy),
                     'radius'       => $radiusMeters,
-                    'message'      => 'GPS signal accuracy is too low (±' . round($accuracy) . 'm; needs ±' . round($maxAccuracy) . 'm or better) to verify your classroom location. Please move near a window, enable High Accuracy GPS, and try again.'
+                    'message'      => $this->weakSignalMessage($accuracy),
                 ], 422, $noStore);
             }
 
@@ -4159,7 +4175,7 @@ class QrAttendanceController extends Controller
                         'distance' => round($distance),
                         'accuracy' => round($accuracy),
                         'radius' => $radiusMeters,
-                        'message' => 'Your GPS reading (~' . round($distance) . 'm from center with ±' . round($accuracy) . 'm uncertainty) overlaps the ' . $radiusMeters . 'm classroom boundary. Wait for a clearer fix and retry, or ask your instructor for help.',
+                        'message' => $this->unclearPlaceMessage($distance, $radiusMeters, $accuracy),
                     ], 422, $noStore);
                 }
                 if ($distance > $radiusMeters) {

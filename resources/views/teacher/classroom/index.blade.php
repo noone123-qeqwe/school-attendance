@@ -61,6 +61,22 @@
         @include('teacher.classroom._summary')
     @endunless
 
+    @if(!empty($roomsWithoutPlace) && !$recordsMode)
+        @php $roomCount = count($roomsWithoutPlace); @endphp
+        <div class="portal-banner is-warning tf-mc-rooms">
+            <div>
+                <div class="portal-banner-title">{{ $roomCount === 1 ? '1 room has no location yet' : $roomCount . ' rooms have no location yet' }}</div>
+                <div class="portal-banner-sub">Set it once, so students are checked in the right place.</div>
+            </div>
+            <div class="tf-mc-rooms-list">
+                @foreach(array_slice($roomsWithoutPlace, 0, 3) as $room)
+                    <a href="{{ route('teacher.qr', $room['code']) }}#roomPlace" class="tf-btn tf-btn-ghost" aria-label="Set the location of {{ $room['label'] }}">{{ $room['label'] }}</a>
+                @endforeach
+                @if($roomCount > 3)<span class="portal-banner-sub">and {{ $roomCount - 3 }} more</span>@endif
+            </div>
+        </div>
+    @endif
+
     {{-- 3. Unified Command Filter, Search, Sort & Layout Bar --}}
     <div class="tf-mc-toolbar-card">
         <div class="tf-mc-toolbar-left">

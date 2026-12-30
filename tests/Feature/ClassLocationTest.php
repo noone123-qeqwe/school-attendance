@@ -151,6 +151,126 @@ class ClassLocationTest extends TestCase
         $this->assertEqualsWithDelta(self::LAT, ClassLocation::sole()->latitude, 0.000001);
     }
 
+    private function register(array $place, ?User $as = null, ?Subject $subject = null): TestResponse
+    {
+        return $this->actingAs($as ?? $this->teacher)->postJson(route('teacher.qr.room-location.store', ($subject ?? $this->subject)->code), $place + [
+            'room' => 'ROOM 204', 'location_source' => 'device', 'latitude' => self::LAT, 'longitude' => self::LNG, 'accuracy' => 6, 'timestamp_ms' => now()->getTimestampMs(),
+        ]);
+    }
+
+    public function test_a_room_can_be_set_before_the_class_and_is_used_when_it_starts(): void
+    {
+        $this->subject->schedules()->update(['room' => 'Room 204']);
+        $this->travel(-3)->hours();
+        $this->register([])->assertOk()->assertJsonPath('rooms.0.label', 'Room 204')->assertJsonPath('rooms.0.saved.accuracy', 6)->assertJsonPath('rooms.0.saved.shared', false);
+        $this->travelBack();
+        $this->flushSession();
+        $session = $this->start($this->place('saved', 100, 126))->assertOk()->assertJsonPath('location_source', 'saved')->assertJsonPath('radius_meters', 25)->json('session_id');
+        $this->assertEqualsWithDelta(self::LAT, (float) AttendanceSession::find($session)->classroom_lat, 0.000001);
+    }
+
+    public function test_setting_a_room_early_keeps_the_same_strict_rules(): void
+    {
+        $this->subject->schedules()->update(['room' => 'Room 204']);
+        $this->register(['accuracy' => 26])->assertStatus(422);
+        $this->register(['timestamp_ms' => now()->subMinute()->getTimestampMs()])->assertStatus(422);
+        $this->register(['accuracy' => null])->assertStatus(422);
+        $this->register(['room' => 'ROOM 999'])->assertStatus(422);
+        $this->register(['latitude' => 0, 'longitude' => 0])->assertStatus(422);
+        $this->flushSession();
+        $this->register([], $this->teacher())->assertForbidden();
+        $this->flushSession();
+        $this->register([], $this->student(9))->assertStatus(403);
+        Setting::set('feature.gps_verification', '0');
+        $this->flushSession();
+        $this->register([])->assertStatus(422);
+        $this->assertSame(0, ClassLocation::count());
+    }
+
+    public function test_a_place_far_from_the_room_or_the_school_must_be_confirmed(): void
+    {
+        $this->subject->schedules()->update(['room' => 'Room 204']);
+        Setting::set('gps_lat', (string) self::LAT);
+        Setting::set('gps_lng', (string) self::LNG);
+        $this->register(['latitude' => self::LAT + 3000 * self::METER])->assertStatus(409)->assertJsonPath('from', 'campus')->assertJsonPath('distance', 3000);
+        $this->assertSame(0, ClassLocation::count());
+
+        $this->register(['latitude' => self::LAT + 300 * self::METER])->assertOk();
+        $this->register(['latitude' => self::LAT + 330 * self::METER])->assertOk();
+        $this->register([])->assertStatus(409)->assertJsonPath('from', 'room')->assertJsonPath('distance', 330);
+        $this->assertEqualsWithDelta(self::LAT + 330 * self::METER, ClassLocation::sole()->latitude, 0.000001);
+        $this->register(['confirmed' => true])->assertOk();
+        $this->assertEqualsWithDelta(self::LAT, ClassLocation::sole()->latitude, 0.000001);
+        // Confirming never skips the accuracy rule.
+        $this->register(['confirmed' => true, 'accuracy' => 40])->assertStatus(422);
+    }
+
+    public function test_a_place_saved_by_itself_is_not_shared_until_the_teacher_sets_it(): void
+    {
+        $this->subject->schedules()->update(['room' => 'Room 204']);
+        $second = Subject::forceCreate(['code' => 'LOC102', 'name' => 'Second', 'course' => 'BSIT', 'year_level' => 1, 'semester' => 1, 'instructor_id' => $this->teacher->id]);
+        $this->scheduleClassNow($second);
+        $second->schedules()->update(['room' => 'Room 204']);
+        $rooms = fn (string $code) => $this->getJson(route('teacher.qr.room-location', $code))->assertOk();
+
+        // Started from the office, which is saved for this class only.
+        $session = $this->start($this->place('device', 0, 5))->assertOk()->json('session_id');
+        $rooms('LOC101')->assertJsonPath('rooms.0.saved.checked', false);
+        $rooms('LOC102')->assertJsonPath('rooms.0.saved', null);
+
+        // Tapping Location check in the room is a choice, also when the place stays the same.
+        $this->move($session, $this->place('device', 1, 12))->assertOk();
+        $rooms('LOC101')->assertJsonPath('rooms.0.saved.checked', true);
+        $rooms('LOC102')->assertJsonPath('rooms.0.saved.shared', true);
+
+        // A place set on purpose also wins over one the other class saved by itself.
+        ClassLocation::create(['subject_id' => $second->id, 'room' => 'ROOM 204', 'latitude' => self::LAT + 300 * self::METER, 'longitude' => self::LNG, 'accuracy' => 5]);
+        $rooms('LOC102')->assertJsonPath('rooms.0.saved.shared', true)->assertJsonPath('rooms.0.saved.checked', true);
+    }
+
+    public function test_my_classes_lists_each_room_without_a_place_once(): void
+    {
+        $this->subject->schedules()->update(['room' => '204']);
+        foreach (['LOC102' => '204', 'LOC103' => 'Lab 1', 'LOC104' => 'Online'] as $code => $room) {
+            $subject = Subject::forceCreate(['code' => $code, 'name' => $code, 'course' => 'BSIT', 'year_level' => 1, 'semester' => 1, 'instructor_id' => $this->teacher->id]);
+            $this->scheduleClassNow($subject);
+            $subject->schedules()->update(['room' => $room]);
+        }
+        $places = app(\App\Services\ClassLocationService::class);
+        $missing = fn () => array_column($places->missing(Subject::with('schedules')->orderBy('code')->get()), 'label');
+        $this->assertSame(['Room 204', 'Lab 1'], $missing());
+        $this->register(['room' => '204'])->assertOk();
+        $this->assertSame(['Lab 1'], $missing());
+
+        $this->get(route('teacher.classroom.index'))->assertOk();
+    }
+
+    public function test_classes_in_the_same_room_share_its_place_until_they_set_their_own(): void
+    {
+        $this->subject->schedules()->update(['room' => 'Room 204']);
+        $this->register(['location_source' => 'map', 'accuracy' => null, 'timestamp_ms' => null])->assertOk();
+
+        $other = $this->teacher();
+        $second = Subject::forceCreate(['code' => 'LOC102', 'name' => 'Second', 'course' => 'BSIT', 'year_level' => 1, 'semester' => 1, 'instructor_id' => $other->id]);
+        $this->scheduleClassNow($second);
+        $second->schedules()->update(['room' => ' room 204 ']);
+        $this->flushSession();
+        $this->actingAs($other)->postJson(route('teacher.qr.start'), ['subject_code' => 'LOC102'] + $this->place('saved', 0, null))
+            ->assertOk()->assertJsonPath('location_source', 'saved')->assertJsonPath('center.saved.accuracy', 10);
+
+        // Their own place never changes the one of the first class.
+        $this->register(['latitude' => self::LAT + 40 * self::METER], $other, $second)->assertOk()->assertJsonPath('rooms.0.saved.shared', false);
+        $this->assertEqualsWithDelta(self::LAT, ClassLocation::where('subject_id', $this->subject->id)->sole()->latitude, 0.000001);
+
+        // "TBA" is not a room, so nothing is shared.
+        foreach (['TBA', 'Online', 'Room TBA', ''] as $name) {
+            $this->subject->schedules()->update(['room' => $name]);
+            ClassLocation::where('subject_id', $this->subject->id)->update(['room' => mb_strtoupper($name)]);
+            $second->schedules()->update(['room' => $name]);
+            $this->getJson(route('teacher.qr.room-location', 'LOC102'))->assertOk()->assertJsonPath('rooms.0.saved', null);
+        }
+    }
+
     private function student(int $n): User
     {
         $student = User::forceCreate(['name' => "Student {$n}", 'student_number' => (string) (2024000 + $n), 'email' => "loc{$n}@example.test", 'password' => bcrypt('x'), 'role' => 'student', 'is_active' => true, 'email_verified_at' => now(), 'course' => 'BSIT', 'year_level' => '1', 'semester' => '1']);

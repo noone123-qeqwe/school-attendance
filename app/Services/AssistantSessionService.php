@@ -45,7 +45,7 @@ final class AssistantSessionService
             return 'Your teacher already ended this class. Only your teacher can start it again.';
         }
         if ($this->radius() > 0 && !$this->places->saved($subject)) {
-            return 'No room location is saved for this class. Ask your teacher to open this class on a phone in the room and turn on the location check.';
+            return 'No room location is saved for this class. Ask your teacher to set it on the Live QR page of this class.';
         }
 
         return null;

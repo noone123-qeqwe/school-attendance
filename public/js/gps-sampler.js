@@ -341,6 +341,8 @@
         const allowSingleFallback = opts.allowSingleFallback !== undefined ? opts.allowSingleFallback : true;
         const fallbackToBestCoarse = Boolean(opts.fallbackToBestCoarse);
         const maxSpreadMeters = opts.maxSpreadMeters !== undefined ? opts.maxSpreadMeters : Infinity;
+        // Says whether an estimate already answers the question. Until it does, readings go on to the time limit.
+        const isConclusive = typeof opts.isConclusive === 'function' ? opts.isConclusive : () => true;
         const onSample = typeof opts.onSample === 'function' ? opts.onSample : null;
 
         if (!geo || (typeof geo.watchPosition !== 'function' && typeof geo.getCurrentPosition !== 'function')) {
@@ -360,6 +362,7 @@
             let networkWatchId = null;
             let timeoutTimer = null;
             let settleTimer = null;
+            let settled = false;
             let bestRawAccuracy = Infinity;
             let bestCoarseSample = null;
             let lastError = null;
@@ -553,7 +556,7 @@
                     return;
                 }
 
-                if (estimate.clustered && estimate.sampleCount >= minClusterSamples && estimate.acc <= targetAccuracy) {
+                if (estimate.clustered && estimate.sampleCount >= minClusterSamples && (estimate.acc <= targetAccuracy || settled) && isConclusive(estimate)) {
                     finish({
                         ok: true,
                         fix: estimate,
@@ -570,12 +573,14 @@
                     || (estimate.clustered && estimate.sampleCount >= minClusterSamples)
                 );
 
-                if (settleTimer === null && settleMs > 0 && hasQualifyingFix) {
+                if (settleTimer === null && !settled && settleMs > 0 && hasQualifyingFix) {
                     settleTimer = setTimeout(() => {
                         settleTimer = null;
                         const outcome = finalizeFromReadings(false);
-                        if (outcome.ok) {
+                        if (outcome.ok && isConclusive(outcome.fix)) {
                             finish(outcome);
+                        } else if (outcome.ok) {
+                            settled = true;
                         }
                     }, settleMs);
                 }

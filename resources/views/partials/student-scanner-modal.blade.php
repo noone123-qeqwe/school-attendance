@@ -1370,7 +1370,7 @@ function renderScanError(data) {
         location_required: 'Location Required',
         unreliable_gps: 'Weak GPS Signal',
         stale_location: 'Location Reading Expired',
-        location_uncertain: 'Location Uncertain',
+        location_uncertain: 'Location Not Clear Yet',
         location_jump_review: 'Location Verification Needed',
         teacher_location_unavailable: 'Classroom Location Not Set',
         attendance_finalized: 'Attendance Finalized',

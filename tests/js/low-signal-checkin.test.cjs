@@ -234,6 +234,34 @@ test('a scan with no location signal at all still fails within a bounded time', 
     assert.ok(waited <= 6.1, `waited ${waited}s`);
 });
 
+// The check after the face scan. The area is 50 m here.
+async function lastCheck(sensor) {
+    const world = createWorld(sensor);
+    vm.runInContext(verifySource, world.sandbox);
+    let result = null;
+    world.sandbox.getFreshStablePosition().then((value) => { result = value; });
+    await world.run(20000, () => result);
+    const inside = Boolean(result.fix) && Math.abs(result.fix.lat - LAT) * METERS_PER_DEGREE + result.fix.acc <= 50;
+    return { inside, seconds: world.elapsed() };
+}
+
+test('the check after the face scan keeps measuring while the answer is unclear', async () => {
+    const improving = await lastCheck((elapsed) => ({ delay: 1, north: 20, acc: elapsed < 6 ? 40 : 12 }));
+    assert.equal(improving.inside, true);
+    assert.ok(improving.seconds <= 10, `took ${improving.seconds}s`);
+    const clear = await lastCheck(() => ({ delay: 1, north: 5, acc: 8 }));
+    assert.equal(clear.inside, true);
+    assert.ok(clear.seconds <= 2.1, `took ${clear.seconds}s`);
+});
+
+test('more time never lets an outside or unclear place in', async () => {
+    for (const fix of [{ north: 90, acc: 8 }, { north: 45, acc: 10 }, { north: 20, acc: 40 }]) {
+        const result = await lastCheck(() => ({ delay: 1, ...fix }));
+        assert.equal(result.inside, false);
+        assert.ok(result.seconds <= 10.1, `took ${result.seconds}s`);
+    }
+});
+
 test('the scan request cannot hang forever on a stalled connection', () => {
     const scanRequest = scannerBlade.slice(scannerBlade.indexOf('route("qr.scan.process")'), scannerBlade.indexOf('function renderScanSuccess'));
     assert.match(scanRequest, /signal: scanRequestController\.signal/);

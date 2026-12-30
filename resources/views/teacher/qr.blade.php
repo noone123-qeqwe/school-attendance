@@ -219,6 +219,21 @@ html.projector-open, html.projector-open body { overflow: hidden; }
     .projector-list .status-badge { grid-column: 3; }
 }
 
+.room-place { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 580px; margin: 16px auto 0; padding: 14px 16px; border: 1px solid var(--tf-border); border-radius: 14px; text-align: left; }
+.room-place.is-missing { border-color: var(--tf-amber-border); }
+.room-place > .bi { font-size: 1.25rem; color: var(--tf-text-secondary); }
+.room-place.is-missing > .bi { color: var(--tf-amber-text); }
+.room-place-text { flex: 1 1 200px; min-width: 0; }
+.room-place-text strong { display: block; font-size: 0.9375rem; color: var(--tf-text); overflow-wrap: anywhere; }
+.room-place-text span { display: block; font-size: 0.8125rem; line-height: 1.45; color: var(--tf-text-secondary); }
+.room-place-pick { flex: 1 1 100%; min-height: 44px; }
+.room-place-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.room-place-actions .lam-btn { min-height: 44px; }
+.room-place-actions [hidden] { display: none; }
+@media (max-width: 575.98px) {
+    .room-place-text { flex-basis: 0; }
+    .room-place-actions, .room-place-actions .lam-btn { flex: 1 1 100%; justify-content: center; }
+}
 .room-map-dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; border: 1px solid var(--oc-border-strong); border-radius: 16px; background: var(--tf-surface); color: var(--tf-text-soft); }
 .room-map-dialog::backdrop { background: rgba(5, 2, 3, .72); }
 .room-map-body { display: grid; gap: 12px; padding: 20px; }
@@ -313,6 +328,24 @@ html.projector-open, html.projector-open body { overflow: hidden; }
                     <p id="scheduleStatus" class="aw-reason @if($attendancePeriod->isOpen()) is-open @endif" style="margin-top: 6px; font-size: 0.9rem;" role="status">{{ $attendancePeriod->fullMessage() }}</p>
                 </div>
             </div>
+
+            @if (!empty($roomPlaces))
+                <section id="roomPlace" class="room-place" aria-label="Room location" hidden>
+                    @if (count($roomPlaces) > 1)
+                        <select id="roomPlacePick" class="tf-select room-place-pick" aria-label="Room"></select>
+                    @endif
+                    <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                    <div class="room-place-text">
+                        <strong id="roomPlaceName"></strong>
+                        <span id="roomPlaceStatus" role="status"></span>
+                    </div>
+                    <div class="room-place-actions">
+                        <button type="button" class="lam-btn" id="roomPlaceChange">Change</button>
+                        <button type="button" class="lam-btn" id="roomPlaceHere">I'm in the room now</button>
+                        <button type="button" class="lam-btn" id="roomPlaceMap">Mark on the map</button>
+                    </div>
+                </section>
+            @endif
 
             <div class="mt-4 d-flex flex-wrap justify-content-center gap-3">
                 <button type="button" id="startBtn" class="btn modern-btn btn-lg" aria-describedby="scheduleStatus" @disabled(!$attendancePeriod->isOpen())>
@@ -1217,6 +1250,7 @@ function returnToInactiveState(summaryNotice = null) {
         captureTeacherLocation();
     }
     checkScheduleStatus().then(watchSchedule);
+    reloadRoomPlaces();
 }
 
 function renderActiveQrCanvas(url) {
@@ -1616,18 +1650,18 @@ function loadLeaflet() {
 }
 
 /** Lets the teacher mark the room. Resolves with the place, or null when the teacher cancels. */
-async function markRoomOnMap(rough) {
+async function markRoomOnMap(rough, saved = null) {
     await loadLeaflet();
     const dialog = document.getElementById('roomMapDialog');
     const save = document.getElementById('roomMapSave');
     const cancel = document.getElementById('roomMapCancel');
     const status = document.getElementById('roomMapStatus');
-    const current = selectedRadius > 0 && currentSession?.classroom_lat != null && currentSession?.classroom_lng != null
+    const current = saved ? saved : selectedRadius > 0 && currentSession?.classroom_lat != null && currentSession?.classroom_lng != null
         ? { latitude: Number(currentSession.classroom_lat), longitude: Number(currentSession.classroom_lng) }
         : null;
     const near = current || rough || CAMPUS_GPS_ANCHOR;
-    document.getElementById('roomMapHint').textContent = `Laptops cannot find a room exactly. Click the building where this class is. Students must be within ${DEFAULT_GPS_RADIUS} m of the pin.`;
-    status.textContent = 'Click the map to place the pin.';
+    document.getElementById('roomMapHint').textContent = `Choose the building where this class is. Students must be within ${DEFAULT_GPS_RADIUS} m of the pin.`;
+    status.textContent = 'Tap or click the map to place the pin.';
     save.disabled = true;
     dialog.showModal();
 
@@ -1670,6 +1704,150 @@ async function markRoomOnMap(rough) {
         dialog.addEventListener('close', () => { map.remove(); resolve(chosen); }, { once: true });
     });
 }
+
+// ── Room location, set before the class starts ──────────────────────────────
+let roomPlaces = @json($roomPlaces ?? []);
+let roomPlaceShown = Math.max(0, roomPlaces.findIndex((room) => room.now));
+let roomPlaceBusy = false;
+let roomPlaceChanging = false;
+
+function renderRoomPlace(message = '') {
+    const box = document.getElementById('roomPlace');
+    const room = roomPlaces[roomPlaceShown];
+    if (!box || !room) return;
+    const saved = room.saved;
+    const open = !saved || roomPlaceChanging;
+    box.hidden = false;
+    box.classList.toggle('is-missing', !saved);
+    const pick = document.getElementById('roomPlacePick');
+    if (pick) {
+        pick.replaceChildren(...roomPlaces.map((item, index) => new Option(item.label + (item.saved ? '' : ' (not set)'), index, false, index === roomPlaceShown)));
+        pick.disabled = roomPlaceBusy;
+    }
+    document.getElementById('roomPlaceName').textContent = room.label;
+    document.getElementById('roomPlaceStatus').textContent = message || (saved
+        ? saved.checked
+            ? `Location set ${saved.set_at || 'earlier'}${saved.shared ? ' by another class in this room' : ''}. Students must be within ${DEFAULT_GPS_RADIUS} m.`
+            : `Saved by itself when a class started, ${saved.set_at || 'earlier'}. Not in the room that time? Tap Change.`
+        : 'Location not set yet. Set it once so students are checked in the right place.');
+    const show = (id, visible) => {
+        const button = document.getElementById(id);
+        button.hidden = !visible;
+        button.disabled = roomPlaceBusy;
+    };
+    show('roomPlaceChange', !open);
+    show('roomPlaceHere', open && TEACHER_DEVICE_HAS_GPS);
+    show('roomPlaceMap', open);
+}
+
+async function setRoomPlace(source) {
+    const room = roomPlaces[roomPlaceShown];
+    if (!room || roomPlaceBusy) return;
+    roomPlaceBusy = true;
+    try {
+        let place;
+        if (source === 'device') {
+            renderRoomPlace('Finding this room. Stay still for a few seconds...');
+            place = await captureTeacherLocation({ patient: true });
+            if (currentSession || isStartingSession) return;
+            if (!place) {
+                showTeacherToast(teacherLocationIssue === 'permission_denied'
+                    ? 'Location is blocked on this phone. Allow it in your phone settings, or mark the room on the map.'
+                    : 'Your phone could not find its place. Move near a window and try again, or mark the room on the map.', 'error');
+                return;
+            }
+        } else {
+            renderRoomPlace('Opening the map...');
+            try {
+                place = await markRoomOnMap(teacherLocation, room.saved);
+            } catch (_) {
+                showTeacherToast('The map could not load. Check your connection and try again.', 'error');
+                return;
+            }
+            if (!place) return;
+        }
+        const save = async (confirmed) => {
+        renderRoomPlace('Saving the place...');
+        const response = await fetch('{{ route('teacher.qr.room-location.store', $subject->code) }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getQrCsrfToken(), 'Accept': 'application/json' },
+            body: JSON.stringify({ room: room.room, location_source: source, latitude: place.latitude, longitude: place.longitude, accuracy: place.accuracy ?? null, timestamp_ms: place.timestamp ?? null, confirmed }),
+        });
+        return { response, data: await response.json().catch(() => ({})) };
+        };
+        let { response, data } = await save(false);
+        if (data.error_type === 'place_far_away') {
+            renderRoomPlace('Not saved yet. Please check the place first.');
+            const far = data.distance >= 1000 ? `${(data.distance / 1000).toFixed(1)} km` : `${data.distance} m`;
+            const answer = await window.tfConfirm({
+                title: `Is this really ${room.label}?`,
+                message: data.from === 'campus'
+                    ? `This place is about ${far} from the school. Students in the room would be refused.`
+                    : `This place is about ${far} from where ${room.label} was saved before. Students are checked at the place you save now.`,
+                confirmText: 'Yes, save it',
+                cancelText: 'No, go back',
+                tone: 'primary',
+            });
+            if (!answer?.confirmed) return;
+            // A phone's reading may be too old after the question.
+            if (source === 'device' && Date.now() - place.timestamp > 10000) {
+                renderRoomPlace('Finding this room. Stay still for a few seconds...');
+                place = await captureTeacherLocation({ patient: true });
+                if (!place) {
+                    showTeacherToast('Your phone could not find its place. Please try again.', 'error');
+                    return;
+                }
+            }
+            ({ response, data } = await save(true));
+        }
+        if (!response.ok || !data.success) {
+            showTeacherToast(data.message || 'The room location could not be saved. Please try again.', 'error');
+            return;
+        }
+        useRoomPlaces(data.rooms, room.room);
+        roomPlaceChanging = false;
+        showTeacherToast(`Location of ${room.label} saved.`, 'success');
+    } catch (_) {
+        showTeacherToast('The room location could not be saved. Check your connection and try again.', 'error');
+    } finally {
+        roomPlaceBusy = false;
+        renderRoomPlace();
+    }
+}
+
+function useRoomPlaces(rooms, shown) {
+    roomPlaces = rooms;
+    roomPlaceShown = Math.max(0, rooms.findIndex((item) => item.room === shown));
+}
+
+/** A session can save or move the place, so it is read again when the session ends. */
+async function reloadRoomPlaces() {
+    if (!document.getElementById('roomPlace')) return;
+    try {
+        const response = await fetch('{{ route('teacher.qr.room-location', $subject->code) }}', { headers: { 'Accept': 'application/json' } });
+        const data = await response.json();
+        if (response.ok && data.rooms && !roomPlaceBusy) {
+            useRoomPlaces(data.rooms, roomPlaces[roomPlaceShown]?.room);
+            renderRoomPlace();
+        }
+    } catch (_) { /* The last known places stay on the page. */ }
+}
+
+document.getElementById('roomPlaceChange')?.addEventListener('click', () => {
+    // A laptop has one way to change it, so it goes straight to the map.
+    if (!TEACHER_DEVICE_HAS_GPS) return setRoomPlace('map');
+    roomPlaceChanging = true;
+    renderRoomPlace();
+});
+document.getElementById('roomPlaceHere')?.addEventListener('click', () => setRoomPlace('device'));
+document.getElementById('roomPlaceMap')?.addEventListener('click', () => setRoomPlace('map'));
+document.getElementById('roomPlacePick')?.addEventListener('change', (event) => {
+    roomPlaceShown = Number(event.target.value);
+    roomPlaceChanging = false;
+    renderRoomPlace();
+});
+renderRoomPlace();
+if (location.hash === '#roomPlace') document.getElementById('roomPlace')?.scrollIntoView({ block: 'center' });
 
 let teacherGeoAbortController = null;
 function abortTeacherLocationCapture() {

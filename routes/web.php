@@ -731,6 +731,8 @@ Route::middleware(['auth', 'teacher'])->prefix('teacher')->name('teacher.')->gro
     Route::post('/qr/stop', [App\Http\Controllers\QrAttendanceController::class, 'stopTeacherSession'])->middleware('throttle:20,1,teacher-qr-stop')->name('qr.stop');
     Route::post('/qr/override', [App\Http\Controllers\QrAttendanceController::class, 'overrideStudentStatus'])->middleware('throttle:60,1,teacher-qr-override')->name('qr.override');
     Route::get('/qr/clockins', [App\Http\Controllers\QrAttendanceController::class, 'getTeacherClockIns'])->middleware('throttle:120,1,teacher-qr-clockins')->name('qr.clockins');
+    Route::get('/qr/{subjectCode}/room-location', [App\Http\Controllers\ClassLocationController::class, 'index'])->middleware('throttle:60,1,teacher-room-location-view')->name('qr.room-location');
+    Route::post('/qr/{subjectCode}/room-location', [App\Http\Controllers\ClassLocationController::class, 'store'])->middleware('throttle:20,1,teacher-room-location')->name('qr.room-location.store');
     Route::post('/qr/update-location', [App\Http\Controllers\QrAttendanceController::class, 'updateSessionLocation'])->middleware('throttle:30,1,teacher-qr-location')->name('qr.update-location');
     // Parameterized route comes last
     Route::get('/qr/{subjectCode}', [App\Http\Controllers\QrAttendanceController::class, 'showTeacherQrPage'])->name('qr');

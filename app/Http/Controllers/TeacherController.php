@@ -2739,7 +2739,11 @@ class TeacherController extends Controller
             'semesters' => $subjects->pluck('semester')->filter()->unique()->sort()->values()->all(),
         ];
 
-        return view('teacher.classroom.index', compact('subjects', 'classSummary'));
+        $roomsWithoutPlace = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification')
+            ? app(\App\Services\ClassLocationService::class)->missing($subjects)
+            : [];
+
+        return view('teacher.classroom.index', compact('subjects', 'classSummary', 'roomsWithoutPlace'));
     }
 
     public function classroomShow(Request $request, $subjectCode, AttendanceReportService $reportService)
