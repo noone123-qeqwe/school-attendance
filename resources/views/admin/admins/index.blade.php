@@ -32,11 +32,14 @@
         </div>
 
         <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+            @if($departments->isNotEmpty())
             <select name="department" aria-label="Department" class="saas-input saas-select" style="width:180px;">
-                <option value="">All Departments</option>
-                <option value="CS" {{ request('department')=='CS'?'selected':'' }}>Computer Science</option>
-                <option value="IT" {{ request('department')=='IT'?'selected':'' }}>Information Tech</option>
+                <option value="">All departments</option>
+                @foreach($departments as $department)
+                <option value="{{ $department }}" @selected(request('department') === $department)>{{ $department }}</option>
+                @endforeach
             </select>
+            @endif
 
             <button type="submit" class="saas-btn saas-btn-secondary" style="padding:6px 12px;">
                 <i class="bi bi-funnel"></i> Filter

@@ -89,7 +89,7 @@ class TeacherNavigation
             'teacher.attendance.preview' => ['title' => 'Attendance Preview', 'group' => 'Attendance & records'],
             'teacher.attendance*' => ['title' => 'Attendance Records', 'group' => 'Attendance & records'],
             'teacher.absent*' => ['title' => 'Excuses & Corrections', 'group' => 'Attendance & requests'],
-            'teacher.excuses.create' => ['title' => 'Submit New Excuse', 'group' => 'Excuses & Corrections'],
+            'teacher.excuses.create' => ['title' => 'Submit excuse', 'group' => 'Excuses & Corrections'],
             'teacher.excuse.*' => ['title' => 'Excuses & Corrections', 'group' => 'Attendance & requests'],
             'teacher.corrections*' => ['title' => 'Excuses & Corrections', 'group' => 'Attendance & requests'],
             'teacher.students.preview' => ['title' => 'Students Preview', 'group' => 'Students & records'],

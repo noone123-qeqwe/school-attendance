@@ -18,7 +18,7 @@
             </div>
             <div class="tc-actions-bar">
                 <a href="{{ route('teacher.excuses.create') }}" class="ent-btn ent-btn-ghost">
-                    <i class="bi bi-plus-circle" aria-hidden="true"></i> Submit New Excuse
+                    <i class="bi bi-plus-circle" aria-hidden="true"></i> Submit excuse
                 </a>
             </div>
         </div>

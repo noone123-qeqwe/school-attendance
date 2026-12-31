@@ -101,7 +101,7 @@ class ActivityLogController extends Controller
                     break;
                 }
 
-                foreach ($rows as $row) {
+                foreach ($exporter->prepareRows($rows) as $row) {
                     fputcsv($handle, $exporter->map($row));
                     $exported++;
                     if ($exported >= $maxRows) {

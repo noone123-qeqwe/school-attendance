@@ -95,7 +95,7 @@
             aria-controls="roster-tab"
             aria-selected="{{ $activeTab === 'roster' ? 'true' : 'false' }}">
             <i class="bi bi-people" aria-hidden="true"></i>
-            <span>Student Record</span>
+            <span>Student List</span>
             <span class="tc-tab-count portal-mono">{{ $totalStudents }}</span>
         </button>
 

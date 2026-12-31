@@ -2,8 +2,11 @@
 
 namespace App\Exports;
 
+use App\Support\ActivityLabel;
 use App\Traits\SanitizesExport;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -42,6 +45,9 @@ class ActivityLogExport implements FromQuery, WithChunkReading, WithHeadings, Wi
 
     protected Builder $query;
 
+    /** Names for the rows being written, read once per batch. */
+    private ?ActivityLabel $label = null;
+
     public function __construct(Builder $query)
     {
         $this->query = $query;
@@ -55,6 +61,15 @@ class ActivityLogExport implements FromQuery, WithChunkReading, WithHeadings, Wi
     public function chunkSize(): int
     {
         return 500;
+    }
+
+    /** Called with each batch, so the names take a few queries and not one per row. */
+    public function prepareRows($rows): Collection
+    {
+        $rows = collect($rows);
+        $this->label = new ActivityLabel($rows);
+
+        return $rows;
     }
 
     public static function isSensitiveKey(string $key): bool
@@ -99,57 +114,47 @@ class ActivityLogExport implements FromQuery, WithChunkReading, WithHeadings, Wi
 
     public function headings(): array
     {
-        return [
-            'Time',
-            'User Name',
-            'User Email',
-            'Action',
-            'Resource',
-            'IP Address',
-            'Changes',
-        ];
+        return ['Time', 'User Name', 'User Email', 'Action', 'About', 'IP Address', 'Changes'];
     }
 
     public function map($row): array
     {
+        $label = $this->label ?? new ActivityLabel(collect([$row]));
         $props = self::redactProperties($row->properties?->toArray() ?? []);
-        $changes = '';
+        $shown = $label->readable($props);
+        $old = is_array($shown['old'] ?? null) ? $shown['old'] : [];
+        $new = is_array($shown['attributes'] ?? null) ? $shown['attributes'] : [];
+        $text = static fn ($value): string => match (true) {
+            $value === null || $value === '' => 'none',
+            is_array($value) => (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            // Stored codes such as "warning_consecutive_3" read as words.
+            is_string($value) && preg_match('/^[a-z0-9]+(_[a-z0-9]+)+$/', $value) === 1 => Str::ucfirst(str_replace('_', ' ', $value)),
+            default => (string) $value,
+        };
 
-        if (isset($props['attributes']) && is_array($props['attributes'])) {
-            $attr = $props['attributes'];
-            $old = is_array($props['old'] ?? null) ? $props['old'] : [];
-            $changeList = [];
-            foreach ($attr as $key => $val) {
-                if (self::isSensitiveKey((string) $key)) {
-                    continue;
-                }
-                $oldVal = array_key_exists($key, $old)
-                    ? (is_array($old[$key]) ? json_encode($old[$key]) : (string) $old[$key])
-                    : 'N/A';
-                $newVal = is_array($val) ? json_encode($val) : (string) $val;
-                $changeList[] = "{$key}: {$oldVal} -> {$newVal}";
-            }
-            $changes = implode(', ', $changeList);
-        } else {
-            $extra = array_diff_key($props, array_flip(['attributes', 'old', 'ip']));
-            if ($extra !== []) {
-                $parts = [];
-                foreach ($extra as $key => $val) {
-                    $formatted = is_array($val) ? json_encode($val) : (string) $val;
-                    $parts[] = "{$key}: {$formatted}";
-                }
-                $changes = implode(', ', $parts);
+        $changes = [];
+        foreach ($new + $old as $key => $_) {
+            $name = Str::ucfirst(str_replace('_', ' ', (string) $key));
+            $changes[] = match (true) {
+                ! array_key_exists($key, $new) => "{$name}: {$text($old[$key])}",
+                array_key_exists($key, $old) => "{$name}: {$text($old[$key])} to {$text($new[$key])}",
+                default => "{$name}: {$text($new[$key])}",
+            };
+        }
+        if ($changes === []) {
+            foreach (array_diff_key($shown, array_flip(['attributes', 'old', 'ip'])) as $key => $value) {
+                $changes[] = Str::ucfirst(str_replace('_', ' ', (string) $key)).': '.$text($value);
             }
         }
 
         return [
-            $row->created_at ? $row->created_at->format('Y-m-d H:i:s') : 'N/A',
+            $row->created_at ? $row->created_at->timezone('Asia/Manila')->format('Y-m-d H:i:s') : '',
             $this->sanitizeField($row->causer->name ?? 'System'),
-            $this->sanitizeField($row->causer->email ?? 'System Process'),
-            $this->sanitizeField(ucfirst((string) $row->description)),
-            $this->sanitizeField($row->subject_type ? (class_basename($row->subject_type) . ($row->subject_id ? " #{$row->subject_id}" : '')) : 'N/A'),
-            $this->sanitizeField(is_string($props['ip'] ?? null) && $props['ip'] !== '' ? $props['ip'] : 'N/A'),
-            $this->sanitizeField($changes),
+            $this->sanitizeField($row->causer->email ?? ''),
+            $this->sanitizeField($label->for($row)),
+            $this->sanitizeField((string) $label->about($row)),
+            $this->sanitizeField(is_string($props['ip'] ?? null) ? $props['ip'] : ''),
+            $this->sanitizeField(implode('; ', $changes)),
         ];
     }
 

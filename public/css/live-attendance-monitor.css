@@ -1943,7 +1943,8 @@
     }
 
     .lam-row-identity {
-        flex: 1 1 52%;
+        /* Leaves room for the status and the menu button only, so the ID starts the next line. */
+        flex: 1 1 calc(100% - 200px);
         order: 1;
     }
 
@@ -2072,4 +2073,5 @@
 /* The smallest phones: both button labels stay inside their buttons. */
 @media (max-width: 359.98px) {
     .lam-controls .lam-btn { padding-inline: 6px; gap: 5px; font-size: 0.75rem; }
+    .lam-student-name { white-space: normal; }
 }

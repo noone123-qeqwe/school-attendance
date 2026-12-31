@@ -2207,7 +2207,9 @@ class AdminController extends Controller
         }
 
         $admins = $query->orderBy('name')->paginate(50)->withQueryString();
-        return view('admin.admins.index', compact('admins'));
+        $departments = User::where('role', 'admin')->whereNotNull('department')->where('department', '!=', '')->distinct()->orderBy('department')->pluck('department');
+
+        return view('admin.admins.index', compact('admins', 'departments'));
     }
 
     public function createAdmin()

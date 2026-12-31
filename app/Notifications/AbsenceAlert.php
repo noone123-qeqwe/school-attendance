@@ -68,7 +68,7 @@ class AbsenceAlert extends Notification implements ShouldQueue
                 : 'Your child, **' . $studentName . '**, was marked **' . $status . '** in **' . $this->attendance->subject_code . '** on ' . $formattedDate . '.');
             
         if ($this->signedUrl) {
-            $mail->action('Submit Excuse', $this->signedUrl);
+            $mail->action('Submit excuse', $this->signedUrl);
         } else {
             $mail->action('View Attendance Record', url($isSelf ? '/home' : '/parent/dashboard'));
         }

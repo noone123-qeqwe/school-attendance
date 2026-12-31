@@ -39,7 +39,7 @@
     $mobileSubTitle = match (true) {
         request()->routeIs('parent.calendar*', 'parent.attendance.calendar', 'parent.child') => $selectedChildItem['section_label'] ?? 'Osmeña Colleges',
         request()->routeIs('parent.schedule') => $selectedChildItem['name'] ?? 'Weekly Timetable',
-        request()->routeIs('parent.excuses', 'parent.excuse.show') => $pendingExcuses . ' Pending',
+        request()->routeIs('parent.excuses') => $pendingExcuses . ' Pending',
         request()->routeIs('parent.notifications*') => $unreadAlerts . ' Unread',
         request()->routeIs('parent.link*') => $childrenCount . ' Linked',
         request()->routeIs('parent.profile*') => 'Parent / Guardian',

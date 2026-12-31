@@ -12,7 +12,7 @@
             </div>
         </div>
         <a href="{{ route('teacher.excuses.create') }}" class="tch-btn tch-btn-primary">
-            <i class="bi bi-plus-circle-fill" aria-hidden="true"></i> Submit New Excuse
+            <i class="bi bi-plus-circle-fill" aria-hidden="true"></i> Submit excuse
         </a>
     </div>
 

@@ -209,7 +209,7 @@
 
                 <div id="emailStep1">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:9px;background:var(--sf-surface-2);border:1px solid var(--sf-border);margin-bottom:12px;">
-                        <span class="sf-mono" id="displayUserEmail" style="font-size:0.78125rem;color:var(--sf-text);">{{ $user->email }}</span>
+                        <span class="sf-mono" id="displayUserEmail" style="font-size:0.78125rem;color:var(--sf-text);">{!! str_replace('@', '<wbr>@', e($user->email)) !!}</span>
                         <button type="button" class="sf-btn sf-btn-ghost sf-btn-sm" data-copy="{{ $user->email }}" data-copy-done="Email copied.">Copy</button>
                     </div>
                     <label class="sf-label" for="inputNewEmail">New Gmail address</label>

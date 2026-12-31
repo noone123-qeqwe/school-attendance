@@ -263,7 +263,7 @@
                         <div class="info-icon academic-spec-icon"><i class="bi bi-envelope-fill"></i></div>
                         <div class="academic-spec-info">
                             <div class="info-lbl academic-spec-label">Primary Email</div>
-                            <div class="info-val academic-spec-value">{{ Auth::user()->email }}</div>
+                            <div class="info-val academic-spec-value">{!! str_replace('@', '<wbr>@', e(Auth::user()->email)) !!}</div>
                         </div>
                     </div>
                 </div>
@@ -363,7 +363,7 @@
             <div class="student-account-shortcuts" id="studentCredentialShortcuts" hidden>
                 <article class="student-account-shortcut">
                     <span class="student-account-shortcut-icon"><i class="bi bi-envelope-at" aria-hidden="true"></i></span>
-                    <span class="student-account-shortcut-copy"><strong>Email address</strong><span>{{ Auth::user()->email }}<br>Used for verification and account recovery.</span></span>
+                    <span class="student-account-shortcut-copy"><strong>Email address</strong><span>{!! str_replace('@', '<wbr>@', e(Auth::user()->email)) !!}<br>Used for verification and account recovery.</span></span>
                     <button type="button" data-account-page="change-email">Change</button>
                 </article>
                 <article class="student-account-shortcut">
@@ -406,7 +406,7 @@
                         <div id="emailStep1">
                             <div class="sec-input-display mb-2">
                                 <i class="bi bi-envelope-at-fill me-2" style="color:#D4AF37;" aria-hidden="true"></i>
-                                <span class="sec-input-val" id="displayUserEmail">{{ Auth::user()->email }}</span>
+                                <span class="sec-input-val" id="displayUserEmail">{!! str_replace('@', '<wbr>@', e(Auth::user()->email)) !!}</span>
                                 <button type="button" data-copy="{{ Auth::user()->email }}" data-copy-done="Email address copied." class="sec-copy-btn" title="Copy email" aria-label="Copy current email address">
                                     <i class="bi bi-clipboard" aria-hidden="true"></i>
                                 </button>

@@ -82,7 +82,7 @@
                 </div>
                 <h2 class="pf-empty-title">No excuses found</h2>
                 <p class="pf-empty-text">There are no excuses matching this filter yet. Submit a new excuse whenever your child misses class.</p>
-                <a href="{{ route('parent.excuses.create_general') }}" class="pf-btn pf-btn-primary" style="margin-top:6px;">Submit Excuse</a>
+                <a href="{{ route('parent.excuses.create_general') }}" class="pf-btn pf-btn-primary" style="margin-top:6px;">Submit excuse</a>
             </div>
         </section>
     @endif

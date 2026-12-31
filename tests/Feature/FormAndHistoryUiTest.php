@@ -397,4 +397,23 @@ class FormAndHistoryUiTest extends TestCase
         $classes = collect(\App\Support\AdminNavigation::searchItems($admin))->firstWhere('id', 'admin.subjects');
         $this->assertSame(['Classes & enrollment', 'subjects'], [$classes['label'], $classes['keywords']]);
     }
+
+    /** The audit log file uses the names and words of the page. */
+    public function test_audit_log_file_reads_like_the_page(): void
+    {
+        $admin = User::forceCreate(['name' => 'File Admin', 'email' => 'file.admin@gmail.com', 'password' => 'secret', 'role' => 'admin', 'admin_sub_role' => 'admin', 'department' => 'Registrar']);
+        $student = User::forceCreate(['name' => 'Lito File', 'email' => 'lito.file@gmail.com', 'password' => 'secret', 'role' => 'student', 'student_number' => '9900970']);
+        $this->actingAs($admin)->withSession(['admin_2fa_verified' => true]);
+        $mark = Attendance::create(['user_id' => $student->id, 'subject_code' => 'FILE101', 'date' => '2026-01-05', 'status' => 'Absent']);
+        $mark->update(['status' => 'Present']);
+
+        $csv = $this->get(route('admin.activity.log.export'))->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Changed Lito File from absent to present, FILE101"', $csv);
+        $this->assertStringContainsString('Status: Absent to Present', $csv);
+        $this->assertStringNotContainsString("Attendance #{$mark->id}", $csv);
+        $this->assertStringNotContainsString('User_id', $csv);
+
+        // The filter lists the departments administrators really have.
+        $this->get(route('admin.admins'))->assertOk()->assertSee('<option value="Registrar"', false)->assertDontSee('Information Tech');
+    }
 }
