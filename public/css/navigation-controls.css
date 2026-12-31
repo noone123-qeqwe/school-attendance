@@ -108,7 +108,7 @@
         display: block !important; width: auto !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; text-align: left !important;
     }
     body table.history-table:not(#_) tbody td[data-label]::before { content: none !important; }
-    body table.history-table:not(#_) tbody td[data-label="Subject"] { grid-area: 1 / 1; }
+    body table.history-table:not(#_) tbody td[data-label="Class"] { grid-area: 1 / 1; }
     body table.history-table:not(#_) tbody td[data-label="Status"] { grid-area: 1 / 2; text-align: right !important; }
     body table.history-table:not(#_) tbody td[data-label="Date"] { grid-area: 2 / 1; font-size: 0.75rem !important; font-weight: 400 !important; color: var(--oc-text-muted) !important; }
     body table.history-table:not(#_) tbody td[data-label="Time In"] { grid-area: 2 / 2; font-size: 0.75rem !important; text-align: right !important; }

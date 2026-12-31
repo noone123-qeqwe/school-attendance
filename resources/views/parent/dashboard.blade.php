@@ -194,10 +194,10 @@
                             <li>
                                 <span class="pf-attention-mark is-pending" aria-hidden="true"></span>
                                 <span class="pf-attention-copy">
-                                    <strong>{{ $data->pendingExcuses }} excuse {{ Str::plural('request', $data->pendingExcuses) }} pending</strong>
+                                    <strong>{{ $data->pendingExcuses }} {{ Str::plural('excuse', $data->pendingExcuses) }} pending</strong>
                                     <small>Waiting for the teacher's answer</small>
                                 </span>
-                                <a href="{{ route('parent.excuses', ['child_id' => $child->id, 'status' => 'pending']) }}" class="pf-link">View {{ Str::plural('request', $data->pendingExcuses) }}</a>
+                                <a href="{{ route('parent.excuses', ['child_id' => $child->id, 'status' => 'pending']) }}" class="pf-link">View {{ Str::plural('excuse', $data->pendingExcuses) }}</a>
                             </li>
                         @endif
                         @if($announcements->isNotEmpty())
@@ -353,7 +353,7 @@
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
                 </div>
                 <h2 class="pf-empty-title">No children linked yet</h2>
-                <p class="pf-empty-text">Connect your child's student account using their official Student ID and 6-digit link code to monitor attendance, notices, and excuse letters.</p>
+                <p class="pf-empty-text">Connect your child's student account using their official Student ID and 6-digit link code to monitor attendance, notices, and excuses.</p>
                 <a href="{{ route('parent.link.form') }}" class="pf-btn pf-btn-primary" style="margin-top:8px;">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
                     <span>Link a Student</span>
@@ -374,7 +374,7 @@
                     <details class="pf-announce-item">
                         <summary>
                             <span class="pf-announce-title">{{ $announcement->title }}</span>
-                            <span class="pf-pill pf-pill-brand">{{ $announcement->target_audience ?? 'All' }}</span>
+                            <span class="pf-pill pf-pill-brand">{{ $announcement->target_audience === 'Subject' ? 'Class' : ($announcement->target_audience ?? 'All') }}</span>
                         </summary>
                         <p class="pf-announce-body">{{ $announcement->content }}</p>
                         <div class="pf-announce-meta">

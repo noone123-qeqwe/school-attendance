@@ -608,7 +608,7 @@ class ParentController extends Controller
         if (!in_array($attendance->status, ['Absent', 'Late'], true)
             || $attendance->excused
             || $attendance->date->copy()->startOfDay()->isAfter(now('Asia/Manila')->endOfDay())) {
-            return redirect()->route('parent.excuses')->with('error', 'This attendance record is not eligible for an excuse submission.');
+            return redirect()->route('parent.excuses')->with('error', 'This attendance record is not eligible for an excuse.');
         }
 
         if (ExcuseSubmission::where('attendance_id', $attendance->id)->exists()) {
@@ -742,7 +742,7 @@ class ParentController extends Controller
 
         if ($created === 'ineligible') {
             $cleanupFile($storedPath);
-            return $errorRedirect('This attendance record is no longer eligible for an excuse submission.');
+            return $errorRedirect('This attendance record is no longer eligible for an excuse.');
         }
 
         if ($created !== 'created') {
@@ -763,7 +763,7 @@ class ParentController extends Controller
                     'sent_by' => $parent->id,
                     'type' => 'excuse_submitted',
                     'subject_code' => $attendance->subject_code,
-                    'message' => "Parent/Guardian {$parent->name} submitted an excuse letter for {$studentName} in {$attendance->subject_code} ({$dateLabel}).",
+                    'message' => "Parent/Guardian {$parent->name} submitted an excuse for {$studentName} in {$attendance->subject_code} ({$dateLabel}).",
                     'is_read' => false,
                 ]);
             } catch (\Throwable $e) {
@@ -832,7 +832,7 @@ class ParentController extends Controller
     {
         $parent = Auth::user();
         if (!$parent->children()->where('student_id', $excuseSubmission->user_id)->exists()) {
-            abort(403, 'Unauthorized access to this excuse submission.');
+            abort(403, 'Unauthorized access to this excuse.');
         }
 
         $excuseSubmission->load(['user', 'attendance.subject', 'reviewer', 'comments.user']);
@@ -844,11 +844,11 @@ class ParentController extends Controller
     {
         $parent = Auth::user();
         if (!$parent->children()->where('student_id', $excuseSubmission->user_id)->exists()) {
-            abort(403, 'Unauthorized access to this excuse submission.');
+            abort(403, 'Unauthorized access to this excuse.');
         }
 
         if ($excuseSubmission->status !== 'pending') {
-            return back()->with('error', 'Comments can only be added while an excuse request is still pending review.');
+            return back()->with('error', 'Comments can only be added while an excuse is still pending review.');
         }
 
         $validated = $request->validate([
@@ -871,7 +871,7 @@ class ParentController extends Controller
                     'sent_by' => $parent->id,
                     'type' => 'excuse_comment',
                     'subject_code' => $attendance?->subject_code,
-                    'message' => "{$parent->name} commented on an excuse request for {$subjectLabel}.",
+                    'message' => "{$parent->name} commented on an excuse for {$subjectLabel}.",
                     'is_read' => false,
                 ]);
                 SidebarComposer::forgetTeacherCache((int) $subject->instructor_id);

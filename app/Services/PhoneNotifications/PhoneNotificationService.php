@@ -228,7 +228,7 @@ class PhoneNotificationService
     {
         return match (true) {
             Str::is(['security_alert', 'device_binding'], $type) => 'Security alert',
-            Str::is(['excuse_*', 'faculty_excuse'], $type) => 'Excuse letter update',
+            Str::is(['excuse_*', 'faculty_excuse'], $type) => 'Excuse update',
             Str::is('correction_*', $type) => 'Attendance correction update',
             $type === \App\Services\LeftClassroomAlert::LEFT => 'You left the classroom area',
             $type === \App\Services\LeftClassroomAlert::UNCONFIRMED => 'Your location is not confirmed',

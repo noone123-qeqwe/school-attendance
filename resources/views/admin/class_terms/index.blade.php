@@ -15,7 +15,7 @@
         <p class="saas-text-muted" style="margin:0;">A class without a term never stops: it keeps marking absences after the semester changes. Give each class its term so it stops with that term.</p>
     </div>
     <div class="admin-page-actions">
-        <a href="{{ route('admin.subjects') }}" class="saas-btn saas-btn-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Subjects</a>
+        <a href="{{ route('admin.subjects') }}" class="saas-btn saas-btn-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> Classes</a>
     </div>
 </div>
 

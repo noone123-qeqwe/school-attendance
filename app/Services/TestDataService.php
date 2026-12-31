@@ -172,7 +172,7 @@ class TestDataService
             'enrollments' => Enrollment::whereIn('subject_id', $subjects)->count(),
             'class times' => ClassSchedule::whereIn('subject_id', $subjects)->count(),
             'attendance records' => Attendance::whereIn('subject_id', $subjects)->count(),
-            'excuse requests' => ExcuseSubmission::whereIn('user_id', $this->people()->pluck('id'))->count(),
+            'excuses' => ExcuseSubmission::whereIn('user_id', $this->people()->pluck('id'))->count(),
         ];
     }
 

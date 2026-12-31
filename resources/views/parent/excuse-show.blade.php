@@ -10,7 +10,7 @@
 
 <div class="pf-stack">
     <div class="d-none d-md-block">
-        <x-back-link :href="route('parent.excuses')" label="Back to Excuse Requests" variant="plain" class="d-none d-md-inline-flex" />
+        <x-back-link :href="route('parent.excuses')" label="Back to Excuses" variant="plain" class="d-none d-md-inline-flex" />
     </div>
 
     @if($errors->any())

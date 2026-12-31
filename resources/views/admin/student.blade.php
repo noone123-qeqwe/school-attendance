@@ -322,7 +322,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                 <tr>
                     <th>#</th>
                     <th>Date</th>
-                    <th>Subject</th>
+                    <th>Class</th>
                     <th>Status</th>
                     <th>Time In</th>
                 </tr>
@@ -335,7 +335,7 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                         <div class="attendance-date" style="white-space:nowrap;">{{ \Carbon\Carbon::parse($record->date)->format('M d, Y') }}</div>
                         <div class="attendance-day">{{ \Carbon\Carbon::parse($record->date)->format('l') }}</div>
                     </td>
-                    <td data-label="Subject" class="attendance-subject">{{ $record->subject->name ?? $record->subject_code }}</td>
+                    <td data-label="Class" class="attendance-subject">{{ $record->subject->name ?? $record->subject_code }}</td>
                     <td data-label="Status">
                         @if($record->excused || $record->status === 'Excused')
                             <span class="badge-excused">Excused</span>
@@ -382,9 +382,9 @@ document.querySelectorAll('[data-face-photo]').forEach(function (photo) {
                 @csrf
                 <div class="modal-body" style="padding: 20px;">
                     <div class="mb-3">
-                        <label class="adm-form-label">Subject</label>
+                        <label class="adm-form-label">Class</label>
                         <select name="subject_code" class="adm-input" required>
-                            <option value="">Select Subject</option>
+                            <option value="">Select Class</option>
                             @php
                                 $subjects = \App\Models\Subject::orderBy('name')->get();
                             @endphp

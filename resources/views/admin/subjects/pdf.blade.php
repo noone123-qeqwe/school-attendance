@@ -1,11 +1,11 @@
 @extends('layouts.pdf')
 
-@section('title', 'Subjects List Report')
-@section('report-title', 'Subjects Directory Report')
-@section('footer-title', 'Subjects Directory Report')
+@section('title', 'Classes List Report')
+@section('report-title', 'Classes Directory Report')
+@section('footer-title', 'Classes Directory Report')
 
 @section('footer-details')
-This document contains {{ $subjects->count() }} {{ $subjects->count() !== 1 ? 'subjects' : 'subject' }}
+This document contains {{ $subjects->count() }} {{ $subjects->count() !== 1 ? 'classes' : 'class' }}
 @endsection
 
 @section('additional-styles')

@@ -691,7 +691,7 @@
                                 <div class="ts-pref-icon"><i class="bi bi-envelope" aria-hidden="true"></i></div>
                                 <div class="ts-pref-copy">
                                     <span class="ts-pref-title">Email Notifications</span>
-                                    <div class="ts-pref-sub">Receive excuse submission notices, attendance summaries, and security updates via email</div>
+                                    <div class="ts-pref-sub">Receive excuse notices, attendance summaries, and security updates via email</div>
                                 </div>
                             </div>
                             <span class="ts-switch">

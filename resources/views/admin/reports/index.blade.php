@@ -9,7 +9,7 @@
     $reportTypes = [
         'daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly', 'range' => 'Date range',
         'late' => 'Late', 'absent' => 'Absent',
-        'class_summary' => 'By section', 'subject_summary' => 'By subject', 'percentage' => 'By student',
+        'class_summary' => 'By section', 'subject_summary' => 'By class', 'percentage' => 'By student',
     ];
     $text = fn (string $key) => is_string(request($key)) ? trim(request($key)) : '';
     $datesFor = fn (string $for) => match ($for) { 'daily', 'weekly' => ['date'], 'monthly' => ['month'], default => ['start_date', 'end_date'] };
@@ -85,9 +85,9 @@
                 </select>
             </div>
             <div class="is-pick">
-                <label class="saas-label" for="reportSubject">Subject</label>
+                <label class="saas-label" for="reportSubject">Class</label>
                 <select id="reportSubject" name="subject" class="saas-input saas-select">
-                    <option value="">All subjects</option>
+                    <option value="">All classes</option>
                     @foreach($subjects as $sub)<option value="{{ $sub->code }}" @selected($subject === $sub->code)>{{ $sub->code }} · {{ $sub->name }}</option>@endforeach
                 </select>
             </div>
@@ -155,7 +155,7 @@
             </tbody>
         @elseif(!$isRecords)
             @php $byClass = $type === 'class_summary'; @endphp
-            <thead><tr><th>{{ $byClass ? 'Section' : 'Subject' }}</th><th>Records</th><th>Present</th><th>Late</th><th>Absent</th><th>Excused</th><th>Attendance</th></tr></thead>
+            <thead><tr><th>{{ $byClass ? 'Section' : 'Class' }}</th><th>Records</th><th>Present</th><th>Late</th><th>Absent</th><th>Excused</th><th>Attendance</th></tr></thead>
             <tbody>
             @foreach($summaryData as $row)
             <tr>
@@ -173,12 +173,12 @@
             @endforeach
             </tbody>
         @else
-            <thead><tr><th>Student</th><th>Subject</th><th>Date and time</th><th>Status</th><th>Taken by</th></tr></thead>
+            <thead><tr><th>Student</th><th>Class</th><th>Date and time</th><th>Status</th><th>Taken by</th></tr></thead>
             <tbody>
             @foreach($records as $att)
             <tr>
                 <td class="ac-lead"><div class="ac-title">{{ $att->user?->name ?? 'Unknown student' }}</div><div class="ac-sub">{{ collect([$att->user?->student_number, trim(($att->user?->course ?? '') . ' ' . ($att->user?->section ?? ''))])->filter()->join(' · ') }}</div></td>
-                <td data-label="Subject"><div><span class="ac-code">{{ $att->subject_code }}</span><div class="ac-sub">{{ $att->subject?->name }}</div></div></td>
+                <td data-label="Class"><div><span class="ac-code">{{ $att->subject_code }}</span><div class="ac-sub">{{ $att->subject?->name }}</div></div></td>
                 <td data-label="Date and time"><div><div>{{ $att->date ? \Carbon\Carbon::parse($att->date)->format('D, M j, Y') : 'No date' }}</div><div class="ac-sub">{{ $att->time_in ? rescue(fn () => \Carbon\Carbon::parse($att->time_in)->format('g:i A'), $att->time_in, false) : 'No time' }}</div></div></td>
                 <td data-label="Status">
                     @php $isExcused = $att->excused || $att->status === 'Excused'; @endphp

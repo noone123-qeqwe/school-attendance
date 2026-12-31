@@ -220,7 +220,7 @@ class AdminController extends Controller
 
         $callback = function () {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Student Name', 'Student ID', 'Subject Code', 'Warning Message', 'Date Flagged'], ',', '"', '');
+            fputcsv($handle, ['Student Name', 'Student ID', 'Class Code', 'Warning Message', 'Date Flagged'], ',', '"', '');
 
             \App\Models\Warning::where('type', 'chronic_absenteeism')
                 ->with('user:id,name,student_number')
@@ -971,7 +971,7 @@ class AdminController extends Controller
         // Verify student is enrolled in this subject
         $isEnrolled = $student->getAllSubjects()->contains('code', $request->subject_code);
         if (!$isEnrolled) {
-            return back()->with('error', 'This student is not enrolled in the selected subject.');
+            return back()->with('error', 'This student is not enrolled in the selected class.');
         }
 
         $subject = Subject::where('code', $request->subject_code)->first();
@@ -1039,11 +1039,11 @@ class AdminController extends Controller
                 return true;
             }, 3);
         } catch (\Illuminate\Database\QueryException $e) {
-            return back()->with('error', 'This student is already warned for this subject.');
+            return back()->with('error', 'This student is already warned for this class.');
         }
 
         if (!$created) {
-            return back()->with('error', 'This student is already warned for this subject.');
+            return back()->with('error', 'This student is already warned for this class.');
         }
 
         SidebarComposer::forgetStudentCache((int) $student->id);
@@ -1306,7 +1306,7 @@ class AdminController extends Controller
         }
         AnalyticsService::forgetAdminDashboardCache();
 
-        return redirect()->route('admin.subjects')->with('success', 'Subject added.' . $subject->startsLaterNote());
+        return redirect()->route('admin.subjects')->with('success', 'Class added.' . $subject->startsLaterNote());
     }
 
     public function editSubject(Subject $subject)
@@ -1358,7 +1358,7 @@ class AdminController extends Controller
                 foreach (['code', 'year_level', 'semester', 'course', 'section', 'instructor_id'] as $field) {
                     if (array_key_exists($field, $data) && (string) ($data[$field] ?? '') !== (string) ($subject->{$field} ?? '')) {
                         throw ValidationException::withMessages([
-                            $field => 'Remove or update this subject\'s class schedules before changing its code, cohort, or teacher.',
+                            $field => 'Remove or update this class\'s schedules before changing its code, cohort, or teacher.',
                         ]);
                     }
                 }
@@ -1373,7 +1373,7 @@ class AdminController extends Controller
                     || Notification::where('subject_code', $subject->code)->exists();
 
                 if ($hasLinkedHistory) {
-                    throw ValidationException::withMessages(['code' => 'A subject with existing attendance, session, warning, or notification history cannot change its code.']);
+                    throw ValidationException::withMessages(['code' => 'A class with existing attendance, session, warning, or notification history cannot change its code.']);
                 }
             }
 
@@ -1402,7 +1402,7 @@ class AdminController extends Controller
         }
         AnalyticsService::forgetAdminDashboardCache();
 
-        return redirect()->route('admin.subjects')->with('success', 'Subject updated successfully.');
+        return redirect()->route('admin.subjects')->with('success', 'Class updated successfully.');
     }
 
     public function destroySubject(Subject $subject)
@@ -1413,10 +1413,10 @@ class AdminController extends Controller
             $locked = Subject::whereKey($subject->id)->lockForUpdate()->firstOrFail();
 
             if (ClassSchedule::where('subject_id', $locked->id)->exists()) {
-                return 'Remove all class schedules assigned to this subject before deleting it.';
+                return 'Remove all schedules of this class before deleting it.';
             }
             if (\App\Models\AttendanceSession::where('subject_code', $locked->code)->where('active', true)->exists()) {
-                return 'Close active attendance sessions for this subject before deleting it.';
+                return 'Close active attendance sessions for this class before deleting it.';
             }
 
             $activeAssistants = $locked->studentAssistantAssignments()
@@ -1453,9 +1453,9 @@ class AdminController extends Controller
         activity()
             ->performedOn($subject)
             ->causedBy(Auth::user())
-            ->log("Deleted subject: {$subject->code} ({$subject->name})");
+            ->log("Deleted class: {$subject->code} ({$subject->name})");
 
-        return redirect()->route('admin.subjects')->with('success', 'Subject deleted.');
+        return redirect()->route('admin.subjects')->with('success', 'Class deleted.');
     }
 
     private function saveSubjectSchedules(Subject $subject, Request $request): void
@@ -3338,7 +3338,7 @@ class AdminController extends Controller
             activity('system')
                 ->causedBy($actor)
                 ->withProperties(['count' => $processed->count(), 'ids' => $processed->modelKeys()])
-                ->log('Bulk approved excuse submissions');
+                ->log('Bulk approved excuses');
         }
 
         return back()->with('success', $processed->count() . ' excuse(s) approved.');
@@ -3377,7 +3377,7 @@ class AdminController extends Controller
             activity('system')
                 ->causedBy($actor)
                 ->withProperties(['count' => $processed->count(), 'ids' => $processed->modelKeys()])
-                ->log('Bulk rejected excuse submissions');
+                ->log('Bulk rejected excuses');
         }
 
         return back()->with('success', $processed->count() . ' excuse(s) declined.');
@@ -3398,7 +3398,7 @@ class AdminController extends Controller
                 'sent_by' => $actor->id,
                 'type' => $type,
                 'subject_code' => $subjectCode,
-                'message' => "Your excuse letter for {$subjectCode} ({$dateLabel}) was {$decision} by the administrator.",
+                'message' => "Your excuse for {$subjectCode} ({$dateLabel}) was {$decision} by the administrator.",
                 'is_read' => false,
             ]);
             SidebarComposer::forgetStudentCache((int) $student->id);
@@ -3421,7 +3421,7 @@ class AdminController extends Controller
                         'sent_by' => $actor->id,
                         'type' => $type,
                         'subject_code' => $subjectCode,
-                        'message' => "The excuse letter for {$student->name} in {$subjectCode} ({$dateLabel}) was {$decision}.",
+                        'message' => "The excuse for {$student->name} in {$subjectCode} ({$dateLabel}) was {$decision}.",
                         'is_read' => false,
                     ]);
                     SidebarComposer::forgetParentCache((int) $parent->id);

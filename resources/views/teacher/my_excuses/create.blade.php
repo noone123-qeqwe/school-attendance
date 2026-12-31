@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('portal-title', 'Submit Excuse Letter')
-@section('page-title', 'Submit Excuse Letter')
+@section('portal-title', 'Submit Excuse')
+@section('page-title', 'Submit Excuse')
 
 @section('content')
 @php
@@ -17,11 +17,11 @@
             variant="plain"
             class="texc-back-link"
         />
-        <h1 data-same-title>Submit Excuse Letter</h1>
+        <h1 data-same-title>Submit Excuse</h1>
         <p class="texc-sub">Submit an absence notice and optional supporting documents for an assigned class.</p>
     </header>
 
-    <x-error-summary title="Please review your excuse submission" />
+    <x-error-summary title="Please review your excuse" />
 
     @if($subjects->isEmpty())
         <div class="portal-banner is-warning" role="status" data-alert-required>
@@ -185,7 +185,7 @@
                             class="tch-btn tch-btn-primary"
                             @disabled($subjects->isEmpty())>
                             <i class="bi bi-send-fill" aria-hidden="true"></i>
-                            <span>Submit Excuse Letter</span>
+                            <span>Submit Excuse</span>
                         </button>
                     </div>
                 </div>

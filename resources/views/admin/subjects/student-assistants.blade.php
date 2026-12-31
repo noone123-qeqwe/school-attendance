@@ -3,7 +3,7 @@
 @section('title', 'Student Assistants · ' . $subject->code)
 
 @section('content')
-<x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="saas" />
+<x-back-link :href="route('admin.subjects')" label="Back to Classes" variant="saas" />
 <div class="admin-page-heading">
     <div>
         <h1 class="saas-heading saas-heading-lg">Student Assistants</h1>

@@ -1,11 +1,11 @@
 @extends('layouts.app')
-@section('page-title', 'Add Subject')
+@section('page-title', 'Add Class')
 
 @section('content')
-<x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="admin" style="margin-bottom:20px;" />
+<x-back-link :href="route('admin.subjects')" label="Back to Classes" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:680px;">
-    <h1 data-same-title>Add Subject</h1>
+    <h1 data-same-title>Add Class</h1>
     <div style="padding:24px;">
         @if($errors->any())
         <div class="af-flash-banner is-error" role="alert" style="margin-bottom:16px;">{{ $errors->first() }}</div>
@@ -14,11 +14,11 @@
             @csrf
             <div class="row g-3">
                 <div class="col-md-4">
-                    <label class="adm-form-label">Subject Code</label>
+                    <label class="adm-form-label">Class Code</label>
                     <input type="text" name="code" class="adm-input" value="{{ old('code') }}" required style="width:100%;" placeholder="e.g. CC101">
                 </div>
                 <div class="col-md-8">
-                    <label class="adm-form-label">Subject Name</label>
+                    <label class="adm-form-label">Class Name</label>
                     <input type="text" name="name" class="adm-input" value="{{ old('name') }}" required style="width:100%;">
                 </div>
                 <div class="col-md-4">
@@ -80,7 +80,7 @@
                 </div>
                 </div></x-more></div>
                 <div class="col-12" style="margin-top:8px;">
-                    <button type="submit" class="af-btn af-btn-primary"><i class="bi bi-check2 me-2"></i>Add Subject</button>
+                    <button type="submit" class="af-btn af-btn-primary"><i class="bi bi-check2 me-2"></i>Add Class</button>
                     <a href="{{ route('admin.subjects') }}" class="af-btn af-btn-ghost" data-cancel>Cancel</a>
                 </div>
             </div>

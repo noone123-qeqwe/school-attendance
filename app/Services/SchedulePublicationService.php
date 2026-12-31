@@ -53,7 +53,7 @@ final class SchedulePublicationService
             ->first();
         if (!$hasSchedule && !$publication) {
             throw ValidationException::withMessages([
-                'publish' => 'Add at least one subject and schedule for this semester before publishing.',
+                'publish' => 'Add at least one class and schedule for this semester before publishing.',
             ]);
         }
 

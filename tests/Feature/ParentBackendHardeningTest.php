@@ -1076,7 +1076,7 @@ class ParentBackendHardeningTest extends TestCase
             ->assertDontSee($other->name)
             ->assertSee('Needs your attention')
             ->assertSee('Late for '.$subject->name)
-            ->assertSee('1 excuse request pending')
+            ->assertSee('1 excuse pending')
             ->assertSee($calendar.'#attendance-records')
             ->assertSee(route('parent.excuses', ['child_id' => $child->id, 'status' => 'pending']))
             ->assertSee(route('parent.excuse.show', $request))

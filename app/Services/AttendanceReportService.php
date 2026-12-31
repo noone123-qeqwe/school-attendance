@@ -333,7 +333,7 @@ class AttendanceReportService
                 break;
 
             case 'class_summary':
-                $title = 'Class & Section Attendance Summary';
+                $title = 'Section Attendance Summary';
                 $summaryData = (clone $baseQuery)->toBase()
                     ->whereBetween('attendances.date', [$startDateStr, $endDateStr])
                     ->join('users', 'attendances.user_id', '=', 'users.id')
@@ -366,7 +366,7 @@ class AttendanceReportService
                 break;
 
             case 'subject_summary':
-                $title = 'Subject Attendance Summary';
+                $title = 'Class Attendance Summary';
                 $rawSubjectSummary = (clone $baseQuery)->toBase()
                     ->whereBetween('attendances.date', [$startDateStr, $endDateStr])
                     ->selectRaw("
@@ -617,8 +617,8 @@ class AttendanceReportService
         return match ($type) {
             'percentage' => ['Student Name', 'Student Number', 'Course', 'Year Level', 'Section', 'Total Classes', ...$totals],
             'class_summary' => ['Course', 'Year Level', 'Section', 'Total Records', ...$totals],
-            'subject_summary' => ['Subject Code', 'Subject Name', 'Total Records', ...$totals],
-            default => ['Date', 'Time In', 'Student Name', 'Student Number', 'Subject Code', 'Subject Name', 'Status', 'Excused', 'Method'],
+            'subject_summary' => ['Class Code', 'Class Name', 'Total Records', ...$totals],
+            default => ['Date', 'Time In', 'Student Name', 'Student Number', 'Class Code', 'Class Name', 'Status', 'Excused', 'Method'],
         };
     }
 

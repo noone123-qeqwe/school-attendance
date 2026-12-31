@@ -87,7 +87,7 @@ class OfflineAttendanceController extends Controller
                 $failed[] = [
                     'index'    => $index,
                     'local_id' => $record['local_id'] ?? null,
-                    'reason'   => "You are not the teacher for subject '{$subjectCode}'.",
+                    'reason'   => "You are not the teacher for class '{$subjectCode}'.",
                     'retryable' => false,
                 ];
                 continue;
@@ -110,7 +110,7 @@ class OfflineAttendanceController extends Controller
                 $failed[] = [
                     'index' => $index,
                     'local_id' => $record['local_id'] ?? null,
-                    'reason' => 'Student is not enrolled in this subject.',
+                    'reason' => 'Student is not enrolled in this class.',
                     'retryable' => false,
                 ];
                 continue;

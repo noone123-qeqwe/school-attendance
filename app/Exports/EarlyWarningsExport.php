@@ -23,7 +23,7 @@ class EarlyWarningsExport implements FromCollection, WithHeadings, WithMapping
             'ID',
             'Student Name',
             'Student Number',
-            'Subject Code',
+            'Class Code',
             'Message',
             'Date Flagged',
         ];

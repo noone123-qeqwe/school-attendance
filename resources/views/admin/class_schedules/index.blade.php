@@ -171,7 +171,7 @@
 </section>
 
 <div class="af-kpi-grid ac-kpis">
-    @foreach([['Time slots', 'total', 'bi-calendar2-week'], ['Subjects', 'subjects', 'bi-book'], ['Sections', 'sections', 'bi-diagram-3'], ['Rooms', 'rooms', 'bi-door-closed']] as [$label, $key, $icon])
+    @foreach([['Time slots', 'total', 'bi-calendar2-week'], ['Classes', 'subjects', 'bi-book'], ['Sections', 'sections', 'bi-diagram-3'], ['Rooms', 'rooms', 'bi-door-closed']] as [$label, $key, $icon])
     <div class="af-kpi-card">
         <div class="af-kpi-top"><span class="af-kpi-label">{{ $label }}</span><span class="af-kpi-icon" aria-hidden="true"><i class="bi {{ $icon }}"></i></span></div>
         <div class="af-kpi-bottom"><span class="af-kpi-val">{{ number_format($stats[$key] ?? 0) }}</span></div>
@@ -183,7 +183,7 @@
 <div class="saas-card" style="margin-bottom:24px;">
     <div class="saas-card-header">
         <form method="GET" action="{{ route('admin.class-schedules.index') }}" class="ac-filters" data-compact-filters>
-            <div class="is-search"><label class="saas-label" for="scheduleSearch">Search</label><input type="search" id="scheduleSearch" name="search" class="saas-input" placeholder="Subject, room or teacher" value="{{ request('search') }}"></div>
+            <div class="is-search"><label class="saas-label" for="scheduleSearch">Search</label><input type="search" id="scheduleSearch" name="search" class="saas-input" placeholder="Class, room or teacher" value="{{ request('search') }}"></div>
             <div class="is-pick"><label class="saas-label" for="scheduleDay">Day</label><select id="scheduleDay" name="day" class="saas-input saas-select">
                 <option value="">All days</option>
                 @foreach(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as $d)
@@ -207,7 +207,7 @@
         <table class="saas-table ac-table">
             <thead>
                 <tr>
-                    <th>Subject</th>
+                    <th>Class</th>
                     <th>Section</th>
                     <th>Teacher</th>
                     <th>Time</th>
@@ -220,7 +220,7 @@
                 <tr class="row-compact">
                     <td class="ac-lead">
                         <div class="ac-person"><div>
-                        <div class="ac-title">{{ $schedule->subject->name ?? 'Untitled Subject' }}</div>
+                        <div class="ac-title">{{ $schedule->subject->name ?? 'Untitled Class' }}</div>
                         <div class="ac-sub row-more"><span class="ac-code">{{ $schedule->subject->code ?? 'N/A' }}</span> · {{ $schedule->subject->course ?? 'General' }} · {{ $schedule->subject->units ?? 3 }} units</div>
                         <div class="ac-sub row-brief">{{ substr($schedule->day_of_week, 0, 3) }} {{ \Carbon\Carbon::parse($schedule->start_time)->format('g:i A') }} &ndash; {{ \Carbon\Carbon::parse($schedule->end_time)->format('g:i A') }} · {!! $schedule->teacher ? e($schedule->section->name ?? 'No section') : '<span class="is-amber">No teacher</span>' !!}</div>
                         </div><button type="button" class="row-toggle" data-row-toggle aria-expanded="false" aria-label="Details for {{ $schedule->subject->name ?? 'this class' }}, {{ $schedule->day_of_week }}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
@@ -276,7 +276,7 @@
                                 <p>No scheduled class matches your search or filters.</p>
                                 <a href="{{ route('admin.class-schedules.index') }}" class="saas-btn saas-btn-secondary">Clear filters</a>
                             @else
-                                <p>Give a subject its section, teacher, room and time.</p>
+                                <p>Give a class its section, teacher, room and time.</p>
                             @endif
                             @unless($isReadOnlyAuditor)
                             <button type="button" class="saas-btn saas-btn-primary" onclick="openModal('addScheduleModal')"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add schedule</button>
@@ -308,7 +308,7 @@
     <div class="saas-table-container" style="border:none; border-radius:0;">
         <table class="saas-table ac-table">
             <thead>
-                <tr><th>Subject</th><th>MIS section</th><th>Teacher</th><th>Time</th><th>Room</th></tr>
+                <tr><th>Class</th><th>MIS section</th><th>Teacher</th><th>Time</th><th>Room</th></tr>
             </thead>
             <tbody>
                 @foreach($misSlots as $slot)
@@ -354,9 +354,9 @@
             <div class="sch-modal-body">
                 <div class="sch-form-pair">
                     <div>
-                        <label class="sch-form-label">Subject</label>
+                        <label class="sch-form-label">Class</label>
                         <select name="subject_id" class="sch-form-control" required>
-                            <option value="">-- Select Subject --</option>
+                            <option value="">-- Select Class --</option>
                             @foreach($subjects as $subject)
                                 <option value="{{ $subject->id }}" {{ request('subject_id') == $subject->id ? 'selected' : '' }}>
                                     {{ $subject->code }} - {{ $subject->name }} ({{ $subject->course }})
@@ -444,7 +444,7 @@
             <div class="sch-modal-body">
                 <div class="sch-form-pair">
                     <div>
-                        <label class="sch-form-label">Subject</label>
+                        <label class="sch-form-label">Class</label>
                         <select name="subject_id" id="edit_subject_id" class="sch-form-control" required>
                             @foreach($subjects as $subject)
                                 <option value="{{ $subject->id }}">

@@ -807,7 +807,7 @@ class HomeController extends Controller
         $allEnrolledCodes = $subjectsByCode->keys()->all();
 
         if (empty($allEnrolledCodes)) {
-            return redirect()->back()->with('error', 'You are not enrolled in any subjects.')->withInput();
+            return redirect()->back()->with('error', 'You are not enrolled in any classes.')->withInput();
         }
 
         $selectedCodes = [];
@@ -828,7 +828,7 @@ class HomeController extends Controller
         }
 
         if (empty($selectedCodes)) {
-            return redirect()->back()->with('error', 'Please select at least one class to submit your excuse letter for.')->withInput();
+            return redirect()->back()->with('error', 'Please select at least one class to submit your excuse for.')->withInput();
         }
 
         // Batch-fetch all eligible unexcused absences BEFORE storing uploaded files to prevent orphans
@@ -922,7 +922,7 @@ class HomeController extends Controller
                         'related_user_id' => $user->id,
                         'sent_by' => $user->id,
                         'subject_code' => $code,
-                        'message' => "{$user->name} submitted an excuse letter for {$subModel->name} ({$code}) on {$excuseDateFormatted}.",
+                        'message' => "{$user->name} submitted an excuse for {$subModel->name} ({$code}) on {$excuseDateFormatted}.",
                         'type' => 'excuse_submitted',
                         'is_read' => false,
                     ]);
@@ -954,8 +954,8 @@ class HomeController extends Controller
         }
 
         $msg = $submittedCount > 1 
-            ? "Excuse letters submitted successfully for {$submittedCount} classes! They will be reviewed by your teachers."
-            : "Excuse letter submitted successfully! It will be reviewed by your teacher.";
+            ? "Excuses submitted successfully for {$submittedCount} classes! They will be reviewed by your teachers."
+            : "Excuse submitted successfully! It will be reviewed by your teacher.";
 
         return redirect()->route('excuses')->with('success', $msg);
     }
@@ -1112,7 +1112,7 @@ class HomeController extends Controller
                         'related_user_id' => $user->id,
                         'sent_by' => $user->id,
                         'subject_code' => $attendance->subject_code,
-                        'message' => "New excuse letter submitted by {$user->name} for {$attendance->subject_code} (" . \Carbon\Carbon::parse($attendance->date)->format('M j, Y') . ").",
+                        'message' => "New excuse submitted by {$user->name} for {$attendance->subject_code} (" . \Carbon\Carbon::parse($attendance->date)->format('M j, Y') . ").",
                         'type' => 'excuse_submitted',
                         'is_read' => false,
                     ]);
@@ -1144,8 +1144,8 @@ class HomeController extends Controller
         }
 
         $msg = $count > 1 
-            ? "Excuse letters submitted successfully for {$count} classes! They will be reviewed by your teachers."
-            : "Excuse letter submitted successfully! It will be reviewed by your teacher.";
+            ? "Excuses submitted successfully for {$count} classes! They will be reviewed by your teachers."
+            : "Excuse submitted successfully! It will be reviewed by your teacher.";
 
         return redirect()->route('excuses')->with('success', $msg);
     }
@@ -1275,7 +1275,7 @@ class HomeController extends Controller
             if (!$out) {
                 return;
             }
-            fputcsv($out, ['Date', 'Subject Code', 'Subject Name', 'Teacher', 'Clock In', 'Clock Out', 'Method', 'Status', 'Remarks']);
+            fputcsv($out, ['Date', 'Class Code', 'Class Name', 'Teacher', 'Clock In', 'Clock Out', 'Method', 'Status', 'Remarks']);
             foreach ($records as $record) {
                 $status = ($record->excused || strcasecmp((string) $record->status, 'Excused') === 0)
                     ? 'Excused'

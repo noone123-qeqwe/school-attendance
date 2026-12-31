@@ -68,8 +68,8 @@ class NavigationControlsTest extends TestCase
             [route('admin.student.edit', $student), 'admin.students', 'Back to Students'],
             [route('admin.teacher.create'), 'admin.teachers', 'Back to Teachers'],
             [route('admin.teacher.edit', $teacher), 'admin.teachers', 'Back to Teachers'],
-            [route('admin.subjects.create'), 'admin.subjects', 'Back to Subjects'],
-            [route('admin.subjects.edit', $subject), 'admin.subjects', 'Back to Subjects'],
+            [route('admin.subjects.create'), 'admin.subjects', 'Back to Classes'],
+            [route('admin.subjects.edit', $subject), 'admin.subjects', 'Back to Classes'],
             [route('admin.admin.create'), 'admin.admins', 'Back to Administrators'],
             [route('admin.admin.edit', $other), 'admin.admins', 'Back to Administrators'],
         ] as [$url, $list, $label]) {

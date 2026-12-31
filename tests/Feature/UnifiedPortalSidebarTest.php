@@ -67,7 +67,7 @@ class UnifiedPortalSidebarTest extends TestCase
                 'roleCss' => 'css/student-frontend.css',
                 'popoverId' => 'sfAccountPopover',
                 'triggerId' => 'sfSidebarAccountBtn',
-                'expectedLinks' => ['Dashboard', 'Classes & Schedule', 'Attendance & Calendar', 'Excuse Submissions'],
+                'expectedLinks' => ['Dashboard', 'Classes & Schedule', 'Attendance & Calendar', 'Excuses'],
                 'forbiddenLinks' => ['Reports & Analytics', 'My Classes', 'Family Overview'],
             ],
             [
@@ -78,7 +78,7 @@ class UnifiedPortalSidebarTest extends TestCase
                 'popoverId' => 'afAccountPopover',
                 'triggerId' => 'afAccountTriggerBtn',
                 'expectedLinks' => ['Dashboard', 'Students', 'Teachers', 'Classes', 'Attendance', 'Reports & Analytics', 'School Calendar', 'Announcements', 'Parents & Guardians', 'Audit log'],
-                'forbiddenLinks' => ['Classes & Schedule', 'Excuse Submissions', 'Family Overview'],
+                'forbiddenLinks' => ['Classes & Schedule', 'Family Overview'],
             ],
             [
                 'role' => 'teacher',
@@ -88,7 +88,7 @@ class UnifiedPortalSidebarTest extends TestCase
                 'popoverId' => 'tfAccountPopover',
                 'triggerId' => 'tfSidebarAccountBtn',
                 'expectedLinks' => ['Dashboard', 'My Classes', 'School Calendar', 'Excuses & Corrections'],
-                'forbiddenLinks' => ['Reports & Analytics', 'Excuse Submissions', 'Family Overview', 'Attendance Reports'],
+                'forbiddenLinks' => ['Reports & Analytics', 'Family Overview', 'Attendance Reports'],
             ],
             [
                 'role' => 'parent',
@@ -97,8 +97,8 @@ class UnifiedPortalSidebarTest extends TestCase
                 'roleCss' => 'css/parent-frontend.css',
                 'popoverId' => 'pfAccountPopover',
                 'triggerId' => 'pfSidebarAccountBtn',
-                'expectedLinks' => ['Family Overview', 'Attendance & Calendar', 'Class Schedule', 'Excuse Requests', 'Alerts', 'My Children'],
-                'forbiddenLinks' => ['Reports & Analytics', 'My Classes', 'Excuse Submissions'],
+                'expectedLinks' => ['Family Overview', 'Attendance & Calendar', 'Class Schedule', 'Excuses', 'Alerts', 'My Children'],
+                'forbiddenLinks' => ['Reports & Analytics', 'My Classes'],
             ],
         ];
 

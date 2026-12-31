@@ -69,15 +69,15 @@
 
 /* ── Tables that turn into cards: name on the left, value on the right ── */
 @media screen and (max-width: 1099.98px) {
-    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label] {
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):where(:not(.ac-log)):has(td[data-label]) tbody td[data-label] {
         display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: start; gap: 0 12px; padding: 7px 14px;
     }
-    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label] > * { grid-column: 2; justify-self: start; max-width: 100%; }
-    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody td[data-label]::before { grid-row: 1 / span 6; padding-top: 2px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):where(:not(.ac-log)):has(td[data-label]) tbody td[data-label] > * { grid-column: 2; justify-self: start; max-width: 100%; }
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):where(:not(.ac-log)):has(td[data-label]) tbody td[data-label]::before { grid-row: 1 / span 6; padding-top: 2px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 }
 /* Only the folded rows of a phone lead with the name; a tablet card shows every label. */
 @media screen and (max-width: 767.98px) {
-    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):has(td[data-label]) tbody tr.row-compact > td:is(:first-child:not(.row-skip), .row-skip + *) { display: block; }
+    body.tf-body .tf-content :is(.tf-table, .tch-table, .adm-table):where(:not(.ac-log)):has(td[data-label]) tbody tr.row-compact > td:is(:first-child:not(.row-skip), .row-skip + *) { display: block; }
 }
 
 /* Totals fill their rows; no blank boxes at the end. */

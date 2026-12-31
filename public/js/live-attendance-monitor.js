@@ -439,7 +439,7 @@
                         ? 'No enrolled students match your search.'
                         : (this.manualScope === 'pending'
                             ? 'All enrolled students are already checked in! Switch to "All Enrolled" to adjust a status.'
-                            : 'No enrolled students found for this subject.'))
+                            : 'No enrolled students found for this class.'))
                     + '</div>';
                 return;
             }

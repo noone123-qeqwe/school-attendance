@@ -77,7 +77,7 @@ class UiRedundancyAuditTest extends TestCase
     {
         $cases = [
             ['teacher', 'teacher.dashboard', 'teacher.profile', ['Home', 'Classes', 'Attendance', 'Calendar', 'Excuses'], []],
-            ['parent', 'parent.dashboard', 'parent.profile', ['Home', 'Calendar', 'Excuse', 'Schedule', 'Requests'], []],
+            ['parent', 'parent.dashboard', 'parent.profile', ['Home', 'Calendar', 'Submit', 'Schedule', 'Excuses'], []],
             ['admin', 'admin.dashboard', 'admin.profile', ['Home', 'Students', 'Classes', 'Attendance', 'More'], ['admin_sub_role' => 'super_admin']],
         ];
 
@@ -422,7 +422,7 @@ class UiRedundancyAuditTest extends TestCase
         // 5. Notifications exposes accessible search and filter controls
         $notifHtml = $this->actingAs($student)->get(route('notifications'))->assertOk()->getContent();
         $this->assertStringContainsString('id="notifSearchInput"', $notifHtml);
-        $this->assertStringContainsString('aria-label="Search notifications or subjects"', $notifHtml);
+        $this->assertStringContainsString('aria-label="Search notifications or classes"', $notifHtml);
 
         // 6. Classes uses desktop slide-over drawer + mobile modal + list/weekly toggle
         $classesHtml = $this->actingAs($student)->get(route('student.classes'))->assertOk()->getContent();

@@ -222,7 +222,7 @@
     <thead>
         <tr>
             <th style="width: 10%;">Section</th>
-            <th style="width: 30%;">Subject Code & Description</th>
+            <th style="width: 30%;">Class Code & Description</th>
             <th class="center" style="width: 9%;">Class No.</th>
             <th class="center" style="width: 7%;">Units</th>
             <th style="width: 17%;">Time</th>
@@ -258,7 +258,7 @@
             <td colspan="3" style="text-align: right; text-transform: uppercase;">Total Units :</td>
             <td class="center" style="font-size: 11px; font-weight: bold;">{{ number_format($totalUnits, 1) }}</td>
             <td colspan="4" style="color: #666; font-size: 9px;">
-                {{ $subjects->count() }} Total Registered Subjects • Officially Validated
+                {{ $subjects->count() }} Total Registered Classes • Officially Validated
             </td>
         </tr>
     </tfoot>
@@ -267,7 +267,7 @@
 
 @else
 <div style="text-align: center; padding: 30px; border: 1px dashed #999; margin: 20px 0;">
-    <h3>No Enrolled Subjects</h3>
+    <h3>No Enrolled Classes</h3>
     <p>You are currently not registered for any classes this semester.</p>
 </div>
 @endif

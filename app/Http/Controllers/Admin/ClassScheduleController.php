@@ -275,7 +275,7 @@ class ClassScheduleController extends Controller
         $subject = Subject::findOrFail((int) $request->subject_id);
         $teacherId = (int) $request->teacher_id;
         if ($subject->instructor_id !== null && (int) $subject->instructor_id !== $teacherId) {
-            throw ValidationException::withMessages(['teacher_id' => 'This subject is assigned to another teacher. Update the subject assignment first.']);
+            throw ValidationException::withMessages(['teacher_id' => 'This class is assigned to another teacher. Change the teacher of the class first.']);
         }
 
         $differentTeacherAssigned = ClassSchedule::query()
@@ -284,14 +284,14 @@ class ClassScheduleController extends Controller
             ->where('teacher_id', '!=', $teacherId)
             ->exists();
         if ($differentTeacherAssigned) {
-            throw ValidationException::withMessages(['teacher_id' => 'All schedules for a subject must use the same teacher.']);
+            throw ValidationException::withMessages(['teacher_id' => 'All schedules for a class must use the same teacher.']);
         }
 
         $section = Section::with('course')->findOrFail((int) $request->section_id);
         if ((int) $subject->year_level !== (int) $section->year_level
             || (filled($subject->course) && strcasecmp(trim((string) $subject->course), trim((string) $section->course?->code)) !== 0)
             || (filled($subject->section) && strcasecmp(trim((string) $subject->section), trim((string) $section->name)) !== 0)) {
-            throw ValidationException::withMessages(['section_id' => 'The section must match the subject course, year level, and section.']);
+            throw ValidationException::withMessages(['section_id' => 'The section must match the course, year level, and section of the class.']);
         }
 
         return $subject;

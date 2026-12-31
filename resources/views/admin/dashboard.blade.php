@@ -71,7 +71,7 @@
                 <b>{{ number_format($kpi['pendingStudents']) }}</b><i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
             <a href="{{ route('admin.excuses', ['status' => 'pending']) }}">
-                <i class="bi bi-file-earmark-text" aria-hidden="true"></i> Excuse requests
+                <i class="bi bi-file-earmark-text" aria-hidden="true"></i> Excuses
                 <b>{{ number_format($kpi['pendingExcuses']) }}</b><i class="bi bi-chevron-right" aria-hidden="true"></i>
             </a>
         </div>
@@ -91,7 +91,7 @@
         <div class="af-dashboard-alert" role="status" data-alert-banner data-alert-key="admin-absence-warnings"
              data-alert-version="{{ today()->toDateString() }}:{{ $kpi['studentsWithRecentAbsenceWarnings'] }}" data-alert-label="Dismiss absence warnings">
             <span class="af-dashboard-alert-icon" aria-hidden="true"><i class="bi bi-exclamation-triangle-fill"></i></span>
-            <span><strong>{{ number_format($kpi['studentsWithRecentAbsenceWarnings']) }} {{ Str::plural('student', $kpi['studentsWithRecentAbsenceWarnings']) }} flagged</strong> for 3+ unexcused absences or late arrivals in one subject in the last 30 days.</span>
+            <span><strong>{{ number_format($kpi['studentsWithRecentAbsenceWarnings']) }} {{ Str::plural('student', $kpi['studentsWithRecentAbsenceWarnings']) }} flagged</strong> for 3+ unexcused absences or late arrivals in one class in the last 30 days.</span>
             <a href="{{ route('admin.early-warnings') }}" class="af-link">Review warnings &rarr;</a>
         </div>
     @endif
@@ -102,7 +102,7 @@
             <a href="{{ route('admin.announcements.index') }}" class="d-md-none"><i class="bi bi-megaphone" aria-hidden="true"></i>Announce</a>
         @endunless
         <a href="{{ route('admin.class-schedules.index') }}"><i class="bi bi-clock" aria-hidden="true"></i>Class schedules</a>
-        <a href="{{ route('admin.subjects') }}"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>Subjects</a>
+        <a href="{{ route('admin.subjects') }}"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>Classes</a>
         <a href="{{ route('admin.sections.index') }}"><i class="bi bi-grid" aria-hidden="true"></i>Sections</a>
         @if(app(\App\Services\FeatureFlagService::class)->enabled('feature.mis_import'))
             <a href="{{ route('admin.mis-imports.index') }}"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>MIS imports</a>
@@ -170,10 +170,10 @@
                 <p id="afDayDetail" class="af-card-sub" aria-live="polite" @if(!$totalRecorded7d) hidden @endif>Select a day for the breakdown. Excused records count as attended.</p>
             </section>
 
-            <section class="af-card" aria-label="Recent teacher excuse requests">
+            <section class="af-card" aria-label="Recent teacher excuses">
                 <div class="af-card-head">
                     <div>
-                        <h2 class="af-card-title">Recent teacher excuse requests</h2>
+                        <h2 class="af-card-title">Recent teacher excuses</h2>
                     </div>
                     <a href="{{ route('admin.excuses') }}" class="af-link">Full queue &rarr;</a>
                     @if($teacherFeed->isNotEmpty())
@@ -189,7 +189,7 @@
                 </div>
 
                 @if($teacherFeed->isEmpty())
-                    <div class="af-empty-box">No teacher requests to review.</div>
+                    <div class="af-empty-box">No teacher excuses to review.</div>
                 @else
                     <div class="af-feed-list" id="afTeacherAbsenceList">
                         @foreach($teacherFeed as $item)

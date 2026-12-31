@@ -21,7 +21,7 @@ final class StudentNavigation
         }
 
         $items[] = ['key' => 'attendance', 'label' => 'Attendance & Calendar', 'route' => 'student.calendar', 'icon' => 'calendar-event-fill', 'active' => ['student.calendar', 'student.attendance.calendar', 'attendance.records', 'attendance.history']];
-        $items[] = ['key' => 'excuses', 'label' => 'Excuse Submissions', 'route' => 'excuses', 'icon' => 'file-text-fill', 'active' => ['excuses*']];
+        $items[] = ['key' => 'excuses', 'label' => 'Excuses', 'route' => 'excuses', 'icon' => 'file-text-fill', 'active' => ['excuses*']];
 
         return $items;
     }

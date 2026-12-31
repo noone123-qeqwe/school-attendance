@@ -27,7 +27,7 @@
             request()->routeIs('parent.calendar*', 'parent.attendance.calendar', 'parent.child') => 'Attendance & Calendar',
             request()->routeIs('parent.child.warnings') => 'Warnings & Notices',
             request()->routeIs('parent.schedule') => 'Class Schedule',
-            request()->routeIs('parent.excuses', 'parent.excuse.show') => 'Excuse Requests',
+            request()->routeIs('parent.excuses', 'parent.excuse.show') => 'Excuses',
             request()->routeIs('parent.excuses.create_general', 'parent.child.excuse') => 'Submit excuse',
             request()->routeIs('parent.notifications*') => 'Alerts',
             request()->routeIs('parent.link*') => 'My Children',
@@ -78,14 +78,14 @@
         ],
         [
             'label' => 'Submit excuse',
-            'hint' => 'Send an absence excuse letter with supporting document',
+            'hint' => 'Send an absence excuse with supporting document',
             'keywords' => 'submit excuse absence letter upload document form',
             'url' => route('parent.excuses.create_general', $selectedChildId ? ['child_id' => $selectedChildId] : []),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M3 15h6"/><path d="M6 12v6"/></svg>',
         ],
         [
-            'label' => 'Excuse Requests',
-            'hint' => 'Track pending, approved, and declined excuse letters',
+            'label' => 'Excuses',
+            'hint' => 'Track pending, approved, and declined excuses',
             'keywords' => 'excuses requests status history pending approved',
             'url' => route('parent.excuses'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
@@ -359,7 +359,7 @@
             <span class="pf-bn-fab">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M3 15h6"/><path d="M6 12v6"/></svg>
             </span>
-            <span class="pf-bn-fab-label">Excuse</span>
+            <span class="pf-bn-fab-label">Submit</span>
         </a>
 
         <a href="{{ \App\Support\ParentNavigation::url('parent.schedule', $selectedChildId) }}"
@@ -378,10 +378,10 @@
             <span class="pf-bn-icon">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
                 @if($pendingExcuses > 0)
-                    <span class="pf-bn-badge pf-oc-badge" aria-label="{{ $pendingExcuses }} pending requests">{{ $pendingExcuses > 99 ? '99+' : $pendingExcuses }}</span>
+                    <span class="pf-bn-badge pf-oc-badge" aria-label="{{ $pendingExcuses }} pending excuses">{{ $pendingExcuses > 99 ? '99+' : $pendingExcuses }}</span>
                 @endif
             </span>
-            <span>Requests</span>
+            <span>Excuses</span>
         </a>
     </nav>
     @endunless

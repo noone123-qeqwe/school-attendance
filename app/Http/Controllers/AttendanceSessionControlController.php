@@ -113,7 +113,7 @@ class AttendanceSessionControlController extends Controller
                 throw ValidationException::withMessages([
                     'minutes' => $period?->isOpen()
                         ? 'Attendance ends with the class at ' . $period->end->format('g:i A') . '.'
-                        : ($period?->fullMessage() ?? 'Class subject not found.'),
+                        : ($period?->fullMessage() ?? 'Class not found.'),
                 ]);
             }
             $newEnd = $newEnd->min($period->end);

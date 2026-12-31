@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Add Subject')
+@section('page-title', 'Add Class')
 
 @section('content')
 <div class="mb-3">

@@ -55,7 +55,7 @@
                         <th style="width:40px;"><span class="visually-hidden">Select</span></th>
                         @endif
                         <th>Student</th>
-                        <th>Subject</th>
+                        <th>Class</th>
                         <th>Date</th>
                         <th>Reason</th>
                         <th>Status</th>
@@ -89,7 +89,7 @@
                                 @endif
                             </div>
                         </td>
-                        <td data-label="Subject">
+                        <td data-label="Class">
                             {{ $correction->attendance?->subject?->name ?? $correction->attendance?->subject_code ?? '—' }}
                         </td>
                         <td data-label="Date" class="ac-date">

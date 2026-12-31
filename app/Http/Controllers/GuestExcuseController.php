@@ -28,7 +28,7 @@ class GuestExcuseController extends Controller
                 'status' => 'info',
                 'attendance' => $attendance,
                 'excuse' => $existing,
-                'message' => 'An excuse letter has already been submitted for this attendance record.'
+                'message' => 'An excuse has already been submitted for this attendance record.'
             ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
@@ -72,7 +72,7 @@ class GuestExcuseController extends Controller
                 'status' => 'info',
                 'attendance' => $attendance,
                 'excuse' => $existing,
-                'message' => 'An excuse letter has already been submitted for this attendance record.'
+                'message' => 'An excuse has already been submitted for this attendance record.'
             ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
@@ -157,7 +157,7 @@ class GuestExcuseController extends Controller
                     'status' => 'info',
                     'attendance' => $attendance,
                     'excuse' => $existing,
-                    'message' => 'An excuse letter has already been submitted for this attendance record.'
+                    'message' => 'An excuse has already been submitted for this attendance record.'
                 ])->header('Cache-Control', 'private, no-store, max-age=0');
             }
             throw $e;
@@ -177,7 +177,7 @@ class GuestExcuseController extends Controller
                 'status' => 'info',
                 'attendance' => $attendance,
                 'excuse' => $result['excuse'],
-                'message' => 'An excuse letter has already been submitted for this attendance record.'
+                'message' => 'An excuse has already been submitted for this attendance record.'
             ])->header('Cache-Control', 'private, no-store, max-age=0');
         }
 
@@ -197,7 +197,7 @@ class GuestExcuseController extends Controller
                     'sent_by' => $attendance->user_id,
                     'type' => 'excuse_submitted',
                     'subject_code' => $attendance->subject_code,
-                    'message' => "Parent submitted an excuse letter for {$studentName} in {$attendance->subject_code} ({$formattedDate}).",
+                    'message' => "Parent submitted an excuse for {$studentName} in {$attendance->subject_code} ({$formattedDate}).",
                     'is_read' => false,
                 ]);
                 SidebarComposer::forgetTeacherCache((int) $instructorId);
@@ -226,7 +226,7 @@ class GuestExcuseController extends Controller
                         'sent_by' => null,
                         'type' => 'excuse_submitted',
                         'subject_code' => $attendance->subject_code,
-                        'message' => "An excuse letter for {$studentName} in {$attendance->subject_code} was submitted and is pending teacher review.",
+                        'message' => "An excuse for {$studentName} in {$attendance->subject_code} was submitted and is pending teacher review.",
                         'is_read' => false,
                     ]);
                     SidebarComposer::forgetParentCache((int) $parent->id);
@@ -240,7 +240,7 @@ class GuestExcuseController extends Controller
             'status' => 'success',
             'attendance' => $attendance,
             'excuse' => $excuse,
-            'message' => 'Your excuse letter has been successfully submitted and is pending teacher review.'
+            'message' => 'Your excuse has been successfully submitted and is pending teacher review.'
         ])->header('Cache-Control', 'private, no-store, max-age=0');
     }
 }

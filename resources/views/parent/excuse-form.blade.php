@@ -48,7 +48,7 @@
         {{-- Right: Excuse Submission Form --}}
         <section class="pf-card">
             <div class="pf-card-head">
-                <h2 class="pf-card-title">Excuse Letter Details</h2>
+                <h2 class="pf-card-title">Excuse Details</h2>
             </div>
 
             <form data-guard-unsaved data-inline-errors id="excuseForm" method="POST" action="{{ route('parent.excuse.store') }}" enctype="multipart/form-data" class="pf-stack">

@@ -19,7 +19,7 @@ class QrSessionException extends AppException
 
     public static function subjectNotFound(string $code = ''): static
     {
-        return new static('Subject not found.', 'SUBJECT_NOT_FOUND', ['subject_code' => $code], 404);
+        return new static('Class not found.', 'SUBJECT_NOT_FOUND', ['subject_code' => $code], 404);
     }
 
     public static function classNotInCurrentTerm(string $code): static
@@ -55,7 +55,7 @@ class QrSessionException extends AppException
     public static function noActiveSession(string $subjectCode = ''): static
     {
         return new static(
-            'No active attendance session found for this subject.',
+            'No active attendance session found for this class.',
             'NO_ACTIVE_SESSION',
             ['subject_code' => $subjectCode],
             404

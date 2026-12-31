@@ -1,8 +1,8 @@
 @extends('layouts.app')
-@section('page-title', 'Edit Subject')
+@section('page-title', 'Edit Class')
 
 @section('content')
-<x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="admin" style="margin-bottom:20px;" />
+<x-back-link :href="route('admin.subjects')" label="Back to Classes" variant="admin" style="margin-bottom:20px;" />
 
 <div class="adm-card" style="max-width:680px;">
     <div class="adm-card-head">
@@ -40,14 +40,14 @@
             <div class="row g-3">
 
                 <div class="col-md-4">
-                    <label class="adm-form-label">Subject Code</label>
+                    <label class="adm-form-label">Class Code</label>
                     <input type="text" name="code" class="adm-input"
                         value="{{ old('code', $subject->code) }}"
                         required style="width:100%;">
                 </div>
 
                 <div class="col-md-8">
-                    <label class="adm-form-label">Subject Name</label>
+                    <label class="adm-form-label">Class Name</label>
                     <input type="text" name="name" class="adm-input"
                         value="{{ old('name', $subject->name) }}"
                         required style="width:100%;">

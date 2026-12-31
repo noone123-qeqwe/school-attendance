@@ -115,7 +115,7 @@ class SectionController extends Controller
                     ->whereRaw('LOWER(TRIM(section)) = ?', [$oldSectionName])
                     ->exists();
                 if ($hasStudents || $hasSubjects) {
-                    return 'Cannot change the course or year level of a section that still has students or subjects assigned.';
+                    return 'Cannot change the course or year level of a section that still has students or classes assigned.';
                 }
             }
 
@@ -182,7 +182,7 @@ class SectionController extends Controller
                     ->whereRaw('LOWER(TRIM(section)) = ?', [$sectionName])
                     ->exists();
                 if ($hasSubjects) {
-                    return 'Cannot delete this section because active subjects are still assigned to it.';
+                    return 'Cannot delete this section because active classes are still assigned to it.';
                 }
             }
 

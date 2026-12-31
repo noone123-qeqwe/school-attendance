@@ -67,13 +67,13 @@
                 { id: 'qr', label: 'Live QR Attendance', hint: 'Choose a class & open attendance QR', icon: 'bi-qr-code-scan', color: '#34d399', bg: 'rgba(52, 211, 153, 0.12)', category: 'action', badge: 'Live', url: '{{ route("teacher.classroom.index", ["task" => "attendance"]) }}' },
                 { id: 'classroom', label: 'My Classes', hint: 'Classes, student lists, attendance records & sessions', icon: 'bi-journal-bookmark-fill', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.12)', category: 'academic', badge: 'Classes', url: '{{ route("teacher.classroom.index") }}' },
                 { id: 'attendance', label: 'Class Attendance Records', hint: 'Choose a class to manage attendance records', icon: 'bi-clipboard-check-fill', color: '#fde68a', bg: 'rgba(253, 230, 138, 0.12)', category: 'academic', badge: 'Records', url: '{{ route("teacher.classroom.index", ["task" => "records"]) }}' },
-                { id: 'excuses', label: 'Excuse Reviews', hint: 'Review submitted student excuse letters', icon: 'bi-file-earmark-text-fill', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.12)', category: 'action', badge: 'Reviews', url: '{{ route("teacher.excuse.reviews") }}' },
+                { id: 'excuses', label: 'Excuse Reviews', hint: 'Review submitted student excuses', icon: 'bi-file-earmark-text-fill', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.12)', category: 'action', badge: 'Reviews', url: '{{ route("teacher.excuse.reviews") }}' },
                 { id: 'corrections', label: 'Correction Requests', hint: 'Review student attendance adjustments', icon: 'bi-pencil-square', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.12)', category: 'action', badge: 'Adjustments', url: '{{ route("teacher.corrections") }}' },
                 { id: 'absent', label: 'Absent Report', hint: 'Review missed classes and send warnings', icon: 'bi-person-x-fill', color: '#f87171', bg: 'rgba(248, 113, 113, 0.12)', category: 'academic', badge: 'Report', url: '{{ route("teacher.absent") }}' },
                 { id: 'students', label: 'Students', hint: 'Browse enrolled student profiles & notes', icon: 'bi-people-fill', color: '#60a5fa', bg: 'rgba(96, 165, 250, 0.12)', category: 'academic', badge: 'Directory', url: '{{ route("teacher.students") }}' },
                 { id: 'reports', label: 'Attendance Reports', hint: 'Generate PDF, CSV & Excel exports', icon: 'bi-graph-up-arrow', color: '#2dd4bf', bg: 'rgba(45, 212, 191, 0.12)', category: 'academic', badge: 'Analytics', url: '{{ route("teacher.reports") }}' },
                 { id: 'calendar', label: 'School Calendar', hint: 'Academic holidays, exams & events', icon: 'bi-calendar-event-fill', color: '#4ade80', bg: 'rgba(74, 222, 128, 0.12)', category: 'navigation', badge: 'Calendar', url: '{{ route("teacher.calendar") }}' },
-                { id: 'my-excuses', label: 'My Excuse Requests', hint: 'Submit or track teacher excuse requests', icon: 'bi-file-earmark-person-fill', color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.12)', category: 'navigation', badge: 'Excuses', url: '{{ route("teacher.excuses") }}' },
+                { id: 'my-excuses', label: 'My Excuses', hint: 'Submit or track teacher excuses', icon: 'bi-file-earmark-person-fill', color: '#a78bfa', bg: 'rgba(167, 139, 250, 0.12)', category: 'navigation', badge: 'Excuses', url: '{{ route("teacher.excuses") }}' },
                 { id: 'notifications', label: 'Notifications', hint: 'Alerts and system updates', icon: 'bi-bell-fill', color: '#fb7185', bg: 'rgba(251, 113, 133, 0.12)', category: 'navigation', badge: 'Alerts', url: '{{ route("teacher.notifications") }}' },
                 { id: 'profile', label: 'My Profile', hint: 'Account credentials, passkeys & settings', icon: 'bi-person-circle', color: '#cbd5e1', bg: 'rgba(203, 213, 225, 0.12)', category: 'system', badge: 'Account', url: '{{ route("teacher.profile") }}' }
             ];
@@ -86,10 +86,10 @@
             navItems = [
                 { id: 'dashboard', label: 'Dashboard', hint: 'Student home & daily overview', icon: 'bi-grid-fill', color: '#D4AF37', bg: 'transparent', category: 'navigation', badge: 'Home', url: '{{ route("home") }}' },
                 { id: 'code', label: 'Enter check-in code', hint: 'Type the 6-digit code or scan the QR code', icon: 'bi-qr-code-scan', color: '#4ADE80', bg: 'transparent', category: 'action', badge: 'Check-in', action: 'openScanner', url: '{{ route("mobile.scan", ["open_code" => 1]) }}' },
-                { id: 'classes', label: 'My Classes', hint: 'Enrolled subjects, teachers & rooms', icon: 'bi-folder-fill', color: '#7DD3FC', bg: 'transparent', category: 'academic', badge: 'Classes', url: '{{ route("student.classes") }}' },
+                { id: 'classes', label: 'My Classes', hint: 'Enrolled classes, teachers & rooms', icon: 'bi-folder-fill', color: '#7DD3FC', bg: 'transparent', category: 'academic', badge: 'Classes', url: '{{ route("student.classes") }}' },
                 { id: 'schedule', label: 'My Schedule', hint: 'Weekly timetable & scheduled classes', icon: 'bi-calendar-week-fill', color: '#D4AF37', bg: 'transparent', category: 'academic', badge: 'Schedule', url: '{{ route("student.schedule") }}' },
                 { id: 'calendar', label: 'Attendance & School Calendar', hint: 'Detailed attendance records, clock-in history, school events, and holidays', icon: 'bi-calendar-check-fill', color: '#FBBF24', bg: 'transparent', category: 'academic', badge: 'Calendar', url: '{{ route("student.calendar") }}' },
-                { id: 'excuses', label: 'Excuse Submissions', hint: 'Submit absence excuse & check status', icon: 'bi-file-earmark-medical-fill', color: '#FBBF24', bg: 'transparent', category: 'action', badge: 'Excuses', url: '{{ route("excuses") }}' },
+                { id: 'excuses', label: 'Excuses', hint: 'Submit absence excuse & check status', icon: 'bi-file-earmark-medical-fill', color: '#FBBF24', bg: 'transparent', category: 'action', badge: 'Excuses', url: '{{ route("excuses") }}' },
                 { id: 'notifications', label: 'Notifications', hint: 'Class announcements & attendance warnings', icon: 'bi-bell-fill', color: '#F87171', bg: 'transparent', category: 'navigation', badge: 'Alerts', url: '{{ route("notifications") }}' },
                 { id: 'settings', label: 'Settings', hint: 'Account preferences, security & profile', icon: 'bi-gear-fill', color: '#ACA099', bg: 'transparent', category: 'system', badge: 'Account', url: '{{ route("settings") }}' }
             ];
@@ -305,7 +305,9 @@
             var labelScore = fuzzyScore(item.label, q);
             var hintScore = fuzzyScore(item.hint, q);
             var badgeScore = item.badge ? fuzzyScore(item.badge, q) : 0;
-            var maxScore = Math.max(labelScore, hintScore, badgeScore);
+            // Other words people may type, such as "subject" for a class.
+            var wordScore = item.keywords ? fuzzyScore(item.keywords, q) : 0;
+            var maxScore = Math.max(labelScore, hintScore, badgeScore, wordScore);
             return { item: item, score: maxScore };
         }).filter(function(obj) {
             return obj.score > 0;

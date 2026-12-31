@@ -41,7 +41,7 @@ class UniqueAttendanceRecord implements ValidationRule
         }
 
         if ($query->exists()) {
-            $fail('An attendance record already exists for this student in this subject today.');
+            $fail('An attendance record already exists for this student in this class today.');
         }
     }
 }

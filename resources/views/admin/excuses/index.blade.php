@@ -10,12 +10,12 @@
         <div>
             <h1 data-same-title class="saas-heading saas-heading-lg">Excuse reviews</h1>
             <p class="saas-text-muted" style="margin:0;">
-                {{ $canMutate ? 'Approve or decline the excuses students sent.' : 'Read-only overview of student excuse submissions' }}
+                {{ $canMutate ? 'Approve or decline the excuses students sent.' : 'Read-only overview of student excuses' }}
             </p>
         </div>
     </div>
 
-    <x-card title="Requests" icon="bi bi-file-earmark-check-fill">
+    <x-card title="Excuses" icon="bi bi-file-earmark-check-fill">
         <x-slot name="headerActions">
             <form method="GET" class="d-flex gap-2 align-items-center m-0">
                 <select name="status" class="saas-input saas-select" aria-label="Status" onchange="this.form.requestSubmit()">
@@ -55,7 +55,7 @@
                         <th style="width:40px;"><span class="visually-hidden">Select</span></th>
                         @endif
                         <th>Student</th>
-                        <th>Subject</th>
+                        <th>Class</th>
                         <th>Date</th>
                         <th>Reason</th>
                         <th>Status</th>
@@ -89,7 +89,7 @@
                                 @endif
                             </div>
                         </td>
-                        <td data-label="Subject">
+                        <td data-label="Class">
                             {{ $excuse->attendance?->subject?->name ?? $excuse->attendance?->subject_code ?? '—' }}
                         </td>
                         <td data-label="Date" class="ac-date">
@@ -138,7 +138,7 @@
                             <x-empty-state 
                                 icon="file-earmark-check"
                                 title="No excuses to show"
-                                message="There are currently no excuse letters matching your selected filter."
+                                message="There are currently no excuses matching your selected filter."
                             />
                         </td>
                     </tr>

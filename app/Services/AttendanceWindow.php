@@ -195,7 +195,7 @@ final class AttendanceWindow
             return $make(AttendancePeriod::NOT_IN_TERM, 'Today is outside the dates of this class\'s term.');
         }
         if (!$schedules->contains(fn ($schedule) => $this->times($schedule, $today) !== null)) {
-            return $make(AttendancePeriod::NO_SCHEDULE, 'This subject has no class schedule yet.');
+            return $make(AttendancePeriod::NO_SCHEDULE, 'This class has no schedule yet.');
         }
         if ($todaySlots->isEmpty()) {
             return $make(AttendancePeriod::NOT_TODAY, 'This class is not scheduled today.');

@@ -9,7 +9,7 @@
     $monitorClassLabel = $monitorClassParts !== [] ? implode(' · ', $monitorClassParts) : 'Class';
     $monitorSubjectLabel = $monitorSubject
         ? ($monitorSubject->name . ' (' . $monitorSubject->code . ')')
-        : ($session?->subject_code ?? 'Subject');
+        : ($session?->subject_code ?? 'Class');
     $monitorStartedAt = $session?->created_at
         ? $session->created_at->copy()->timezone('Asia/Manila')->format('h:i A')
         : ($initialStartedAt ?? 'Just now');

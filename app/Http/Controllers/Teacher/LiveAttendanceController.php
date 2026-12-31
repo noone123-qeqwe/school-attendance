@@ -27,7 +27,7 @@ class LiveAttendanceController extends Controller
             ->first();
 
         if (!$session) {
-            return redirect()->route('teacher.dashboard')->with('error', 'No active attendance session found for this subject.');
+            return redirect()->route('teacher.dashboard')->with('error', 'No active attendance session found for this class.');
         }
 
         return redirect()->route('teacher.qr', $subject->code);
@@ -58,7 +58,7 @@ class LiveAttendanceController extends Controller
         // Ensure student is enrolled
         $student = $subject->getAllStudents()->firstWhere('id', (int) $request->student_id);
         if (!$student) {
-            return back()->with('error', 'Student is not enrolled in this subject.');
+            return back()->with('error', 'Student is not enrolled in this class.');
         }
 
         $normalizedStatus = ucfirst(strtolower($request->status));

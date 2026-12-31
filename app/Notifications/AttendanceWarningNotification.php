@@ -41,7 +41,7 @@ class AttendanceWarningNotification extends Notification implements ShouldQueue
             ->subject('Urgent: Attendance Warning')
             ->greeting('Hello ' . $notifiable->name . ',')
             ->line('You have received an attendance warning regarding your classes.')
-            ->line('Subject/Class: ' . $this->warning->subject_code)
+            ->line('Class: ' . $this->warning->subject_code)
             ->line('Message: ' . $this->warning->message)
             ->line('Please review your attendance records and submit an excuse if applicable.')
             ->action('View Dashboard', url('/home'))

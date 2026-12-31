@@ -366,11 +366,35 @@ class FormAndHistoryUiTest extends TestCase
         }
         $filters = [];
         $html = view('admin.subjects.pdf', ['subjects' => Subject::with('instructorUser')->get(), 'filters' => $filters])->render();
-        $this->assertStringContainsString('1 subject: 1 BSIT · 3 units', $html);
+        $this->assertStringContainsString('1 class: 1 BSIT · 3 units', $html);
         $this->assertStringContainsString('Report Teacher', $html);
 
         $this->flushSession();
         $this->actingAs($teacher)->get(route('teacher.students.preview'))->assertOk()->assertSee('Teacher: Report Teacher')->assertSee('75%')->assertDontSee('Report Summary');
         $this->assertStringStartsWith('%PDF', $this->get(route('teacher.students.pdf'))->assertOk()->getContent());
+    }
+
+    /** Every page says "class" and "excuse"; the menus already do. */
+    public function test_pages_say_class_and_excuse(): void
+    {
+        $wrong = [];
+        foreach (\Illuminate\Support\Facades\File::allFiles(resource_path('views')) as $file) {
+            // "MIS subject code" and the student list files keep the words of the MIS files.
+            if (str_contains($file->getRelativePathname(), 'mis_imports')) {
+                continue;
+            }
+            $html = preg_replace('/\{\{--.*?--\}\}|<!--.*?-->|<style.*?<\/style>|<script.*?<\/script>|\{\{.*?\}\}|@php.*?@endphp/s', '', $file->getContents());
+            if (preg_match('/>[^<>{}$=\'\[\]]*\b(subjects?|excuse (?:letter|submission|request)s?)\b[^<>{}$=\'\[\]]*</i', $html, $found)) {
+                $wrong[] = $file->getRelativePathname() . ': ' . trim($found[0]);
+            }
+        }
+        $this->assertSame([], $wrong);
+
+        $admin = User::forceCreate(['name' => 'Word Admin', 'email' => 'word.admin@gmail.com', 'password' => 'secret', 'role' => 'admin', 'admin_sub_role' => 'admin']);
+        $this->actingAs($admin)->withSession(['admin_2fa_verified' => true])->get(route('admin.subjects'))->assertOk()
+            ->assertSee('Add Class')->assertSee('No classes found')->assertDontSee('Add Subject');
+        $this->post(route('admin.class-schedules.store'), [])->assertSessionHasErrors(['subject_id' => 'The class field is required.']);
+        $classes = collect(\App\Support\AdminNavigation::searchItems($admin))->firstWhere('id', 'admin.subjects');
+        $this->assertSame(['Classes & enrollment', 'subjects'], [$classes['label'], $classes['keywords']]);
     }
 }

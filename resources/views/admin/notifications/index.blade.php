@@ -8,7 +8,7 @@
         $search = request()->query('q');
         $search = is_string($search) ? $search : '';
         $status = request('status') === 'archived' ? 'archived' : 'active';
-        $types = ['system' => 'System alert', 'system_update' => 'System update', 'announcement' => 'Announcement', 'excuse' => 'Excuse letter', 'security' => 'Security alert'];
+        $types = ['system' => 'System alert', 'system_update' => 'System update', 'announcement' => 'Announcement', 'excuse' => 'Excuse', 'security' => 'Security alert'];
         $type = request('type');
         if (is_string($type) && $type !== '' && !array_key_exists($type, $types)) {
             $types[$type] = Str::headline($type);
@@ -19,7 +19,7 @@
     <header class="admin-section-masthead">
         <div>
             <h1 data-same-title>Notifications</h1>
-            <p>Review school activity, excuse submissions, and system updates.</p>
+            <p>Review school activity, excuses, and system updates.</p>
         </div>
         @unless($isAuditor)
             <form method="POST" action="{{ route('admin.notifications.markAllRead') }}">

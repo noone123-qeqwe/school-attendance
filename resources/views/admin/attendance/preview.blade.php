@@ -17,6 +17,6 @@
         </div>
     </div>
 
-    @include('partials.attendance-pdf-page', ['records' => $logs, 'title' => 'Student Attendance Logs', 'classWord' => 'Subject'])
+    @include('partials.attendance-pdf-page', ['records' => $logs, 'title' => 'Student Attendance Logs', 'classWord' => 'Class'])
 </div>
 @endsection

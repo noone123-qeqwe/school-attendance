@@ -149,7 +149,7 @@ class AttendanceScheduleWindowTest extends TestCase
             $this->periodAt('2027-01-10 09:00:00')->fullMessage()
         );
         $this->assertSame(
-            'This subject has no class schedule yet.',
+            'This class has no schedule yet.',
             $this->periodAt('2027-01-11 09:00:00', $this->subject('NONE', []))->fullMessage()
         );
     }

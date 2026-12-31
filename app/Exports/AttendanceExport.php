@@ -32,8 +32,8 @@ class AttendanceExport implements FromCollection, WithHeadings, WithMapping, Wit
         return [
             'Student Name',
             'Student ID',
-            'Subject Code',
-            'Subject Name',
+            'Class Code',
+            'Class Name',
             'Date',
             'Status',
             'Excused',

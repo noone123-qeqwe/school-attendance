@@ -62,7 +62,7 @@ class BulkClassTermTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.class-terms.index'))
             ->assertOk()->assertSee('OLD-1')->assertDontSee('OLD-2')->assertDontSee('HAS-1')->assertDontSee('WPD-1404')
             ->assertSee('value="' . $this->first->id . '"', false)
-            ->assertSee('Subjects & enrollment');
+            ->assertSee('Classes & enrollment');
 
         $this->get(route('admin.class-terms.index', ['semester' => 2]))
             ->assertOk()->assertSee('OLD-2')->assertDontSee('OLD-1');

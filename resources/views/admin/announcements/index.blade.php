@@ -101,7 +101,7 @@
                         <x-action-menu label="Actions for {{ $announcement->title }}">
                         <button type="button" class="ac-act" title="Edit" data-edit-announcement
                                 data-url="{{ route('admin.announcements.update', $announcement) }}" data-title="{{ $announcement->title }}"
-                                data-audience="{{ $aud }}" data-audience-label="{{ $announcement->target_audience }}" data-content="{{ $announcement->content }}">
+                                data-audience="{{ $aud }}" data-audience-label="{{ $aud === 'subject' ? 'Class' : $announcement->target_audience }}" data-content="{{ $announcement->content }}">
                             <i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit {{ $announcement->title }}</span>
                         </button>
                         <form action="{{ route('admin.announcements.destroy', $announcement) }}" method="POST" data-af-confirm="Delete the announcement “{{ $announcement->title }}”? People will no longer see it." data-af-confirm-title="Delete announcement" data-af-confirm-label="Delete" data-af-confirm-tone="danger">

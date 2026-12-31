@@ -56,9 +56,9 @@ final class MobileNavigation
             return [
                 self::tab('parent.dashboard', 'Family Overview', 'parent.dashboard', 'grid', ['parent.dashboard'], 'Home'),
                 self::tab('parent.calendar', 'Attendance & Calendar', 'parent.calendar', 'calendar-check', ['parent.calendar*', 'parent.attendance.calendar', 'parent.child', 'parent.child.warnings'], 'Calendar'),
-                self::tab('parent.excuses.create_general', 'Submit Excuse', 'parent.excuses.create_general', 'file-earmark-plus', ['parent.excuses.create_general', 'parent.child.excuse'], 'Excuse', [], true),
+                self::tab('parent.excuses.create_general', 'Submit Excuse', 'parent.excuses.create_general', 'file-earmark-plus', ['parent.excuses.create_general', 'parent.child.excuse'], 'Submit', [], true),
                 self::tab('parent.schedule', 'Class Schedule', 'parent.schedule', 'clock', ['parent.schedule'], 'Schedule'),
-                self::tab('parent.excuses', 'Excuse Requests', 'parent.excuses', 'file-earmark-text', ['parent.excuses', 'parent.excuse.show'], 'Requests'),
+                self::tab('parent.excuses', 'Excuses', 'parent.excuses', 'file-earmark-text', ['parent.excuses', 'parent.excuse.show'], 'Excuses'),
             ];
         }
 

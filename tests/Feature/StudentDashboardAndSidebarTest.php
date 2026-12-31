@@ -123,7 +123,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->assertStringContainsString('Dashboard', $sidebarNavText);
         $this->assertStringContainsString('Classes & Schedule', $sidebarNavText);
         $this->assertStringContainsString('Attendance & Calendar', $sidebarNavText);
-        $this->assertStringContainsString('Excuse Submissions', $sidebarNavText);
+        $this->assertStringContainsString('Excuses', $sidebarNavText);
 
         // Removed items must not appear inside the primary sidebar navigation list
         $this->assertStringNotContainsString('My Profile', $sidebarNavText);
@@ -365,7 +365,7 @@ class StudentDashboardAndSidebarTest extends TestCase
 
         // Default application sidebar links are absent while on Settings
         $this->assertStringNotContainsString('Classes & Schedule', $sidebarText);
-        $this->assertStringNotContainsString('Excuse Submissions', $sidebarText);
+        $this->assertStringNotContainsString('Excuses', $sidebarText);
         // The details live on the profile page only, so Settings links there.
         $this->assertStringNotContainsString('data-settings-page="profile"', $sidebarHtml);
         $this->assertStringContainsString('href="' . route('profile') . '"', $sidebarHtml);
@@ -393,7 +393,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->assertNotNull($dashSidebar);
         $dashSidebarText = preg_replace('/\s+/', ' ', $dashSidebar->textContent ?? '');
         $this->assertStringContainsString('Classes & Schedule', $dashSidebarText);
-        $this->assertStringContainsString('Excuse Submissions', $dashSidebarText);
+        $this->assertStringContainsString('Excuses', $dashSidebarText);
         $this->assertStringNotContainsString('Back to app', $dashSidebarText);
     }
 
@@ -878,7 +878,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->actingAs($student)
             ->get(route('notifications'))
             ->assertOk()
-            ->assertSee('aria-label="Search notifications or subjects"', false);
+            ->assertSee('aria-label="Search notifications or classes"', false);
 
         // Student password change, pending approval, and QR result render cleanly
         $this->actingAs($student)
@@ -1185,7 +1185,7 @@ class StudentDashboardAndSidebarTest extends TestCase
         $this->assertStringContainsString('attachment;', (string) $response->headers->get('Content-Disposition'));
 
         $csv = $response->streamedContent();
-        $this->assertStringContainsString('Date,"Subject Code","Subject Name",Teacher,"Clock In","Clock Out",Method,Status,Remarks', $csv);
+        $this->assertStringContainsString('Date,"Class Code","Class Name",Teacher,"Clock In","Clock Out",Method,Status,Remarks', $csv);
         $this->assertStringContainsString('CS450', $csv);
         // Formula-injection prefix must be neutralized with leading single quote.
         $this->assertStringContainsString("'=HYPERLINK(", $csv);

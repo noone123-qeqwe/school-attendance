@@ -114,7 +114,7 @@
                 <table class="attendance-table">
                     <thead>
                         <tr>
-                            <th>Subject</th>
+                            <th>Class</th>
                             <th>Status</th>
                         </tr>
                     </thead>

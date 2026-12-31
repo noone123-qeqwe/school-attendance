@@ -4,7 +4,7 @@
 @section('content')
 <div class="pf-stack pf-form-page">
     <div class="d-none d-md-block">
-        <x-back-link :href="route('parent.excuses')" label="Back to Excuse Requests" variant="plain" class="d-none d-md-inline-flex" />
+        <x-back-link :href="route('parent.excuses')" label="Back to Excuses" variant="plain" class="d-none d-md-inline-flex" />
     </div>
 
     @if($errors->any())
@@ -28,7 +28,7 @@
         @if($children->isEmpty())
             <div class="pf-empty">
                 <h3 class="pf-empty-title">Link a student first</h3>
-                <p class="pf-empty-text">Connect your child's student account before submitting an excuse letter.</p>
+                <p class="pf-empty-text">Connect your child's student account before submitting an excuse.</p>
                 <a class="pf-btn pf-btn-primary" href="{{ route('parent.link.form') }}">Link Student</a>
             </div>
         @endif
@@ -150,7 +150,7 @@ function updateAttendanceOptions(preferred = '') {
 
     const attendances = JSON.parse(attendancesDataStr);
     attendanceSelect.disabled = false;
-    attendanceSelect.innerHTML = '<option value="">Select the date &amp; subject...</option>';
+    attendanceSelect.innerHTML = '<option value="">Select the date &amp; class...</option>';
 
     if (!attendances.length) {
         attendanceSelect.innerHTML = '<option value="">No unexcused absences found for this child.</option>';

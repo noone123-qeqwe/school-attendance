@@ -8,7 +8,7 @@
     $waiting = $misList['students'] ?? [];
 @endphp
 <div class="saas-container">
-    <x-back-link :href="route('admin.subjects')" label="Back to Subjects" variant="entity" />
+    <x-back-link :href="route('admin.subjects')" label="Back to Classes" variant="entity" />
     <div class="admin-page-heading">
         <div>
             <h1 class="saas-heading saas-heading-lg" style="margin-bottom:4px;">Class list: {{ $subject->code }}</h1>

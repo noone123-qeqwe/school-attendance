@@ -42,14 +42,14 @@
         ],
         [
             'label' => 'My Classes',
-            'hint' => 'Assigned subjects, student lists, records, and materials',
+            'hint' => 'Your classes, student lists, records, and materials',
             'keywords' => 'classes subjects courses roster records',
             'url' => route('teacher.classroom.index'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
         ],
         [
             'label' => 'Excuses & Corrections',
-            'hint' => 'Review student excuse submissions and absence letters',
+            'hint' => 'Review student excuses',
             'keywords' => 'excuses reviews pending approve decline',
             'url' => route('teacher.excuse.reviews'),
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>',
@@ -90,7 +90,7 @@
             'icon' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>',
         ],
         [
-            'label' => 'Add New Subject',
+            'label' => 'Add New Class',
             'hint' => 'Create a new assigned class and meeting schedule',
             'keywords' => 'add create new class subject schedule',
             'url' => route('teacher.subjects.create'),

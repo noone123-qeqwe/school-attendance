@@ -8,7 +8,7 @@
     };
     $installSubtitle = match ($installRole) {
         'teacher' => '1-tap access for live QR attendance sessions, student lists & excuse reviews.',
-        'parent' => '1-tap access to attendance alerts, schedules & excuse letters.',
+        'parent' => '1-tap access to attendance alerts, schedules & excuses.',
         'admin' => '1-tap access to campus monitoring, reports & teacher tools.',
         default => '1-tap access from your home screen & fullscreen QR scanner.',
     };

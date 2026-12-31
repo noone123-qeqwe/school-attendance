@@ -491,7 +491,7 @@
                 <x-more class="pf-card is-tight" label="How alerts work">
                     <div class="pf-stack" style="gap:8px;font-size:0.75rem;color:var(--pf-text-secondary);">
                         <p style="margin:0;">Absence notifications and consecutive-absence warnings are delivered automatically when teachers finalize attendance.</p>
-                        <p style="margin:0;">Keep email notifications enabled to receive daily digests and instant excuse submission links.</p>
+                        <p style="margin:0;">Keep email notifications enabled to receive daily digests and links to send an excuse.</p>
                     </div>
                 </x-more>
 

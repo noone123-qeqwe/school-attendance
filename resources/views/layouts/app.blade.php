@@ -207,7 +207,7 @@
                             id="headerSearchBar"
                             class="header-search-bar"
                             onclick="if(window.openCommandPalette) window.openCommandPalette();"
-                            aria-label="Search pages, students, subjects, or actions (Ctrl + K)"
+                            aria-label="Search pages, students, classes, or actions (Ctrl + K)"
                             title="Search anything (Ctrl + K)">
                         <i class="bi bi-search header-search-icon" aria-hidden="true"></i>
                         <span class="header-search-text">Search anything...</span>

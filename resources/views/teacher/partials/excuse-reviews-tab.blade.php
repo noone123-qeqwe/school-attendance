@@ -213,7 +213,7 @@ body:has(.modal.show) .bulk-action-bar { display: none; }
             <div class="tch-card-icon" style="background: rgba(122,26,26,0.22); color: var(--portal-gold);">
                 <i class="bi bi-file-text-fill"></i>
             </div>
-            Excuse Submissions
+            Excuses
         </div>
         <button type="button" class="tf-btn tf-btn-ghost excuse-filter-toggle" data-panel-toggle aria-expanded="{{ $excuseFiltersOn ? 'true' : 'false' }}" aria-controls="excuseFilters">
             <i class="bi bi-funnel" aria-hidden="true"></i> Filters
@@ -370,8 +370,8 @@ body:has(.modal.show) .bulk-action-bar { display: none; }
                     <tr>
                         <td colspan="7" class="empty-state">
                             <i class="bi bi-file-text"></i>
-                            <div>No excuse submissions found</div>
-                            <div style="font-size: 0.8rem; margin-top: 4px;">Students haven't submitted any excuse letters for your classes yet.</div>
+                            <div>No excuses found</div>
+                            <div style="font-size: 0.8rem; margin-top: 4px;">Students haven't submitted any excuses for your classes yet.</div>
                         </td>
                     </tr>
                 @endforelse
@@ -394,7 +394,7 @@ body:has(.modal.show) .bulk-action-bar { display: none; }
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
                     <i class="bi bi-file-text" style="color: var(--tf-rose);" aria-hidden="true"></i>
-                    Excuse Letter Details
+                    Excuse Details
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -415,7 +415,7 @@ body:has(.modal.show) .bulk-action-bar { display: none; }
             <div class="modal-header">
                 <h5 class="modal-title" style="font-weight: 700; color: var(--tf-text);">
                     <i class="bi bi-check-circle" style="color: var(--tf-emerald);" aria-hidden="true"></i>
-                    Approve Excuse Letter
+                    Approve Excuse
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -461,7 +461,7 @@ body:has(.modal.show) .bulk-action-bar { display: none; }
             <form id="bulkApproveForm">
                 @csrf
                 <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
-                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are approving <strong id="bulkApproveCountText" style="color: var(--tf-text);">0</strong> pending excuse letters.</p>
+                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are approving <strong id="bulkApproveCountText" style="color: var(--tf-text);">0</strong> pending excuses.</p>
                     <div class="mb-3">
                         <label class="form-label" style="font-weight: 600; color: var(--tf-text);">After approval, mark as</label>
                         <select name="status_override" class="form-select tch-input">
@@ -498,7 +498,7 @@ body:has(.modal.show) .bulk-action-bar { display: none; }
             <form data-guard-unsaved id="bulkRejectForm">
                 @csrf
                 <div class="modal-body" style="padding: 20px; color: var(--tf-text-secondary);">
-                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are declining <strong id="bulkRejectCountText" style="color: var(--tf-text);">0</strong> pending excuse letters.</p>
+                    <p style="color: var(--tf-text-secondary); margin-bottom: 16px;">You are declining <strong id="bulkRejectCountText" style="color: var(--tf-text);">0</strong> pending excuses.</p>
                     <div class="mb-3">
                         <label class="form-label" style="font-weight: 600; color: var(--tf-text);">Reason for Declining *</label>
                         <textarea name="admin_notes" class="tch-input" rows="4" placeholder="Tell the students why" required></textarea>

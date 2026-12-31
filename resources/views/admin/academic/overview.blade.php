@@ -138,7 +138,7 @@
                         <div class="af-feed-row">
                             <div class="af-feed-main">
                                 <div class="af-feed-title">
-                                    {{ $schedule->subject?->name ?? 'Archived Subject' }}
+                                    {{ $schedule->subject?->name ?? 'Archived Class' }}
                                     <span class="af-feed-code">{{ $schedule->subject?->code ?? '—' }}</span>
                                 </div>
                                 <div class="af-feed-sub">{{ $schedule->section?->name ?? 'Unassigned Section' }}</div>

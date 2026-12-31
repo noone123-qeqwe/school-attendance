@@ -199,7 +199,7 @@ class QrAttendanceController extends Controller
                 ->first();
 
             if (!$subject) {
-                return response()->json(['error' => 'Subject not found.'], 404);
+                return response()->json(['error' => 'Class not found.'], 404);
             }
             if (!\Illuminate\Support\Facades\Gate::allows('manage', $subject)) {
                 return response()->json(['error' => 'Unauthorized.'], 403);
@@ -337,7 +337,7 @@ class QrAttendanceController extends Controller
 
         $subject = Subject::where('code', $request->subject_code)->first();
         if (!$subject) {
-            return response()->json(['success' => false, 'message' => 'Subject not found or archived.'], 404);
+            return response()->json(['success' => false, 'message' => 'Class not found or archived.'], 404);
         }
         $isAuthorized = ((int) $subject->instructor_id === (int) $teacherId)
             || $user->canMutateAsAdmin();
@@ -1516,7 +1516,7 @@ class QrAttendanceController extends Controller
         $teacher = Auth::user();
         $subject = $session->subject;
         if (!$subject) {
-            return response()->json(['success' => false, 'message' => 'The session is not linked to a valid subject.'], 422);
+            return response()->json(['success' => false, 'message' => 'The session is not linked to a valid class.'], 422);
         }
 
         $isAuthorized = $teacher->canMutateAsAdmin()
@@ -1535,7 +1535,7 @@ class QrAttendanceController extends Controller
         }
 
         if (!$subject->hasStudent($student)) {
-            return response()->json(['success' => false, 'message' => 'This student is not enrolled in the session subject.'], 403);
+            return response()->json(['success' => false, 'message' => 'This student is not enrolled in this class.'], 403);
         }
 
         $sessionDateManila = $session->created_at
@@ -2627,7 +2627,7 @@ class QrAttendanceController extends Controller
 
         $subject   = $session->subject;
         if (!$subject) {
-            return view('qr.result', ['status' => 'error', 'message' => 'Class subject not found.']);
+            return view('qr.result', ['status' => 'error', 'message' => 'Class not found.']);
         }
         $now       = now('Asia/Manila');
         $todayDate = $this->resolveSessionAttendanceDate($session, $now);
@@ -2800,7 +2800,7 @@ class QrAttendanceController extends Controller
         $user = $request->user();
         $subject = $session->subject;
         if (!$subject) {
-            return response()->json(['success' => false, 'message' => 'Class subject not found.'], 404);
+            return response()->json(['success' => false, 'message' => 'Class not found.'], 404);
         }
         if ($this->scheduleMismatchReason($subject, $user) || !$subject->hasStudent($user)) {
             return response()->json(['success' => false, 'error_type' => 'not_enrolled', 'message' => 'You are not enrolled in this class.'], 422);
@@ -3001,7 +3001,7 @@ class QrAttendanceController extends Controller
 
         $subject   = $session->subject;
         if (!$subject) {
-            return response()->json(['success' => false, 'message' => 'Class subject not found.'], 404);
+            return response()->json(['success' => false, 'message' => 'Class not found.'], 404);
         }
         $now       = now('Asia/Manila');
         $todayDate = $this->resolveSessionAttendanceDate($session, $now);
@@ -4012,7 +4012,7 @@ class QrAttendanceController extends Controller
         if (!$subject) {
             return response()->json([
                 'success' => false,
-                'message' => 'Class subject not found.'
+                'message' => 'Class not found.'
             ], 404);
         }
 

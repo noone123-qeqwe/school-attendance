@@ -1066,7 +1066,7 @@
 
                     <div class="student-privacy-note" style="background:#261B1B;border:1px solid rgba(255, 255, 255,0.1);border-radius:10px;padding:12px 14px;font-size:0.78rem;color:#D6CCC6;line-height:1.45;">
                         <i class="bi bi-shield-lock-fill me-1" style="color:#D4AF37;" aria-hidden="true"></i>
-                        <span class="student-privacy-note-text"><strong>Privacy safeguard:</strong> Guardians can view attendance and subject summaries. Students cannot remove a guardian link; a guardian or school administrator can manage it.</span>
+                        <span class="student-privacy-note-text"><strong>Privacy safeguard:</strong> Guardians can view attendance and class summaries. Students cannot remove a guardian link; a guardian or school administrator can manage it.</span>
                     </div>
                 </div>
             </div>

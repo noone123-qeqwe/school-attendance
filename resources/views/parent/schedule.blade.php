@@ -119,7 +119,7 @@
                                             <span class="pf-pill pf-pill-brand">Up next</span>
                                         @endif
                                     </div>
-                                    <div class="pf-day-slot-name">{{ $subj?->name ?? 'Assigned Subject' }}</div>
+                                    <div class="pf-day-slot-name">{{ $subj?->name ?? 'Assigned Class' }}</div>
                                     <div class="pf-day-slot-meta"><span>{{ $subj?->code ?? 'SUBJ' }} · {{ $roomLabel }}</span> <span>{{ $instructor }}</span></div>
                                 </div>
                             @endforeach

@@ -179,7 +179,7 @@ class TeacherController extends Controller
         
         // Verify teacher owns this subject
         if ((int) $subject->instructor_id !== (int) $teacher->id) {
-            abort(403, 'Unauthorized access to this subject.');
+            abort(403, 'You do not have access to this class.');
         }
 
         if ($subject->isFromMis()) {
@@ -197,7 +197,7 @@ class TeacherController extends Controller
         
         // Verify teacher owns this subject
         if ((int) $subject->instructor_id !== (int) $teacher->id) {
-            abort(403, 'Unauthorized access to this subject.');
+            abort(403, 'You do not have access to this class.');
         }
 
         if ($subject->isFromMis()) {
@@ -292,7 +292,7 @@ class TeacherController extends Controller
         
         // Verify teacher owns this subject
         if ((int) $subject->instructor_id !== (int) $teacher->id) {
-            abort(403, 'Unauthorized access to this subject.');
+            abort(403, 'You do not have access to this class.');
         }
 
         if ($subject->isFromMis()) {
@@ -1240,13 +1240,13 @@ class TeacherController extends Controller
 
         // Verify teacher teaches this subject
         if (!$subjectCodes->contains($request->subject_code)) {
-            abort(403, 'You do not have permission to send warnings for this subject.');
+            abort(403, 'You do not have permission to send warnings for this class.');
         }
 
         // Verify student is enrolled in this subject
         $subject = $teacherSubjects->firstWhere('code', $request->subject_code);
         if (!$subject || !$subject->hasStudent($student)) {
-            return back()->with('error', 'This student is not enrolled in your subject.');
+            return back()->with('error', 'This student is not enrolled in your class.');
         }
 
         $subjectName = $subject->name ?: $request->subject_code;
@@ -1328,7 +1328,7 @@ class TeacherController extends Controller
                 $created = true;
             }, 3);
         } catch (QueryException $e) {
-            return back()->with('error', 'This student is already warned for this subject.');
+            return back()->with('error', 'This student is already warned for this class.');
         }
 
         foreach (array_unique($notifiedParentIds) as $pid) {
@@ -1336,7 +1336,7 @@ class TeacherController extends Controller
         }
 
         if (!$created) {
-            return back()->with('error', 'This student is already warned for this subject.');
+            return back()->with('error', 'This student is already warned for this class.');
         }
 
         SidebarComposer::forgetStudentCache((int) $student->id);
@@ -1576,11 +1576,11 @@ class TeacherController extends Controller
             ->pluck('code');
 
         if ((int) $excuseSubmission->user_id === (int) $teacher->id || !$excuseSubmission->user?->isStudent()) {
-            abort(403, 'You can only review student excuse submissions for your assigned subjects.');
+            abort(403, 'You can only review student excuses for your assigned classes.');
         }
 
         if (!$excuseSubmission->attendance || !$teacherSubjects->contains($excuseSubmission->attendance->subject_code)) {
-            abort(403, 'Unauthorized access to this excuse submission.');
+            abort(403, 'Unauthorized access to this excuse.');
         }
 
         $validated = $request->validate([
@@ -1599,7 +1599,7 @@ class TeacherController extends Controller
                     ->firstOrFail();
 
                 if (!$lockedSubmission->user?->isStudent()) {
-                    abort(403, 'You can only review student excuse submissions.');
+                    abort(403, 'You can only review student excuses.');
                 }
 
                 $attendance = $lockedSubmission->attendance_id
@@ -1611,7 +1611,7 @@ class TeacherController extends Controller
                     || (!$attendance->subject_id && Subject::where('code', $attendance->subject_code)->where('instructor_id', $teacher->id)->exists())
                 );
                 if (!$ownsSubject) {
-                    abort(403, 'Unauthorized access to this excuse submission.');
+                    abort(403, 'Unauthorized access to this excuse.');
                 }
 
                 if ($lockedSubmission->status !== 'pending') {
@@ -1661,7 +1661,7 @@ class TeacherController extends Controller
             if ($result['already_reviewed']) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'This excuse submission has already been reviewed.',
+                    'message' => 'This excuse has already been reviewed.',
                 ], 409);
             }
 
@@ -1674,7 +1674,7 @@ class TeacherController extends Controller
             $student = $submission->user;
             $subjectLabel = $attendance?->subject?->name ?? $attendance?->subject_code ?: 'class';
             $dateLabel = $attendance?->date?->format('M j, Y') ?? 'the scheduled date';
-            $approvalMessage = "Your excuse request for {$subjectLabel} on {$dateLabel} has been approved" . ($adminNotes ? ": {$adminNotes}" : ".");
+            $approvalMessage = "Your excuse for {$subjectLabel} on {$dateLabel} has been approved" . ($adminNotes ? ": {$adminNotes}" : ".");
 
             try {
                 \App\Models\Notification::create([
@@ -1691,7 +1691,7 @@ class TeacherController extends Controller
 
             $notifiedParentIds = [];
             if ($student && $student->parents->isNotEmpty()) {
-                $parentMessage = "Excuse letter for {$student->name} in {$subjectLabel} ({$dateLabel}) was approved by {$teacher->name}" . ($adminNotes ? ": {$adminNotes}" : ".");
+                $parentMessage = "Excuse for {$student->name} in {$subjectLabel} ({$dateLabel}) was approved by {$teacher->name}" . ($adminNotes ? ": {$adminNotes}" : ".");
                 foreach ($student->parents as $parent) {
                     if (!$parent->isActive() || !\App\Support\ParentNavigation::allowsInAppNotifications($parent)) {
                         continue;
@@ -1738,7 +1738,7 @@ class TeacherController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Unable to approve excuse submission right now. Please try again.',
+                'message' => 'Unable to approve excuse right now. Please try again.',
             ], 500);
         }
     }
@@ -1750,12 +1750,12 @@ class TeacherController extends Controller
             ->pluck('code');
 
         if ((int) $excuseSubmission->user_id === (int) $teacher->id || !$excuseSubmission->user?->isStudent()) {
-            abort(403, 'You can only review student excuse submissions for your assigned subjects.');
+            abort(403, 'You can only review student excuses for your assigned classes.');
         }
 
         // Verify teacher has access to this excuse submission
         if (!$excuseSubmission->attendance || !$teacherSubjects->contains($excuseSubmission->attendance->subject_code)) {
-            abort(403, 'Unauthorized access to this excuse submission.');
+            abort(403, 'Unauthorized access to this excuse.');
         }
 
         $validated = $request->validate([
@@ -1772,7 +1772,7 @@ class TeacherController extends Controller
                     ->firstOrFail();
 
                 if (!$lockedSubmission->user?->isStudent()) {
-                    abort(403, 'You can only review student excuse submissions.');
+                    abort(403, 'You can only review student excuses.');
                 }
 
                 $attendance = $lockedSubmission->attendance_id
@@ -1784,7 +1784,7 @@ class TeacherController extends Controller
                     || (!$attendance->subject_id && Subject::where('code', $attendance->subject_code)->where('instructor_id', $teacher->id)->exists())
                 );
                 if (!$ownsSubject) {
-                    abort(403, 'Unauthorized access to this excuse submission.');
+                    abort(403, 'Unauthorized access to this excuse.');
                 }
 
                 if ($lockedSubmission->status !== 'pending') {
@@ -1817,7 +1817,7 @@ class TeacherController extends Controller
             if ($result['already_reviewed']) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'This excuse submission has already been reviewed.',
+                    'message' => 'This excuse has already been reviewed.',
                 ], 409);
             }
 
@@ -1846,7 +1846,7 @@ class TeacherController extends Controller
 
             $notifiedParentIds = [];
             if ($student && $student->parents->isNotEmpty()) {
-                $parentRejectMessage = "Excuse letter for {$student->name} in {$subjectCode} ({$dateLabel}) was declined by {$teacher->name}. Reason: {$adminNotes}";
+                $parentRejectMessage = "Excuse for {$student->name} in {$subjectCode} ({$dateLabel}) was declined by {$teacher->name}. Reason: {$adminNotes}";
                 foreach ($student->parents as $parent) {
                     if (!$parent->isActive() || !\App\Support\ParentNavigation::allowsInAppNotifications($parent)) {
                         continue;
@@ -1891,7 +1891,7 @@ class TeacherController extends Controller
 
             return response()->json([
                 'success' => false,
-                'message' => 'Unable to reject excuse submission right now. Please try again.',
+                'message' => 'Unable to reject excuse right now. Please try again.',
             ], 500);
         }
     }
@@ -1982,7 +1982,7 @@ class TeacherController extends Controller
                         'sent_by' => $teacher->id,
                         'type' => 'excuse_approved',
                         'subject_code' => $attendance?->subject_code,
-                        'message' => "Your excuse request for {$subjectName} has been approved.",
+                        'message' => "Your excuse for {$subjectName} has been approved.",
                         'is_read' => false,
                         'created_at' => $now,
                         'updated_at' => $now,
@@ -2034,7 +2034,7 @@ class TeacherController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Successfully approved {$approvedCount} excuse submission(s).",
+                'message' => "Successfully approved {$approvedCount} excuse(s).",
                 'count' => $approvedCount,
             ]);
         } catch (ValidationException|HttpExceptionInterface $e) {
@@ -2122,7 +2122,7 @@ class TeacherController extends Controller
                         'sent_by' => $teacher->id,
                         'type' => 'warning_2',
                         'subject_code' => $attendance?->subject_code,
-                        'message' => "Your excuse request for {$subjectName} was declined: {$adminNotes}",
+                        'message' => "Your excuse for {$subjectName} was declined: {$adminNotes}",
                         'is_read' => false,
                         'created_at' => $now,
                         'updated_at' => $now,
@@ -2174,7 +2174,7 @@ class TeacherController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Successfully declined {$rejectedCount} excuse submission(s).",
+                'message' => "Successfully declined {$rejectedCount} excuse(s).",
                 'count' => $rejectedCount,
             ]);
         } catch (ValidationException|HttpExceptionInterface $e) {
@@ -2204,7 +2204,7 @@ class TeacherController extends Controller
             && $excuseSubmission->attendance
             && $teacherSubjects->contains($excuseSubmission->attendance->subject_code);
         if (!$isOwnExcuse && !$isStudentInOwnedSubject) {
-            abort(403, 'Unauthorized access to this excuse submission.');
+            abort(403, 'Unauthorized access to this excuse.');
         }
 
         $excuseSubmission->load([
@@ -2243,7 +2243,7 @@ class TeacherController extends Controller
             && $excuseSubmission->attendance
             && $teacherSubjects->contains($excuseSubmission->attendance->subject_code);
         if (!$isOwnExcuse && !$isStudentInOwnedSubject) {
-            abort(403, 'Unauthorized access to this excuse submission.');
+            abort(403, 'Unauthorized access to this excuse.');
         }
 
         $validated = $request->validate([
@@ -2262,7 +2262,7 @@ class TeacherController extends Controller
                     'sent_by' => $teacher->id,
                     'type' => 'excuse_comment',
                     'subject_code' => $excuseSubmission->attendance->subject_code,
-                    'message' => "{$teacher->name} commented on your excuse request for {$excuseSubmission->attendance->subject_code}.",
+                    'message' => "{$teacher->name} commented on your excuse for {$excuseSubmission->attendance->subject_code}.",
                     'is_read' => false,
                 ]);
                 SidebarComposer::forgetStudentCache((int) $excuseSubmission->user_id);
@@ -2874,7 +2874,7 @@ class TeacherController extends Controller
         $allowedStudentIds = $rosterStudents->keys()->map(fn ($id) => (int) $id)->all();
         $submittedStudentIds = array_map('intval', array_keys($request->attendance));
         if (array_diff($submittedStudentIds, $allowedStudentIds)) {
-            abort(403, 'Attendance can only be recorded for students enrolled in this subject.');
+            abort(403, 'Attendance can only be recorded for students enrolled in this class.');
         }
 
         $date = Carbon::parse($request->date)->toDateString();

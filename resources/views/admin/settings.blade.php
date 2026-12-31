@@ -58,7 +58,7 @@
                 <div class="saas-form-group">
                     <label class="saas-label">Warning Threshold (Absences)</label>
                     <input type="number" name="warning_threshold" class="saas-input" value="{{ \App\Models\Setting::get('warning_threshold', 3) }}">
-                    <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Total unexcused absences before a warning. Three in a row in one subject always sends the student to OSAS.</p>
+                    <p class="saas-text-muted" style="font-size:0.75rem; margin-top:4px;">Total unexcused absences before a warning. Three in a row in one class always sends the student to OSAS.</p>
                 </div>
             </div>
 

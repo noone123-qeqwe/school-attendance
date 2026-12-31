@@ -118,7 +118,7 @@ class CourseController extends Controller
 
             $normalizedCode = mb_strtolower(trim((string) $locked->code));
             if ($normalizedCode !== '' && Subject::whereRaw('LOWER(TRIM(course)) = ?', [$normalizedCode])->exists()) {
-                return 'Cannot delete this course because active subjects reference its course code.';
+                return 'Cannot delete this course because active classes reference its course code.';
             }
 
             if ($normalizedCode !== '' && User::where('role', 'student')->whereRaw('LOWER(TRIM(course)) = ?', [$normalizedCode])->exists()) {

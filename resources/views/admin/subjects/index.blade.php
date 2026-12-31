@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Subjects')
+@section('title', 'Classes')
 
 @section('content')
 @php
@@ -11,14 +11,14 @@
 @endphp
 <div class="admin-page-heading">
     <div>
-        <h1 data-same-title class="saas-heading saas-heading-lg">Subjects &amp; enrollment</h1>
-        <p class="saas-text-muted" style="margin:0;">Choose a subject to manage its student list, assigned teacher or schedule.</p>
+        <h1 data-same-title class="saas-heading saas-heading-lg">Classes &amp; enrollment</h1>
+        <p class="saas-text-muted" style="margin:0;">Choose a class to manage its student list, assigned teacher or schedule.</p>
     </div>
 
     <div class="admin-page-actions">
         <a href="{{ route('admin.class-terms.index') }}" class="saas-btn saas-btn-secondary"><i class="bi bi-calendar-range" aria-hidden="true"></i> Class terms</a>
         @unless($isReadOnlyAuditor)
-        <a href="{{ route('admin.subjects.create') }}" class="saas-btn saas-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add Subject</a>
+        <a href="{{ route('admin.subjects.create') }}" class="saas-btn saas-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add Class</a>
         @endunless
     </div>
 </div>
@@ -26,7 +26,7 @@
 <div class="saas-card">
     <div class="saas-card-header">
         <form class="ac-filters" data-compact-filters method="GET" action="{{ route('admin.subjects') }}">
-            <div class="is-search"><label class="saas-label" for="subjectSearch">Search</label><input type="search" id="subjectSearch" name="search" class="saas-input" placeholder="Code, subject or teacher" maxlength="100" value="{{ request('search') }}"></div>
+            <div class="is-search"><label class="saas-label" for="subjectSearch">Search</label><input type="search" id="subjectSearch" name="search" class="saas-input" placeholder="Code, class or teacher" maxlength="100" value="{{ request('search') }}"></div>
             <div class="is-pick"><label class="saas-label" for="subjectCourse">Course</label><select id="subjectCourse" name="course" class="saas-input saas-select"><option value="">All courses</option>@foreach($courses as $code)<option value="{{ $code }}" @selected(request('course') === $code)>{{ $code }}</option>@endforeach</select></div>
             <div class="is-pick"><label class="saas-label" for="subjectYear">Year level</label><select id="subjectYear" name="year_level" class="saas-input saas-select"><option value="">All years</option>@foreach($years as $value => $label)<option value="{{ $value }}" @selected((string) request('year_level') === (string) $value)>{{ $label }}</option>@endforeach</select></div>
             <div class="is-pick"><label class="saas-label" for="subjectSemester">Semester</label><select id="subjectSemester" name="semester" class="saas-input saas-select"><option value="">All semesters</option>@foreach($semesters as $value => $label)<option value="{{ $value }}" @selected((string) request('semester') === (string) $value)>{{ $label }}</option>@endforeach</select></div>
@@ -40,7 +40,7 @@
         <table class="saas-table ac-table">
             <thead>
                 <tr>
-                    <th>Subject</th>
+                    <th>Class</th>
                     <th>Course</th>
                     <th>Term</th>
                     <th>Teacher</th>
@@ -85,7 +85,7 @@
                             @endcan
                             @unless($isReadOnlyAuditor)
                             <a href="{{ route('admin.subjects.edit', $subject) }}" class="ac-act" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Edit</span><span class="visually-hidden">Edit {{ $subject->code }}</span></a>
-                            <form action="{{ route('admin.subjects.destroy', $subject->id) }}" method="POST" data-af-confirm="Delete {{ $subject->code }}, {{ $subject->name }}?" data-af-confirm-title="Delete subject" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
+                            <form action="{{ route('admin.subjects.destroy', $subject->id) }}" method="POST" data-af-confirm="Delete {{ $subject->code }}, {{ $subject->name }}?" data-af-confirm-title="Delete class" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="ac-act is-danger" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i><span class="ac-word" aria-hidden="true">Delete</span><span class="visually-hidden">Delete {{ $subject->code }}</span></button>
                             </form>
@@ -99,12 +99,12 @@
                     <td colspan="5">
                         <div class="ac-empty">
                             <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
-                            <strong>No subjects found</strong>
-                            <p>{{ $filtered ? 'No subject matches these filters.' : 'Subjects you add or import appear here.' }}</p>
+                            <strong>No classes found</strong>
+                            <p>{{ $filtered ? 'No class matches these filters.' : 'Classes you add or import appear here.' }}</p>
                             @if($filtered)
                                 <a href="{{ route('admin.subjects') }}" class="saas-btn saas-btn-secondary">Clear filters</a>
                             @elseif(!$isReadOnlyAuditor)
-                                <a href="{{ route('admin.subjects.create') }}" class="saas-btn saas-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add Subject</a>
+                                <a href="{{ route('admin.subjects.create') }}" class="saas-btn saas-btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add Class</a>
                             @endif
                         </div>
                     </td>
@@ -116,7 +116,7 @@
 
     @if($subjects->hasPages())
     <div class="ac-foot">
-        <span>Showing {{ $subjects->firstItem() ?? 0 }} to {{ $subjects->lastItem() ?? 0 }} of {{ $subjects->total() }} subjects</span>
+        <span>Showing {{ $subjects->firstItem() ?? 0 }} to {{ $subjects->lastItem() ?? 0 }} of {{ $subjects->total() }} classes</span>
         {{ $subjects->links('pagination::bootstrap-5') }}
     </div>
     @endif

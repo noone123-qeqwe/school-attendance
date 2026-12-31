@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Excuse Requests')
+@section('page-title', 'Excuses')
 
 @section('content')
 @php
@@ -10,7 +10,7 @@
 
 <div class="pf-stack">
     <div class="pf-filter-row">
-        <div class="pf-filter-pills is-fit" role="group" aria-label="Filter excuse requests by status">
+        <div class="pf-filter-pills is-fit" role="group" aria-label="Filter excuses by status">
             @foreach(['' => ['All', $counts['all'] ?? null], 'pending' => ['Pending', $counts['pending'] ?? null], 'approved' => ['Approved', $counts['approved'] ?? null], 'rejected' => ['Declined', $counts['rejected'] ?? null]] as $val => [$lbl, $cnt])
                 @php
                     $params = array_filter([
@@ -80,9 +80,9 @@
                 <div class="pf-empty-icon">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
                 </div>
-                <h2 class="pf-empty-title">No excuse letters found</h2>
-                <p class="pf-empty-text">There are no excuse submissions matching this filter yet. Submit a new excuse letter whenever your child misses class.</p>
-                <a href="{{ route('parent.excuses.create_general') }}" class="pf-btn pf-btn-primary" style="margin-top:6px;">Submit Excuse Letter</a>
+                <h2 class="pf-empty-title">No excuses found</h2>
+                <p class="pf-empty-text">There are no excuses matching this filter yet. Submit a new excuse whenever your child misses class.</p>
+                <a href="{{ route('parent.excuses.create_general') }}" class="pf-btn pf-btn-primary" style="margin-top:6px;">Submit Excuse</a>
             </div>
         </section>
     @endif

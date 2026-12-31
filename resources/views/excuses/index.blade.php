@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('page-title', 'Excuse Submissions')
+@section('page-title', 'Excuses')
 
 @section('content')
 @php
@@ -12,7 +12,7 @@
 <div>
     <header class="sf-page-head">
         <div>
-            <h1 data-same-title>Excuse Submissions</h1>
+            <h1 data-same-title>Excuses</h1>
             <p>Send an excuse for a class you missed and see your teacher’s answer.</p>
         </div>
         <div class="sf-page-actions">
@@ -66,7 +66,7 @@
 
     {{-- Status Filter Pills --}}
     <div class="sf-toolbar">
-        <div class="sf-filter-pills" role="tablist" aria-label="Filter excuse submissions by status">
+        <div class="sf-filter-pills" role="tablist" aria-label="Filter excuses by status">
             <button type="button" class="sf-filter-pill active" data-excuse-status="all" role="tab" aria-selected="true">
                 All <span class="sf-mono" style="opacity:0.75;">{{ $totalCount }}</span>
             </button>
@@ -83,7 +83,7 @@
     </div>
 
     {{-- Submissions Card --}}
-    <section class="sf-card" aria-label="Excuse submission history">
+    <section class="sf-card" aria-label="Excuse history">
         @forelse($excuseSubmissions as $excuse)
             @php
                 $pillTone = match ($excuse->status) {
@@ -146,7 +146,7 @@
                 <span class="sf-empty-icon-box">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
                 </span>
-                <h3>No excuse submissions</h3>
+                <h3>No excuses</h3>
                 <p>If you missed a class, send your teacher an excuse here.</p>
                 <a href="{{ route('excuses.create_general') }}" class="sf-btn sf-btn-primary" style="margin-top:8px;">Submit excuse</a>
             </div>

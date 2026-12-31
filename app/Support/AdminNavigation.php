@@ -91,7 +91,7 @@ class AdminNavigation
             ]],
             ['label' => 'Classes', 'items' => [
                 ['Class schedules', 'admin.class-schedules.index', 'bi-clock', ['admin.class-schedules*'], 'Timetable, rooms and publishing'],
-                ['Subjects & enrollment', 'admin.subjects', 'bi-journal-bookmark', ['admin.subjects*', 'admin.enrollments*'], 'Subjects, teachers and class rosters'],
+                ['Classes & enrollment', 'admin.subjects', 'bi-journal-bookmark', ['admin.subjects*', 'admin.enrollments*'], 'Classes, teachers and class rosters'],
                 ['Class sections', 'admin.sections.index', 'bi-diagram-3', ['admin.sections*']],
                 ['Academic terms', 'admin.academic-years.index', 'bi-calendar3', ['admin.academic-years*', 'admin.class-terms*']],
                 ['Departments', 'admin.departments.index', 'bi-building', ['admin.departments*']],
@@ -185,6 +185,7 @@ class AdminNavigation
                 $items[] = [
                     'id' => $route, 'label' => $item[0],
                     'hint' => $item[4] ?? $group['description'], 'icon' => $item[2],
+                    'keywords' => $route === 'admin.subjects' ? 'subjects' : '',
                     'category' => $category, 'badge' => $group['label'],
                     'color' => '#D8BEC4', 'bg' => 'rgba(78, 28, 40, 0.34)', 'url' => route($route),
                 ];

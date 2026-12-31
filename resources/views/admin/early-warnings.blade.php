@@ -24,7 +24,7 @@
                 <thead>
                     <tr>
                         <th>Student</th>
-                        <th>Subject</th>
+                        <th>Class</th>
                         <th>Warning Message</th>
                         <th>Date Flagged</th>
                         <th class="is-actions">Actions</th>
@@ -40,7 +40,7 @@
                                 </div>
                             </div>
                         </td>
-                        <td data-label="Subject">
+                        <td data-label="Class">
                             <span class="ac-code">
                                 {{ $warning->subject_code }}
                             </span>

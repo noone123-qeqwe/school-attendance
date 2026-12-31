@@ -37,7 +37,7 @@
     <div class="col-lg-6">
         <div class="saas-card">
             <div class="saas-card-header">
-                <div class="saas-heading saas-heading-sm"><i class="bi bi-journal-bookmark me-2"></i> Subjects ({{ $subjects->count() }})</div>
+                <div class="saas-heading saas-heading-sm"><i class="bi bi-journal-bookmark me-2"></i> Classes ({{ $subjects->count() }})</div>
             </div>
             <div class="saas-card-body p-0">
                 <ul class="list-group list-group-flush" style="background: transparent;">
@@ -50,7 +50,7 @@
                             <a href="{{ route('admin.enrollments.index', $subject) }}" class="saas-btn saas-btn-secondary" style="padding: 4px 8px; font-size: 0.8rem;">View Student List</a>
                         </li>
                     @empty
-                        <li class="list-group-item text-center py-4 text-muted" style="background: transparent; border: none;">No matching subjects found.</li>
+                        <li class="list-group-item text-center py-4 text-muted" style="background: transparent; border: none;">No matching classes found.</li>
                     @endforelse
                 </ul>
             </div>

@@ -53,7 +53,7 @@
     <div class="mis-find">
         <form class="ac-filters" data-compact-filters method="GET" action="{{ route('admin.mis-imports.index') }}" role="search">
             @if($show !== 'all')<input type="hidden" name="show" value="{{ $show }}">@endif
-            <div class="is-search"><label class="visually-hidden" for="misSearch">Search files</label><input type="search" id="misSearch" name="q" class="saas-input" placeholder="Subject, section, teacher or file name" maxlength="100" value="{{ $search }}"></div>
+            <div class="is-search"><label class="visually-hidden" for="misSearch">Search files</label><input type="search" id="misSearch" name="q" class="saas-input" placeholder="Class, section, teacher or file name" maxlength="100" value="{{ $search }}"></div>
             <button type="submit" class="saas-btn saas-btn-secondary"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
             @if($search !== '')<a href="{{ route('admin.mis-imports.index', $show === 'all' ? [] : ['show' => $show]) }}" class="saas-btn saas-btn-secondary">Clear</a>@endif
         </form>

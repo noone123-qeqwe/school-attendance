@@ -35,7 +35,7 @@ This document contains {{ $logs->count() }} attendance {{ Str::plural('record', 
             <tr>
                 <th style="width: 5%;">#</th>
                 <th style="width: 25%;">Student Information</th>
-                <th style="width: 20%;">Subject</th>
+                <th style="width: 20%;">Class</th>
                 <th style="width: 12%;">Date</th>
                 <th style="width: 10%;">Status</th>
                 <th style="width: 10%;">Time In</th>

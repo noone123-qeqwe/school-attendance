@@ -8,7 +8,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>{{ isset($status) && $status === 'success' ? 'Excuse Submitted Successfully' : 'Excuse Submission Status' }} - Smart Classroom Attendance System</title>
+    <title>{{ isset($status) && $status === 'success' ? 'Excuse Submitted Successfully' : 'Excuse Status' }} - Smart Classroom Attendance System</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -240,7 +240,7 @@
                     <i class="bi bi-check-lg"></i>
                 </div>
                 <h1 class="result-title">Excuse Submitted</h1>
-                <p class="result-desc">Your official excuse letter has been recorded in the attendance system and forwarded to the assigned class teacher.</p>
+                <p class="result-desc">Your excuse has been recorded in the attendance system and forwarded to the assigned class teacher.</p>
 
                 @if(isset($attendance))
                     <div class="summary-box">
@@ -290,7 +290,7 @@
                     <i class="bi bi-info-lg"></i>
                 </div>
                 <h1 class="result-title">Excuse Notice</h1>
-                <p class="result-desc">{{ $message ?? 'An excuse letter has already been submitted for this attendance session.' }}</p>
+                <p class="result-desc">{{ $message ?? 'An excuse has already been submitted for this attendance session.' }}</p>
 
                 @if(isset($attendance) && isset($excuse))
                     <div class="summary-box">

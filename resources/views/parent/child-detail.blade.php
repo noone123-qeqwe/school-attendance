@@ -124,7 +124,7 @@
         @else
             <div class="pf-empty">
                 <p class="pf-empty-title">{{ $records->total() ? 'No records on this page.' : 'No records match your filters.' }}</p>
-                <p class="pf-empty-text">Adjust the status, subject, or date range above to see more attendance logs.</p>
+                <p class="pf-empty-text">Adjust the status, class, or date range above to see more attendance logs.</p>
             </div>
         @endif
     </div>

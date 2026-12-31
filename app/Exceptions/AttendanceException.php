@@ -49,6 +49,6 @@ class AttendanceException extends AppException
 
     public static function notEnrolled(): static
     {
-        return new static('You are not enrolled in this subject.', 'NOT_ENROLLED', [], 403);
+        return new static('You are not enrolled in this class.', 'NOT_ENROLLED', [], 403);
     }
 }

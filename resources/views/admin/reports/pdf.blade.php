@@ -119,7 +119,7 @@
             <thead>
                 <tr>
                     <th style="width: 6%;">#</th>
-                    <th style="width: 28%;">{{ $type === 'class_summary' ? 'Class / Cohort' : 'Subject' }}</th>
+                    <th style="width: 28%;">{{ $type === 'class_summary' ? 'Section' : 'Class' }}</th>
                     <th style="width: 14%;" class="text-center">Total Records</th>
                     <th style="width: 13%;" class="text-center">Present</th>
                     <th style="width: 13%;" class="text-center">Late</th>
@@ -204,7 +204,7 @@
                     <th style="width: 5%;">#</th>
                     <th style="width: 25%;">Student Information</th>
                     <th style="width: 15%;">Student ID</th>
-                    <th style="width: 20%;">Subject</th>
+                    <th style="width: 20%;">Class</th>
                     <th style="width: 12%;">Date</th>
                     <th style="width: 12%;">Status</th>
                     <th style="width: 11%;">Time In</th>
