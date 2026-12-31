@@ -1,33 +1,33 @@
 {
-    "version": "9.1.353",
-    "installed_version": "9.1.353",
-    "release_id": "20261231.017",
-    "build": "20261231.017",
-    "commit": "7f40d46",
+    "version": "9.1.354",
+    "installed_version": "9.1.354",
+    "release_id": "20261231.018",
+    "build": "20261231.018",
+    "commit": "7c54664",
     "release_date": "2026-12-31",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.353",
+        "version": "9.1.354",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Simpler teacher dashboard, with students to follow up on the right"
+            "Satellite map with street and place names for setting the classroom location"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.353",
-            "build": "20261231.017",
+            "version": "9.1.354",
+            "build": "20261231.018",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.353",
-            "build": "20261231.017",
-            "sw_version": "v20261231017",
+            "version": "9.1.354",
+            "build": "20261231.018",
+            "sw_version": "v20261231018",
             "min_supported_version": null
         },
         "android": {
