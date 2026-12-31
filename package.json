@@ -1,6 +1,6 @@
 {
   "name": "smart-classroom-attendance",
-  "version": "9.1.349",
+  "version": "9.1.350",
   "description": "Smart Classroom Attendance System",
   "main": "server.js",
   "scripts": {
