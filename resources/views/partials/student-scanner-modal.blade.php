@@ -1208,7 +1208,8 @@ async function onQrScanSuccess(decodedText, method = 'qr', locationWaited = fals
         latitude: scanLocation?.lat ?? null,
         longitude: scanLocation?.lng ?? null,
         accuracy: scanLocation?.acc ?? null,
-        location_timestamp_ms: scanLocation?.timestamp ?? null
+        location_timestamp_ms: scanLocation?.timestamp ?? null,
+        location_is_mock: window.AndroidDeviceBridge?.isLocationMocked?.() === true
     };
 
     const scanRequestController = new AbortController();

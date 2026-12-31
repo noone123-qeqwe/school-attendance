@@ -55,8 +55,12 @@ class FaceAttendanceChallenge
 
     public function issue(Request $request, AttendanceSession $session): array
     {
-        $remaining = max(1, min(self::TTL_SECONDS, $session->session_ends_at->timestamp - now()->timestamp));
+        $withTurns = $this->isStrictCheckIn($request->user(), $session);
+        $remaining = max(1, min($withTurns ? self::TURN_TTL_SECONDS : self::TTL_SECONDS, $session->session_ends_at->timestamp - now()->timestamp));
         $challenge = $this->buildChallenge($remaining);
+        if ($withTurns) {
+            $challenge['turns'] = $this->randomTurns();
+        }
         Cache::put($this->attendanceTicketKey($request, $session), [
             'challenge' => $challenge,
             'binding' => $this->scanKey($request, $request->input('token')),
@@ -70,7 +74,22 @@ class FaceAttendanceChallenge
     /** The server decides who needs head turns, so a page cannot leave them out. */
     public function needsHeadTurns(User $user): bool
     {
-        $ids = array_map('trim', explode(',', (string) config('face_match.turn_check_user_ids')));
+        return $this->isListed($user, 'turn_check_user_ids');
+    }
+
+    /**
+     * Strict check-in asks for the face itself. A fingerprint only proves that the finger is saved on the phone,
+     * which can be a friend's, and a photo held up to the camera cannot turn its head.
+     */
+    public function isStrictCheckIn(User $user, AttendanceSession $session): bool
+    {
+        return $this->isListed($user, 'attendance_strict_user_ids')
+            || ($session->subject !== null && TestDataService::isTestClass($session->subject));
+    }
+
+    private function isListed(User $user, string $setting): bool
+    {
+        $ids = array_map('trim', explode(',', (string) config('face_match.'.$setting)));
 
         return in_array('*', $ids, true) || in_array((string) $user->getKey(), $ids, true);
     }

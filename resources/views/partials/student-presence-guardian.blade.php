@@ -603,6 +603,7 @@
                         longitude: coords.longitude,
                         accuracy: coords.accuracy,
                         location_timestamp_ms: Math.round(Number(coords.timestamp)),
+                        location_is_mock: window.AndroidDeviceBridge?.isLocationMocked?.() === true,
                         device_key: devKey,
                         device_fingerprint: devKey
                     })

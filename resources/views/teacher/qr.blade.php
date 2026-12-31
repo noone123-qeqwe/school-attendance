@@ -371,6 +371,8 @@ html.projector-open, html.projector-open body { overflow: hidden; }
             'initiallyVisible' => $hasActiveSession,
             'initialStartedAt' => $activeSessionPayload['session_started_at'] ?? null,
             'qrDockPartial' => null,
+            // Tried in the test classes first.
+            'headCount' => \App\Services\TestDataService::isTestClass($subject),
         ])
     </div>
 </div>
@@ -455,6 +457,9 @@ html.projector-open, html.projector-open body { overflow: hidden; }
 
 <script @cspNonce src="{{ asset('js/qrcode.min.js') }}"></script>
 <script @cspNonce src="{{ asset('js/live-attendance-monitor.js') }}?v={{ filemtime(public_path('js/live-attendance-monitor.js')) }}"></script>
+@if(\App\Services\TestDataService::isTestClass($subject))
+<script @cspNonce src="{{ asset('js/head-count.js') }}?v={{ filemtime(public_path('js/head-count.js')) }}"></script>
+@endif
 @php
     $campusLatValue = \App\Models\Setting::get('gps_lat');
     $campusLngValue = \App\Models\Setting::get('gps_lng');
@@ -566,6 +571,7 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
         onDataLoaded: (payload, students) => {
             if (!payload || !payload.stats) return;
             renderProjectorCheckIns(students || []);
+            headCount?.update(students || [], currentSession?.session_id || currentSession?.id || null);
             const total = Number(payload.stats.total_students || 0);
             const clockedIn = payload.stats.clocked_in !== undefined
                 ? Number(payload.stats.clocked_in)
@@ -573,6 +579,14 @@ const liveMonitor = monitorRoot && window.LiveAttendanceMonitor
             const projCount = document.getElementById('projectorCount');
             if (projCount) projCount.textContent = `${clockedIn} / ${total}`;
         },
+    })
+    : null;
+
+const headCountBox = document.getElementById('headCount');
+const headCount = headCountBox && window.HeadCount
+    ? new window.HeadCount(headCountBox, {
+        mark: (studentId, status) => overrideStatus(studentId, status),
+        storage: window.sessionStorage,
     })
     : null;
 
@@ -1711,7 +1725,7 @@ function loadLeaflet() {
 
 /** Lets the teacher mark the room. Resolves with the place, or null when the teacher cancels. */
 // Only a drawing, about one classroom, to help put the pin on the room. The check-in limit is DEFAULT_GPS_RADIUS.
-const ROOM_CIRCLE_METERS = 7;
+const ROOM_CIRCLE_METERS = 4;
 
 async function markRoomOnMap(rough, saved = null) {
     await loadLeaflet();
@@ -1724,20 +1738,20 @@ async function markRoomOnMap(rough, saved = null) {
         : null;
     // A laptop or a weak signal can be hundreds of meters off, so the map then opens at the school.
     const near = current || (rough?.accuracy <= 50 ? rough : null) || CAMPUS_GPS_ANCHOR || rough;
-    document.getElementById('roomMapHint').textContent = `Put the pin on your classroom. The circle is about the size of a room. Students can check in up to ${DEFAULT_GPS_RADIUS} m from the pin.`;
+    document.getElementById('roomMapHint').textContent = `Put the pin on your classroom. The circle is about the size of one classroom. Students can check in up to ${DEFAULT_GPS_RADIUS} m from the pin.`;
     status.textContent = 'Tap or click the map to place the pin.';
     save.disabled = true;
     dialog.showModal();
 
     const map = L.map('roomMap').setView(near ? [near.latitude, near.longitude] : [12.8797, 121.774], near ? 18 : 6);
-    const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 21, attribution: '© OpenStreetMap' }).addTo(map);
     tiles.once('tileerror', () => { status.textContent = 'Parts of the map could not load. Check your connection.'; });
 
     let pin = null;
     let area = null;
     const place = (point) => {
         if (!pin) {
-            map.setView(point, 19);
+            map.setView(point, 20);
             pin = L.marker(point, {
                 draggable: true,
                 title: 'The room. Drag to move.',

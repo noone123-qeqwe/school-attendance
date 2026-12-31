@@ -9,6 +9,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\WebauthnService;
 use App\Services\LocationIntegrityService;
+use App\Services\LocationWarning;
 use App\Services\AttendanceQrTokenService;
 use App\Services\AttendanceWindow;
 use App\Services\FaceAttendanceChallenge;
@@ -1317,9 +1318,12 @@ class QrAttendanceController extends Controller
         $todayRecordsByUserId = $todayRecords->keyBy('user_id');
 
         $sessionActive = $session->isSessionActive();
+        // Not for a student assistant: a sign is not proof, and classmates should not see it.
+        $showLocationWarning = $gpsMonitoringActive && ! Auth::user()?->isStudent();
+        $strictClass = \App\Services\TestDataService::isTestClass($subject) && ! Auth::user()?->isStudent();
         $canRelease = $sessionActive && $gpsMonitoringActive && Auth::user()?->isTeacher()
             && (int) $subject->instructor_id === (int) Auth::id();
-        $clockins = $students->toBase()->map(function (User $student) use ($session, $todayRecordsByUserId, $peerVouchers, $gpsMonitoringActive, $sessionActive, $canRelease, $graceMinutes, $now): array {
+        $clockins = $students->toBase()->map(function (User $student) use ($session, $todayRecordsByUserId, $peerVouchers, $gpsMonitoringActive, $sessionActive, $canRelease, $strictClass, $showLocationWarning, $graceMinutes, $now): array {
             $record = $todayRecordsByUserId->get($student->id);
             $inSession = $record && (int) $record->session_id === (int) $session->id;
             $rawStatus = $record ? $record->status : 'Missing';
@@ -1376,6 +1380,10 @@ class QrAttendanceController extends Controller
                 'can_release'          => $canRelease && $inSession && $record->canReleaseFromPresence(),
                 'released'             => $sessionActive && $inSession && $monitoringStatus === 'completed' && in_array($rawStatus, ['Present', 'Late'], true),
                 'needs_check'          => $needsCheck,
+                // No face was checked: the finger may belong to someone else who uses this phone.
+                'fingerprint_only'     => $strictClass && $inSession && in_array($rawStatus, ['Present', 'Late'], true) && $record->method === 'qr',
+                'location_warning'     => $showLocationWarning && $inSession && !$record->isPresenceMonitoringExempt() && in_array($rawStatus, ['Present', 'Late'], true)
+                    ? $record->location_warning : null,
                 'is_checked_in'        => $isCheckedIn,
                 'time'                 => ($record && $record->time_in) ? Carbon::parse($record->time_in)->format('h:i A') : '—',
                 'checked_in_at'        => $checkedInTs,
@@ -1557,7 +1565,9 @@ class QrAttendanceController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            $timeIn = $isAbsent ? null : ($existing && $existing->time_in ? $existing->time_in : $nowManila->format('H:i:s'));
+            // A student marked absent by mistake gets the time they really checked in back.
+            $checkedInAt = $existing && (int) $existing->session_id === (int) $session->id ? $existing->checked_in_at : null;
+            $timeIn = $isAbsent ? null : ($existing?->time_in ?: ($checkedInAt?->copy()->timezone('Asia/Manila') ?? $nowManila)->format('H:i:s'));
 
             $att = Attendance::updateOrCreateRecord(
                 [
@@ -1649,6 +1659,7 @@ class QrAttendanceController extends Controller
             'longitude'             => ['nullable', ValidCoordinate::longitude()],
             'accuracy'              => 'nullable|numeric|max:1000000',
             'location_timestamp_ms' => 'nullable|numeric',
+            'location_is_mock' => 'nullable|boolean',
             'error_code'            => 'nullable|string|max:50',
             'error_message'         => 'nullable|string|max:255',
         ]);
@@ -2133,7 +2144,10 @@ class QrAttendanceController extends Controller
         // and grace-period transitions atomically inside the locked session/attendance transaction
         // so concurrent updateSessionLocation() / stopTeacherSession() calls cannot race.
         $center = null;
+        $locationWarning = app(LocationWarning::class)->forReading($attendance->id, $studentLat, $studentLng, $accuracy,
+            LocationIntegrityService::parseClientTimestampMs($request->input('location_timestamp_ms')), $request->boolean('location_is_mock'));
         $response = DB::transaction(function () use (
+            $locationWarning,
             $attendance,
             $session,
             $user,
@@ -2156,6 +2170,12 @@ class QrAttendanceController extends Controller
             // First guard session active/disabled/expired-grace using authoritative locked session
             if ($guard = $enforceLockedSessionAndGrace($locked, $lockedSession, true)) {
                 return $guard;
+            }
+
+            // Saved together with whatever this reading changes below.
+            $locked->location_warning = LocationWarning::stronger($locked->location_warning, $locationWarning);
+            if ($locked->isDirty('location_warning')) {
+                $locked->save();
             }
 
             $radius = $gpsVerificationEnabled ? $lockedSession->getAllowedRadius() : 0;
@@ -2236,6 +2256,8 @@ class QrAttendanceController extends Controller
                                         'distance_meters' => round($minimumDeltaMeters),
                                         'seconds_elapsed' => $secondsElapsed,
                                     ]);
+
+                                    $locked->location_warning = LocationWarning::stronger($locked->location_warning, LocationWarning::JUMP);
 
                                     $outsideSince = $locked->outside_since ? Carbon::parse($locked->outside_since) : $now;
                                     $newConsecutiveCount = ($locked->consecutive_outside_count ?? 0) + 1;
@@ -2663,7 +2685,7 @@ class QrAttendanceController extends Controller
         }
 
         $hasCustomPhoto = $this->faceAttendanceAvailable($user);
-        $hasCredentials = $this->attendanceCredentials($user)->exists();
+        $hasCredentials = $this->attendanceCredentials($user)->exists() && !($hasCustomPhoto && $faceChallenge->isStrictCheckIn($user, $session));
 
         if (!$hasCredentials && !$hasCustomPhoto) {
             return response()->view('qr.verify', [
@@ -2820,6 +2842,9 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'code' => 'FACE_VERIFICATION_UNAVAILABLE',
                 'message' => 'Camera attendance is unavailable. Use device verification or ask your teacher for help.'], 403);
         }
+        if (!$face && $hasCustomPhoto && $faceChallenge->isStrictCheckIn($user, $session)) {
+            return $this->faceRequired();
+        }
         if ($validCredentials->isEmpty() && !$hasCustomPhoto) {
             return response()->json([
                 'success' => false,
@@ -2831,7 +2856,7 @@ class QrAttendanceController extends Controller
         if ($hasCustomPhoto) {
             $availableMethods[] = 'face';
         }
-        if ($validCredentials->isNotEmpty()) {
+        if ($validCredentials->isNotEmpty() && !($hasCustomPhoto && $faceChallenge->isStrictCheckIn($user, $session))) {
             $availableMethods[] = 'fingerprint';
         }
 
@@ -2844,18 +2869,21 @@ class QrAttendanceController extends Controller
                 $authOptions['allowCredentials']
             ));
 
+            // Head turns take longer, so everything this check needs has to last as long as its ticket.
+            $window = $face && $faceChallenge->isStrictCheckIn($user, $session)
+                ? max(self::QR_SCAN_BUFFER_SECONDS, FaceAttendanceChallenge::TURN_TTL_SECONDS + 15) : self::QR_SCAN_BUFFER_SECONDS;
             $cacheKey = 'webauthn_qr_challenge:'.$session->id.':'.app(FaceAttendanceChallenge::class)->bindingForAttendance($request);
             Cache::put($cacheKey, [
                 'challenge' => $challenge,
                 'allow_credential_ids' => $allowIds,
                 'issued_at' => now()->timestamp,
-                'expires_at' => now()->timestamp + self::QR_SCAN_BUFFER_SECONDS,
-            ], self::QR_SCAN_BUFFER_SECONDS);
+                'expires_at' => now()->timestamp + $window,
+            ], $window);
             $scanKey = 'webauthn_qr_scan:'.app(FaceAttendanceChallenge::class)->bindingForAttendance($request);
-            Cache::put($scanKey, $session->id, self::QR_SCAN_BUFFER_SECONDS);
+            Cache::put($scanKey, $session->id, $window);
             // Extend an existing scan admission (strictly bounded by ADMIT_MAX_WINDOW_SECONDS)
             // so retries issued late in the window do not fail mid-verification.
-            $faceChallenge->extendAdmittedScan($request, $session, $request->token, self::QR_SCAN_BUFFER_SECONDS + 5);
+            $faceChallenge->extendAdmittedScan($request, $session, $request->token, $window + 5);
 
             $liveGpsEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
             $liveCoords = $liveGpsEnabled ? $this->resolveClassroomCoords($session) : ['schoolLat' => null, 'schoolLng' => null];
@@ -2907,6 +2935,7 @@ class QrAttendanceController extends Controller
             'longitude'        => ['nullable', ValidCoordinate::longitude()],
             'accuracy'         => 'nullable|numeric|max:1000000',
             'location_timestamp_ms' => 'nullable|numeric',
+            'location_is_mock' => 'nullable|boolean',
             'credential'       => 'nullable',
             'face_descriptor'  => 'nullable|string|max:4096',
             'live_frame'       => 'prohibited',
@@ -2915,6 +2944,7 @@ class QrAttendanceController extends Controller
             'frames_by_index'  => 'nullable|array|max:'.FaceAttendanceChallenge::FRAME_COUNT,
             'frames_by_index.*' => 'required|string|max:'.FaceAttendanceChallenge::MAX_FRAME_LENGTH,
             'face_challenge'   => 'nullable|string|size:64',
+            ...FaceAttendanceChallenge::turnFrameRules(),
             'biometric_method' => 'nullable|string',
         ]);
 
@@ -3266,6 +3296,9 @@ class QrAttendanceController extends Controller
             }
             $recordedMethod = $faceResult;
         } else {
+            if (app(FaceAttendanceChallenge::class)->isStrictCheckIn($user, $session) && $this->faceAttendanceAvailable($user)) {
+                return $this->faceRequired();
+            }
             if (!is_array($credential)) {
                 return response()->json(['success' => false, 'message' => 'Invalid biometric assertion data.'], 422);
             }
@@ -3342,7 +3375,8 @@ class QrAttendanceController extends Controller
                 false,
                 $beforeWrite,
                 $allowChallengeGrace,
-                $afterWrite
+                $afterWrite,
+                $request->boolean('location_is_mock') ? LocationWarning::MOCK : null
             );
             $attendance = $persisted['attendance'];
             $alreadyRecorded = $persisted['already_recorded'];
@@ -3478,6 +3512,14 @@ class QrAttendanceController extends Controller
         return $student->webauthnCredentials()->active();
     }
 
+    /** A lent phone may hold a friend's fingerprint, so a student with a saved face shows that face. */
+    private function faceRequired(): \Illuminate\Http\JsonResponse
+    {
+        return response()->json(['success' => false, 'code' => 'FACE_REQUIRED',
+            'message' => 'This class asks for your face. Scan the class code again and use the camera, or ask your teacher for help.'], 422)
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     private function faceVerificationBusy(): \Illuminate\Http\JsonResponse
     {
         return response()->json(['success' => false, 'code' => 'FACE_VERIFICATION_BUSY',
@@ -3580,6 +3622,7 @@ class QrAttendanceController extends Controller
         $challengeId = (string) $request->input('face_challenge', '');
         $binding = $challengeService->bindingForAttendance($request);
         $chunkStore = app(\App\Services\FaceChallengeChunkStore::class);
+        $turns = $challengeService->inspect($request, $session)['turns'] ?? [];
         $poses = $challengeService->consume($request, $session);
         $frames = $request->input('live_frames', []);
         $rawIndexed = $request->input('frames_by_index');
@@ -3594,7 +3637,10 @@ class QrAttendanceController extends Controller
         }
 
         try {
-            if ($useChunked) {
+            $turnFailure = $turns === [] ? null : app(LiveProfileFaceMatcher::class)->rejectHeadTurns($user, $request->input('turn_frames'), $turns);
+            if ($turnFailure !== null) {
+                $result = $turnFailure;
+            } elseif ($useChunked) {
                 $rawMap = [];
                 foreach ($rawIndexed as $k => $v) {
                     if (is_int($k) && is_string($v)) {
@@ -3661,6 +3707,7 @@ class QrAttendanceController extends Controller
             'longitude' => ['nullable', ValidCoordinate::longitude()],
             'accuracy'  => 'nullable|numeric|max:1000000',
             'location_timestamp_ms' => 'nullable|numeric',
+            'location_is_mock' => 'nullable|boolean',
         ]);
 
         if (!Auth::check()) {
@@ -4285,7 +4332,8 @@ class QrAttendanceController extends Controller
                 false,
                 $antiProxyGuard,
                 false,
-                $afterWrite
+                $afterWrite,
+                $request->boolean('location_is_mock') ? LocationWarning::MOCK : null
             );
             $attendance = $persisted['attendance'];
             $alreadyRecorded = (bool) ($persisted['already_recorded'] ?? false);

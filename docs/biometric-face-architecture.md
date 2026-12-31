@@ -418,7 +418,8 @@ A sign-in with a face on a device that is not registered to the account, and eve
   The people are simulated, so real tries are still needed. This part runs in the page, so it stops recordings held up to the camera, not a changed page.
 - The normal frontal, liveness and match checks are unchanged and still run after the turns pass.
 - `FACE_TURN_CHECK_USER_IDS` lists the accounts that need it. `*` means everyone and an empty value turns it off. The default is user 2 while it is being tested.
-- A recognized device skips the turns through its signed device ticket. Attendance scans never ask for them.
+- A recognized device skips the turns through its signed device ticket. Attendance scans use their own setting, below.
+- **Strict check-in (31 December 2026):** The accounts in `FACE_ATTENDANCE_STRICT_USER_IDS` (none by default, `*` for everyone) and every test class ask for the same turns at each face check-in, also on a recognized device. The answer window is then 110 instead of 70 seconds. A fingerprint only proves that the finger is saved on the phone, so a student with a saved face cannot use it there. Without a saved face it still works, and the teacher sees "Fingerprint only".
 - The older `biometrics/face/verify` route has no turns, so its local path refuses to sign in these accounts on an unrecognized device.
 - Each check adds a `face-head-turn` row with numbers only to `activity_log`.
 

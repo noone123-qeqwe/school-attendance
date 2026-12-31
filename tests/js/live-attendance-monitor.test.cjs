@@ -343,6 +343,24 @@ test('a student with weak GPS keeps their status and is listed under Alerts for 
     assert.deepEqual(monitor.getFilteredStudents().map((s) => s.name), ['Weak Phone']);
 });
 
+test('a location that may be fake is listed under Alerts and does not change the status', () => {
+    const root = createMockRoot();
+    const monitor = new LiveAttendanceMonitor(root);
+    const row = { attendance_id: 1, student_number: '2026001', status: 'Present', raw_status: 'Present', is_checked_in: true, time: '09:10 AM', checked_in_at: 1700000100, monitoring_status: 'active' };
+    monitor.applyPayload({
+        stats: { total_students: 3, clocked_in: 3, present: 3, late: 0, outside_area: 0, escaped: 0, absent: 0, needs_check: 0 },
+        clockins: [{ ...row, id: 1, name: 'Fake App', location_warning: 'mock' }, { ...row, id: 2, name: 'Real Phone', location_warning: null }, { ...row, id: 3, name: 'Other', location_warning: '<b>' }],
+    });
+    const html = root._map['[data-lam-feed]'].innerHTML;
+    assert.match(html, /Phone says a fake GPS app is used/);
+    assert.equal(html.match(/>Present</g).length, 3);
+    assert.ok(!html.includes('<b>'));
+    assert.equal(root._map['[data-lam-alerts-tab]'].hidden, false);
+    monitor.activeFilter = 'alerts';
+    assert.ok(monitor.getFilteredStudents().some((s) => s.name === 'Fake App'));
+    assert.ok(!monitor.getFilteredStudents().some((s) => s.name === 'Real Phone'));
+});
+
 test('a silent phone is described as not responding, not as weak GPS', () => {
     const label = LiveAttendanceMonitor._helpers.methodLabel;
     const student = { needs_check: true, last_verified: '09:12 AM' };

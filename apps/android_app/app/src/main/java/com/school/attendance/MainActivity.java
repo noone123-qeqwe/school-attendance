@@ -1547,6 +1547,11 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @android.webkit.JavascriptInterface
+        public boolean isLocationMocked() {
+            return onAttendanceOrigin && ClassLocationService.isMocked(getApplicationContext());
+        }
+
+        @android.webkit.JavascriptInterface
         public void stopClassLocation() {
             if (onAttendanceOrigin) {
                 ClassLocationService.stop(getApplicationContext());

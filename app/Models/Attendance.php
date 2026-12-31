@@ -58,6 +58,7 @@ class Attendance extends Model
         'consecutive_outside_count',
         'escaped_at',
         'monitoring_status',
+        'location_warning',
     ];
 
     protected $casts = [

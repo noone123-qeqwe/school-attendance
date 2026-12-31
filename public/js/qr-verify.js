@@ -727,6 +727,7 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
         longitude: longitude,
         accuracy: accuracy,
         location_timestamp_ms: freshPosition ? freshPosition.timestamp : null,
+        location_is_mock: window.AndroidDeviceBridge?.isLocationMocked?.() === true,
         device_key: devKey,
         device_fingerprint: devKey
     };
@@ -736,6 +737,7 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
         reqData.face_challenge = payload.face_challenge;
         if (payload.frames_by_index) reqData.frames_by_index = payload.frames_by_index;
         else reqData.live_frames = payload.live_frames;
+        if (payload.turn_frames) reqData.turn_frames = payload.turn_frames;
         if (payload.credential) reqData.credential = payload.credential;
     } else {
         reqData.credential = payload;
@@ -1035,6 +1037,7 @@ async function startFaceScan() {
         ovalGuide.dataset.state = 'invalid';
     }
     document.getElementById('faceSuccessCheck').style.display = 'none';
+    progress.max = 5;
     progress.value = 0;
     progressLabel.textContent = '0/5 samples captured';
     confirmation.textContent = '';
@@ -1152,6 +1155,27 @@ async function startFaceScan() {
             onReset: () => streamer?.abort(),
         });
         signal.throwIfAborted();
+        const turnFrames = challenge.turns?.length ? await guidance.captureHeadTurns({
+            video,
+            canvas: document.getElementById('faceCaptureCanvas'),
+            turns: challenge.turns,
+            signal,
+            expiresIn: challenge.expires_in,
+            startedAt: optionsIssuedAt,
+            onGuide(message, state, done) {
+                if (ovalGuide) ovalGuide.dataset.state = state;
+                const direction = done ? 'Hold on…' : 'Turn your head toward the arrow.';
+                if (instruction.textContent !== direction) instruction.textContent = direction;
+                setCameraStatus(message, state);
+            },
+            onProgress(done, total) {
+                progress.max = total;
+                progress.value = done;
+                progressLabel.textContent = done + '/' + total + ' head turns';
+                confirmation.textContent = done ? 'Turn ' + done + ' of ' + total + ' done.' : '';
+            },
+        }) : null;
+        signal.throwIfAborted();
         closeFaceStream();
         let credential = null;
         if (['fingerprint', 'fingerprint_and_device'].includes(FACE_ADDITIONAL_FACTOR)) {
@@ -1168,6 +1192,7 @@ async function startFaceScan() {
             biometric_method: 'face',
             face_challenge: challenge.id,
             ...framePayload,
+            ...(turnFrames ? { turn_frames: turnFrames } : {}),
             credential,
         }, signal, finishFaceDiagnostic);
     } catch (error) {
@@ -1225,6 +1250,8 @@ function handleFaceError(message, code) {
     document.getElementById('faceLivenessStatus').textContent = ({
         LIVENESS_FAILED: 'Liveness check failed',
         LIVENESS_UNCERTAIN: 'Liveness inconclusive',
+        HEAD_TURN_FAILED: 'Head turns not confirmed',
+        HEAD_TURN_REQUIRED: 'Head turns not confirmed',
         LIVE_POSE_MISMATCH: 'Face positioning needs adjustment',
         BIOMETRIC_MISMATCH: 'Face did not match.',
         IDENTITY_UNCERTAIN: 'Face match inconclusive.',

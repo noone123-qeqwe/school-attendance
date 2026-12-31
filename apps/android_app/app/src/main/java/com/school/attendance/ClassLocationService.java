@@ -33,6 +33,7 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.location.LocationCompat;
 import androidx.core.location.LocationManagerCompat;
 
 import org.json.JSONException;
@@ -66,6 +67,7 @@ public class ClassLocationService extends Service implements LocationListener {
     private static final long CHECK_EVERY_MS = 45_000;
     private static final long FIX_EVERY_MS = 15_000;
     private static final long FIX_MAX_AGE_MS = 25_000;
+    private static final long MOCK_MAX_AGE_MS = 120_000;
     private static final long LONGEST_CLASS_MS = 12 * 60 * 60 * 1000L;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -238,10 +240,31 @@ public class ClassLocationService extends Service implements LocationListener {
                 return body.put("error_code", "weak_signal");
             }
             return body.put("latitude", fix.getLatitude()).put("longitude", fix.getLongitude())
-                    .put("accuracy", fix.getAccuracy()).put("location_timestamp_ms", fix.getTime());
+                    .put("accuracy", fix.getAccuracy()).put("location_timestamp_ms", fix.getTime())
+                    .put("location_is_mock", LocationCompat.isMock(fix));
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** True when the last position of this phone came from a fake GPS app, as Android itself reports it. */
+    static boolean isMocked(Context context) {
+        LocationManager manager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+        if (manager == null || !mayLocate(context)) {
+            return false;
+        }
+        for (String provider : manager.getAllProviders()) {
+            try {
+                Location last = manager.getLastKnownLocation(provider);
+                if (last != null && LocationCompat.isMock(last)
+                        && SystemClock.elapsedRealtimeNanos() - last.getElapsedRealtimeNanos() <= MOCK_MAX_AGE_MS * 1_000_000L) {
+                    return true;
+                }
+            } catch (SecurityException | IllegalArgumentException e) {
+                Log.w(TAG, "No last position from " + provider, e);
+            }
+        }
+        return false;
     }
 
     /** The most exact recent position, or null when there is none or when the sources contradict each other. */

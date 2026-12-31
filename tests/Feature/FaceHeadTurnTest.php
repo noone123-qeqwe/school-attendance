@@ -171,6 +171,127 @@ class FaceHeadTurnTest extends TestCase
         $this->assertAuthenticatedAs($student);
     }
 
+    private function checkIn(User $student, \App\Models\AttendanceSession $session, array $extra = []): array
+    {
+        $this->flushSession();
+        $this->actingAs($student)->withSession(['device_usage' => ['mode' => 'personal', 'authenticated_at' => now()->timestamp, 'last_activity' => now()->timestamp, 'prompt' => false, 'remember' => false]]);
+        app(\App\Services\QrSessionService::class)->refreshToken($session->fresh());
+        $token = $session->fresh()->token;
+        $this->get(route('qr.scan', ['token' => $token]))->assertOk();
+        $cookie = [(string) config('session.cookie'), app('session')->getId()];
+        $challenge = $this->withCredentials()->withCookie(...$cookie)->postJson(route('qr.verify.options'), ['token' => $token, 'biometric_method' => 'face'])->assertOk()->json('face_challenge');
+        // Longer than a normal face check may take.
+        $this->travel(isset($challenge['turns']) ? 100 : 4)->seconds();
+
+        return [$challenge, $this->withCredentials()->withCookie(...$cookie)->postJson(route('qr.verify.complete'), $extra + [
+            'token' => $token, 'biometric_method' => 'face', 'face_challenge' => $challenge['id'], 'live_frames' => $this->frames(FaceAttendanceChallenge::FRAME_COUNT),
+        ])];
+    }
+
+    public function test_a_photo_that_cannot_turn_its_head_is_refused_at_face_check_in(): void
+    {
+        foreach (['require_biometric' => '1', 'feature.face_verification' => '1', 'enforce_device_binding' => '0', 'anti_proxy_device_check' => '0'] as $key => $value) {
+            \App\Models\Setting::set($key, $value);
+        }
+        $student = $this->student();
+        $this->enableFor($student);
+        config(['face_match.turn_check_user_ids' => '', 'face_match.attendance_strict_user_ids' => '', 'face_match.attendance_enabled' => true]);
+        $teacher = User::forceCreate(['name' => 'Teacher', 'email' => 'turns@example.test', 'password' => 'x', 'role' => 'teacher', 'is_active' => true, 'email_verified_at' => now()]);
+        $subject = \App\Models\Subject::create(['name' => 'Turns', 'code' => 'TURN1', 'instructor_id' => $teacher->id, 'course' => 'BSIT', 'year_level' => 1, 'semester' => 1]);
+        $this->scheduleClassNow($subject);
+        $subject->enrolledStudents()->attach($student->id);
+        $session = app(\App\Services\QrSessionService::class)->startSession($teacher->id, 'TURN1', radiusMeters: 0);
+
+        $this->partialMock(LiveProfileFaceMatcher::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('verifyAttendance')->times(2)->andReturn(
+                ['match' => false, 'liveness_passed' => false, 'code' => 'LIVENESS_FAILED', 'message' => 'No'],
+                ['match' => true, 'liveness_passed' => true, 'code' => 'MATCH', 'message' => 'Yes'],
+            );
+        });
+        $worker = $this->mock(FaceMatcherProcess::class);
+        $worker->shouldReceive('run')->twice()->andReturn(['ok' => false, 'code' => 'HEAD_TURN_FAILED'], ['ok' => true, 'code' => 'HEAD_TURNS_PASSED']);
+
+        // Real classes stay as they are.
+        [$challenge, $answer] = $this->checkIn($student, $session);
+        $this->assertArrayNotHasKey('turns', $challenge);
+        $answer->assertUnprocessable()->assertJsonPath('code', 'LIVENESS_FAILED');
+
+        config(['face_match.attendance_strict_user_ids' => (string) $student->id]);
+        [$challenge, $answer] = $this->checkIn($student, $session);
+        $this->assertCount(3, $challenge['turns']);
+        $answer->assertUnprocessable()->assertJsonPath('code', 'HEAD_TURN_REQUIRED');
+        $this->checkIn($student, $session, ['turn_frames' => $this->turnFrames()])[1]->assertUnprocessable()->assertJsonPath('code', 'HEAD_TURN_FAILED');
+        $this->assertDatabaseMissing('attendances', ['user_id' => $student->id, 'status' => 'Present']);
+
+        // A test class asks everyone.
+        config(['face_match.attendance_strict_user_ids' => '']);
+        $subject->update(['name' => 'Turns '.\App\Services\TestDataService::LABEL, 'code' => 'TEST-TURN1']);
+        $session->update(['subject_code' => 'TEST-TURN1']);
+        app(\App\Services\FaceVerificationAttemptLimiter::class)->clear($student, (int) $session->id);
+        $last = $this->checkIn($student, $session->fresh(), ['turn_frames' => $this->turnFrames()])[1];
+        $last->assertOk()->assertJsonPath('success', true);
+        $this->assertDatabaseHas('attendances', ['user_id' => $student->id, 'session_id' => $session->id]);
+    }
+
+    public function test_a_fingerprint_on_a_lent_phone_is_not_enough_when_a_face_is_saved(): void
+    {
+        foreach (['require_biometric' => '1', 'feature.face_verification' => '1', 'enforce_device_binding' => '0', 'anti_proxy_device_check' => '0'] as $key => $value) {
+            \App\Models\Setting::set($key, $value);
+        }
+        $owner = $this->student();
+        $this->enableFor($owner);
+        config(['face_match.attendance_strict_user_ids' => '', 'face_match.attendance_enabled' => true]);
+        $noFace = User::forceCreate(['name' => 'No Face', 'email' => 'noface@example.test', 'email_verified_at' => now(), 'student_number' => '2026-9309', 'role' => 'student',
+            'is_active' => true, 'student_registration_pending' => false, 'must_change_password' => false, 'password' => 'x']);
+        $teacher = User::forceCreate(['name' => 'Teacher', 'email' => 'lent@example.test', 'password' => 'x', 'role' => 'teacher', 'is_active' => true, 'email_verified_at' => now()]);
+        $subject = \App\Models\Subject::create(['name' => 'Lent', 'code' => 'LENT1', 'instructor_id' => $teacher->id, 'course' => 'BSIT', 'year_level' => 1, 'semester' => 1]);
+        $this->scheduleClassNow($subject);
+        foreach ([$owner, $noFace] as $student) {
+            $subject->enrolledStudents()->attach($student->id);
+            $student->webauthnCredentials()->create(['credential_id' => 'finger-'.$student->id, 'public_key' => '-----BEGIN PUBLIC KEY-----', 'sign_count' => 0, 'device_name' => 'Phone']);
+        }
+        $session = app(\App\Services\QrSessionService::class)->startSession($teacher->id, 'LENT1', radiusMeters: 0);
+        $as = function (User $user): self {
+            $this->withCredentials = false;
+            $this->defaultCookies = [];
+            $this->flushSession();
+
+            return $this->actingAs($user)->withSession(['device_usage' => ['mode' => 'personal', 'authenticated_at' => now()->timestamp, 'last_activity' => now()->timestamp, 'prompt' => false, 'remember' => false]]);
+        };
+        $options = fn (User $student) => $as($student)->postJson(route('qr.verify.options'), ['token' => $session->fresh()->token, 'biometric_method' => 'fingerprint']);
+        $page = fn (User $student) => $as($student)->get(route('qr.scan', ['token' => $session->fresh()->token]))->assertOk();
+
+        // Real classes stay as they are.
+        $options($owner)->assertOk()->assertJsonPath('available_methods', ['face', 'fingerprint']);
+        $page($owner)->assertViewHas('defaultMethod', 'fingerprint');
+
+        config(['face_match.attendance_strict_user_ids' => (string) $owner->id]);
+        $page($owner)->assertViewHas('hasFingerprint', false)->assertViewHas('defaultMethod', 'face');
+        // A changed page, or one that was open before, is refused as well.
+        $options($owner)->assertUnprocessable()->assertJsonPath('code', 'FACE_REQUIRED');
+        config(['face_match.attendance_strict_user_ids' => '']);
+        $token = $session->fresh()->token;
+        $as($owner)->get(route('qr.scan', ['token' => $token]))->assertOk();
+        $cookie = [(string) config('session.cookie'), app('session')->getId()];
+        $this->withCredentials()->withCookie(...$cookie)->postJson(route('qr.verify.options'), ['token' => $token])->assertOk();
+        config(['face_match.attendance_strict_user_ids' => (string) $owner->id]);
+        $this->withCredentials()->withCookie(...$cookie)->postJson(route('qr.verify.complete'), ['token' => $token, 'credential' => ['id' => 'finger-'.$owner->id, 'type' => 'public-key']])
+            ->assertUnprocessable()->assertJsonPath('code', 'FACE_REQUIRED');
+        $this->assertDatabaseMissing('attendances', ['user_id' => $owner->id]);
+
+        // Without a saved face the fingerprint still works, and the teacher of a test class sees it.
+        config(['face_match.attendance_strict_user_ids' => '*']);
+        $options($noFace)->assertOk()->assertJsonPath('available_methods', ['fingerprint']);
+        \App\Models\Attendance::forceCreate(['user_id' => $noFace->id, 'subject_id' => $subject->id, 'subject_code' => 'LENT1', 'subject_name' => 'Lent', 'class' => 'A', 'session_id' => $session->id,
+            'date' => now('Asia/Manila')->toDateString(), 'time_in' => '08:00:00', 'checked_in_at' => now(), 'status' => 'Present', 'method' => 'qr']);
+        $seen = fn () => collect($as($teacher)->getJson(route('teacher.qr.clockins', ['session_id' => $session->id]))->assertOk()->json('clockins'))->where('fingerprint_only', true)->pluck('name')->all();
+        $this->assertSame([], $seen());
+        $subject->update(['name' => 'Lent '.\App\Services\TestDataService::LABEL, 'code' => 'TEST-LENT1']);
+        \App\Models\AttendanceSession::query()->update(['subject_code' => 'TEST-LENT1']);
+        \App\Models\Attendance::query()->update(['subject_code' => 'TEST-LENT1']);
+        $this->assertSame(['No Face'], $seen());
+    }
+
     public function test_a_worker_result_counts_only_when_it_clearly_passed(): void
     {
         $student = $this->student();

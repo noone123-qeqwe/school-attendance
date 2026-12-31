@@ -164,6 +164,10 @@
         </div>
     </div>
 
+    @if($headCount ?? false)
+        <section class="hc-card" id="headCount" aria-label="Head count"></section>
+    @endif
+
     {{-- 3. Sync Error / Connection Recovery Banner --}}
     <div class="lam-sync-banner" data-lam-sync-banner role="alert" hidden>
         <div class="lam-sync-banner-copy">

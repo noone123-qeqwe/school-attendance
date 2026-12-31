@@ -104,7 +104,8 @@ class RecordQrAttendanceAction
         bool $allowOverwritePresent = false,
         ?Closure $beforeWrite = null,
         bool $allowChallengeGrace = false,
-        ?Closure $afterWrite = null
+        ?Closure $afterWrite = null,
+        ?string $locationWarning = null
     ): array {
         $todayDate = $now->toDateString();
         if ($session->created_at) {
@@ -153,6 +154,7 @@ class RecordQrAttendanceAction
             $beforeWrite,
             $afterWrite,
             $allowChallengeGrace,
+            $locationWarning,
             &$alreadyRecorded
         ) {
             // A cancelled first try must not leave its answer behind.
@@ -251,6 +253,7 @@ class RecordQrAttendanceAction
                 'consecutive_outside_count' => 0,
                 'escaped_at'                => null,
                 'monitoring_status'         => $gpsMonitoringActive ? 'active' : 'disabled',
+                'location_warning'          => $gpsMonitoringActive ? $locationWarning : null,
                 'latitude'                  => $storedLat,
                 'longitude'                 => $storedLng,
                 'gps_accuracy'              => $storedAccuracy,

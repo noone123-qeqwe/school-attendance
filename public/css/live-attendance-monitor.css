@@ -2075,3 +2075,62 @@
     .lam-controls .lam-btn { padding-inline: 6px; gap: 5px; font-size: 0.75rem; }
     .lam-student-name { white-space: normal; }
 }
+
+/* ── Head count ──────────────────────────────────────────────────────────── */
+.hc-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 16px 18px;
+    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.12));
+    border-radius: 14px;
+    background: var(--oc-surface-card, linear-gradient(180deg, rgba(28, 14, 19, 0.96) 0%, rgba(21, 10, 14, 0.98) 100%));
+}
+.hc-card:empty { display: none; }
+.hc-card > .lam-btn { align-self: flex-start; min-height: 44px; }
+.hc-title { display: block; margin: 0; font-size: 0.9375rem; font-weight: 650; color: var(--oc-text, #F3F0EC); }
+.hc-text { margin: 4px 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--oc-text-secondary, #B8AEAE); }
+.hc-row { display: flex; gap: 10px; margin-top: 12px; }
+.hc-row .lam-btn { min-height: 44px; }
+.hc-input {
+    width: 110px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--oc-border-strong, rgba(219, 207, 207, 0.18));
+    background: var(--oc-input-bg, #13090C);
+    color: var(--oc-text, #F3F0EC);
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+}
+.hc-input:focus-visible { outline: 2px solid rgba(216, 190, 196, 0.50); outline-offset: 2px; }
+.hc-result { outline: none; }
+.hc-numbers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 0.8125rem; color: var(--oc-text-secondary, #B8AEAE); }
+.hc-numbers strong { margin-left: 6px; font-size: 1.25rem; color: var(--oc-text, #F3F0EC); font-variant-numeric: tabular-nums; }
+.hc-numbers .lam-btn { margin-left: auto; min-height: 44px; }
+.hc-result.is-same .hc-text { color: var(--oc-emerald); }
+.hc-result.is-more .hc-text,
+.hc-result.is-fewer .hc-text { color: var(--oc-amber-text); }
+.hc-names { list-style: none; margin: 0; padding: 0; }
+.hc-name { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(219, 207, 207, 0.08); }
+.hc-photo {
+    position: relative;
+    flex: 0 0 44px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--oc-border, rgba(219, 207, 207, 0.12));
+    border-radius: 50%;
+    background: var(--oc-surface-2, #211116);
+    color: var(--oc-text-soft, #DBD5D3);
+    font-size: 0.75rem;
+}
+.hc-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hc-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; font-size: 0.75rem; color: var(--oc-text-secondary, #B8AEAE); }
+.hc-who strong { font-size: 0.875rem; font-weight: 620; color: var(--oc-text, #F3F0EC); overflow-wrap: anywhere; }
+.hc-actions { flex: 0 0 auto; display: flex; gap: 6px; }
+.hc-actions .lam-manual-act { min-height: 44px; }

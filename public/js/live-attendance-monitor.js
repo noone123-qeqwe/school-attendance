@@ -14,6 +14,12 @@
         return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
     }
 
+    const LOCATION_WARNINGS = {
+        mock: 'Phone says a fake GPS app is used',
+        jump: 'Location moved too fast',
+        frozen: 'Location never moves',
+    };
+
     function methodLabel(student) {
         if (student.released) {
             return student.has_captured_selfie ? 'Released · QR & Selfie' : 'Released · Checks complete';
@@ -21,6 +27,7 @@
         if (student.needs_check) {
             return (student.monitoring_status === 'unreliable_gps' ? 'Weak GPS' : 'Phone not responding') + (student.last_verified ? ' · Last confirmed ' + student.last_verified : '');
         }
+        if (LOCATION_WARNINGS[student.location_warning]) return LOCATION_WARNINGS[student.location_warning];
         if (student.verification_channel === 'peer_biometric') {
             const voucher = student.voucher_student_name ? ' · ' + student.voucher_student_name : '';
             const dist = student.distance ? ' · ' + student.distance + ' GPS' : '';
@@ -37,6 +44,7 @@
         if (student.status === 'Escaped') {
             return 'GPS · Left' + (student.escaped_at ? ' at ' + student.escaped_at : '');
         }
+        if (student.fingerprint_only) return 'Fingerprint only · No face check';
         if (student.has_captured_selfie) {
             return student.distance
                 ? 'QR & Selfie · ' + student.distance + ' GPS (Verified)'
@@ -755,6 +763,8 @@
                     raw_status: String(row.raw_status || row.status || 'Missing'),
                     can_release: row.can_release === true && typeof this.opts.onRelease === 'function',
                     released: row.released === true,
+                    fingerprint_only: row.fingerprint_only === true,
+                    location_warning: row.location_warning ? String(row.location_warning) : '',
                     needs_check: row.needs_check === true, monitoring_status: String(row.monitoring_status || ''),
                     is_checked_in: Boolean(row.is_checked_in || ['Present', 'Late', 'Outside Area', 'Escaped'].includes(row.status)),
                     time: String(row.time || '—'),
@@ -844,7 +854,8 @@
 
             const presentPct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0;
             const latePct = total > 0 ? Math.min(100 - presentPct, Math.round((late / total) * 100)) : 0;
-            const alertsCount = outside + escaped + Number(stats.needs_check || 0);
+            const alertsCount = outside + escaped + Number(stats.needs_check || 0)
+                + allStudents.filter(function (s) { return s.location_warning && !s.needs_check && s.status !== 'Outside Area'; }).length;
 
             this.lastStats = {
                 total: total,
@@ -897,7 +908,7 @@
             } else if (this.activeFilter === 'absent') {
                 list = all.filter(function (s) { return s.status === 'Absent'; });
             } else if (this.activeFilter === 'alerts') {
-                list = all.filter(function (s) { return s.status === 'Outside Area' || s.status === 'Escaped' || s.needs_check; });
+                list = all.filter(function (s) { return s.status === 'Outside Area' || s.status === 'Escaped' || s.needs_check || s.location_warning; });
             } else if (this.activeFilter === 'unmarked') {
                 list = all.filter(function (s) { return !s.is_checked_in && s.status !== 'Absent'; });
             }
@@ -1030,7 +1041,9 @@
             const newBadge = isNew ? '<span class="lam-new-pill">New</span>' : '';
             const checkBadge = student.needs_check
                 ? '<span class="lam-new-pill is-check" title="The phone cannot confirm this student is in class. Please look, then mark their status.">Check Student</span>'
-                : '';
+                : student.location_warning
+                    ? '<span class="lam-new-pill is-check" title="The location of this phone may not be real. This is not proof. Please look if the student is in the room, then mark their status.">Check Location</span>'
+                    : '';
 
             return '<article class="lam-student-row ' + meta.cls + (isNew ? ' is-new-arrival' : '') + (this.canOverride ? ' has-actions' : '') + '" data-lam-student-id="' + student.id + '">'
                 + '<div class="lam-row-identity">'

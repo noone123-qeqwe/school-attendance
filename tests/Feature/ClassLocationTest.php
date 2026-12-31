@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\ClassLocation;
 use App\Models\Setting;
@@ -401,14 +402,14 @@ class ClassLocationTest extends TestCase
         return $student;
     }
 
-    private function scan(User $student, int $session, float $metersNorth, float $accuracy): TestResponse
+    private function scan(User $student, int $session, float $metersNorth, float $accuracy, bool $mock = false): TestResponse
     {
         $this->flushSession();
 
         return $this->actingAs($student)->postJson(route('qr.scan.process'), [
             'token' => AttendanceSession::find($session)->token, 'device_key' => 'phone-'.$student->id,
             'latitude' => self::LAT + $metersNorth * self::METER, 'longitude' => self::LNG,
-            'accuracy' => $accuracy, 'location_timestamp_ms' => now()->getTimestampMs(),
+            'accuracy' => $accuracy, 'location_timestamp_ms' => now()->getTimestampMs(), 'location_is_mock' => $mock,
         ]);
     }
 
@@ -440,6 +441,87 @@ class ClassLocationTest extends TestCase
         $next = $this->start($this->place('saved', 0, null))->assertOk()->assertJsonPath('center.other_room', false)->json('session_id');
         $this->scan($two, $next, 5, 8)->assertOk()->assertJsonPath('success', true);
         $this->scan($four, $next, 200, 8)->assertStatus(422)->assertJsonPath('error_type', 'outside_classroom');
+    }
+
+    public function test_signs_of_a_fake_location_only_ask_the_teacher_to_look(): void
+    {
+        foreach (['require_biometric', 'enforce_device_binding', 'anti_proxy_device_check'] as $key) {
+            Setting::set($key, '0');
+        }
+        $session = $this->start($this->place('device', 0, 5))->assertOk()->json('session_id');
+        [$honest, $app, $still, $wifi, $jumper] = array_map(fn (int $n) => $this->student($n), [1, 2, 3, 4, 5]);
+        $all = [$honest, $app, $still, $wifi, $jumper];
+        foreach ($all as $student) {
+            $this->scan($student, $session, 1, 4, $student->is($app))->assertOk();
+            $this->refresh($session);
+        }
+        $check = function (User $student, float $meters, float $accuracy, array $more = []) use ($session) {
+            $this->flushSession();
+
+            return $this->actingAs($student)->postJson(route('student.presence.verify'), $more + ['session_id' => $session, 'device_key' => 'phone-'.$student->id,
+                'latitude' => self::LAT + $meters * self::METER, 'longitude' => self::LNG, 'accuracy' => $accuracy, 'location_timestamp_ms' => now()->getTimestampMs()])->assertOk();
+        };
+        $seen = function (?User $as = null) use ($session): array {
+            $this->flushSession();
+
+            return collect($this->actingAs($as ?? $this->teacher)->getJson($as ? route('student-assistant.sessions.clockins', $session) : route('teacher.qr.clockins', ['session_id' => $session]))->assertOk()->json('clockins'))
+                ->filter(fn ($row) => $row['location_warning'])->pluck('location_warning', 'name')->all();
+        };
+        $this->assertSame([$app->name => 'mock'], $seen());
+
+        // One old reading sent many times is a slow phone, not a frozen one.
+        $old = now()->getTimestampMs();
+        foreach (range(1, 9) as $i) {
+            $check($honest, 1, 4, ['location_timestamp_ms' => $old]);
+        }
+        foreach (range(1, 10) as $i) {
+            $this->travel(45)->seconds();
+            $check($honest, 1 + $i / 10, 4);
+            $check($still, 1, 4);
+            $check($wifi, 1, 14);
+        }
+        $this->assertEquals([$app->name => 'mock', $still->name => 'frozen'], $seen());
+
+        // Nobody is refused or marked by a sign alone.
+        foreach ([$app, $still] as $student) {
+            $this->assertDatabaseHas('attendances', ['user_id' => $student->id, 'status' => 'Present', 'monitoring_status' => 'active']);
+        }
+
+        $check($jumper, 1, 4);
+        Attendance::where('user_id', $jumper->id)->update(['last_latitude' => self::LAT + 9000 * self::METER, 'last_location_check_at' => now()]);
+        $this->travel(5)->seconds();
+        $check($jumper, 1, 4);
+        $this->assertSame('jump', $seen()[$jumper->name]);
+        $check($jumper, 1, 4, ['location_is_mock' => true]);
+        $this->assertSame('mock', $seen()[$jumper->name]);
+
+        // The teacher looked: the mark is settled.
+        $this->flushSession();
+        $this->actingAs($this->teacher)->postJson(route('teacher.qr.override'), ['session_id' => $session, 'student_id' => $still->id, 'status' => 'Present'])->assertOk();
+        $this->assertArrayNotHasKey($still->name, $seen());
+
+        // A student assistant is a classmate and does not see it.
+        \App\Models\ClassStudentAssistant::forceCreate(['subject_id' => $this->subject->id, 'student_id' => $honest->id, 'assigned_by_teacher_id' => $this->teacher->id, 'active_slot' => 1, 'starts_at' => now()->subHour(), 'expires_at' => now()->addDay()]);
+        $this->assertSame([], $seen($honest));
+    }
+
+    public function test_the_head_count_is_only_in_test_classes_and_undo_keeps_the_check_in_time(): void
+    {
+        $page = fn () => $this->actingAs($this->teacher)->get(route('teacher.qr', $this->subject->code))->assertOk();
+        $page()->assertDontSee('id="headCount"', false)->assertDontSee('head-count.js', false);
+        $session = $this->start($this->place('device', 0, 5))->assertOk()->json('session_id');
+        $student = $this->student(1);
+        $record = Attendance::forceCreate(['user_id' => $student->id, 'subject_id' => $this->subject->id, 'subject_code' => $this->subject->code, 'subject_name' => $this->subject->name,
+            'class' => 'A', 'session_id' => $session, 'date' => now('Asia/Manila')->toDateString(), 'time_in' => now('Asia/Manila')->format('H:i:s'), 'checked_in_at' => now(), 'status' => 'Present', 'method' => 'qr']);
+        $time = $record->time_in;
+        $this->travel(9)->minutes();
+        foreach (['Absent', 'Present'] as $status) {
+            $this->actingAs($this->teacher)->postJson(route('teacher.qr.override'), ['session_id' => $session, 'student_id' => $student->id, 'status' => $status])->assertOk();
+        }
+        $this->assertSame((string) $time, (string) $record->fresh()->time_in);
+
+        $this->subject->update(['code' => 'TEST-HC1', 'name' => 'Head count '.\App\Services\TestDataService::LABEL]);
+        $page()->assertSee('id="headCount"', false)->assertSee('head-count.js', false);
     }
 
     public function test_the_teacher_is_warned_when_students_are_refused_from_one_far_place_and_moving_the_center_fixes_it(): void

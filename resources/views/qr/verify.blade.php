@@ -92,7 +92,7 @@
             <div id="faceAttendanceNotice" class="face-match-disclosure">
                 <p class="face-match-note" role="note">
                     <i class="bi bi-camera" aria-hidden="true"></i>
-                    <span>Look straight at the camera. We’ll check five samples for liveness and a match to your saved face.</span>
+                    <span>Look straight at the camera. We’ll check five samples for liveness and a match to your saved face. You may also be asked to turn your head.</span>
                 </p>
                 <details class="face-match-details">
                     <summary>How we use your camera</summary>
