@@ -269,7 +269,7 @@ html.projector-open, html.projector-open body { overflow: hidden; }
 
 <div class="container-fluid px-0 px-md-3">
     <div id="mainSection" class="lam-page-wrap">
-        {{-- 1. Compact Top Utility Strip (Breadcrumb + Submissions + Chime) --}}
+        {{-- 1. Compact Top Utility Strip (Breadcrumb + Submissions) --}}
         <nav class="lam-utility-bar" aria-label="Attendance session utilities">
             <div class="lam-utility-left">
                 <div class="lam-breadcrumb" aria-label="Breadcrumb">
@@ -307,11 +307,6 @@ html.projector-open, html.projector-open body { overflow: hidden; }
                         <span>Assistant Submissions</span>
                     </a>
                 @endif
-                <button type="button" id="soundToggleBtn" class="lam-util-btn lam-chime-btn is-on" title="Toggle clock-in audio chimes" aria-pressed="true">
-                    <i class="bi bi-volume-up-fill" id="soundIcon" aria-hidden="true"></i>
-                    <span class="d-none d-sm-inline" id="soundText">Chime On</span>
-                    <span class="lam-chime-dot" id="soundDot" aria-hidden="true"></span>
-                </button>
             </div>
         </nav>
 
@@ -487,7 +482,6 @@ function escapeHtml(value) {
 }
 
 let sharedAudioCtx = null;
-let clockInSoundEnabled = true;
 let currentSession = @json($activeSessionPayload ?? null);
 const CAMPUS_GPS_ANCHOR = @json($campusGpsAnchor);
 const CLASS_RECORDS_URL = @json(route('teacher.classroom.show', $subject->code));
@@ -595,7 +589,6 @@ const headCount = headCountBox && window.HeadCount
     : null;
 
 openProjectorFromQrBtn?.addEventListener('click', openProjectorMode);
-document.getElementById('soundToggleBtn')?.addEventListener('click', toggleClockInSound);
 document.getElementById('closeProjectorBtn')?.addEventListener('click', closeProjectorMode);
 document.getElementById('projectorLiveToggle')?.addEventListener('click', ({ currentTarget }) => {
     currentTarget.setAttribute('aria-expanded', String(currentTarget.getAttribute('aria-expanded') !== 'true'));
@@ -920,32 +913,8 @@ startBtn.addEventListener('click', async () => {
     }
 });
 
-// Audio chime handling
-function toggleClockInSound() {
-    clockInSoundEnabled = !clockInSoundEnabled;
-    const btn = document.getElementById('soundToggleBtn');
-    const icon = document.getElementById('soundIcon');
-    const text = document.getElementById('soundText');
-
-    if (btn) {
-        btn.classList.toggle('is-on', clockInSoundEnabled);
-        btn.setAttribute('aria-pressed', clockInSoundEnabled ? 'true' : 'false');
-    }
-
-    if (clockInSoundEnabled) {
-        if (icon) icon.className = 'bi bi-volume-up-fill';
-        if (text) text.textContent = 'Chime On';
-        showTeacherToast('Attendance audio chimes enabled', 'info');
-        playClockInChime();
-    } else {
-        if (icon) icon.className = 'bi bi-volume-mute-fill';
-        if (text) text.textContent = 'Muted';
-        showTeacherToast('Attendance audio chimes muted', 'info');
-    }
-}
-
+/** A short sound when a student checks in. */
 function playClockInChime() {
-    if (!clockInSoundEnabled) return;
     try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;

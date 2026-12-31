@@ -15,7 +15,7 @@
     padding-bottom: 18px;
 }
 
-/* ── 1. Top Utility Bar (Breadcrumb + Submissions + Chime) ────────────────── */
+/* ── 1. Top Utility Bar (Breadcrumb + Submissions) ────────────────── */
 .lam-utility-bar {
     display: flex;
     flex-wrap: wrap;
@@ -149,24 +149,6 @@
 
 .lam-util-btn:hover i {
     color: var(--oc-text, #F3F0EC);
-}
-
-.lam-chime-btn.is-on i {
-    color: var(--oc-emerald, #45C997);
-}
-
-.lam-chime-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--oc-text-muted, #A39698);
-    flex-shrink: 0;
-    transition: background-color 160ms ease, box-shadow 160ms ease;
-}
-
-.lam-chime-btn.is-on .lam-chime-dot {
-    background: var(--oc-emerald, #45C997);
-    box-shadow: 0 0 0 3px rgba(69, 201, 151, 0.22);
 }
 
 /* ── Main Shell (Transparent Modular Stack — No Double-Boxed Wrapper) ────── */
