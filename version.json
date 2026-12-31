@@ -1,33 +1,33 @@
 {
-    "version": "9.1.350",
-    "installed_version": "9.1.350",
-    "release_id": "20261231.014",
-    "build": "20261231.014",
-    "commit": "2866b0c",
+    "version": "9.1.351",
+    "installed_version": "9.1.351",
+    "release_id": "20261231.015",
+    "build": "20261231.015",
+    "commit": "f22df50",
     "release_date": "2026-12-31",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.350",
+        "version": "9.1.351",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Tidier live attendance on phones, clearer audit log download, and small wording fixes"
+            "Clearer map for marking a room"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.350",
-            "build": "20261231.014",
+            "version": "9.1.351",
+            "build": "20261231.015",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.350",
-            "build": "20261231.014",
-            "sw_version": "v20261231014",
+            "version": "9.1.351",
+            "build": "20261231.015",
+            "sw_version": "v20261231015",
             "min_supported_version": null
         },
         "android": {
