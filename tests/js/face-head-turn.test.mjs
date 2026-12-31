@@ -54,9 +54,9 @@ test('shows each arrow only after a random wait, and finishes in the given order
     assert.ok(waitFor(.99) - waitFor(0) > 1500);
 });
 
-test('a second turn that comes too early, too late or to the wrong side stops the scan', () => {
-    const early = [45, 45], wrong = [-45, -45], late = Array(27).fill(0);
-    for (const mistake of [early, wrong, late]) {
+test('a second turn that comes too early or to the wrong side stops the scan', () => {
+    const early = [45, 45], wrong = [-45, -45];
+    for (const mistake of [early, wrong]) {
         const { tracker, show, arrow } = start();
         const again = () => {
             if (mistake === early) show([0, 0, 0]);
@@ -70,6 +70,49 @@ test('a second turn that comes too early, too late or to the wrong side stops th
         assert.match(first.message, /wait for the arrow/);
         assert.equal(again().failed, true);
         assert.equal(tracker.done(), false);
+    }
+});
+
+test('somebody who is not ready for the arrow gets another one, as often as needed', () => {
+    const { tracker, show, arrow } = start(['left', 'right']);
+    for (let i = 0; i < 5; i++) {
+        arrow();
+        const late = show(Array(27).fill(0)).find(s => 'failed' in s);
+        assert.equal(late.failed, false);
+        assert.equal(late.side, null, 'the arrow goes away and a new wait begins');
+        assert.match(late.message, /No rush/);
+    }
+    // Late turns do not use up the one mistake.
+    arrow();
+    assert.equal(show([-45, -45]).findLast(s => 'failed' in s).failed, false);
+    // A turn that began and then stopped starts over too, instead of hanging.
+    arrow();
+    assert.equal(show([20, null, ...Array(55).fill(0)]).some(s => s.failed === false), true);
+    arrow();
+    show([45, 45, 45, 0]);
+    arrow();
+    show([-45, -45, -45]);
+    assert.equal(tracker.done(), true);
+});
+
+test('the first straight look gets more room after a moment, but never a turned head', () => {
+    const first = (yaw, at) => {
+        const tracker = createTurnTracker(['left']);
+        for (let now = 0; now <= 10000; now += 100) if (tracker.observe(seen(yaw), now).keep) return now;
+        return null;
+    };
+    assert.ok(first(5) <= 100);
+    const later = first(12);
+    assert.ok(later >= turnRules.frontLaterMs && later <= turnRules.frontLaterMs + 200, String(later));
+    assert.equal(first(16), null);
+});
+
+test('the page asks for a turn only while an arrow shows', async () => {
+    const { readFileSync } = await import('node:fs');
+    const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
+    assert.match(read('resources/js/attendance-face-guidance.js'), /onGuide\?\..*step\.message, step\.state, false, step\.side\)/);
+    for (const file of ['public/js/qr-verify.js', 'public/js/device-authorization.js', 'resources/views/auth/login.blade.php']) {
+        assert.match(read(file), /done \? '[^']+' : side \? 'Turn [^']+' : 'Look straight/, file);
     }
 });
 

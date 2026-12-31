@@ -415,6 +415,17 @@ A sign-in with a face on a device that is not registered to the account, and eve
   | Simulated people, quick or slow to react | not measured | 100% |
   | Simulated people who go the wrong way 15% of the time | not measured | about 89% |
 
+  **Slow is no mistake (31 December 2026):** a real phone scan stopped before its first turn. The page asked for a turn while it still waited for a straight look, wanted that look straighter (0.10) than the five samples do, and gave up after 12 seconds. Now the page asks for a turn only while an arrow shows, the straight look may be 0.14 off after 1.5 seconds, and only the time of the whole check counts. Not turning within 2.5 seconds starts that turn over with a new random wait. Turning too early or the other way still counts, and one is forgiven. Two people in the picture are now named as the reason.
+
+  | Replayed against the page, 70 ms per picture | Before | Now |
+  | --- | ---: | ---: |
+  | Two recorded videos of the owner turning, looped | 11.0%, 0.3% | 11.3%, 0.5% |
+  | Made-up recordings | 17% | 20% |
+  | Simulated people who are slow to react (about 2 seconds) | 44% | 100% |
+  | Simulated people who are not ready for half of the arrows | 31% | 100% |
+
+  A longer time to react was tried and not used: 3.5 seconds let 30% of the made-up recordings through. In the owner's videos the server accepted all 14 pictures that were 0.10 to 0.14 off by the page's reading.
+
   The people are simulated, so real tries are still needed. This part runs in the page, so it stops recordings held up to the camera, not a changed page.
 - The normal frontal, liveness and match checks are unchanged and still run after the turns pass.
 - `FACE_TURN_CHECK_USER_IDS` lists the accounts that need it. `*` means everyone and an empty value turns it off. The default is user 2 while it is being tested.

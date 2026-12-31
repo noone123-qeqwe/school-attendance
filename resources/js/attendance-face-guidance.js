@@ -7,7 +7,7 @@ import {
 import { createCaptureControls } from './face-capture-controls.js';
 import { canShowOutline, createFaceOutline, createOutlineSampler, measureOutline, traceOutline } from './face-outline.js';
 import { createFarFaceFinder, createFrameStack } from './face-frame-stack.js';
-import { createTurnArrow, createTurnTracker, endTurns, isMirroredPreview, turnPoints, turnRules } from './face-head-turn.js';
+import { createTurnArrow, createTurnTracker, endTurns, isMirroredPreview, turnPoints } from './face-head-turn.js';
 export {
     buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis,
     detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks, resolveCaptureLimits,
@@ -918,7 +918,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
     let turned = 0;
     const ticketEnd = startedAt + Number(expiresIn) * 1000 - 6000;
     const copies = [];
-    let front = null, previousTime = -1, stepAt = performance.now();
+    let front = null, previousTime = -1;
     // Copying is fast. Compressing is slow, so it waits until the turns are over.
     const copy = longest => {
         const image = document.createElement('canvas');
@@ -931,12 +931,14 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
     };
     const pictures = turns.map(() => []);
     try {
+        onProgress?.(0, turns.length);
         while (!tracker.done()) {
             signal.throwIfAborted();
             const now = performance.now();
             if (document.hidden) throw new Error('Camera paused. Start a new scan.');
-            if (!(now < Math.min(stepAt + turnRules.turnMs, ticketEnd))) {
-                throw new Error('The head turn took too long. Try again and turn your head toward the arrow.');
+            // Getting ready may take a while, so only the time of the whole check counts.
+            if (!(now < ticketEnd)) {
+                throw new Error('Time is up. Try again: look straight at the camera, then turn your head when the arrow appears.');
             }
             if (video.readyState < 2 || video.currentTime === previousTime) {
                 await waitWithSignal(8, signal);
@@ -951,19 +953,13 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             const step = tracker.observe(turnPoints(points, canvas.width, canvas.height), now);
             if (step.failed) throw new Error('The turns did not follow the arrows. Try again: look straight, wait for each arrow, then turn.');
             if (step.failed === false) {
-                // A forgiven mistake starts this turn over, with new pictures and its full time.
+                // A late turn or a forgiven mistake starts this turn over, with new pictures.
                 pictures[step.turn] = [];
-                stepAt = performance.now();
             }
             if (step.keep && step.turn < 0) {
                 front = copy(Infinity);
-                stepAt = performance.now();
-                onProgress?.(0, turns.length);
             } else if (step.keep) pictures[step.turn].push(copy(640));
-            if (step.finished) {
-                stepAt = performance.now();
-                onProgress?.(step.turn + 1, turns.length);
-            }
+            if (step.finished) onProgress?.(step.turn + 1, turns.length);
             // The arms grow with the turn itself and meet when every turn is done.
             if (step.turn >= 0) {
                 const reached = step.finished ? 1 : step.keep ? .95 : step.amount;
@@ -972,7 +968,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             outline?.show(step.state === 'invalid' ? 'invalid' : 'valid', turned);
             // Only once the random wait is over, so the next side is never shown early.
             arrow.point(step.side);
-            onGuide?.(step.message, step.state);
+            onGuide?.(points?.faceLandmarks?.length > 1 ? 'Only one person can be in the picture.' : step.message, step.state, false, step.side);
             // Leave the page time to draw, but do not miss a fast turn.
             await waitWithSignal(Math.max(8, 40 - (performance.now() - now)), signal);
         }

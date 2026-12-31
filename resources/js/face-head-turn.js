@@ -4,6 +4,8 @@
 // The same five points as the server's detector: right eye, left eye, nose tip, mouth corners.
 const pairs = [[33, 133], [263, 362], [1, 1], [61, 61], [291, 291]];
 export const turnRules = { reach: .40, started: .08, keep: 3, trust: 5, front: .10, turnMs: 12000,
+    // Somebody still settling in gets a little more room for the first straight look.
+    frontLater: .14, frontLaterMs: 1500,
     // Between turns: how straight counts as looking ahead, the random wait in ms, the time to react
     // to the arrow, and the mistakes allowed. Chosen on recorded head turns, see the docs.
     centre: .20, waitMin: 500, waitMax: 2500, reactMs: 2500, strikes: 1 };
@@ -52,28 +54,32 @@ export function noseShift(front, turned) {
  * Before every turn the person looks straight ahead until the arrow appears, after a random wait.
  * A recording cannot know that moment, so it turns too early or to the wrong side. A few such
  * mistakes are allowed, because people make them too. Then the scan has `failed`.
+ * Not turning in time is no mistake: the turn starts over with a new random wait. On simulated scans
+ * that helps slow people a lot and recordings very little. A longer time to react helps recordings more.
  * Up to three pictures are kept as the head passes through a turn, and the server needs only one
  * good one. The face is often lost during a fast or wide turn, so pictures taken right after it
  * moved the right way are kept too.
  */
 export function createTurnTracker(turns, rules = turnRules, random = Math.random) {
-    let front = null, steady = 0, step = 0, strikes = 0;
+    let front = null, firstSeen = null, steady = 0, step = 0, strikes = 0;
     // While waiting: pictures in a row that look ahead, and when the arrow appears.
     let waiting = true, ahead = 0, arrowAt = null, away = 0;
     // During a turn.
     let shownAt = 0, taken = 0, sure = 0, toward = null, best = 0, wrong = 0, flipped = false, across = 0;
     const wait = () => { waiting = true; ahead = away = 0; arrowAt = null; };
     const begin = now => { shownAt = now; waiting = flipped = false; taken = sure = best = wrong = across = 0; toward = null; };
-    const strike = message => {
-        strikes++;
+    const again = (message, failed = false) => {
         wait();
-        return { keep: false, turn: step, side: null, finished: false, amount: null, state: 'adjust', message, failed: strikes > rules.strikes };
+        return { keep: false, turn: step, side: null, finished: false, amount: null, state: 'adjust', message, failed };
     };
+    const strike = message => again(message, ++strikes > rules.strikes);
     return {
         done: () => step >= turns.length,
         observe(points, now = 0) {
             if (!front) {
-                steady = points && Math.abs(frontOffset(points)) <= rules.front ? steady + 1 : 0;
+                if (points) firstSeen ??= now;
+                const limit = firstSeen !== null && now - firstSeen >= rules.frontLaterMs ? rules.frontLater : rules.front;
+                steady = points && Math.abs(frontOffset(points)) <= limit ? steady + 1 : 0;
                 if (steady >= 2) front = points;
                 return { keep: Boolean(front), turn: -1, side: null, state: front ? 'valid' : points ? 'adjust' : 'invalid',
                     message: points ? 'Look straight at the camera.' : 'Keep your face in the picture.' };
@@ -100,7 +106,9 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
             // passes the middle on its way there, or stays on the new side.
             if (seen && toward <= -rules.reach) { flipped = true; across = 0; }
             else if (seen && flipped) flipped = toward >= rules.reach && ++across < rules.trust;
-            if (!taken && best < rules.reach && now - shownAt > rules.reactMs) return strike('Too slow. Look straight and wait for the arrow.');
+            // A turn that has begun gets twice the time. No turn can hang after that.
+            const late = best < rules.reach && now - shownAt > rules.reactMs * (taken ? 2 : 1);
+            if (!sure && (late || now - shownAt > rules.turnMs)) return again('No rush. Look straight and wait for the next arrow.');
             const reached = seen && toward >= rules.reach && !flipped;
             const lostInTurn = !seen && toward !== null && toward >= rules.started && !flipped;
             const keep = reached || (lostInTurn && taken < rules.keep);

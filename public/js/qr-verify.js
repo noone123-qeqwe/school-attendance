@@ -1167,9 +1167,9 @@ async function startFaceScan() {
             signal,
             expiresIn: challenge.expires_in,
             startedAt: optionsIssuedAt,
-            onGuide(message, state, done) {
+            onGuide(message, state, done, side) {
                 if (ovalGuide) ovalGuide.dataset.state = state;
-                const direction = done ? 'Hold on…' : 'Turn your head toward the arrow.';
+                const direction = done ? 'Hold on…' : side ? 'Turn your head toward the arrow.' : 'Look straight at the camera.';
                 if (instruction.textContent !== direction) instruction.textContent = direction;
                 setCameraStatus(message, state);
             },
