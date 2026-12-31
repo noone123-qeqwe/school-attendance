@@ -78,7 +78,7 @@ class PeerVouchPolicy
 
         if ($presence->last_accuracy !== null) {
             $acc = (float) $presence->last_accuracy;
-            if (!is_finite($acc) || $acc <= 0 || $acc > $maxAccuracy || ($effectiveDistance + $acc) > $radius) {
+            if (!is_finite($acc) || $acc <= 0 || $acc > $maxAccuracy || !app(LocationIntegrityService::class)->isInside($effectiveDistance, $radius, $acc)) {
                 return false;
             }
         }

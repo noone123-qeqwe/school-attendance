@@ -36,11 +36,12 @@ class GeofenceRadiusTest extends TestCase
         $this->assertSame($expected, LocationIntegrityService::defaultCampusRadius());
     }
 
-    public function test_a_25_meter_area_accepts_only_readings_that_fit_inside_it(): void
+    public function test_a_25_meter_area_accepts_only_readings_inside_it(): void
     {
         $integrity = new LocationIntegrityService();
 
-        foreach ([[5, 15, false], [20, 5, false], [10, 20, true], [24, 5, true], [40, 5, false]] as [$distance, $accuracy, $uncertain]) {
+        foreach ([[5, 15, true, false], [13, 20, true, false], [25, 25, true, false], [10, 26, false, true], [26, 5, false, true], [40, 20, false, true], [40, 5, false, false]] as [$distance, $accuracy, $inside, $uncertain]) {
+            $this->assertSame($inside, $integrity->isInside($distance, 25, $accuracy), "{$distance} m, exact to {$accuracy} m");
             $this->assertSame($uncertain, $integrity->isUncertainBoundary($distance, 25, $accuracy), "{$distance} m, exact to {$accuracy} m");
         }
     }

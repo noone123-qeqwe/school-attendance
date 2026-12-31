@@ -115,9 +115,18 @@ for (const seconds of [1, 2.9, 3.1, 4, 4.9, 8]) {
     });
 }
 
+test('verify page accepts a phone inside the area with a normal indoor signal', async () => {
+    // The area is 50 m here. The error reaches past the edge, but the phone itself is inside.
+    for (const [north, acc] of [[26, 40], [45, 10]]) {
+        const result = await runVerifyPage(singleFix(4, north, acc));
+        assert.equal(result.accepted, true, `${north} m, exact to ${acc} m: ${result.title}`);
+    }
+});
+
 test('verify page still refuses late fixes that are outside, at the edge, too weak or in disagreement', async () => {
     assert.equal((await runVerifyPage(singleFix(4, 120, 10))).accepted, false);
-    assert.equal((await runVerifyPage(singleFix(4, 45, 10))).accepted, false);
+    assert.equal((await runVerifyPage(singleFix(4, 55, 10))).accepted, false);
+    assert.equal((await runVerifyPage(singleFix(4, 60, 40))).accepted, false);
     assert.equal((await runVerifyPage(singleFix(4, 0, 51))).accepted, false);
     // One inside reading and one 150 m away, both late: never pick the convenient one.
     const disagreeing = (_, index) => (index === 0 ? { delay: 4, north: 10, acc: 10 } : (index === 1 ? { delay: 1, north: 160, acc: 10 } : null));
@@ -241,12 +250,12 @@ async function lastCheck(sensor) {
     let result = null;
     world.sandbox.getFreshStablePosition().then((value) => { result = value; });
     await world.run(30000, () => result);
-    const inside = Boolean(result.fix) && Math.abs(result.fix.lat - LAT) * METERS_PER_DEGREE + result.fix.acc <= 50;
+    const inside = Boolean(result.fix) && Math.abs(result.fix.lat - LAT) * METERS_PER_DEGREE <= 50 && result.fix.acc <= 50;
     return { inside, seconds: world.elapsed() };
 }
 
 test('the check after the face scan keeps measuring while the answer is unclear', async () => {
-    const improving = await lastCheck((elapsed) => ({ delay: 1, north: 20, acc: elapsed < 6 ? 40 : 12 }));
+    const improving = await lastCheck((elapsed) => ({ delay: 1, north: elapsed < 6 ? 60 : 20, acc: elapsed < 6 ? 40 : 12 }));
     assert.equal(improving.inside, true);
     assert.ok(improving.seconds <= 10, `took ${improving.seconds}s`);
     const clear = await lastCheck(() => ({ delay: 1, north: 5, acc: 8 }));
@@ -255,7 +264,7 @@ test('the check after the face scan keeps measuring while the answer is unclear'
 });
 
 test('more time never lets an outside or unclear place in', async () => {
-    for (const [fix, limit] of [[{ north: 90, acc: 8 }, 10.1], [{ north: 45, acc: 10 }, 20.1], [{ north: 20, acc: 40 }, 20.1]]) {
+    for (const [fix, limit] of [[{ north: 90, acc: 8 }, 10.1], [{ north: 55, acc: 10 }, 20.1], [{ north: 60, acc: 40 }, 20.1]]) {
         const result = await lastCheck(() => ({ delay: 1, ...fix }));
         assert.equal(result.inside, false);
         assert.ok(result.seconds <= limit, `took ${result.seconds}s`);
@@ -263,7 +272,7 @@ test('more time never lets an outside or unclear place in', async () => {
 });
 
 test('the check after the face scan waits for a phone under trees', async () => {
-    const trees = await lastCheck((elapsed) => ({ delay: 1, north: elapsed < 14 ? 35 : 8, acc: elapsed < 14 ? 30 : 14 }));
+    const trees = await lastCheck((elapsed) => ({ delay: 1, north: elapsed < 14 ? 60 : 8, acc: elapsed < 14 ? 30 : 14 }));
     assert.equal(trees.inside, true);
     assert.ok(trees.seconds > 10 && trees.seconds <= 20.1, `took ${trees.seconds}s`);
 });
@@ -275,12 +284,12 @@ async function scanAgain(sensor, seconds = 40, refusal = 'location_uncertain') {
     vm.runInContext('noteLocationRefusal(refusal)', world.sandbox);
     const result = await pointCameraAt(world, 3, seconds);
     const off = Math.abs(result.location.lat - LAT) * METERS_PER_DEGREE;
-    return { inside: off + result.location.acc <= 25, held: world.elapsed() - 3, text: result.text, now: world.elapsed() };
+    return { inside: off <= 25 && result.location.acc <= 25, held: world.elapsed() - 3, text: result.text, now: world.elapsed() };
 }
 
-test('after an unclear result the next scan measures until the phone is surely in the room', async () => {
-    // Fifth floor under trees: 20 m off and only exact to 24 m, then better after 17 s without any step between.
-    const trees = (elapsed) => ({ delay: 1, north: elapsed < 17 ? 20 : 6, acc: elapsed < 17 ? 24 : 11 });
+test('after an unclear result the next scan measures until the phone is in the room', async () => {
+    // Fifth floor under trees: 30 m off and only exact to 24 m, then better after 17 s without any step between.
+    const trees = (elapsed) => ({ delay: 1, north: elapsed < 17 ? 30 : 6, acc: elapsed < 17 ? 24 : 11 });
     const first = openCamera(trees);
     assert.ok((await pointCameraAt(first, 3)).location.acc > 12);
     const again = await scanAgain(trees);

@@ -120,7 +120,7 @@ class WeakSignalPresenceTest extends TestCase
     {
         return [
             'inside, too imprecise' => [null, 10, 80],
-            'inside, error crosses the boundary' => [null, 25, 30],
+            'just outside, error crosses the boundary' => [null, 55, 30],
             'phone never settles on a position' => [['error_code' => 'weak_signal'], 0, 0],
         ];
     }

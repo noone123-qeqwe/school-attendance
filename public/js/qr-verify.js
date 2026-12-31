@@ -203,8 +203,13 @@ function getVerifyCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.content || CSRF;
 }
 
+// The same rule as LocationIntegrityService::isInside.
+function isInsideArea(distance, accuracy) {
+    return distance <= RADIUS_METERS && accuracy <= RADIUS_METERS;
+}
+
 function isNearBoundary(distance, accuracy) {
-    return distance + accuracy > RADIUS_METERS && distance - accuracy <= RADIUS_METERS;
+    return !isInsideArea(distance, accuracy) && distance - accuracy <= RADIUS_METERS;
 }
 
 function validFreshPosition(pos, maxAgeMs) {
@@ -279,7 +284,7 @@ async function getFreshStablePosition(signal, options) {
         isConclusive: function(estimate) {
             if (RADIUS_METERS <= 0 || CLASSROOM_LAT === null || CLASSROOM_LNG === null) return true;
             var distance = calculateDistance(estimate.lat, estimate.lng, CLASSROOM_LAT, CLASSROOM_LNG);
-            return distance + estimate.acc <= RADIUS_METERS
+            return isInsideArea(distance, estimate.acc)
                 || (distance - estimate.acc > RADIUS_METERS && Date.now() - startedAt >= 9500);
         },
     });
@@ -416,7 +421,7 @@ function requestLocation(options) {
             var dist = calculateDistance(lat, lng, CLASSROOM_LAT, CLASSROOM_LNG);
             console.debug('Teacher laptop proximity check:', { rawDistanceMeters: dist, finalDistanceMeters: dist, allowedRadiusMeters: RADIUS_METERS });
 
-            if (dist + accuracy > RADIUS_METERS) {
+            if (!isInsideArea(dist, accuracy)) {
                 if (isNearBoundary(dist, accuracy) || dist <= RADIUS_METERS) showLocationUncertainError(dist, accuracy);
                 else showOutsideClassroomError(dist, RADIUS_METERS);
                 return;
@@ -479,7 +484,7 @@ function requestLocation(options) {
         var isWithinBounds = false;
         if (RADIUS_METERS > 0 && CLASSROOM_LAT !== null && CLASSROOM_LNG !== null) {
             var rawDist = calculateDistance(candidatePos.coords.latitude, candidatePos.coords.longitude, CLASSROOM_LAT, CLASSROOM_LNG);
-            isWithinBounds = (rawDist + evalAcc <= RADIUS_METERS);
+            isWithinBounds = isInsideArea(rawDist, evalAcc);
         } else {
             isWithinBounds = true;
         }
@@ -564,7 +569,7 @@ function requestLocation(options) {
         if (fastCandidate) {
             if (RADIUS_METERS > 0 && CLASSROOM_LAT !== null && CLASSROOM_LNG !== null) {
                 var earlyDist = calculateDistance(fastCandidate.coords.latitude, fastCandidate.coords.longitude, CLASSROOM_LAT, CLASSROOM_LNG);
-                if (earlyDist + fastCandidate.coords.accuracy <= RADIUS_METERS) {
+                if (isInsideArea(earlyDist, fastCandidate.coords.accuracy)) {
                     var fastLabel = (bestEstimate && bestEstimate.clustered)
                         ? 'Location confirmed (' + bestEstimate.sampleCount + '-fix average)'
                         : 'Location confirmed (±' + Math.round(fastCandidate.coords.accuracy) + 'm)';
@@ -617,7 +622,7 @@ function requestLocation(options) {
             if (priorEstimate && priorEstimate.consistent && priorEstimate.acc <= GPS_MAX_ACCEPTABLE_ACCURACY
                 && RADIUS_METERS > 0 && CLASSROOM_LAT !== null && CLASSROOM_LNG !== null) {
                 var priorDist = calculateDistance(priorEstimate.lat, priorEstimate.lng, CLASSROOM_LAT, CLASSROOM_LNG);
-                if (priorDist + priorEstimate.acc > RADIUS_METERS) {
+                if (!isInsideArea(priorDist, priorEstimate.acc)) {
                     if (isNearBoundary(priorDist, priorEstimate.acc) || priorDist <= RADIUS_METERS) {
                         showLocationUncertainError(priorDist, priorEstimate.acc);
                     } else {
@@ -704,7 +709,7 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
             return;
         }
         var currentDistance = calculateDistance(latitude, longitude, CLASSROOM_LAT, CLASSROOM_LNG);
-        if (currentDistance + accuracy > RADIUS_METERS) {
+        if (!isInsideArea(currentDistance, accuracy)) {
             if (isFace) resetFaceSubmission();
             if (isNearBoundary(currentDistance, accuracy) || currentDistance <= RADIUS_METERS) showLocationUncertainError(currentDistance, accuracy);
             else showOutsideClassroomError(currentDistance, RADIUS_METERS);

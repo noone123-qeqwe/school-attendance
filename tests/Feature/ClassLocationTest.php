@@ -441,7 +441,7 @@ class ClassLocationTest extends TestCase
         // In the other room, in the usual room, and too close to the edge to be sure.
         $this->scan($one, $session, 205, 8)->assertOk()->assertJsonPath('success', true);
         $this->scan($two, $session, 0, 8)->assertStatus(422)->assertJsonPath('error_type', 'outside_classroom');
-        $this->scan($three, $session, 220, 12)->assertStatus(422)->assertJsonPath('error_type', 'location_uncertain');
+        $this->scan($three, $session, 230, 12)->assertStatus(422)->assertJsonPath('error_type', 'location_uncertain');
 
         // The next week the class is in its usual room without anyone doing anything.
         $this->travel(7)->days();

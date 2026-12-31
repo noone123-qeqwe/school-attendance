@@ -29,14 +29,15 @@ class LowSignalCheckInTest extends TestCase
             // metres from teacher, reported accuracy, age in seconds, expected outcome
             'inside, precise' => [10, 5, 0, 'accepted'],
             'inside, normal indoor' => [10, 20, 0, 'accepted'],
-            'inside, weak' => [10, 45, 0, 'location_uncertain'],
-            'inside, at the accuracy limit' => [10, 50, 0, 'location_uncertain'],
+            'inside, weak' => [10, 45, 0, 'accepted'],
+            'inside, at the accuracy limit' => [10, 50, 0, 'accepted'],
             'inside, Wi-Fi only' => [10, 100, 0, 'unreliable_gps'],
             'inside, cell tower only' => [10, 500, 0, 'unreliable_gps'],
             'inside, approximate location' => [10, 2000, 0, 'unreliable_gps'],
             'just fits' => [29, 20, 0, 'accepted'],
-            'just does not fit' => [31, 20, 0, 'location_uncertain'],
-            'edge, precise' => [48, 5, 0, 'location_uncertain'],
+            'edge, precise' => [48, 5, 0, 'accepted'],
+            'just outside, precise' => [53, 5, 0, 'location_uncertain'],
+            'just outside, normal indoor' => [55, 20, 0, 'location_uncertain'],
             'outside, claims to be weak' => [80, 45, 0, 'location_uncertain'],
             'outside, precise' => [80, 5, 0, 'outside_classroom'],
             'outside, Wi-Fi only' => [150, 100, 0, 'unreliable_gps'],
@@ -48,7 +49,11 @@ class LowSignalCheckInTest extends TestCase
             'phone clock 15 seconds ahead' => [10, 10, -15, 'stale_location'],
             '25 m: beside the teacher' => [5, 15, 0, 'accepted', 25],
             '25 m: back of the room, precise' => [15, 8, 0, 'accepted', 25],
-            '25 m: back of the room, normal indoor' => [10, 20, 0, 'location_uncertain', 25],
+            // From a real phone in the room on 31 December 2026: 13 m from the pin, exact to 20 m.
+            '25 m: in the room, normal indoor' => [13, 20, 0, 'accepted', 25],
+            '25 m: in the room, but the phone knows less than the area' => [13, 30, 0, 'location_uncertain', 25],
+            '25 m: next door, normal indoor' => [30, 20, 0, 'location_uncertain', 25],
+            '25 m: across the yard, normal indoor' => [50, 20, 0, 'outside_classroom', 25],
             '25 m: outside, precise' => [40, 5, 0, 'outside_classroom', 25],
         ];
     }

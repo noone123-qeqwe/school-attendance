@@ -101,8 +101,8 @@ class GpsGeofencingHardeningTest extends TestCase
 
         // Boundary uncertainty partitioning
         $this->assertFalse($service->isUncertainBoundary(10.0, 0, 5.0));
-        $this->assertFalse($service->isUncertainBoundary(20.0, 50, 10.0)); // 20 + 10 <= 50 (provably inside)
-        $this->assertTrue($service->isUncertainBoundary(45.0, 50, 12.0));  // straddles 50m
+        $this->assertFalse($service->isUncertainBoundary(20.0, 50, 10.0)); // 20 + 10 <= 50 (inside)
+        $this->assertFalse($service->isUncertainBoundary(45.0, 50, 12.0)); // the phone's place is inside
         $this->assertTrue($service->isUncertainBoundary(55.0, 50, 12.0));  // straddles 50m
         $this->assertFalse($service->isUncertainBoundary(70.0, 50, 10.0)); // 70 - 10 > 50 (provably outside)
 
@@ -874,11 +874,11 @@ class GpsGeofencingHardeningTest extends TestCase
                 ->assertJsonPath('error_type', 'unreliable_gps')
                 ->assertJsonPath('max_accuracy', 65);
 
-            // Uncertain boundary (~50m north + ±62m = 112m > 100m) includes accuracy in JSON
+            // Uncertain boundary (~110m north ±62m, area 100m) includes accuracy in JSON
             $this->actingAs($studentA)->postJson(route('qr.scan.direct'), [
                 'code' => '801802',
                 'method' => 'code',
-                'latitude' => self::CLASSROOM_LAT + 0.00045, // ~50m north
+                'latitude' => self::CLASSROOM_LAT + 0.00099, // ~110m north
                 'longitude' => self::CLASSROOM_LNG,
                 'accuracy' => 62,
                 'location_timestamp_ms' => now()->getTimestampMs(),
@@ -886,7 +886,7 @@ class GpsGeofencingHardeningTest extends TestCase
                 ->assertJsonPath('error_type', 'location_uncertain')
                 ->assertJsonPath('accuracy', 62);
 
-            // Provably inside (~10m north + ±62m = 72m <= 100m) succeeds via 6-digit PIN!
+            // Inside (~10m north ±62m, area 100m) succeeds via 6-digit PIN!
             $this->actingAs($studentA)->postJson(route('qr.scan.direct'), [
                 'code' => '801802',
                 'method' => 'code',

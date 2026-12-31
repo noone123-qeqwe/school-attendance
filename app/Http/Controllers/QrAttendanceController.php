@@ -2227,7 +2227,7 @@ class QrAttendanceController extends Controller
                 ], $warningMeta($locked, $graceMinutes)), 200, $noStore);
             }
 
-            if ($distance + $accuracy <= $radius) {
+            if ($integrity->isInside($distance, $radius, $accuracy)) {
                 // Check for impossible velocity / teleportation leap INTO classroom (including <5s jumps)
                 if ($locked->last_latitude !== null && $locked->last_longitude !== null && $locked->last_location_check_at !== null) {
                     $prevLat = (float) $locked->last_latitude;

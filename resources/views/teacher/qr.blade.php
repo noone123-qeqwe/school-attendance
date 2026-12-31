@@ -1783,7 +1783,7 @@ async function checkRoomOnMap(fix) {
 let roomPlaces = @json($roomPlaces ?? []);
 let roomPlaceShown = Math.max(0, roomPlaces.findIndex((room) => room.now));
 let roomPlaceBusy = false;
-// A student's distance and the phone's error together must fit in the area, so little room is left from here on.
+// Phones that are this unsure in the room can also put a student outside the area.
 const WEAK_ROOM_ACCURACY_METERS = 15;
 let roomPlaceChanging = false;
 // '' for the usual room, 'new' for another room that is set at the start, 'moved' for the other room the class was just in.

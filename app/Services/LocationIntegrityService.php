@@ -21,8 +21,7 @@ class LocationIntegrityService
     /**
      * Maximum acceptable GPS uncertainty for a session geofence radius.
      * Strict 50m cap for standard <=50m classrooms; scales smoothly up to 100m
-     * for wider 100m–1000m geofences while distance + accuracy <= radius still
-     * guarantees the entire uncertainty circle stays inside the boundary.
+     * for wider 100m–1000m geofences. See isInside() for who is let in.
      */
     public static function maxAcceptableAccuracyForRadius(int $radius): float
     {
@@ -120,6 +119,17 @@ class LocationIntegrityService
         return max(self::MIN_SESSION_RADIUS_METERS, min(self::MAX_SESSION_RADIUS_METERS, $configured));
     }
 
+    /**
+     * Inside when the phone's place is within the radius and the phone knows it at least as well as the area is wide.
+     * Asking for the whole error circle to fit refused students in the room: indoors a phone is often 20 m unsure.
+     * The same rule is in qr-verify.js and student-scanner-modal.blade.php.
+     */
+    public function isInside(float $distance, int $radius, float $accuracy): bool
+    {
+        return $radius > 0 && is_finite($distance) && is_finite($accuracy)
+            && $accuracy > 0 && $accuracy <= $radius && $distance <= $radius;
+    }
+
     /** A close outside fix is inconclusive, but it must never count as inside. */
     public function isUncertainBoundary(float $distance, int $radius, float $accuracy): bool
     {
@@ -127,7 +137,7 @@ class LocationIntegrityService
             && is_finite($distance)
             && is_finite($accuracy)
             && $accuracy > 0
-            && $distance + $accuracy > $radius
+            && !$this->isInside($distance, $radius, $accuracy)
             && $distance - $accuracy <= $radius;
     }
 

@@ -414,7 +414,7 @@ function stopContinuousLocationWatch() {
 }
 
 // A reading this exact is used at once. A weaker one is only used when nothing better comes in time:
-// it would mostly be refused, because distance and uncertainty together must fit in the class area.
+// it is more often refused, because the phone then puts the student further from the room.
 const STUDENT_GOOD_ACCURACY_METERS = 12;
 
 function refreshStudentLocation(force = false) {
@@ -566,7 +566,7 @@ const CODE_LAST_SEEN_MS = 3000;
 let heldCode = null;
 
 // Upper floors, thick walls and trees make a phone slow or wrong at first. After such a refusal the next scan
-// knows where the room is, and measures until the phone is surely inside it. The rule itself stays the same.
+// knows where the room is, and measures until the phone is inside it. The rule itself stays the same.
 const CODE_HOLD_WEAK_SIGNAL_MS = 25000;
 const WEAK_SIGNAL_MEMORY_MS = 600000;
 let weakSignalRoom = null;
@@ -578,15 +578,16 @@ function noteLocationRefusal(data) {
     weakSignalRoom = { lat: Number(room.classroom_lat), lng: Number(room.classroom_lng), radius: Number(room.radius_meters), at: Date.now() };
 }
 
-function isSurelyInRoom(location, room) {
-    return window.GpsSampler.distanceMeters(location.lat, location.lng, room.lat, room.lng) + location.acc <= room.radius;
+// The same rule as LocationIntegrityService::isInside.
+function isInRoom(location, room) {
+    return location.acc <= room.radius && window.GpsSampler.distanceMeters(location.lat, location.lng, room.lat, room.lng) <= room.radius;
 }
 
 function locationMayStillImprove(now) {
     if (!scannerGpsVerificationEnabled || studentLocationWatchId === null || lastStudentGpsError?.reason === 'permission_denied') return false;
     const fresh = studentGeoCoords && now - studentGeoTimestamp < 5500;
     if (weakSignalRoom && window.GpsSampler && now - weakSignalRoom.at < WEAK_SIGNAL_MEMORY_MS) {
-        return !(fresh && isSurelyInRoom(studentGeoCoords, weakSignalRoom)) && now - heldCode.since <= CODE_HOLD_WEAK_SIGNAL_MS;
+        return !(fresh && isInRoom(studentGeoCoords, weakSignalRoom)) && now - heldCode.since <= CODE_HOLD_WEAK_SIGNAL_MS;
     }
     if (fresh && studentGeoCoords.acc <= STUDENT_GOOD_ACCURACY_METERS) return false;
     if (now - heldCode.since > CODE_HOLD_MAX_MS) return false;
