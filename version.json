@@ -1,33 +1,34 @@
 {
-    "version": "9.1.351",
-    "installed_version": "9.1.351",
-    "release_id": "20261231.015",
-    "build": "20261231.015",
-    "commit": "f22df50",
+    "version": "9.1.352",
+    "installed_version": "9.1.352",
+    "release_id": "20261231.016",
+    "build": "20261231.016",
+    "commit": "53834ed",
     "release_date": "2026-12-31",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.351",
+        "version": "9.1.352",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Clearer map for marking a room"
+            "Release the stronger check-in checks",
+            "Make cheating at check-in harder"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.351",
-            "build": "20261231.015",
+            "version": "9.1.352",
+            "build": "20261231.016",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.351",
-            "build": "20261231.015",
-            "sw_version": "v20261231015",
+            "version": "9.1.352",
+            "build": "20261231.016",
+            "sw_version": "v20261231016",
             "min_supported_version": null
         },
         "android": {
