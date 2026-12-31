@@ -1191,6 +1191,12 @@ async function startFaceScan() {
             canvas: document.getElementById('faceCaptureCanvas'),
             detector,
             poses: challenge.poses,
+            // The same hands-free scan as sign-in. The stricter one starts over at every small shake of a hand-held phone.
+            livenessMode: true,
+            quickCapture: true,
+            getReadyMs: 3000,
+            allowManual: false,
+            confirmReview: false,
             signal,
             expiresIn: challenge.expires_in,
             startedAt: optionsIssuedAt,
@@ -1243,7 +1249,10 @@ async function startFaceScan() {
         document.getElementById('btnCancelFace').hidden = true;
         document.querySelectorAll('#methodSelector button').forEach(button => button.disabled = true);
         status.textContent = 'Preparing samples…';
-        const framePayload = streamer ? await streamer.buildFinalPayload(frames) : { live_frames: frames };
+        // Waits until the ticket is old enough: the server refuses a scan that is finished too soon.
+        const framePayload = await guidance.buildFaceLoginPayload({
+            frames, streamer, startedAt: optionsIssuedAt, minElapsedMs: challenge.min_elapsed_ms, signal,
+        });
         await submitAttendance({
             biometric_method: 'face',
             face_challenge: challenge.id,

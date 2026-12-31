@@ -147,6 +147,51 @@ test('quick capture includes full stability, landmark checks and distinct sample
     }
 });
 
+test('the student gets time to settle in: a countdown from the moment the face is in place', async () => {
+    const c = camera(true);
+    const times = [], hints = [];
+    // Nobody in the picture for 50 seconds, then a face, which goes away once and moves the whole time.
+    c.options.detector.detectForVideo = () => {
+        const t = c.elapsed(), away = t < 50000 || (t > 51000 && t < 52500);
+        const box = c.face.boundingBox;
+        return { detections: away ? [] : [{ ...c.face, boundingBox: { ...box, originX: box.originX + (t < 55000 ? Math.floor(t / 80) % 2 * 60 : 0) } }] };
+    };
+    await c.context.captureSequence({
+        ...c.options, expiresIn: 150, livenessMode: true, quickCapture: true, confirmReview: false, getReadyMs: 3000,
+        onGuide: message => hints.push(message),
+        onProgress: () => times.push(c.elapsed()),
+    });
+    assert.ok(times[0] >= 55500 && times[0] < 57500, String(times[0]));
+    for (const left of [3, 2, 1]) assert.ok(hints.includes('Get ready · ' + left + '…'), String(left));
+    assert.equal(times.length, 5);
+});
+
+test('a slow phone that needs long to save a picture does not start over, but a lost face does', async () => {
+    const slowSaving = (saveMs, options = {}) => {
+        const c = camera(true);
+        c.context.FileReader = class {
+            readAsDataURL(blob) {
+                c.context.setTimeout(() => { this.result = 'jpeg-' + blob.frame; this.onload(); }, saveMs);
+            }
+        };
+        return { c, run: () => c.context.captureSequence({
+            ...c.options, livenessMode: true, quickCapture: true, confirmReview: false, ...options,
+        }) };
+    };
+    const slow = slowSaving(1800);
+    await slow.run();
+    assert.deepEqual(slow.c.progress, [1, 2, 3, 4, 5]);
+
+    const lost = slowSaving(10);
+    let goneAt = null;
+    lost.c.options.detector.detectForVideo = () => {
+        if (lost.c.progress.length === 2) goneAt ??= lost.c.elapsed();
+        return { detections: goneAt !== null && lost.c.elapsed() - goneAt < 1600 ? [] : [lost.c.face] };
+    };
+    await lost.run();
+    assert.deepEqual(lost.c.progress, [1, 2, 0, 1, 2, 3, 4, 5]);
+});
+
 test('quick capture waits through poor lighting instead of forcing frames at the target time', async () => {
     const c = camera(true);
     const ctx = c.options.canvas.getContext('2d');

@@ -16,10 +16,13 @@ class FaceAttendanceChallenge
     public const TURN_COUNT = 3;
     public const TURN_PICTURES = 3;
     public const TURN_TTL_SECONDS = 110;
+    // At check-in the student first gets time to position the phone and the face.
+    public const ATTENDANCE_TTL_SECONDS = 150;
+    public const ATTENDANCE_TURN_TTL_SECONDS = 180;
     public const MAX_FRAME_LENGTH = 240000;
 
-    public const ADMIT_INITIAL_TTL_SECONDS = 100;
-    public const ADMIT_MAX_WINDOW_SECONDS = 180;
+    public const ADMIT_INITIAL_TTL_SECONDS = 180;
+    public const ADMIT_MAX_WINDOW_SECONDS = 420;
 
     public function admitScan(Request $request, AttendanceSession $session, string $token): void
     {
@@ -56,7 +59,7 @@ class FaceAttendanceChallenge
     public function issue(Request $request, AttendanceSession $session): array
     {
         $withTurns = $this->isStrictCheckIn($request->user(), $session);
-        $remaining = max(1, min($withTurns ? self::TURN_TTL_SECONDS : self::TTL_SECONDS, $session->session_ends_at->timestamp - now()->timestamp));
+        $remaining = max(1, min($this->attendanceSeconds($request->user(), $session), $session->session_ends_at->timestamp - now()->timestamp));
         $challenge = $this->buildChallenge($remaining);
         if ($withTurns) {
             $challenge['turns'] = $this->randomTurns();
@@ -69,6 +72,12 @@ class FaceAttendanceChallenge
         ], $remaining);
 
         return $challenge;
+    }
+
+    /** How long one face check-in may take, from opening the camera to sending the pictures. */
+    public function attendanceSeconds(User $user, AttendanceSession $session): int
+    {
+        return $this->isStrictCheckIn($user, $session) ? self::ATTENDANCE_TURN_TTL_SECONDS : self::ATTENDANCE_TTL_SECONDS;
     }
 
     /** The server decides who needs head turns, so a page cannot leave them out. */

@@ -389,6 +389,20 @@ The drawn line was compared with a full landmark check of the exact video frame 
 
 The advice stops after 10 seconds per scan and never blocks one. No server limit changed. Not yet measured on a real phone.
 
+### Time to get in position, 31 December 2026
+
+At check-in no picture is taken until the student is ready. While the face is not in place the page only says what to change, and this waiting does not count as a failed scan. Once the face is in place a 3 second countdown runs ("Get ready"). Shaking does not stop it; losing the face for more than a second starts it again.
+
+The limits grew with it: one face check may take 150 seconds, or 180 with head turns (before: 70 and 110). A scanned code stays usable for the same student and class for 180 seconds, and at most 420 seconds with retries (before: 100 and 180). The place is still measured again when the pictures are sent. Sign-in and saving a face keep their old limits.
+
+### One quick scan everywhere, 31 December 2026
+
+The attendance page was the last one on the older scan: a third of the movement allowed per reading, a countdown, five pictures spread over a longer time and a Confirm button. On a hand-held phone it stayed on "Hold still" with every check green. It now uses the same quick, hands-free scan as sign-in, and `buildFaceLoginPayload()` waits until the ticket is old enough. The server's checks are the same for both.
+
+Measured with a webcam recording of the owner in a phone-shaped picture with made-up hand shake: all five pictures took about 14 seconds before and 3 to 8 after. The server's live-person scores were 1.0 for both, and a phone photo stayed at 0.0 to 0.01. A real phone was not measured.
+
+Every scan also started over whenever saving a picture took longer than 1.4 seconds, because that time counted as a lost face. Under strong made-up shake on a busy computer, 3 of 6 scans ran out of time and the others took 25 to 37 seconds. Now the time spent on saving does not count, and the same six took 6 to 9 seconds. A face that is really gone for 1.4 seconds still starts the scan over.
+
 ### Device authorization without a code, 23 December 2026
 
 By the owner's decision, a passed live face check on the device authorization page now signs the student in and opens the dashboard for every student. The SMS, email or recovery code step is skipped. The session stays temporary, the device is not remembered, and each grant is recorded as `device_auth_granted` with method `face`. This leaves the password and the face check as the only protections on an unrecognized device, and most accounts still use the MN3 liveness model. Photo and video tests on a phone camera are still open. Set `DEVICE_AUTH_REQUIRE_CODE=true` to bring the code step back.
@@ -425,6 +439,14 @@ A sign-in with a face on a device that is not registered to the account, and eve
   | Simulated people who are not ready for half of the arrows | 31% | 100% |
 
   A longer time to react was tried and not used: 3.5 seconds let 30% of the made-up recordings through. In the owner's videos the server accepted all 14 pictures that were 0.10 to 0.14 off by the page's reading.
+
+  **Turning too little (31 December 2026):** a turn counts from about 37 degrees, and many people stop near 28 so they can still see the screen. They got one new arrow after another until the time was up. The page now says "Turn a little more", does not start over while the head is well on its way (up to 5 seconds), and vibrates when a turn is done. The turn itself was not made smaller: in the owner's videos the server read a turn as smaller than the page did, and refused 6 of 14 pictures between 0.30 and 0.40. A turn finished within 0.4 seconds of the arrow now counts as too early, because nobody can react that fast. A crooked first picture is swapped for a straighter one before the first arrow, or one side needs a larger turn.
+
+  | Replayed against the page | Before this change | After |
+  | --- | ---: | ---: |
+  | Two recorded videos of the owner turning, looped | 12.8%, 0.3% | 11.9%, 0.1% |
+  | Made-up recordings | 21% | 27% |
+  | Simulated people who first turn only 28 degrees | 0% | 100% |
 
   The people are simulated, so real tries are still needed. This part runs in the page, so it stops recordings held up to the camera, not a changed page.
 - The normal frontal, liveness and match checks are unchanged and still run after the turns pass.

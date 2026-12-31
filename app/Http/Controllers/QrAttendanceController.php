@@ -2876,9 +2876,8 @@ class QrAttendanceController extends Controller
                 $authOptions['allowCredentials']
             ));
 
-            // Head turns take longer, so everything this check needs has to last as long as its ticket.
-            $window = $face && $faceChallenge->isStrictCheckIn($user, $session)
-                ? max(self::QR_SCAN_BUFFER_SECONDS, FaceAttendanceChallenge::TURN_TTL_SECONDS + 15) : self::QR_SCAN_BUFFER_SECONDS;
+            // Everything this check needs has to last as long as its ticket.
+            $window = $face ? $faceChallenge->attendanceSeconds($user, $session) + 15 : self::QR_SCAN_BUFFER_SECONDS;
             $cacheKey = 'webauthn_qr_challenge:'.$session->id.':'.app(FaceAttendanceChallenge::class)->bindingForAttendance($request);
             Cache::put($cacheKey, [
                 'challenge' => $challenge,

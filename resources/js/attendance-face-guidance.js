@@ -360,6 +360,7 @@ export async function captureSequence({
     livenessMode = false, allowManual = !livenessMode, confirmReview = true, countdownMs = captureQuality.countdownMs,
     quickCapture = false,
     minElapsedMs = 3600,
+    getReadyMs = 0,
 }) {
     if (![3, 5].includes(count) || (poses && (poses.length !== count || poses.some(p => p !== 'front')))) {
         throw new Error('This camera check has changed. Refresh the page and retry.');
@@ -428,6 +429,8 @@ export async function captureSequence({
     const surroundView = document.createElement('canvas');
     let surroundings = null, surroundingsAt = -Infinity, lightIssueAt = null;
     let struggleSince = null;
+    // Time to settle in. The countdown starts once the face is in place, and shaking does not stop it.
+    let settled = !(getReadyMs > 0), settledAt = null, placedAt = -Infinity;
     let deliveredFps = null, framesAtStart = null;
     // The advertised rate is only a promise. Dim rooms and busy USB ports often deliver less.
     const measureDelivery = now => {
@@ -644,6 +647,26 @@ export async function captureSequence({
                 (!sample.message && Math.hypot(sample.cx - lastGood.cx, sample.cy - lastGood.cy) > (livenessMode ? 0.18 : 0.14))))) {
                 reset();
             }
+            if (!settled) {
+                // Finding the right position takes as long as it takes, up to the time of the whole check.
+                deadline = Math.min(now + 40000, ticketEnd);
+                if (sample.positioned) {
+                    placedAt = now;
+                    settledAt ??= now + getReadyMs;
+                } else if (now - placedAt > 1000) settledAt = null;
+                settled = Boolean(sample.positioned) && now >= settledAt;
+                if (!settled) {
+                    const left = settledAt === null ? 0 : Math.max(1, Math.ceil((settledAt - now) / 1000));
+                    controls?.update(sample, false, false);
+                    guide(sample.message || 'Get ready · ' + left + '…', sample.message ? sample.state || 'adjust' : 'valid', left, {
+                        code: sample.code || 'FACE_NOT_STABLE', stability: 0,
+                        countdownProgress: left ? 1 - (settledAt - now) / getReadyMs : 0,
+                    });
+                    lastVideoAt = performance.now();
+                    await sampler.rest(80, signal);
+                    continue;
+                }
+            }
             // Count only time with a good picture in which the person could not hold still.
             if (sample.message) struggleSince = null;
             else struggleSince ??= now;
@@ -766,6 +789,8 @@ export async function captureSequence({
                         signal.throwIfAborted();
                         if (document.hidden) throw new Error('Camera paused. Start a new scan.');
                         frames.push(frame);
+                        // Saving a picture can take a slow phone over a second. That is not a face that went away.
+                        if (lastGood) lastGood.at = performance.now();
                         if (counts) counts.selected++;
                         recordQuality(video, best, stable, counts, angles);
                         onProgress(frames.length);
@@ -959,7 +984,11 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             if (step.keep && step.turn < 0) {
                 front = copy(Infinity);
             } else if (step.keep) pictures[step.turn].push(copy(640));
-            if (step.finished) onProgress?.(step.turn + 1, turns.length);
+            if (step.finished) {
+                onProgress?.(step.turn + 1, turns.length);
+                // The screen is hard to see with a turned head, so the phone also tells by feel.
+                try { globalThis.navigator?.vibrate?.(60); } catch (_) {}
+            }
             // The arms grow with the turn itself and meet when every turn is done.
             if (step.turn >= 0) {
                 const reached = step.finished ? 1 : step.keep ? .95 : step.amount;

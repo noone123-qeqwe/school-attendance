@@ -6,6 +6,9 @@ const pairs = [[33, 133], [263, 362], [1, 1], [61, 61], [291, 291]];
 export const turnRules = { reach: .40, started: .08, keep: 3, trust: 5, front: .10, turnMs: 12000,
     // Somebody still settling in gets a little more room for the first straight look.
     frontLater: .14, frontLaterMs: 1500,
+    // From `nudge` on the page asks for a little more. From `begun` on the turn may take begunMs.
+    // Nobody sees an arrow and turns this far within fastestMs, but a recording often does.
+    nudge: .12, begun: .18, begunMs: 5000, fastestMs: 400,
     // Between turns: how straight counts as looking ahead, the random wait in ms, the time to react
     // to the arrow, and the mistakes allowed. Chosen on recorded head turns, see the docs.
     centre: .20, waitMin: 500, waitMax: 2500, reactMs: 2500, strikes: 1 };
@@ -85,6 +88,10 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
                     message: points ? 'Look straight at the camera.' : 'Keep your face in the picture.' };
             }
             const turn = step, side = turns[step];
+            // A crooked first picture makes one side need a larger turn. Swap it for a straighter one before the first arrow.
+            const straighter = waiting && step === 0 && points && !(arrowAt !== null && now >= arrowAt)
+                && Math.abs(frontOffset(points)) <= Math.abs(frontOffset(front)) - .03;
+            if (straighter) front = points;
             const shift = points ? noseShift(front, points) : NaN;
             const seen = Number.isFinite(shift);
             if (waiting) {
@@ -95,7 +102,7 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
                 // Two in a row, so one bad reading is not a mistake.
                 if (away >= 2) return strike('Too early. Look straight and wait for the arrow.');
                 if (straight && arrowAt !== null && now >= arrowAt) begin(now);
-                else return { keep: false, turn, side: null, finished: false, amount: null,
+                else return { keep: Boolean(straighter), turn: straighter ? -1 : turn, side: null, finished: false, amount: null,
                     state: seen ? 'adjust' : 'invalid', message: seen ? 'Look straight and wait for the arrow.' : 'Come back into the picture.' };
             }
             if (seen) toward = side === 'left' ? shift : -shift;
@@ -106,10 +113,13 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
             // passes the middle on its way there, or stays on the new side.
             if (seen && toward <= -rules.reach) { flipped = true; across = 0; }
             else if (seen && flipped) flipped = toward >= rules.reach && ++across < rules.trust;
-            // A turn that has begun gets twice the time. No turn can hang after that.
-            const late = best < rules.reach && now - shownAt > rules.reactMs * (taken ? 2 : 1);
-            if (!sure && (late || now - shownAt > rules.turnMs)) return again('No rush. Look straight and wait for the next arrow.');
+            // Nobody starts over while the head is well on its way. Everybody else is late after reactMs.
+            const passed = now - shownAt;
+            const begun = toward !== null && toward >= rules.begun && !flipped && passed <= rules.begunMs;
+            const late = best < rules.reach && !begun && passed > rules.reactMs * (taken ? 2 : 1);
+            if (!sure && (late || passed > rules.turnMs)) return again('No rush. Look straight and wait for the next arrow.');
             const reached = seen && toward >= rules.reach && !flipped;
+            if (reached && !taken && passed < rules.fastestMs) return strike('Too early. Look straight and wait for the arrow.');
             const lostInTurn = !seen && toward !== null && toward >= rules.started && !flipped;
             const keep = reached || (lostInTurn && taken < rules.keep);
             if (keep) { taken++; if (reached) sure++; }
@@ -117,6 +127,7 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
             const finished = taken >= rules.keep || (!keep && sure > 0);
             const moving = keep || taken > 0;
             const message = finished ? 'Good. Look straight again.' : moving ? 'Good.'
+                : seen && toward >= rules.nudge && !flipped ? 'Turn a little more.'
                 : seen ? `Turn your head to the ${side}.` : 'Come back into the picture.';
             const amount = !seen ? null : Math.max(0, Math.min(1, toward / rules.reach));
             if (finished) { step++; wait(); }

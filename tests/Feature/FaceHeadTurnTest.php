@@ -180,8 +180,9 @@ class FaceHeadTurnTest extends TestCase
         $this->get(route('qr.scan', ['token' => $token]))->assertOk();
         $cookie = [(string) config('session.cookie'), app('session')->getId()];
         $challenge = $this->withCredentials()->withCookie(...$cookie)->postJson(route('qr.verify.options'), ['token' => $token, 'biometric_method' => 'face'])->assertOk()->json('face_challenge');
-        // Longer than a normal face check may take.
-        $this->travel(isset($challenge['turns']) ? 100 : 4)->seconds();
+        // Students get time to position their face, so a slow check-in still counts.
+        $this->assertSame(isset($challenge['turns']) ? 180 : 150, $challenge['expires_in']);
+        $this->travel($challenge['expires_in'] - 10)->seconds();
 
         return [$challenge, $this->withCredentials()->withCookie(...$cookie)->postJson(route('qr.verify.complete'), $extra + [
             'token' => $token, 'biometric_method' => 'face', 'face_challenge' => $challenge['id'], 'live_frames' => $this->frames(FaceAttendanceChallenge::FRAME_COUNT),

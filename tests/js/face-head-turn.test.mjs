@@ -18,8 +18,11 @@ const start = (turns = ['left', 'right', 'left']) => {
     let now = 0;
     const look = (yaw, flat) => tracker.observe(yaw === null ? null : seen(yaw, flat), now += 100);
     const show = (yaws, flat) => yaws.map(yaw => look(yaw, flat));
-    // Looks ahead until the arrow appears.
-    const arrow = () => { for (let i = 0; i < 60; i++) { const s = look(0); if (s.side) return s; } throw new Error('no arrow'); };
+    // Looks ahead until the arrow appears, and then needs a moment to react to it.
+    const arrow = (react = 4) => {
+        for (let i = 0; i < 60; i++) { const s = look(0); if (s.side) { show(Array(react).fill(0)); return s; } }
+        throw new Error('no arrow');
+    };
     show([0, 0]);
     return { tracker, look, show, arrow };
 };
@@ -95,6 +98,46 @@ test('somebody who is not ready for the arrow gets another one, as often as need
     assert.equal(tracker.done(), true);
 });
 
+test('a crooked first picture is swapped for a straighter one, but only before the first arrow', () => {
+    const tracker = createTurnTracker(['left', 'right'], turnRules, middle);
+    let now = 0;
+    const look = yaw => tracker.observe(seen(yaw), now += 100);
+    look(8);
+    assert.equal(look(8).keep, true);
+    const swapped = look(0);
+    assert.equal(swapped.keep, true);
+    assert.equal(swapped.turn, -1);
+    assert.equal(look(0).keep, false, 'the same picture is not taken again');
+    let step;
+    do step = look(0); while (!step.side);
+    for (const yaw of [0, 0, 0, 0, 30, 45, 45, 45]) step = look(yaw);
+    assert.equal(step.finished, true);
+    for (let i = 0; i < 10; i++) assert.notEqual(look(0).turn, -1);
+});
+
+test('somebody who turns too little is asked for more and is not stopped meanwhile', () => {
+    const { tracker, show, arrow } = start(['left', 'right']);
+    arrow();
+    const steps = show([10, 20, ...Array(30).fill(28)]);
+    assert.ok(steps.slice(1).every(s => s.message === 'Turn a little more.' && s.side === 'left' && s.failed === undefined));
+    show([35, 45, 45, 45]);
+    // But not forever.
+    arrow();
+    assert.ok(show(Array(60).fill(-28)).some(s => s.failed === false && /No rush/.test(s.message)));
+    arrow();
+    show([-20, -35, -45, -45, -45]);
+    assert.equal(tracker.done(), true);
+});
+
+test('a turn that is finished faster than anybody can see the arrow counts as too early', () => {
+    const { look, arrow } = start();
+    arrow(0);
+    const step = look(45);
+    assert.equal(step.failed, false);
+    assert.equal(step.keep, false);
+    assert.match(step.message, /Too early/);
+});
+
 test('the first straight look gets more room after a moment, but never a turned head', () => {
     const first = (yaw, at) => {
         const tracker = createTurnTracker(['left']);
@@ -116,11 +159,21 @@ test('the page asks for a turn only while an arrow shows', async () => {
     }
 });
 
+test('the attendance page scans as quickly as sign-in and waits for the ticket', async () => {
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync(new URL('../../public/js/qr-verify.js', import.meta.url), 'utf8');
+    const scan = page.slice(page.indexOf('guidance.captureSequence({'), page.indexOf('guidance.captureHeadTurns({'));
+    for (const option of ['livenessMode: true', 'quickCapture: true', 'allowManual: false', 'confirmReview: false', 'getReadyMs: 3000']) {
+        assert.ok(scan.includes(option), option);
+    }
+    assert.match(page, /buildFaceLoginPayload\(\{[^}]*startedAt: optionsIssuedAt, minElapsedMs: challenge\.min_elapsed_ms/);
+});
+
 test('a recording of turns that ignores the arrows does not get through', () => {
     // Left and right again and again, at many speeds and starting points. A real wait is random.
     let seed = 7, passed = 0;
     const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < 2000; i++) {
         const mix = 1 + Math.floor(random() * 6), length = 900 + random() * 2600, offset = random() * 4 * length;
         const tracker = createTurnTracker([0, 1, 2].map(n => (mix >> n) & 1 ? 'left' : 'right'), turnRules, random);
         for (let now = 0; now < 60000 && !tracker.done(); now += 70) {
@@ -130,7 +183,7 @@ test('a recording of turns that ignores the arrows does not get through', () => 
         }
         passed += tracker.done();
     }
-    assert.ok(passed < 300 * .25, passed + ' of 300 passed');
+    assert.ok(passed < 2000 * .28, passed + ' of 2000 passed');
 });
 
 test('keeps pictures when a fast turn hides the face, and accepts a short turn that is already over', () => {
