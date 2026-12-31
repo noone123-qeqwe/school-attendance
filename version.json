@@ -1,33 +1,33 @@
 {
-    "version": "9.1.356",
-    "installed_version": "9.1.356",
-    "release_id": "20261231.020",
-    "build": "20261231.020",
-    "commit": "2a85cfc",
+    "version": "9.2.0",
+    "installed_version": "9.2.0",
+    "release_id": "20261231.021",
+    "build": "20261231.021",
+    "commit": "d1ce7fe",
     "release_date": "2026-12-31",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.356",
+        "version": "9.2.0",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Remove the chime button from the live attendance page"
+            "Shorter version numbers"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.356",
-            "build": "20261231.020",
+            "version": "9.2.0",
+            "build": "20261231.021",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.356",
-            "build": "20261231.020",
-            "sw_version": "v20261231020",
+            "version": "9.2.0",
+            "build": "20261231.021",
+            "sw_version": "v20261231021",
             "min_supported_version": null
         },
         "android": {
