@@ -152,12 +152,29 @@ export function isMirroredPreview(video) {
     return typeof getComputedStyle === 'function' && /^matrix(3d)?\(\s*-/.test(getComputedStyle(video).transform || '');
 }
 
-/** A large arrow on the side of the preview the person should turn to. */
+/**
+ * Where the turn arrow goes, in pixels: beside the face, at its height, in the middle of the free space.
+ * It never leaves the picture, so it covers a little of a face that fills it.
+ */
+export function placeArrow(face, view, onLeft, size = 56, gap = 8) {
+    const left = view.offsetLeft || 0, top = view.offsetTop || 0, width = view.clientWidth, height = view.clientHeight;
+    const known = face && [face.x, face.y, face.rx].every(Number.isFinite);
+    const near = left + gap + size / 2, far = left + width - gap - size / 2;
+    const beside = !known ? (onLeft ? near : far)
+        : onLeft ? (left + face.x - face.rx) / 2 : (face.x + face.rx + left + width) / 2;
+    const middle = known ? face.y : top + height / 2;
+    return {
+        x: Math.max(near, Math.min(far, beside)),
+        y: Math.max(top + gap + size / 2, Math.min(top + height - gap - size / 2, middle)),
+    };
+}
+
+/** A large arrow beside the face, on the side the person should turn to. */
 export function createTurnArrow(video, mirrored) {
     const arrow = document.createElement('div');
     arrow.setAttribute('aria-hidden', 'true');
     Object.assign(arrow.style, {
-        position: 'absolute', top: '50%', zIndex: '6', width: '56px', height: '56px', marginTop: '-28px',
+        position: 'absolute', left: '0', top: '0', zIndex: '6', width: '56px', height: '56px', margin: '-28px 0 0 -28px',
         borderRadius: '50%', background: 'rgba(12,10,12,.78)', color: '#fff', display: 'none',
         alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
     });
@@ -175,13 +192,18 @@ export function createTurnArrow(video, mirrored) {
     svg.append(path);
     arrow.append(svg);
     video.parentElement?.append(arrow);
+    let shown = null;
     return {
-        point(side) {
+        point(side, face) {
+            // It stays where it appeared: an arrow that moves with the head is hard to follow.
+            if (side === shown) return;
+            shown = side;
             arrow.style.display = side ? 'flex' : 'none';
             if (!side) return;
             const onLeft = (side === 'left') === mirrored;
-            arrow.style.left = onLeft ? '10px' : 'auto';
-            arrow.style.right = onLeft ? 'auto' : '10px';
+            const { x, y } = placeArrow(face, video, onLeft);
+            arrow.style.left = x.toFixed(1) + 'px';
+            arrow.style.top = y.toFixed(1) + 'px';
             svg.style.transform = onLeft ? '' : 'scaleX(-1)';
         },
         dispose() { arrow.remove(); },

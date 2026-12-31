@@ -33,6 +33,7 @@ function camera(adaptive = false) {
         clearTimeout() {},
         DOMException, AbortController, Blob, navigator: { hardwareConcurrency: 2, deviceMemory: 2 },
         document: { hidden: false, createElement: makeCanvas },
+        canUseLandmarkWorker: () => false,
         FilesetResolver: { forVisionTasks: async () => ({}) },
         FaceLandmarker: { createFromOptions: async () => ({ detect: landmarks }) },
         FileReader: class {

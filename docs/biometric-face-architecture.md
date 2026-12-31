@@ -143,12 +143,12 @@ All local camera flows (registration, login, attendance, borrowed device, peer c
   is followed and predicted for at most 70 ms. It shows the raw detection and the state from the checks, and never
   affects them. A green line is not proof of liveness. WebViews without CSS `translate` keep a fixed, centred rounded frame.
 - **Outline tracking:** between quality checks the outline runs the face detector on a 320 px copy, up to 30 times a
-  second. The landmark model takes about 40-55 ms on a 2018 laptop, so a second copy in video mode traces the edge up to
-  5 times a second, and `carryOutline()` moves that line with the detector's eye, nose and mouth points in between.
+  second. The landmark model runs in a worker (`face-landmark-worker.js`) and traces the edge up to 5 times a second. Where
+  the worker cannot run, a second copy of the model in video mode does it in the page, and `carryOutline()` moves that line with the detector's eye, nose and mouth points in between.
   Positions are timed by the video frame they came from, so the line is drawn for the frame on screen. While a sample is
   taken, quick devices keep looking (`glance()`), and the scan's own landmark check hands its edge over with `learn()`.
-  Devices with 2 GB of memory or 2 cores, or where tracing takes over 110 ms, use a plain head shape instead. The
-  outline stops itself where even the detector takes over 28 ms a look. Head turns reuse the landmarks already found there.
+  Devices with 2 GB of memory or 2 cores, or where tracing takes over 110 ms, use a plain head shape instead. Where
+  even the detector takes over 28 ms a look, the outline only looks while the scan waits for the worker. Head turns reuse the landmarks already found there.
 - **Checked area:** `createGuideTracker()` moves and resizes an unseen oval to fit the face, within `guideRange`. A dead band ignores
   detector jitter. `guide_center()` in `scripts/match_profile_face.py` enforces the same range on the server; change both
   together. Away from the middle, the server also requires the full anti-spoof crop to be inside the picture.
@@ -388,6 +388,22 @@ The drawn line was compared with a full landmark check of the exact video frame 
 - **Fast devices in changing light.** `createStabilityWindow()` keeps enough history to cover the steady time. Before this, a scan that had to wait for the light could never start.
 
 The advice stops after 10 seconds per scan and never blocks one. No server limit changed. Not yet measured on a real phone.
+
+### The line and the arrow stay with the face, 31 December 2026
+
+On the owner's phone the green line sat about 15% of the picture above the face. Run on that same screenshot, the detector and the landmark model both put the line exactly on the face, so the line was late, not wrong: every landmark check held up the page, and the camera picture went on without it.
+
+The landmark checks now run in a worker (`face-landmark-client.js`). The page waits for the answer and keeps moving the line meanwhile. If the worker cannot start, fails or does not answer within 4 seconds, the check runs in the page as before; phones with 2 GB of memory or less always do that. On 10 pictures the worker and the page gave exactly the same points, so the checks themselves did not change.
+
+Measured on a laptop with a camera feed of a moving face, page and worker slowed down 4 times. "Off" means by more than 15% of the face's width.
+
+| | Before | After (2 runs) |
+| --- | ---: | ---: |
+| Time the line was off | 17% | 3%, 8% |
+| Longest freeze after the start | 596 ms | 280 ms, 256 ms |
+| Fifth picture taken after | 9.5 s | 8.1 s, 8.7 s |
+
+The turn arrow used to be fixed to the edge of the picture at half its height. `placeArrow()` now puts it beside the face, at the height of the face, and it stays there during the turn. A real phone was not measured.
 
 ### Time to get in position, 31 December 2026
 

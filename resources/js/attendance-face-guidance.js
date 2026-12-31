@@ -5,7 +5,8 @@ import {
     isLightIssue, measureSurroundings, resolveCaptureLimits, retryDetectionClean, retryLandmarksClean,
 } from './face-capture-quality.js';
 import { createCaptureControls } from './face-capture-controls.js';
-import { canShowOutline, createFaceOutline, createOutlineSampler, measureOutline, traceOutline } from './face-outline.js';
+import { canShowOutline, createFaceOutline, createOutlineSampler, measureOutline, placeOutline, traceOutline } from './face-outline.js';
+import { canUseLandmarkWorker, createLandmarkClient } from './face-landmark-client.js';
 import { createFarFaceFinder, createFrameStack } from './face-frame-stack.js';
 import { createTurnArrow, createTurnTracker, endTurns, isMirroredPreview, turnPoints } from './face-head-turn.js';
 export {
@@ -86,18 +87,24 @@ export function acquireDetector() {
         });
     }
     // Load in parallel with camera startup. Reuse both graphs on retakes.
-    return Promise.all([detectorPromise, acquireLandmarker()]).then(([detector]) => {
-        if (canShowOutline()) loadEdgeModel();
+    return Promise.all([detectorPromise, acquireLandmarker()]).then(([detector, landmarker]) => {
+        // The worker also finds the edge of the face, without holding up the page.
+        if (canShowOutline() && !landmarker.remote) loadEdgeModel();
         return detector;
     });
 }
 
 function acquireLandmarker() {
     if (!landmarkPromise) {
-        landmarkPromise = getVisionRuntime().then(runtime => FaceLandmarker.createFromOptions(runtime, {
+        const options = {
             baseOptions: { modelAssetPath: '/face-guidance/v1/face-landmarker.task', delegate: 'CPU' },
             runningMode: 'IMAGE', numFaces: 2, outputFacialTransformationMatrixes: true,
-        })).catch(() => {
+        };
+        const inPage = () => getVisionRuntime().then(runtime => FaceLandmarker.createFromOptions(runtime, options));
+        const loading = canUseLandmarkWorker() ? createLandmarkClient({
+            runtime: '/face-guidance/v1', options, fallback: inPage,
+        }) : inPage();
+        landmarkPromise = loading.catch(() => {
             landmarkPromise = null;
             throw new Error('Face guidance could not load. Check your connection and retry.');
         });
@@ -424,7 +431,9 @@ export async function captureSequence({
         video, outline: controls?.outline, wait: waitWithSignal,
         detect: image => detector.detectForVideo(image, nextVideoTimestamp()).detections,
         measure: outlineFrom,
-        trace: (image, width, height) => edgeModel && traceOutline(edgeModel.detectForVideo(image, nextVideoTimestamp()), width, height),
+        trace: (image, width, height) => landmarker.remote
+            ? landmarker.detect(image).then(points => traceOutline(points, width, height))
+            : edgeModel && traceOutline(edgeModel.detectForVideo(image, nextVideoTimestamp()), width, height),
     });
     const surroundView = document.createElement('canvas');
     let surroundings = null, surroundingsAt = -Infinity, lightIssueAt = null;
@@ -453,8 +462,12 @@ export async function captureSequence({
     };
     const detectionView = createDetectionView();
     const landmarkView = createDetectionView(320);
-    const findLandmarks = image => retryLandmarksClean(landmarker.detect(image),
-        view => landmarker.detect(view), image, landmarkView);
+    const findLandmarks = image => {
+        const retry = found => retryLandmarksClean(found, view => landmarker.detect(view), image, landmarkView);
+        const found = landmarker.detect(image);
+        // The line keeps following the face while the worker looks.
+        return typeof found?.then === 'function' ? sampler.during(found.then(retry), signal) : retry(found);
+    };
     const readTrackMetadata = () => {
         const track = video.srcObject?.getVideoTracks?.()?.[0] || null;
         const inspector = typeof globalThis !== 'undefined' ? globalThis.FaceCameraCapture?.inspectCameraTrack : null;
@@ -675,7 +688,7 @@ export async function captureSequence({
             const rawGateReady = frames.length ? stable.sampleReady : stable.ready;
             let initialPose;
             if (rawGateReady && !frames.length && !countdownEnd && now - poseCheckedAt >= 450) {
-                const points = findLandmarks(canvas);
+                const points = await findLandmarks(canvas);
                 sampler.learn(traceOutline(points, canvas.width, canvas.height), detections[0], videoTime * 1000);
                 initialPose = inspectLandmarks(points, canvas.width, canvas.height, frameLimits, zone);
                 poseCheckedAt = now;
@@ -759,7 +772,7 @@ export async function captureSequence({
                     }
                     if (ready) {
                         const angles = firstApproved ? initialPose
-                            : inspectLandmarks(findLandmarks(candidate), candidate.width, candidate.height, frameLimits, best.zone);
+                            : inspectLandmarks(await findLandmarks(candidate), candidate.width, candidate.height, frameLimits, best.zone);
                         if (angles.message) {
                             recordQuality(video, best, stable, counts, angles);
                             if (angles.code === 'MULTIPLE_FACES') reset();
@@ -943,7 +956,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
     let turned = 0;
     const ticketEnd = startedAt + Number(expiresIn) * 1000 - 6000;
     const copies = [];
-    let front = null, previousTime = -1;
+    let front = null, previousTime = -1, step = null, facePlace = null;
     // Copying is fast. Compressing is slow, so it waits until the turns are over.
     const copy = longest => {
         const image = document.createElement('canvas');
@@ -971,11 +984,14 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             }
             previousTime = video.currentTime;
             drawPreview(video, canvas, ctx, limits);
-            const points = landmarker.detect(canvas);
+            const found = landmarker.detect(canvas);
+            // A quick answer moves the line itself. Only a slow one needs looks in between.
+            const points = typeof found?.then === 'function' ? await sampler.during(found, signal, 120) : found;
             const edge = outline && traceOutline(points, canvas.width, canvas.height);
+            if (edge && !step?.side) facePlace = placeOutline(edge, video, mirrored);
             if (edge) outline.track(edge, previousTime * 1000);
             else sampler.look();
-            const step = tracker.observe(turnPoints(points, canvas.width, canvas.height), now);
+            step = tracker.observe(turnPoints(points, canvas.width, canvas.height), now);
             if (step.failed) throw new Error('The turns did not follow the arrows. Try again: look straight, wait for each arrow, then turn.');
             if (step.failed === false) {
                 // A late turn or a forgiven mistake starts this turn over, with new pictures.
@@ -996,7 +1012,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             }
             outline?.show(step.state === 'invalid' ? 'invalid' : 'valid', turned);
             // Only once the random wait is over, so the next side is never shown early.
-            arrow.point(step.side);
+            arrow.point(step.side, facePlace);
             onGuide?.(points?.faceLandmarks?.length > 1 ? 'Only one person can be in the picture.' : step.message, step.state, false, step.side);
             // Leave the page time to draw, but do not miss a fast turn.
             await waitWithSignal(Math.max(8, 40 - (performance.now() - now)), signal);

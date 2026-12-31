@@ -242,12 +242,17 @@ export function carryOutline(face, from, to, width, height) {
  * `trace` finds the edge of the face. It is slower, so it runs a few times a second and the
  * detector carries its line along in between. Without it, `measure` gives a plain head shape.
  */
-export function createOutlineSampler({ video, outline, detect, measure, trace, wait, tooSlowMs = 28, stepMs = 33, traceTooSlowMs = 110 }) {
+export function createOutlineSampler({ video, outline, detect, measure, trace, wait, tooSlowMs = 28, stepMs = 33, traceTooSlowMs = 110, patientMs = 150 }) {
     const view = document.createElement('canvas');
     const ctx = view.getContext('2d');
-    let cost = 8, looks = 0, off = !outline || !ctx, lastTime = -1;
-    let tracing = Boolean(trace), traceCost = 0, traces = 0, triedAt = -Infinity, anchor = null;
+    let cost = 8, looks = 0, off = !outline || !ctx, slow = false, lastTime = -1;
+    let tracing = Boolean(trace), traceCost = 0, traces = 0, triedAt = -Infinity, anchor = null, asking = false;
 
+    const traced = (edge, took) => {
+        // The first trace includes one-time setup.
+        if (edge && traces++) traceCost += (took - traceCost) * (traces > 2 ? .3 : 1);
+        if (traceCost > traceTooSlowMs) tracing = false;
+    };
     const keep = (edge, face, width, height, now) => {
         anchor = { edge, points: face.keypoints, at: now, turn: measure(face, width, height)?.turn || 0 };
     };
@@ -256,15 +261,22 @@ export function createOutlineSampler({ video, outline, detect, measure, trace, w
         const [face] = found, started = performance.now();
         // While samples are taken the last line is moved along instead of traced again, so the scan stays fast.
         const resting = outline.ready && anchor;
-        if (tracing && !resting && (now < triedAt || now - triedAt >= Math.max(200, traceCost * 6))) {
+        if (tracing && !asking && !resting && (now < triedAt || now - triedAt >= Math.max(200, traceCost * 6))) {
             triedAt = now;
             let edge = null;
             try { edge = trace(image, width, height); } catch (_) { tracing = false; }
-            if (edge) keep(edge, face, image.width, image.height, now);
-            // The first trace includes one-time setup.
-            const took = performance.now() - started;
-            if (edge && traces++) traceCost += (took - traceCost) * (traces > 2 ? .3 : 1);
-            if (traceCost > traceTooSlowMs) tracing = false;
+            if (typeof edge?.then === 'function') {
+                // Traced beside the page. The detector has already moved on, and carries the edge along.
+                asking = true;
+                const { width: w, height: h } = image;
+                edge.then(found => {
+                    if (found && !off) keep(found, face, w, h, now);
+                    traced(found, performance.now() - started);
+                }, () => { tracing = false; }).finally(() => { asking = false; });
+            } else {
+                if (edge) keep(edge, face, image.width, image.height, now);
+                traced(edge, performance.now() - started);
+            }
         }
         const plain = measure(face, width, height);
         // The detector's points keep an older line in place far better than a plain head shape would,
@@ -276,8 +288,9 @@ export function createOutlineSampler({ video, outline, detect, measure, trace, w
         outline.track(carried || plain, now);
         return performance.now() - started;
     }
-    function look() {
-        if (off || video.readyState < 2 || video.currentTime === lastTime) return;
+    // `patient`: the scan is waiting anyway, so a slow look does not hold it up.
+    function look(patient = false) {
+        if (off || (slow && !(patient && cost < patientMs)) || video.readyState < 2 || video.currentTime === lastTime) return;
         lastTime = video.currentTime;
         const { videoWidth: w, videoHeight: h } = video, shot = video.currentTime * 1000, scale = 320 / Math.max(w, h);
         if (!(scale > 0) || !Number.isFinite(scale)) return;
@@ -293,16 +306,16 @@ export function createOutlineSampler({ video, outline, detect, measure, trace, w
         } catch (_) { off = true; return; }
         // The first look includes one-time setup.
         if (looks++) cost += (performance.now() - started - extra - cost) * .2;
-        if (looks > 5 && cost > tooSlowMs) {
+        if (!slow && looks > 5 && cost > tooSlowMs) {
             // Keep following the face for as long as possible: give up the finer line first.
             if (tracing) { tracing = false; cost = 8; looks = 0; }
-            else off = true;
+            else slow = true;
         }
     }
     return {
-        look,
+        look: () => look(),
         /** A look only where it is quick, for moments when the scan itself is waiting for camera frames. */
-        glance() { if (cost < 15) look(); },
+        glance() { if (cost < 15 && !slow) look(); },
         /** Reuses the detailed points of a check, which slow devices cannot look for separately. */
         learn(edge, face, now) {
             if (outline && edge && face) keep(edge, face, video.videoWidth, video.videoHeight, now);
@@ -318,10 +331,22 @@ export function createOutlineSampler({ video, outline, detect, measure, trace, w
             const end = performance.now() + ms;
             for (;;) {
                 const left = end - performance.now();
-                if (off || left < stepMs + cost) return wait(Math.max(0, left), signal);
+                if (off || slow || left < stepMs + cost) return wait(Math.max(0, left), signal);
                 await wait(stepMs - Math.min(cost, stepMs / 2), signal);
                 look();
             }
+        },
+        /** Waits for `job`, and from `after` ms on keeps the outline moving meanwhile. */
+        async during(job, signal, after = 0) {
+            const started = performance.now();
+            let busy = true;
+            const settled = job.then(() => { busy = false; }, () => { busy = false; });
+            while (busy) {
+                // Leaves the page as much time as the looks take.
+                await Promise.race([settled, wait(Math.max(stepMs / 2, Math.min(cost, stepMs * 2)), signal)]);
+                if (busy && performance.now() - started >= after) look(true);
+            }
+            return job;
         },
         dispose() { off = true; view.width = 0; },
     };
