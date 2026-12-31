@@ -31,18 +31,18 @@
             "min_supported_version": null
         },
         "android": {
-            "version": "9.1.31",
-            "version_code": 20948,
+            "version": "9.1.32",
+            "version_code": 20949,
             "min_version_code": null,
             "min_supported_version": null,
             "priority": "minor",
             "download_url": "/download/apk",
-            "sha256": "531c473bd836d56ade70ba90ee144b8fa4f4af89b3fb6367aae31b297ff03ee8",
-            "size_bytes": 4609777,
+            "sha256": "40612df5d3524fc1d584c6280d77247d71cf5e8c3600cfa611c571f09eabd0b7",
+            "size_bytes": 4648024,
             "signing_cert_sha256": "A9764C0152CE3110E79DE0DEA9F6AC32F19781F20E09E682A9D2F0C507109983",
             "distribution": "direct",
             "release_notes": [
-                "Tells your teacher when a fake GPS app is used"
+                "Clearer notification while you are checked in"
             ]
         },
         "desktop": {
