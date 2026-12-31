@@ -49,12 +49,24 @@
         const toRad = deg => deg * Math.PI / 180;
         const dLat = toRad(bLat - aLat);
         const dLng = toRad(bLng - aLng);
+        // Near by, the true shape of the earth (WGS84). The same sum as in LocationIntegrityService.
+        if (Math.abs(dLat) < 0.01 && Math.abs(dLng) < 0.01) {
+            const middle = toRad((aLat + bLat) / 2);
+            const curve = 1 - 0.00669437999014 * Math.sin(middle) ** 2;
+            return Math.hypot(6335439.32729 / curve ** 1.5 * dLat, 6378137 / Math.sqrt(curve) * Math.cos(middle) * dLng);
+        }
         const sinLat = Math.sin(dLat / 2);
         const sinLng = Math.sin(dLng / 2);
         const haversine = (sinLat * sinLat)
             + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * (sinLng * sinLng);
         const clamped = Math.min(1, Math.max(0, haversine));
         return EARTH_RADIUS_METERS * 2 * Math.atan2(Math.sqrt(clamped), Math.sqrt(1 - clamped));
+    }
+
+    /** "18 m" near by, "25.1 km" far away. */
+    function distanceText(meters) {
+        const rounded = Math.round(Number(meters));
+        return rounded >= 1000 ? `${(Number(meters) / 1000).toLocaleString('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km` : `${rounded} m`;
     }
 
     function isNullIsland(lat, lng) {
@@ -701,6 +713,7 @@
         normalizeCoordinates,
         isNullIsland,
         distanceMeters,
+        distanceText,
         normalizeSample,
         isValidSample,
         fuseCluster,

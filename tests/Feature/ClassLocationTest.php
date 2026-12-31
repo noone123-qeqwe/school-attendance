@@ -20,7 +20,8 @@ class ClassLocationTest extends TestCase
 
     private const LAT = 14.5995;
     private const LNG = 120.9842;
-    private const METER = 1 / 111195;
+    /** One meter north at this latitude, on the true shape of the earth. */
+    private const METER = 1 / 110645;
 
     private User $teacher;
     private Subject $subject;
@@ -260,6 +261,13 @@ class ClassLocationTest extends TestCase
         $other = $this->teacher();
         $this->flushSession();
         $this->move($session, $mark, $other)->assertForbidden();
+    }
+
+    public function test_the_page_of_a_normal_class_has_the_map(): void
+    {
+        $this->assertFalse(\App\Services\TestDataService::isTestClass($this->subject));
+        $this->actingAs($this->teacher)->get(route('teacher.qr', $this->subject->code))->assertOk()
+            ->assertSee('id="roomMapDialog"', false)->assertSee('js/school-map.js', false);
     }
 
     public function test_another_teacher_cannot_use_or_change_it(): void
@@ -538,7 +546,7 @@ class ClassLocationTest extends TestCase
         foreach ($students as $n => $student) {
             $this->assertNull($this->refresh($session)->json('center.alert'));
             $refused = $this->scan($student, $session, $n * 3, 8)->assertStatus(422)->assertJsonPath('error_type', 'outside_classroom');
-            $this->assertStringContainsString('Ask your teacher to set the room location again', $refused->json('message'));
+            $this->assertStringContainsString('its saved place may be wrong', $refused->json('message'));
             $this->scan($student, $session, $n * 3, 8)->assertStatus(422);
         }
         $this->refresh($session)->assertJsonPath('center.alert.students', 3)->assertJsonPath('center.alert.distance', 313);

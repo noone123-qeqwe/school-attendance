@@ -460,8 +460,8 @@ html.projector-open, html.projector-open body { overflow: hidden; }
 
 <script @cspNonce src="{{ asset('js/qrcode.min.js') }}"></script>
 <script @cspNonce src="{{ asset('js/live-attendance-monitor.js') }}?v={{ filemtime(public_path('js/live-attendance-monitor.js')) }}"></script>
-@if(\App\Services\TestDataService::isTestClass($subject))
 <script @cspNonce src="{{ asset('js/school-map.js') }}?v={{ filemtime(public_path('js/school-map.js')) }}"></script>
+@if(\App\Services\TestDataService::isTestClass($subject))
 <script @cspNonce src="{{ asset('js/head-count.js') }}?v={{ filemtime(public_path('js/head-count.js')) }}"></script>
 @endif
 @php
@@ -1731,24 +1731,33 @@ function loadLeaflet() {
 // Only a drawing, about one classroom, to help put the pin on the room. The check-in limit is DEFAULT_GPS_RADIUS.
 const ROOM_CIRCLE_METERS = 4;
 
-async function markRoomOnMap(rough, saved = null) {
+async function markRoomOnMap(rough, saved = null, measured = null) {
     await loadLeaflet();
     const dialog = document.getElementById('roomMapDialog');
     const save = document.getElementById('roomMapSave');
     const cancel = document.getElementById('roomMapCancel');
     const status = document.getElementById('roomMapStatus');
-    const current = saved ? saved : selectedRadius > 0 && currentSession?.classroom_lat != null && currentSession?.classroom_lng != null
+    const current = measured || saved ? measured || saved : selectedRadius > 0 && currentSession?.classroom_lat != null && currentSession?.classroom_lng != null
         ? { latitude: Number(currentSession.classroom_lat), longitude: Number(currentSession.classroom_lng) }
         : null;
     // A laptop or a weak signal can be hundreds of meters off, so the map then opens at the school.
     const near = current || (rough?.accuracy <= 50 ? rough : null) || CAMPUS_GPS_ANCHOR || rough;
-    document.getElementById('roomMapHint').textContent = `Put the pin on your classroom. The circle is about the size of one classroom. Students can check in up to ${DEFAULT_GPS_RADIUS} m from the pin.`;
+    document.getElementById('roomMapHint').textContent = (measured
+        ? `Your phone can be about ${Math.round(measured.accuracy)} m off here. Drag the pin onto your classroom, then save.`
+        : 'Put the pin on your classroom.') + ` The circle is about the size of one classroom. Students can check in up to ${DEFAULT_GPS_RADIUS} m from the pin.`;
     status.textContent = 'Tap or click the map to place the pin.';
     save.disabled = true;
     dialog.showModal();
 
     const map = L.map('roomMap').setView(near ? [near.latitude, near.longitude] : [12.8797, 121.774], near ? 18 : 6);
-    window.addSchoolMapLayers(map).forEach((layer) => layer.once('tileerror', () => { status.textContent = 'Parts of the map could not load. Check your connection.'; }));
+    try {
+        window.addSchoolMapLayers(map).forEach((layer) => layer.once('tileerror', () => { status.textContent = 'Parts of the map could not load. Check your connection.'; }));
+    } catch (error) {
+        // Never leave an empty map open. The caller says what to do instead.
+        map.remove();
+        dialog.close();
+        throw error;
+    }
 
     let pin = null;
     let area = null;
@@ -1785,6 +1794,20 @@ async function markRoomOnMap(rough, saved = null) {
         cancel.onclick = () => dialog.close();
         dialog.addEventListener('close', () => { map.remove(); resolve(chosen); }, { once: true });
     });
+}
+
+// Every student is measured from this one place, so a phone reading that can be further off is checked on the map.
+const ROOM_EXACT_METERS = 10;
+
+/** The phone's own place when it is exact, or the pin the teacher corrected. Null when the teacher cancels. */
+async function checkRoomOnMap(fix) {
+    if (fix.accuracy <= ROOM_EXACT_METERS) return fix;
+    try {
+        return await markRoomOnMap(fix, null, fix);
+    } catch (_) {
+        // Without the map the reading is still good enough to use.
+        return fix;
+    }
 }
 
 // ── Room location, set before the class starts ──────────────────────────────
@@ -1882,6 +1905,11 @@ async function setRoomPlace(source) {
                 });
                 if (!answer?.confirmed || currentSession || isStartingSession) return;
                 source = 'map';
+            } else {
+                const measured = place;
+                place = await checkRoomOnMap(measured);
+                if (!place || currentSession || isStartingSession) return;
+                if (place !== measured) return await saveRoomPlace(room, 'map', place);
             }
         }
         if (source === 'map') {
@@ -1894,7 +1922,17 @@ async function setRoomPlace(source) {
             }
             if (!place) return;
         }
-        const save = async (confirmed) => {
+        await saveRoomPlace(room, source, place);
+    } catch (_) {
+        showTeacherToast('The room location could not be saved. Check your connection and try again.', 'error');
+    } finally {
+        roomPlaceBusy = false;
+        renderRoomPlace();
+    }
+}
+
+async function saveRoomPlace(room, source, place) {
+    const save = async (confirmed) => {
         renderRoomPlace('Saving the place...');
         const response = await fetch('{{ route('teacher.qr.room-location.store', $subject->code) }}', {
             method: 'POST',
@@ -1902,44 +1940,38 @@ async function setRoomPlace(source) {
             body: JSON.stringify({ room: room.room, location_source: source, latitude: place.latitude, longitude: place.longitude, accuracy: place.accuracy ?? null, timestamp_ms: place.timestamp ?? null, age_ms: roomFixAge(place), confirmed }),
         });
         return { response, data: await response.json().catch(() => ({})) };
-        };
-        let { response, data } = await save(false);
-        if (data.error_type === 'place_far_away') {
-            renderRoomPlace('Not saved yet. Please check the place first.');
-            const far = data.distance >= 1000 ? `${(data.distance / 1000).toFixed(1)} km` : `${data.distance} m`;
-            const answer = await window.tfConfirm({
-                title: `Is this really ${room.label}?`,
-                message: data.from === 'campus'
-                    ? `This place is about ${far} from the school. Students in the room would be refused.`
-                    : `This place is about ${far} from where ${room.label} was saved before. Students are checked at the place you save now.`,
-                confirmText: 'Yes, save it',
-                cancelText: 'No, go back',
-                tone: 'primary',
-            });
-            if (!answer?.confirmed) return;
-            // A phone's reading may be too old after the question.
-            if (source === 'device' && roomFixAge(place) > 45000) {
-                place = await measureRoom();
-                if (!isPreciseTeacherFix(place)) {
-                    showTeacherToast('Your phone could not find its place. Please try again.', 'error');
-                    return;
-                }
+    };
+    let { response, data } = await save(false);
+    if (data.error_type === 'place_far_away') {
+        renderRoomPlace('Not saved yet. Please check the place first.');
+        const far = data.distance >= 1000 ? `${(data.distance / 1000).toFixed(1)} km` : `${data.distance} m`;
+        const answer = await window.tfConfirm({
+            title: `Is this really ${room.label}?`,
+            message: data.from === 'campus'
+                ? `This place is about ${far} from the school. Students in the room would be refused.`
+                : `This place is about ${far} from where ${room.label} was saved before. Students are checked at the place you save now.`,
+            confirmText: 'Yes, save it',
+            cancelText: 'No, go back',
+            tone: 'primary',
+        });
+        if (!answer?.confirmed) return;
+        // A phone's reading may be too old after the question.
+        if (source === 'device' && roomFixAge(place) > 45000) {
+            place = await measureRoom();
+            if (!isPreciseTeacherFix(place)) {
+                showTeacherToast('Your phone could not find its place. Please try again.', 'error');
+                return;
             }
-            ({ response, data } = await save(true));
         }
-        if (!response.ok || !data.success) {
-            showTeacherToast(data.message || 'The room location could not be saved. Please try again.', 'error');
-            return;
-        }
-        useRoomPlaces(data.rooms, room.room);
-        roomPlaceChanging = false;
-        showTeacherToast(`Location of ${room.label} saved.`, 'success');
-    } catch (_) {
-        showTeacherToast('The room location could not be saved. Check your connection and try again.', 'error');
-    } finally {
-        roomPlaceBusy = false;
-        renderRoomPlace();
+        ({ response, data } = await save(true));
     }
+    if (!response.ok || !data.success) {
+        showTeacherToast(data.message || 'The room location could not be saved. Please try again.', 'error');
+        return;
+    }
+    useRoomPlaces(data.rooms, room.room);
+    roomPlaceChanging = false;
+    showTeacherToast(`Location of ${room.label} saved.`, 'success');
 }
 
 function useRoomPlaces(rooms, shown) {
@@ -2114,11 +2146,12 @@ function savedRoomGeofence() {
 async function otherRoomGeofence() {
     renderRoomPlace('Finding this room. Stand near the middle and keep still...');
     const fix = await captureTeacherLocation({ patient: true, survey: TEACHER_DEVICE_HAS_GPS ? showRoomProgress : null });
-    if (isPreciseTeacherFix(fix)) {
+    const precise = isPreciseTeacherFix(fix);
+    if (!precise || fix.accuracy > ROOM_EXACT_METERS) renderRoomPlace('Mark the room on the map.');
+    const place = precise ? await checkRoomOnMap(fix) : await markRoomOnMap(fix);
+    if (precise && place === fix) {
         return { source: 'device', radius: DEFAULT_GPS_RADIUS, lat: fix.latitude, lng: fix.longitude, accuracy: fix.accuracy, timestamp: fix.timestamp };
     }
-    renderRoomPlace('Mark the room on the map.');
-    const place = await markRoomOnMap(fix);
     return place ? { source: 'map', radius: DEFAULT_GPS_RADIUS, lat: place.latitude, lng: place.longitude, accuracy: null, timestamp: null } : null;
 }
 

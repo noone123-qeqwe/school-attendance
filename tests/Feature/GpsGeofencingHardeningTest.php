@@ -111,6 +111,12 @@ class GpsGeofencingHardeningTest extends TestCase
         $this->assertGreaterThan(111190.0, $dist);
         $this->assertLessThan(111200.0, $dist);
 
+        // Near by the true shape of the earth is used. Reference values from the Vincenty formula on WGS84.
+        $this->assertEqualsWithDelta(22.125, $service->distanceMeters(12.37186, 123.62011, 12.37206, 123.62011), 0.005);
+        $this->assertEqualsWithDelta(25.013, $service->distanceMeters(12.37186, 123.62011, 12.37186, 123.62034), 0.005);
+        $this->assertEqualsWithDelta(24967.434, $service->distanceMeters(12.33, 123.66, 12.19, 123.84), 0.1);
+        $this->assertSame(['18 m', '1.0 km', '25.1 km'], array_map(LocationIntegrityService::distanceText(...), [18.4, 999.6, 25135.0]));
+
         // impossibleRecentJump catches <5s teleportation AND NULL session_id AND prior Escaped rows
         $student = $this->createUser('student');
         $teacher = $this->createUser('teacher');

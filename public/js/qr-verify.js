@@ -1446,9 +1446,11 @@ function showOutsideClassroomError(dist, limit) {
     revealStatusHeader();
     setIcon('#fef2f2', 'bi bi-geo-alt-fill', '#dc2626');
     document.getElementById('vTitle').textContent = 'Failed to Scan';
-    const roundedDist = Math.round(dist);
-    document.getElementById('vSub').textContent = 'You are outside the classroom (' + roundedDist.toLocaleString() + 'm away).';
-    showMsg('err', 'Outside Classroom: Your phone is ' + roundedDist.toLocaleString() + 'm from the session center (limit ' + limit + 'm). If you are in the room, the class location may be wrong. Ask your teacher to set the room location again.', 'bi bi-x-circle-fill');
+    const away = window.GpsSampler?.distanceText(dist) ?? Math.round(dist) + ' m';
+    const message = 'You are ' + away + ' from the room' + (Math.round(dist) >= 1000 ? ' in a straight line' : '')
+        + '. You must be within ' + limit + ' m. If you are already in the room, its saved place may be wrong. Tell your teacher.';
+    document.getElementById('vSub').textContent = 'You are outside the classroom (' + away + ' away).';
+    showMsg('err', message, 'bi bi-x-circle-fill');
     var btn = document.getElementById('retryFpBtn');
     btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
     btn.onclick = function() { startGPS(); };
@@ -1457,7 +1459,7 @@ function showOutsideClassroomError(dist, limit) {
     showOutsideRangePopup({
         distance: dist,
         radius: limit,
-        message: 'You are ' + roundedDist.toLocaleString() + 'm from the session center (limit ' + limit + 'm). If you are in the room, the class location may be wrong. Ask your teacher to set the room location again.'
+        message: message
     });
 }
 
@@ -1477,8 +1479,8 @@ function showOutsideRangePopup(data) {
     const radEl = document.getElementById('outsideRangeAllowedRadius');
     const msgEl = document.getElementById('outsideRangeMessage');
 
-    if (distEl) distEl.textContent = dist !== null ? (dist.toLocaleString() + 'm away') : 'Out of range';
-    if (radEl) radEl.textContent = radius + 'm radius';
+    if (distEl) distEl.textContent = dist !== null ? (window.GpsSampler?.distanceText(rawDist) ?? dist + ' m') : 'Out of range';
+    if (radEl) radEl.textContent = radius + ' m';
     if (msgEl && data.message) {
         msgEl.textContent = data.message;
     }

@@ -213,13 +213,13 @@
         <div class="outside-range-metrics-box">
             <div class="outside-range-metric-col detected">
                 <div class="metric-label"><i class="bi bi-person-walking me-1"></i> Your Distance</div>
-                <div class="metric-val" id="outsideRangeDetectedDist">--m</div>
+                <div class="metric-val" id="outsideRangeDetectedDist">-- m</div>
                 <div class="metric-sub text-danger">Outside Boundary</div>
             </div>
             <div class="outside-range-divider"></div>
             <div class="outside-range-metric-col allowed">
                 <div class="metric-label"><i class="bi bi-broadcast me-1"></i> Allowed Radius</div>
-                <div class="metric-val" id="outsideRangeAllowedRadius">{{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }}m</div>
+                <div class="metric-val" id="outsideRangeAllowedRadius">{{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }} m</div>
                 <div class="metric-sub text-warning">Maximum Limit</div>
             </div>
         </div>

@@ -224,12 +224,12 @@
             <div class="sf-drawer-info-grid">
                 <div class="sf-info-tile">
                     <small>Your Distance</small>
-                    <strong id="outsideRangeDetectedDist" class="sf-mono" style="color:var(--sf-danger);">--m</strong>
+                    <strong id="outsideRangeDetectedDist" class="sf-mono" style="color:var(--sf-danger);">-- m</strong>
                     <span>Outside boundary</span>
                 </div>
                 <div class="sf-info-tile">
                     <small>Allowed Radius</small>
-                    <strong id="outsideRangeAllowedRadius" class="sf-mono" style="color:var(--sf-amber-text);">{{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }}m</strong>
+                    <strong id="outsideRangeAllowedRadius" class="sf-mono" style="color:var(--sf-amber-text);">{{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }} m</strong>
                     <span>Maximum limit</span>
                 </div>
             </div>
@@ -1422,8 +1422,8 @@ function showOutsideRangePopup(data) {
     const rawRadius = data.radius ?? data.limit ?? 25;
     const dist = rawDist !== null && !isNaN(Number(rawDist)) ? Math.round(Number(rawDist)) : null;
     const radius = !isNaN(Number(rawRadius)) ? Math.round(Number(rawRadius)) : 25;
-    document.getElementById('outsideRangeDetectedDist').textContent = dist !== null ? (dist.toLocaleString() + 'm') : 'Out of range';
-    document.getElementById('outsideRangeAllowedRadius').textContent = radius + 'm';
+    document.getElementById('outsideRangeDetectedDist').textContent = dist !== null ? (window.GpsSampler?.distanceText(rawDist) ?? dist + ' m') : 'Out of range';
+    document.getElementById('outsideRangeAllowedRadius').textContent = radius + ' m';
     if (data.message) document.getElementById('outsideRangeMessage').textContent = data.message;
     modal.style.display = 'flex';
     modal.querySelector('button')?.focus({ preventScroll: true });

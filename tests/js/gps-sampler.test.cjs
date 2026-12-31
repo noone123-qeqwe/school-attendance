@@ -44,6 +44,14 @@ test('distanceMeters matches IUGG sphere Haversine parity with PHP LocationInteg
     assert.ok(d50 > 49.5 && d50 < 50.5);
 });
 
+test('near distances follow the true shape of the earth and read well', () => {
+    // Reference values from the Vincenty formula on WGS84.
+    assert.ok(Math.abs(GpsSampler.distanceMeters(12.37186, 123.62011, 12.37206, 123.62011) - 22.125) < 0.005);
+    assert.ok(Math.abs(GpsSampler.distanceMeters(12.37186, 123.62011, 12.37186, 123.62034) - 25.013) < 0.005);
+    assert.ok(Math.abs(GpsSampler.distanceMeters(12.33, 123.66, 12.19, 123.84) - 24967.434) < 0.1);
+    assert.deepEqual([18.4, 999.6, 25135].map(GpsSampler.distanceText), ['18 m', '1.0 km', '25.1 km']);
+});
+
 test('fuseCluster drops distant outlier and does not artificially deflate uncertainty below best sensor fix', () => {
     const now = Date.now();
     const samples = [

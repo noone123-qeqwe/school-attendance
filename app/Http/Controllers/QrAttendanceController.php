@@ -547,7 +547,8 @@ class QrAttendanceController extends Controller
 
     private function outsideClassMessage(float $distance, int $radius): string
     {
-        return 'You are ' . round($distance) . 'm from the place set for this class (limit ' . $radius . 'm). If you are in the room, the class location may be wrong. Ask your teacher to set the room location again.';
+        return 'You are ' . LocationIntegrityService::distanceText($distance) . ' from the room' . (round($distance) >= 1000 ? ' in a straight line' : '')
+            . '. You must be within ' . $radius . ' m. If you are already in the room, its saved place may be wrong. Tell your teacher.';
     }
 
     private function unclearPlaceMessage(float $distance, int $radius, float $accuracy): string

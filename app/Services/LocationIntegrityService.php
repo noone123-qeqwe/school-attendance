@@ -246,6 +246,12 @@ class LocationIntegrityService
         ];
     }
 
+    /** "18 m" near by, "25.1 km" far away. */
+    public static function distanceText(float $meters): string
+    {
+        return round($meters) >= 1000 ? number_format($meters / 1000, 1) . ' km' : round($meters) . ' m';
+    }
+
     public function distanceMeters(float $lat1, float $lng1, float $lat2, float $lng2): float
     {
         [$lat1, $lng1] = self::normalizeCoordinates($lat1, $lng1);
@@ -253,6 +259,17 @@ class LocationIntegrityService
 
         $latDelta = deg2rad($lat2 - $lat1);
         $lngDelta = deg2rad($lng2 - $lng1);
+        // The earth is a little flat, so a perfect ball is 0.5% off here. Near by, its true shape (WGS84, as GPS uses) is exact.
+        if (abs($latDelta) < 0.01 && abs($lngDelta) < 0.01) {
+            $middle = deg2rad(($lat1 + $lat2) / 2);
+            $curve = 1 - 0.00669437999014 * sin($middle) ** 2;
+
+            return hypot(
+                6335439.32729 / $curve ** 1.5 * $latDelta,
+                6378137.0 / sqrt($curve) * cos($middle) * $lngDelta
+            );
+        }
+
         $a = sin($latDelta / 2) ** 2
             + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($lngDelta / 2) ** 2;
         $a = min(1.0, max(0.0, $a));
