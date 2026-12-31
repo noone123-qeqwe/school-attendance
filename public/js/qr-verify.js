@@ -321,7 +321,7 @@ function startGPS() {
     if (!GPS_VERIFICATION_ENABLED || RADIUS_METERS <= 0) {
         setIcon('#ecfdf5', 'bi bi-check-circle-fill', '#059669');
         setStep(3);
-        document.getElementById('vTitle').textContent = 'GPS verification not required';
+        document.getElementById('vTitle').textContent = 'Location check is off';
         document.getElementById('vSub').textContent = 'Continue with the configured identity verification method.';
         startBiometric();
         return;
@@ -346,7 +346,7 @@ function startGPS() {
 
     setSpinner();
     document.getElementById('vTitle').textContent = 'Getting accurate location...';
-    document.getElementById('vSub').textContent = 'Waiting for a fresh GPS fix from this device...';
+    document.getElementById('vSub').textContent = 'Finding your location...';
     hideMsg();
     document.getElementById('retryFpBtn').style.display = 'none';
 
@@ -357,9 +357,9 @@ function startGPS() {
 
     if (!navigator.geolocation) {
         setIcon('#fef2f2', 'bi bi-geo-alt-fill', '#dc2626');
-        document.getElementById('vTitle').textContent = 'GPS Not Available';
-        document.getElementById('vSub').textContent = 'Your device does not support location services.';
-        showMsg('err', 'Location access is required to clock in.');
+        document.getElementById('vTitle').textContent = 'No Location on This Device';
+        document.getElementById('vSub').textContent = 'This device cannot share its location. Use a phone.';
+        showMsg('err', 'Location is needed to check in.');
         return;
     }
 
@@ -432,7 +432,7 @@ function requestLocation(options) {
         setStep(3);
         document.getElementById('vTitle').textContent = 'Inside Classroom';
         document.getElementById('vSub').textContent = 'Location verified. Verifying identity...';
-        showMsg('ok', 'You are inside the classroom (' + accuracyLabel + ').', 'bi bi-check-circle');
+        showMsg('ok', 'You are in the room.', 'bi bi-check-circle');
         setTimeout(function() { startBiometric(); }, 800);
     };
 
@@ -501,11 +501,11 @@ function requestLocation(options) {
             if (fastFallbackTimer === null) {
                 fastFallbackTimer = setTimeout(checkSettledLocation, GPS_FAST_FALLBACK_MS);
             }
-            showMsg('info', 'Refining GPS fix (±' + Math.round(evalAcc) + 'm)...', 'bi bi-info-circle');
+            showMsg('info', 'Finding your exact place...', 'bi bi-info-circle');
             return;
         }
 
-        showMsg('info', 'Weak GPS signal (±' + Math.round(pos.coords.accuracy) + 'm). Refining location...', 'bi bi-info-circle');
+        showMsg('info', 'Weak signal. Move near a window...', 'bi bi-info-circle');
     };
 
     var onError = function(err) {
@@ -513,7 +513,7 @@ function requestLocation(options) {
         // Ignore transient POSITION_UNAVAILABLE (code 2) while the 15s watch timer is still running
         // so already-collected indoor samples are not wiped prematurely.
         if (err && err.code === 2 && locationTimeoutId !== null) {
-            showMsg('info', 'Acquiring indoor GPS signal...', 'bi bi-info-circle');
+            showMsg('info', 'Finding your location...', 'bi bi-info-circle');
             return;
         }
         clearGpsTimers();
@@ -534,7 +534,7 @@ function requestLocation(options) {
                 reason = 'Location permission denied. Please allow location access and try again.';
                 break;
             case 2:
-                reason = 'Could not determine location. Please check your GPS/location settings.';
+                reason = 'Your phone could not find your place. Check that location is on.';
                 break;
             case 3:
                 reason = 'Location request timed out. Please try again.';
@@ -572,7 +572,7 @@ function requestLocation(options) {
                 if (isInsideArea(earlyDist, fastCandidate.coords.accuracy)) {
                     var fastLabel = (bestEstimate && bestEstimate.clustered)
                         ? 'Location confirmed (' + bestEstimate.sampleCount + '-fix average)'
-                        : 'Location confirmed (±' + Math.round(fastCandidate.coords.accuracy) + 'm)';
+                        : 'Location confirmed';
                     acceptBestLocation(fastCandidate, fastLabel);
                     return;
                 }
@@ -606,12 +606,12 @@ function requestLocation(options) {
         if (bestEstimate && bestEstimate.consistent && bestEstimate.acc <= GPS_MAX_ACCEPTABLE_ACCURACY) {
             var timeoutLabel = bestEstimate.clustered
                 ? 'Using ' + bestEstimate.sampleCount + '-fix average'
-                : 'Location confirmed (±' + Math.round(bestEstimate.acc) + 'm)';
+                : 'Location confirmed';
             acceptBestLocation(bestEstimate.toGeolocationPosition(), timeoutLabel);
             return;
         }
         if (!window.GpsSampler && bestLocation && validFreshPosition(bestLocation) && bestLocation.coords.accuracy <= GPS_MAX_ACCEPTABLE_ACCURACY) {
-            acceptBestLocation(bestLocation, 'Location confirmed (±' + Math.round(bestLocation.coords.accuracy) + 'm)');
+            acceptBestLocation(bestLocation, 'Location confirmed');
             return;
         }
         if (!bestEstimate && retainedReadings.length && window.GpsSampler) {
@@ -640,8 +640,8 @@ function requestLocation(options) {
         if (bestLocation || bestEstimate) {
             setIcon('#fef3c7', 'bi bi-geo-alt-fill', '#d97706');
             document.getElementById('vTitle').textContent = 'Location Not Stable Yet';
-            document.getElementById('vSub').textContent = 'GPS readings did not agree closely enough to confirm your position.';
-            showMsg('err', 'Move near a window, keep location enabled, and retry. You can also use the teacher’s approved alternative attendance method.');
+            document.getElementById('vSub').textContent = 'Your phone could not find your exact place.';
+            showMsg('err', 'Move near a window, stay still and try again. If it keeps happening, tell your teacher.');
             var retryBtn = document.getElementById('retryFpBtn');
             retryBtn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
             retryBtn.onclick = function() { startGPS(); };
@@ -660,8 +660,8 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
     var requiresGps = GPS_VERIFICATION_ENABLED && RADIUS_METERS > 0;
     if (requiresGps) {
         if (!isFace) {
-            document.getElementById('vTitle').textContent = 'Confirming current location...';
-            document.getElementById('vSub').textContent = 'Checking a fresh GPS fix after device verification.';
+            document.getElementById('vTitle').textContent = 'Checking your location...';
+            document.getElementById('vSub').textContent = 'Please stay still for a moment.';
         } else {
             setCameraStatus('Confirming your location…', 'pulsing');
             document.getElementById('faceLivenessStatus').textContent = 'Samples ready';
@@ -685,9 +685,9 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
         if (isFace) { finishFaceDiagnostic('error'); resetFaceSubmission(); }
         var failAcc = freshPosition?.coords?.accuracy ?? freshResult?.bestRawAccuracy;
         var failMsg = freshResult?.reason === 'permission_denied'
-            ? 'Location permission is denied. Allow location access in your browser settings and retry.'
+            ? 'Location is blocked. Allow it in your settings and try again.'
             : (freshResult?.reason === 'unstable'
-                ? 'GPS readings did not agree closely enough indoors. Hold steady near a window and retry.'
+                ? 'Your phone could not find your exact place. Hold still near a window and try again.'
                 : null);
         showWeakGpsError(failAcc, failMsg);
         return;
@@ -842,7 +842,7 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
 
         if (response.error_type === 'geofence_or_session_changed') {
             if (isFace) resetFaceSubmission();
-            showLocationUncertainError(null, null, 'Session Settings Updated', response.message || 'Classroom geofence settings changed during verification. Tap Retry Location Check to continue.');
+            showLocationUncertainError(null, null, 'Session Settings Updated', response.message || 'Your teacher changed the class location. Tap Retry Location Check to continue.');
             return;
         }
 
@@ -1408,16 +1408,13 @@ function showWeakGpsError(acc, customMessage) {
     resetBiometricStateForGps();
     revealStatusHeader();
     setIcon('#fef2f2', 'bi bi-geo', '#dc2626');
-    document.getElementById('vTitle').textContent = 'Location Signal Unreliable';
+    document.getElementById('vTitle').textContent = 'Weak Location Signal';
     var numericAcc = Number(acc);
     if (!customMessage && window.GpsSampler && window.GpsSampler.locationAdvice) {
         customMessage = window.GpsSampler.locationAdvice(numericAcc) || undefined;
     }
-    var accMsg = (Number.isFinite(numericAcc) && numericAcc > 0)
-        ? ' (±' + Math.round(numericAcc) + 'm; needs ±' + Math.round(GPS_MAX_ACCEPTABLE_ACCURACY) + 'm or better)'
-        : '';
-    document.getElementById('vSub').textContent = customMessage || ('Location readings are weak or unstable' + accMsg + '.');
-    showMsg('err', customMessage || 'Keep Wi-Fi and precise location enabled, wait for a better fix, then retry. If it remains unreliable indoors, ask your teacher for help.', 'bi bi-exclamation-triangle-fill');
+    document.getElementById('vSub').textContent = customMessage || 'Your phone cannot find your exact place.';
+    showMsg('err', customMessage || 'Turn on precise location and Wi-Fi, move near a window and try again. If it keeps happening, tell your teacher.', 'bi bi-exclamation-triangle-fill');
     var btn = document.getElementById('retryFpBtn');
     btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
     btn.onclick = function() { startGPS(); };
@@ -1430,16 +1427,11 @@ function showLocationUncertainError(dist, accuracy, customTitle, customMessage) 
     setIcon('#fef3c7', 'bi bi-geo-alt-fill', '#d97706');
     document.getElementById('vTitle').textContent = customTitle || 'Location Needs Another Check';
     var numericDist = Number(dist);
-    var numericAcc = Number(accuracy);
-    var hasMetrics = Number.isFinite(numericDist) && Number.isFinite(numericAcc) && numericAcc > 0;
-    var detailSummary = hasMetrics
-        ? (numericDist <= RADIUS_METERS
-            ? 'You seem to be in the room, but your phone is not sure enough yet.'
-            : 'Your phone is not sure if you are in the room.')
-            + ' It shows about ' + Math.round(numericDist) + 'm from the room (±' + Math.round(numericAcc) + 'm, limit ' + RADIUS_METERS + 'm).'
-        : 'Your phone is not sure if you are in the room.';
-    document.getElementById('vSub').textContent = customMessage || detailSummary;
-    showMsg('err', customMessage || (detailSummary + ' Stay still, near a window if you can, with Wi-Fi on, and try again. If it keeps happening, tell your teacher.'), 'bi bi-exclamation-triangle-fill');
+    var message = customMessage || (!Number.isFinite(numericDist) || numericDist <= RADIUS_METERS
+        ? 'Your phone cannot find your exact place in here. Move near a window, stay still and try again. If it keeps happening, tell your teacher.'
+        : 'Your phone shows you about ' + Math.round(numericDist) + ' m from the room. You must be within ' + RADIUS_METERS + ' m. Go inside, stay still and try again. If you are already in the room, tell your teacher.');
+    document.getElementById('vSub').textContent = 'You are not checked in yet.';
+    showMsg('err', message, 'bi bi-exclamation-triangle-fill');
     var btn = document.getElementById('retryFpBtn');
     btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry Location Check';
     btn.onclick = function() { startGPS(); };
@@ -1453,7 +1445,7 @@ function showOutsideClassroomError(dist, limit) {
     document.getElementById('vTitle').textContent = 'Failed to Scan';
     const away = window.GpsSampler?.distanceText(dist) ?? Math.round(dist) + ' m';
     const message = 'You are ' + away + ' from the room' + (Math.round(dist) >= 1000 ? ' in a straight line' : '')
-        + '. You must be within ' + limit + ' m. If you are already in the room, its saved place may be wrong. Tell your teacher.';
+        + '. You must be within ' + limit + ' m. If you are already in the room, ask your teacher to check its place on the map.';
     document.getElementById('vSub').textContent = 'You are outside the classroom (' + away + ' away).';
     showMsg('err', message, 'bi bi-x-circle-fill');
     var btn = document.getElementById('retryFpBtn');

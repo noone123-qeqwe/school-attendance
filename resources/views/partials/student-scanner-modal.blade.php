@@ -92,7 +92,7 @@
 
             <div id="scannerGpsBadge" class="sf-pill" data-gps-state="searching" role="status" aria-live="polite" style="margin-top:16px;max-width:310px;height:auto;white-space:normal;line-height:1.4;text-align:left;border-radius:14px;">
                 <svg style="flex-shrink:0;" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                <span class="scanner-gps-text">Acquiring GPS location...</span>
+                <span class="scanner-gps-text">Finding your location...</span>
             </div>
             <div data-gps-help hidden style="width:100%;max-width:310px;margin:10px auto 0;">
                 <button type="button" class="sf-btn sf-btn-secondary sf-btn-block" data-action="allow-location">Turn on location</button>
@@ -135,7 +135,7 @@
 
                 <div id="scannerCodeGpsBadge" class="sf-pill" data-gps-state="searching" role="status" aria-live="polite" style="margin-bottom:16px;max-width:310px;height:auto;white-space:normal;line-height:1.4;text-align:left;border-radius:14px;">
                     <svg style="flex-shrink:0;" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                    <span class="scanner-gps-text">Acquiring GPS location...</span>
+                    <span class="scanner-gps-text">Finding your location...</span>
                 </div>
             <div data-gps-help hidden style="width:100%;max-width:none;margin:0 0 14px;">
                 <button type="button" class="sf-btn sf-btn-secondary sf-btn-block" data-action="allow-location">Turn on location</button>
@@ -211,7 +211,7 @@
         <div class="sf-modal-head">
             <div>
                 <span class="sf-pill is-danger" style="margin-bottom:6px;">Too far from class</span>
-                <h3 id="outsideRangeTitle">Outside Classroom Range</h3>
+                <h3 id="outsideRangeTitle">You are too far from the room</h3>
             </div>
             <button type="button" class="sf-modal-close" data-action="close-outside-popup" aria-label="Close dialog">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -219,22 +219,22 @@
         </div>
         <div class="sf-modal-body" style="display:flex;flex-direction:column;gap:12px;">
             <p id="outsideRangeMessage" style="margin:0;font-size:0.78125rem;color:var(--sf-text-secondary);line-height:1.5;">
-                You are too far from the classroom to record attendance. You must be physically inside the room during class.
+                Go inside the room and try again.
             </p>
             <div class="sf-drawer-info-grid">
                 <div class="sf-info-tile">
-                    <small>Your Distance</small>
+                    <small>You are</small>
                     <strong id="outsideRangeDetectedDist" class="sf-mono" style="color:var(--sf-danger);">-- m</strong>
-                    <span>Outside boundary</span>
+                    <span>from the room</span>
                 </div>
                 <div class="sf-info-tile">
-                    <small>Allowed Radius</small>
+                    <small>The limit is</small>
                     <strong id="outsideRangeAllowedRadius" class="sf-mono" style="color:var(--sf-amber-text);">{{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }} m</strong>
-                    <span>Maximum limit</span>
+                    <span>from the room</span>
                 </div>
             </div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-                <button type="button" class="sf-btn sf-btn-primary sf-btn-block" data-action="outside-retry-scan">Refresh GPS &amp; Retry Scan</button>
+                <button type="button" class="sf-btn sf-btn-primary sf-btn-block" data-action="outside-retry-scan">Try again</button>
                 <button type="button" class="sf-btn sf-btn-ghost sf-btn-block" data-action="close-outside-popup">Dismiss</button>
             </div>
         </div>
@@ -327,6 +327,13 @@ function updateScannerGpsStatus(state, message) {
     });
 }
 
+// The number itself is not shown: "±22m" is how far off the phone can be, but it reads like a distance to the teacher.
+// Green only when a phone in the room would be accepted.
+function showLocationProgress(accuracy) {
+    if (accuracy <= {{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }}) updateScannerGpsStatus('ready', 'Location ready');
+    else updateScannerGpsStatus('searching', 'Weak signal. Move near a window...');
+}
+
 // Asks again. A browser that was told "never" stays silent, so the steps appear instead.
 function requestLocationAccess() {
     locationAsked = true;
@@ -337,15 +344,15 @@ function requestLocationAccess() {
 
 function startContinuousLocationWatch() {
     if (!scannerGpsVerificationEnabled) {
-        updateScannerGpsStatus('disabled', 'GPS check disabled');
+        updateScannerGpsStatus('disabled', 'Location check is off');
         return;
     }
     if (!navigator.geolocation) {
-        updateScannerGpsStatus('error', 'Location unsupported on this browser');
+        updateScannerGpsStatus('error', 'This browser cannot share your location');
         return;
     }
     if (studentLocationWatchId !== null) return;
-    updateScannerGpsStatus('searching', 'Acquiring GPS location...');
+    updateScannerGpsStatus('searching', 'Finding your location...');
     studentLocationWatchId = navigator.geolocation.watchPosition(
         pos => {
             if (!pos || !pos.coords) return;
@@ -383,13 +390,7 @@ function startContinuousLocationWatch() {
             }
 
             const isFresh = studentGeoCoords && (Date.now() - studentGeoTimestamp < 12000);
-            if (isFresh && studentGeoCoords.acc <= 50) {
-                updateScannerGpsStatus('ready', `Location ready (±${Math.round(studentGeoCoords.acc)}m)`);
-            } else if (isFresh && studentGeoCoords.acc <= 100) {
-                updateScannerGpsStatus('searching', `Indoor GPS (±${Math.round(studentGeoCoords.acc)}m)...`);
-            } else {
-                updateScannerGpsStatus('searching', `Refining GPS (±${Math.round(acc)}m)...`);
-            }
+            showLocationProgress(isFresh ? studentGeoCoords.acc : acc);
         },
         err => {
             if (err && err.code === 1) {
@@ -445,7 +446,7 @@ function refreshStudentLocation(force = false) {
                         studentGeoCoords = coords;
                         studentGeoTimestamp = ts;
                         lastStudentGpsError = null;
-                        updateScannerGpsStatus(acc <= 50 ? 'ready' : 'searching', `${acc <= 50 ? 'Location ready' : 'Indoor GPS'} (±${Math.round(acc)}m)`);
+                        showLocationProgress(acc);
                         resolve(coords);
                     } else {
                         lastStudentGpsError = { reason: Number.isFinite(acc) ? 'low_accuracy' : 'unavailable', bestRawAccuracy: Number.isFinite(acc) ? acc : null };
@@ -476,10 +477,8 @@ function refreshStudentLocation(force = false) {
         timeoutMs: 5000, settleMs: 4000, maxAgeMs: 10000, targetAccuracy: STUDENT_GOOD_ACCURACY_METERS, maxAcceptableAccuracy: 50,
         minClusterSamples: 2, allowSingleFallback: true, requireClusterIfDisagreeing: true,
         fallbackToBestCoarse: true, maxSamples: 5, maxSpreadMeters: 60,
-        onSample: ({ estimate, bestRawAccuracy, sampleCount }) => {
-            if (requestSerial !== studentGeoRequestSerial) return;
-            if (estimate) updateScannerGpsStatus('searching', `Locking GPS (±${Math.round(estimate.acc)}m${sampleCount > 1 ? `, ${sampleCount} fixes` : ''})...`);
-            else if (Number.isFinite(bestRawAccuracy)) updateScannerGpsStatus('searching', `Refining GPS (±${Math.round(bestRawAccuracy)}m)...`);
+        onSample: () => {
+            if (requestSerial === studentGeoRequestSerial) updateScannerGpsStatus('searching', 'Finding your location...');
         },
     }).then((result) => {
         if (requestSerial !== studentGeoRequestSerial) return null;
@@ -496,11 +495,7 @@ function refreshStudentLocation(force = false) {
             studentGeoTimestamp = coords.timestamp;
             studentGeoSamples = [coords];
             lastStudentGpsError = null;
-            if (coords.acc <= 50) {
-                updateScannerGpsStatus('ready', `Location ready (±${Math.round(coords.acc)}m)`);
-            } else {
-                updateScannerGpsStatus('searching', `Indoor GPS (±${Math.round(coords.acc)}m)`);
-            }
+            showLocationProgress(coords.acc);
             return coords;
         }
 
@@ -509,11 +504,7 @@ function refreshStudentLocation(force = false) {
         if (!force && result.reason !== 'permission_denied' && result.reason !== 'unstable'
             && studentGeoCoords && (finishNow - studentGeoTimestamp < 12000) && studentGeoCoords.acc <= 100) {
             lastStudentGpsError = null;
-            if (studentGeoCoords.acc <= 50) {
-                updateScannerGpsStatus('ready', `Location ready (±${Math.round(studentGeoCoords.acc)}m)`);
-            } else {
-                updateScannerGpsStatus('searching', `Indoor GPS (±${Math.round(studentGeoCoords.acc)}m)`);
-            }
+            showLocationProgress(studentGeoCoords.acc);
             return studentGeoCoords;
         }
 
@@ -528,11 +519,7 @@ function refreshStudentLocation(force = false) {
         const advice = window.GpsSampler.locationAdvice(result.bestRawAccuracy);
         const accMsg = result.reason === 'permission_denied'
             ? 'Location is off. It is needed to check in.'
-            : advice || (result.reason === 'unstable'
-                ? 'GPS unstable indoors — hold steady near window'
-                : (Number.isFinite(result.bestRawAccuracy)
-                    ? `GPS signal weak (±${Math.round(result.bestRawAccuracy)}m) — move near window`
-                    : 'GPS unavailable — move near window'));
+            : advice || (result.reason === 'unstable' ? 'Hold still near a window.' : 'No location yet. Move near a window.');
         updateScannerGpsStatus('error', accMsg);
         return null;
     });
@@ -786,7 +773,7 @@ function openStudentScanner(initialMode = 'scan', autoPaste = false) {
             permission.onchange = () => { if (permission.state === 'granted') requestLocationAccess(); };
         }).catch(() => {});
     } else {
-        updateScannerGpsStatus('disabled', 'GPS check disabled');
+        updateScannerGpsStatus('disabled', 'Location check is off');
     }
     modal.style.display = 'flex';
     resetScannerView();
@@ -1258,15 +1245,15 @@ async function onQrScanSuccess(decodedText, method = 'qr', locationWaited = fals
         else {
             if (localGpsFailed && data?.error_type === 'location_required') {
                 const gpsErr = lastStudentGpsError || {};
-                let localMsg = 'Getting accurate location failed. Enable high-accuracy GPS, move near a window, and retry.';
+                let localMsg = 'Your phone could not find your place. Turn on precise location, move near a window and try again.';
                 let localType = 'unreliable_gps';
                 if (gpsErr.reason === 'permission_denied') {
                     localType = 'location_required';
-                    localMsg = 'Location permission is blocked. Allow location access in your browser settings and try again.';
+                    localMsg = 'Location is blocked. Allow it in your settings and try again.';
                 } else if (gpsErr.reason === 'unstable') {
-                    localMsg = 'GPS readings were inconsistent indoors. Hold steady near a window and try again.';
+                    localMsg = 'Your phone could not find your exact place. Hold still near a window and try again.';
                 } else if (Number.isFinite(gpsErr.bestRawAccuracy)) {
-                    localMsg = window.GpsSampler?.locationAdvice(gpsErr.bestRawAccuracy) || `GPS signal accuracy is too low (±${Math.round(gpsErr.bestRawAccuracy)}m). Move near a window, enable High Accuracy GPS, and try again.`;
+                    localMsg = window.GpsSampler?.locationAdvice(gpsErr.bestRawAccuracy) || 'Your phone could not find your exact place. Move near a window and try again.';
                 }
                 data = {
                     ...data,
@@ -1394,13 +1381,13 @@ function renderScanError(data) {
         invalid_code: 'Wrong code',
         invalid_token: 'Invalid QR Code',
         location_required: 'Location Required',
-        unreliable_gps: 'Weak GPS Signal',
-        stale_location: 'Location Reading Expired',
+        unreliable_gps: 'Weak Location Signal',
+        stale_location: 'Location Too Old',
         location_uncertain: 'Location Not Clear Yet',
-        location_jump_review: 'Location Verification Needed',
+        location_jump_review: 'Location Jumped',
         teacher_location_unavailable: 'Classroom Location Not Set',
         attendance_finalized: 'Attendance Finalized',
-        outside_classroom: 'Outside Classroom Range',
+        outside_classroom: 'Too Far From the Room',
         outside_schedule: 'Attendance Closed',
     };
     title.textContent = titleMap[errDetail] || titleMap[errType] || 'Unable to Record Attendance';

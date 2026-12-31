@@ -548,21 +548,19 @@ class QrAttendanceController extends Controller
     private function outsideClassMessage(float $distance, int $radius): string
     {
         return 'You are ' . LocationIntegrityService::distanceText($distance) . ' from the room' . (round($distance) >= 1000 ? ' in a straight line' : '')
-            . '. You must be within ' . $radius . ' m. If you are already in the room, its saved place may be wrong. Tell your teacher.';
+            . '. You must be within ' . $radius . ' m. If you are already in the room, ask your teacher to check its place on the map.';
     }
 
-    private function unclearPlaceMessage(float $distance, int $radius, float $accuracy): string
+    private function unclearPlaceMessage(float $distance, int $radius): string
     {
-        $reading = ' It shows about ' . round($distance) . 'm from the room (±' . round($accuracy) . 'm, limit ' . $radius . 'm).';
-
         return $distance <= $radius
-            ? 'You seem to be in the room, but your phone is not sure enough yet.' . $reading . ' Stay still, near a window if you can, and try again. If it keeps happening, tell your teacher.'
-            : 'Your phone is not sure if you are in the room.' . $reading . ' Go inside, stay still for a few seconds and try again. If you are already in the room, tell your teacher.';
+            ? 'Your phone cannot find your exact place in here. Move near a window, stay still and try again. If it keeps happening, tell your teacher.'
+            : 'Your phone shows you about ' . round($distance) . ' m from the room. You must be within ' . $radius . ' m. Go inside, stay still and try again. If you are already in the room, tell your teacher.';
     }
 
-    private function weakSignalMessage(float $accuracy): string
+    private function weakSignalMessage(): string
     {
-        return 'Your phone only knows its place to about ' . round($accuracy) . ' m, which is not exact enough. Turn on precise location and Wi-Fi, move near a window, and try again.';
+        return 'Your phone cannot find your exact place. Turn on precise location and Wi-Fi, move near a window and try again.';
     }
 
     /** A student assistant goes back to the class they are running. */
@@ -1907,7 +1905,7 @@ class QrAttendanceController extends Controller
                     'monitoring_status'    => 'active',
                     'radius'               => $currentRadius,
                     'grace_period_minutes' => $currentGrace,
-                    'message'              => 'Geofencing was enabled for this session. Verifying classroom location.',
+                    'message'              => 'Your teacher turned on the location check. Checking your place now.',
                 ], 200, $noStore);
             }
 
@@ -2033,7 +2031,7 @@ class QrAttendanceController extends Controller
                         'status'            => 'Escaped',
                         'monitoring_status' => 'escaped',
                         'escaped_at'        => $now->format('h:i A'),
-                        'message'           => 'GPS location was disabled or unavailable for too long. Your attendance has been marked as ESCAPED.'
+                        'message'           => 'Your location was off for too long, so you are marked as Escaped. Talk to your teacher.'
                     ], 200, $noStore);
                 }
 
@@ -2054,7 +2052,7 @@ class QrAttendanceController extends Controller
                     'outside_since'           => $outsideSince->toIso8601String(),
                     'remaining_grace_seconds' => $remainingGraceSeconds,
                     'grace_period_minutes'    => $currentGrace,
-                    'message'                 => 'Warning: Location permission denied or unavailable. Please enable GPS permissions immediately to avoid being marked Escaped.'
+                    'message'                 => 'Your location is off. Turn it on now, or you will be marked as Escaped.'
                 ], 200, $noStore);
             }, 3);
 
@@ -2192,7 +2190,7 @@ class QrAttendanceController extends Controller
                     'monitoring_status' => $nextMonitoringStatus,
                     'accuracy'          => round($accuracy),
                     'radius'            => $radius,
-                    'message'           => 'GPS signal accuracy is low (' . round($accuracy) . 'm). Retaining current presence status while retrying GPS fix.',
+                    'message'           => 'Your phone cannot find your exact place yet. Your attendance stays the same. Trying again soon.',
                 ], $warningMeta($locked, $graceMinutes)), 200, $noStore);
             }
 
@@ -2205,7 +2203,7 @@ class QrAttendanceController extends Controller
                     'success' => true,
                     'status' => $locked->status,
                     'monitoring_status' => $nextMonitoringStatus,
-                    'message' => 'Teacher laptop session center is unavailable. Ask the teacher to update the location.'
+                    'message' => 'The location of this class is not set. Ask your teacher to set the room location.'
                 ], $warningMeta($locked, $graceMinutes)), 200, $noStore);
             }
 
@@ -2223,7 +2221,7 @@ class QrAttendanceController extends Controller
                     'monitoring_status' => $nextMonitoringStatus,
                     'distance'          => round($distance),
                     'radius'            => $radius,
-                    'message'           => 'GPS uncertainty overlaps the classroom boundary. Current attendance status is retained while a clearer fix is requested.',
+                    'message'           => 'Your phone cannot tell yet if you are in the room. Your attendance stays the same. Trying again soon.',
                 ], $warningMeta($locked, $graceMinutes)), 200, $noStore);
             }
 
@@ -2282,7 +2280,7 @@ class QrAttendanceController extends Controller
                                             'distance'          => round($distance),
                                             'radius'            => $radius,
                                             'escaped_at'        => $now->format('h:i A'),
-                                            'message'           => 'Abnormal location change persisted past the grace period. Your attendance has been marked as ESCAPED.',
+                                            'message'           => 'Your location kept jumping for too long, so you are marked as Escaped. Talk to your teacher.',
                                         ], 200, $noStore);
                                     }
 
@@ -2303,7 +2301,7 @@ class QrAttendanceController extends Controller
                                         'outside_since'           => $outsideSince->toIso8601String(),
                                         'remaining_grace_seconds' => $remainingGraceSeconds,
                                         'grace_period_minutes'    => $graceMinutes,
-                                        'message'                 => 'Abnormal location change detected (' . round($speedMps * 3.6) . ' km/h). Retaining verification alert.'
+                                        'message'                 => 'Your location jumped too far, too fast. Stay in the room and keep location on.'
                                     ], 200, $noStore);
                                 }
                             }
@@ -2744,7 +2742,7 @@ class QrAttendanceController extends Controller
 
         return response()->view('qr.verify', [
             'status'          => 'ready',
-            'message'         => 'Confirm GPS and biometric identity to finish clock-in.',
+            'message'         => 'Check your location and confirm it is you to finish checking in.',
             'classUrl'        => $user->can('viewAssistantQr', $session) ? route('student-assistant.sessions.show', $session) : null,
             'token'           => $token,
             'subject'         => $subject,
@@ -3145,7 +3143,7 @@ class QrAttendanceController extends Controller
                     'success'    => false,
                     'error_type' => 'location_required',
                     'gps_config' => $liveGpsConfig,
-                    'message'    => 'A fresh student device GPS location is required. Enable location and retry.',
+                    'message'    => 'Your phone could not read your location. Turn on location and try again.',
                 ], 422, $noStore);
             }
 
@@ -3154,7 +3152,7 @@ class QrAttendanceController extends Controller
                     'success' => false,
                     'error_type' => 'stale_location',
                     'gps_config' => $liveGpsConfig,
-                    'message' => 'Your location reading is no longer fresh. Retry the location check. If this keeps happening, turn on automatic date and time in your phone settings.',
+                    'message' => 'Your location is too old. Try again. If this keeps happening, turn on automatic date and time in your phone settings.',
                 ], 422, $noStore);
             }
 
@@ -3165,7 +3163,7 @@ class QrAttendanceController extends Controller
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
                     'gps_config' => $liveGpsConfig,
-                    'message'    => 'Invalid GPS coordinates supplied. Acquire a fresh location fix and try again.',
+                    'message'    => 'Your phone could not read your location. Turn on location and try again.',
                 ], 422, $noStore);
             }
             if (LocationIntegrityService::isNullIsland($studentLat, $studentLng)) {
@@ -3173,7 +3171,7 @@ class QrAttendanceController extends Controller
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
                     'gps_config' => $liveGpsConfig,
-                    'message'    => 'Invalid GPS coordinates (0, 0) detected. Enable precise location and try again.',
+                    'message'    => 'Your phone could not read your location. Turn on location and try again.',
                 ], 422, $noStore);
             }
 
@@ -3185,7 +3183,7 @@ class QrAttendanceController extends Controller
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
                     'gps_config' => $liveGpsConfig,
-                    'message'    => 'Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.'
+                    'message'    => 'Your phone could not read your location. Use a phone with location turned on.'
                 ], 422, $noStore);
             }
 
@@ -3197,7 +3195,7 @@ class QrAttendanceController extends Controller
                     'max_accuracy' => round($maxAccuracy),
                     'radius'       => $radiusMeters,
                     'gps_config'   => $liveGpsConfig,
-                    'message'      => $this->weakSignalMessage($studentAccuracy)
+                    'message'      => $this->weakSignalMessage()
                 ], 422, $noStore);
             }
 
@@ -3234,7 +3232,7 @@ class QrAttendanceController extends Controller
                         'accuracy' => round($studentAccuracy),
                         'radius' => $radiusMeters,
                         'gps_config' => $liveGpsConfig,
-                        'message' => $this->unclearPlaceMessage($distance, $radiusMeters, $studentAccuracy),
+                        'message' => $this->unclearPlaceMessage($distance, $radiusMeters),
                     ], 422, $noStore);
                 }
                 if ($distance > $radiusMeters) {
@@ -3273,7 +3271,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success' => false,
                     'error_type' => 'location_jump_review',
-                    'message' => 'Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your teacher for help.',
+                    'message' => 'Your location jumped too far, too fast. Wait a moment and try again, or ask your teacher for help.',
                 ], 422, $noStore);
             }
         }
@@ -4175,14 +4173,14 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success' => false,
                     'error_type' => 'location_required',
-                    'message' => 'A fresh student device GPS location is required. Enable location and retry.'
+                    'message' => 'Your phone could not read your location. Turn on location and try again.'
                 ], 422, $noStore);
             }
             if (app(LocationIntegrityService::class)->isStaleClientFix(LocationIntegrityService::parseClientTimestampMs($request->input('location_timestamp_ms')))) {
                 return response()->json([
                     'success' => false,
                     'error_type' => 'stale_location',
-                    'message' => 'Your location reading is no longer fresh. Retry the location check. If this keeps happening, turn on automatic date and time in your phone settings.',
+                    'message' => 'Your location is too old. Try again. If this keeps happening, turn on automatic date and time in your phone settings.',
                 ], 422, $noStore);
             }
             try {
@@ -4191,14 +4189,14 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
-                    'message'    => 'Invalid GPS coordinates supplied. Acquire a fresh location fix and try again.',
+                    'message'    => 'Your phone could not read your location. Turn on location and try again.',
                 ], 422, $noStore);
             }
             if (LocationIntegrityService::isNullIsland($studentLat, $studentLng)) {
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
-                    'message'    => 'Invalid GPS coordinates (0, 0) detected. Enable precise location and try again.',
+                    'message'    => 'Your phone could not read your location. Turn on location and try again.',
                 ], 422, $noStore);
             }
             $accuracy = $request->filled('accuracy') ? (float) $request->accuracy : null;
@@ -4208,7 +4206,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success'    => false,
                     'error_type' => 'unreliable_gps',
-                    'message'    => 'Invalid GPS accuracy reading detected. Please use a physical mobile device with GPS enabled.'
+                    'message'    => 'Your phone could not read your location. Use a phone with location turned on.'
                 ], 422, $noStore);
             }
 
@@ -4219,7 +4217,7 @@ class QrAttendanceController extends Controller
                     'accuracy'     => round($accuracy),
                     'max_accuracy' => round($maxAccuracy),
                     'radius'       => $radiusMeters,
-                    'message'      => $this->weakSignalMessage($accuracy),
+                    'message'      => $this->weakSignalMessage(),
                 ], 422, $noStore);
             }
 
@@ -4249,7 +4247,7 @@ class QrAttendanceController extends Controller
                         'distance' => round($distance),
                         'accuracy' => round($accuracy),
                         'radius' => $radiusMeters,
-                        'message' => $this->unclearPlaceMessage($distance, $radiusMeters, $accuracy),
+                        'message' => $this->unclearPlaceMessage($distance, $radiusMeters),
                     ], 422, $noStore);
                 }
                 if ($distance > $radiusMeters) {
@@ -4280,7 +4278,7 @@ class QrAttendanceController extends Controller
                 return response()->json([
                     'success' => false,
                     'error_type' => 'location_jump_review',
-                    'message' => 'Recent GPS readings changed too quickly to verify your location. Please retry with a fresh GPS fix or ask your teacher for help.',
+                    'message' => 'Your location jumped too far, too fast. Wait a moment and try again, or ask your teacher for help.',
                 ], 422, $noStore);
             }
         }

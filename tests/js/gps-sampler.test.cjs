@@ -306,11 +306,14 @@ test('qr-verify.js accepts a stationary single consistent fix at fastFallbackTim
     fastTimer2.fn();
     assert.notEqual(h2.elements.vTitle.textContent, 'Inside Classroom');
 
-    // 3. showLocationUncertainError formats detected distance, ±accuracy, and classroom radius
-    h1.sandbox.showLocationUncertainError(38, 22);
-    assert.match(h1.elements.vSub.textContent, /38m/);
-    assert.match(h1.elements.vSub.textContent, /±22m/);
-    assert.match(h1.elements.vSub.textContent, /50m/);
+    // 3. An unclear place is explained in plain words, without the phone's possible error.
+    const shown = [];
+    h1.sandbox.showMsg = (type, text) => shown.push(text);
+    h1.sandbox.showLocationUncertainError(38, 60);
+    h1.sandbox.showLocationUncertainError(58, 22);
+    assert.match(shown[0], /cannot find your exact place in here\. Move near a window/);
+    assert.match(shown[1], /about 58 m from the room\. You must be within 50 m\. Go inside/);
+    assert.doesNotMatch(shown.join(), /±|GPS/);
 
     // 4. syncGeofenceConfig updates live radius and scaled accuracy ceiling dynamically
     h1.sandbox.syncGeofenceConfig({

@@ -482,8 +482,8 @@
                             status: this.activeSession?.status || 'Present',
                             monitoring_status: 'unreliable_gps',
                             message: Number.isFinite(result.bestRawAccuracy)
-                                ? window.GpsSampler.locationAdvice(result.bestRawAccuracy) || `Weak GPS signal (±${Math.round(result.bestRawAccuracy)}m). Retrying on next check.`
-                                : 'GPS signal temporarily unstable. Retrying on next check.',
+                                ? window.GpsSampler.locationAdvice(result.bestRawAccuracy) || 'Weak location signal. Trying again soon.'
+                                : 'Weak location signal. Trying again soon.',
                         });
                     }
                     // Periodically sync server state during prolonged local GPS outages so server-side
@@ -631,11 +631,11 @@
             const isDenied = (code === 1 || code === 'permission_denied');
             if (this.subTitleEl) {
                 this.subTitleEl.textContent = isDenied 
-                    ? 'GPS permission denied. Enable location to avoid Escape.' 
-                    : 'Location unavailable. Please check GPS signal.';
+                    ? 'Your location is off. Turn it on, or you may be marked as Escaped.' 
+                    : 'Your phone cannot find your place. Move near a window.';
             }
             if (this.distanceVal) {
-                this.distanceVal.textContent = isDenied ? 'Permission Denied' : 'GPS Unavailable';
+                this.distanceVal.textContent = isDenied ? 'Location is off' : 'No location';
             }
             this.locationBlocked = true;
             this.refreshVisibility();
@@ -778,7 +778,7 @@
                     this.titleEl.style.color = '#f3e7cd';
                 }
                 if (this.subTitleEl) {
-                    this.subTitleEl.textContent = `Status: ${data.status || 'Present'} • GPS heartbeats not required.`;
+                    this.subTitleEl.textContent = `Status: ${data.status || 'Present'} • Location check not needed.`;
                     this.subTitleEl.style.color = '#b39b82';
                 }
                 if (this.graceContainer) this.graceContainer.style.display = 'none';
@@ -794,7 +794,7 @@
                     this.pulseDot.style.animation = 'presencePulse 2s infinite';
                 }
                 if (this.titleEl) {
-                    this.titleEl.textContent = 'GPS Signal Weak — Retrying';
+                    this.titleEl.textContent = 'Weak location signal';
                     this.titleEl.style.color = '#fbbf24';
                 }
                 if (this.subTitleEl) {
@@ -815,13 +815,13 @@
                     this.pulseDot.style.animation = 'presenceWarningPulse 1.2s infinite';
                 }
                 if (this.titleEl) {
-                    this.titleEl.textContent = 'Warning: Outside Attendance Area';
+                    this.titleEl.textContent = 'You are outside the room';
                     this.titleEl.style.color = '#fbbf24';
                 }
                 if (this.subTitleEl) {
                     this.subTitleEl.textContent = numericDist !== null
                         ? this.distanceText(numericDist, data.status)
-                        : (data.message || 'Location alert active. Keep GPS enabled inside the classroom.');
+                        : (data.message || 'Go back to the room and keep location on.');
                     this.subTitleEl.style.color = '#fde68a';
                 }
                 if (this.escapedBanner) this.escapedBanner.style.display = 'none';

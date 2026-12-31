@@ -574,8 +574,7 @@
         background: rgba(14, 10, 10, 0.88);
         z-index: 100002;
         display: flex;
-        align-items: center;
-        justify-content: center;
+        overflow-y: auto;
         padding: 16px;
         animation: fadeIn 0.2s ease-out forwards;
     }
@@ -587,6 +586,7 @@
         border-radius: 16px;
         max-width: 440px;
         width: 100%;
+        margin: auto; /* In the middle, and never cut off on a small phone. */
         padding: 26px 22px 22px;
         color: #FAF8F5;
         text-align: center;
@@ -691,19 +691,6 @@
     .outside-range-metric-col .metric-sub { font-size: 0.75rem; font-weight: 600; }
     .outside-range-divider { width: 1px; height: 48px; background: rgba(255, 255, 255, 0.14); margin: 0 12px; }
 
-    .outside-range-tip-box {
-        display: flex;
-        align-items: flex-start;
-        background: rgba(122, 26, 26, 0.24);
-        border: 1px solid rgba(212, 175, 55, 0.28);
-        border-radius: 12px;
-        padding: 12px 14px;
-        font-size: 0.8rem;
-        color: #FAF8F5;
-        text-align: left;
-        margin-bottom: 20px;
-        line-height: 1.48;
-    }
 
     .outside-range-actions { display: flex; flex-direction: column; gap: 10px; }
 

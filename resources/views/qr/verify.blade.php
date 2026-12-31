@@ -202,32 +202,26 @@
 
         <!-- Headline & Subtitle -->
         <div class="outside-range-badge">
-            <i class="bi bi-shield-exclamation me-1"></i> GEOFENCE BOUNDARY EXCEEDED
+            <i class="bi bi-shield-exclamation me-1"></i> TOO FAR FROM CLASS
         </div>
-        <h3 id="outsideRangeTitle" class="outside-range-headline">Outside Classroom Range</h3>
+        <h3 id="outsideRangeTitle" class="outside-range-headline">You are too far from the room</h3>
         <p id="outsideRangeMessage" class="outside-range-desc">
-            You are too far from the classroom to record attendance. You must be physically inside the room during class.
+            Go inside the room and try again.
         </p>
 
         <!-- Range Metrics Display -->
         <div class="outside-range-metrics-box">
             <div class="outside-range-metric-col detected">
-                <div class="metric-label"><i class="bi bi-person-walking me-1"></i> Your Distance</div>
+                <div class="metric-label"><i class="bi bi-person-walking me-1"></i> You are</div>
                 <div class="metric-val" id="outsideRangeDetectedDist">-- m</div>
-                <div class="metric-sub text-danger">Outside Boundary</div>
+                <div class="metric-sub text-danger">from the room</div>
             </div>
             <div class="outside-range-divider"></div>
             <div class="outside-range-metric-col allowed">
-                <div class="metric-label"><i class="bi bi-broadcast me-1"></i> Allowed Radius</div>
+                <div class="metric-label"><i class="bi bi-broadcast me-1"></i> The limit is</div>
                 <div class="metric-val" id="outsideRangeAllowedRadius">{{ \App\Services\LocationIntegrityService::DEFAULT_SESSION_RADIUS_METERS }} m</div>
-                <div class="metric-sub text-warning">Maximum Limit</div>
+                <div class="metric-sub text-warning">from the room</div>
             </div>
-        </div>
-
-        <!-- Proximity Guidance -->
-        <div class="outside-range-tip-box">
-            <i class="bi bi-info-circle-fill text-warning me-2" style="font-size: 1.1rem; flex-shrink: 0;"></i>
-            <span>Please step into the classroom or move closer to your teacher's screen and try verifying again.</span>
         </div>
 
         <!-- Action Buttons -->

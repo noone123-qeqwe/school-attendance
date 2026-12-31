@@ -546,7 +546,7 @@ class ClassLocationTest extends TestCase
         foreach ($students as $n => $student) {
             $this->assertNull($this->refresh($session)->json('center.alert'));
             $refused = $this->scan($student, $session, $n * 3, 8)->assertStatus(422)->assertJsonPath('error_type', 'outside_classroom');
-            $this->assertStringContainsString('its saved place may be wrong', $refused->json('message'));
+            $this->assertStringContainsString('ask your teacher to check its place on the map', $refused->json('message'));
             $this->scan($student, $session, $n * 3, 8)->assertStatus(422);
         }
         $this->refresh($session)->assertJsonPath('center.alert.students', 3)->assertJsonPath('center.alert.distance', 313);

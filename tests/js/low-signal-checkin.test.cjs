@@ -143,6 +143,7 @@ function openScanner(sensor) {
         let studentGeoRequestSerial = 0, studentGeoAbortController = null, lastStudentGpsError = null, studentLocationWatchId = null;
         const scannerGpsVerificationEnabled = true;
         function updateScannerGpsStatus() {}
+        function showLocationProgress() {}
         ${scannerBlade.slice(start, end)}
         startContinuousLocationWatch();
         refreshStudentLocation(true);
