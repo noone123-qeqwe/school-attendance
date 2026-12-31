@@ -186,6 +186,9 @@ html.projector-open, html.projector-open body { overflow: hidden; }
 .projector-list .is-name { flex: 1; min-width: 0; font-weight: 700; color: #F3F0EC; font-size: clamp(1.1rem, 1.4vw, 1.5rem); overflow-wrap: anywhere; }
 .projector-list .is-time { font-size: 0.9rem; color: #D8BEC4; font-family: var(--tf-font-mono); white-space: nowrap; }
 .projector-list .status-badge { min-width: 88px; text-align: center; }
+.projector-remove { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid rgba(216, 190, 196, 0.4); border-radius: 12px; background: none; color: #F3F0EC; font-size: 0.9rem; font-weight: 700; }
+.projector-remove:hover { background: rgba(255, 255, 255, 0.1); }
+.projector-remove:disabled { opacity: 0.5; }
 .projector-empty { margin: auto; color: #b39b82; text-align: center; }
 @keyframes projectorNew { from { background: var(--tf-emerald-bg); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .projector-list li.is-new { animation: none; } }
@@ -215,10 +218,12 @@ html.projector-open, html.projector-open body { overflow: hidden; }
     .projector-title h3 { margin: 0; font-size: 1.4rem; }
     #projectorCodeSection { padding: 12px 14px !important; }
     /* The time goes under the name, so a long name has room. */
-    .projector-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 12px; }
-    .projector-list .avatar-circle, .projector-list .status-badge { grid-row: 1 / 3; }
+    .projector-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0 10px; }
+    .projector-list .avatar-circle, .projector-list .status-badge, .projector-remove { grid-row: 1 / 3; align-self: center; }
     .projector-list .is-time { grid-area: 2 / 2; font-size: 0.8rem; }
-    .projector-list .status-badge { grid-column: 3; }
+    .projector-list .status-badge { grid-column: 3; min-width: 0; }
+    .projector-remove { grid-column: 4; padding: 0; }
+    .projector-remove span { display: none; }
 }
 
 .room-place { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 580px; margin: 16px auto 0; padding: 14px 16px; border: 1px solid var(--tf-border); border-radius: 14px; text-align: left; }
@@ -1364,9 +1369,29 @@ function renderProjectorCheckIns(students) {
             + `<span class="avatar-circle" aria-hidden="true">${escapeHtml(student.name.substring(0, 2).toUpperCase())}</span>`
             + `<span class="is-name">${escapeHtml(student.name)}</span>`
             + `<span class="is-time">${escapeHtml(student.time)}</span>`
-            + `<span class="status-badge status-${status.toLowerCase()}">${status}</span></li>`;
+            + `<span class="status-badge status-${status.toLowerCase()}">${status}</span>`
+            + `<button type="button" class="projector-remove" data-remove-check-in="${Number(student.id)}" aria-label="Remove ${escapeHtml(student.name)}"><i class="bi bi-x-lg" aria-hidden="true"></i><span>Remove</span></button></li>`;
     }).join('');
 }
+
+// Removing is "Mark Absent": the student may check in again, and is not left without a record when the class ends.
+document.getElementById('projectorCheckIns')?.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-remove-check-in]');
+    if (!button || button.disabled) return;
+    const sessionId = currentSession?.session_id || currentSession?.id;
+    const name = button.closest('li').querySelector('.is-name').textContent;
+    const message = `${name} will be marked Absent. They can check in again while the class is open.`;
+    button.disabled = true;
+    try {
+        const confirmed = typeof window.tfConfirm === 'function'
+            ? (await window.tfConfirm({ title: 'Remove this check-in?', message, confirmText: 'Remove' })).confirmed
+            : window.confirm(message);
+        if (!confirmed || isEndingSession || !sessionId || sessionId !== (currentSession?.session_id || currentSession?.id)) return;
+        await overrideStatus(Number(button.dataset.removeCheckIn), 'Absent');
+    } finally {
+        button.disabled = false;
+    }
+});
 
 let echoSubscribeAttempts = 0;
 function subscribeToTeacherAttendanceUpdates() {

@@ -7,6 +7,7 @@ use App\Models\AttendanceSession;
 use App\Models\User;
 use App\Models\WebauthnCredential;
 use Illuminate\Support\Collection;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * When a student with a saved face may use a fingerprint at a strict check-in.
@@ -26,7 +27,11 @@ class FingerprintCheckIn
     public function faceReason(User $user, AttendanceSession $session, Collection $credentials): ?string
     {
         // Saving a fingerprint only takes the password, so the student's face confirms it once.
-        $lastFace = Attendance::where('user_id', $user->id)->where('method', 'like', 'qr_face%')->max('checked_in_at');
+        // The attendance row forgets the face when the teacher changes it or the student checks in again, so the log counts too.
+        $lastFace = max(
+            Attendance::withTrashed()->where('user_id', $user->id)->where('method', 'like', 'qr_face%')->max('checked_in_at'),
+            Activity::inLog('face-attendance')->causedBy($user)->where('properties->result', 'success')->max('created_at'),
+        );
         $confirmed = $lastFace !== null && $credentials->contains(
             fn (WebauthnCredential $key): bool => ($key->consent_given_at ?? $key->created_at)?->lt($lastFace) === true
         );

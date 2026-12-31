@@ -285,6 +285,14 @@ class FaceHeadTurnTest extends TestCase
         \App\Models\Attendance::forceCreate(['user_id' => $owner->id, 'subject_id' => $subject->id, 'subject_code' => 'LENT1', 'subject_name' => 'Lent', 'class' => 'A',
             'date' => now('Asia/Manila')->subDays(2)->toDateString(), 'time_in' => '08:00:00', 'checked_in_at' => now()->subDays(2), 'status' => 'Present', 'method' => 'qr_face']);
         $page($owner)->assertViewHas('fingerprintFaceReason', null);
+        // Marked Absent by the teacher, the row no longer says "face". The log of the face check still does.
+        \App\Models\Attendance::where('user_id', $owner->id)->update(['method' => 'manual', 'status' => 'Absent']);
+        $audit = fn (bool $passed) => app(\App\Services\BiometricVerificationAuditService::class)->record($owner, request(), (int) $session->id, $passed, 'LIVENESS_FAILED');
+        $audit(false);
+        $page($owner)->assertViewHas('fingerprintFaceReason', $rules::NEW_KEY);
+        $audit(true);
+        \Spatie\Activitylog\Models\Activity::inLog('face-attendance')->update(['created_at' => now()->subDays(2)]);
+        $page($owner)->assertViewHas('fingerprintFaceReason', null);
         $options($owner)->assertOk()->assertJsonPath('available_methods', ['face', 'fingerprint']);
         $finger->update(['consent_given_at' => now()->subDay()]);
         $options($owner)->assertUnprocessable()->assertJsonPath('message', $rules::NEW_KEY);
