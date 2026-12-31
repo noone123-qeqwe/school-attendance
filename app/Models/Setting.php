@@ -147,7 +147,8 @@ class Setting extends Model
             \App\Services\FeatureFlagService::flushRuntimeCache();
         }
 
-        if ($syncVersionFile && app()->runningUnitTests()) {
+        // Only the version settings: writing the file for every setting breaks it when tests run side by side.
+        if ($syncVersionFile && in_array($key, ['installed_version', 'latest_version', 'system_version'], true) && app()->runningUnitTests()) {
             try {
                 $versionFile = base_path('version.json');
                 if (\Illuminate\Support\Facades\File::exists($versionFile)) {
@@ -158,7 +159,7 @@ class Setting extends Model
                     }
                     if ($key === 'installed_version') {
                         $data['installed_version'] = $value;
-                    } elseif ($key === 'latest_version' || $key === 'system_version') {
+                    } else {
                         $data['version'] = $value;
                     }
                     \Illuminate\Support\Facades\File::put($versionFile, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");

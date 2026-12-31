@@ -139,6 +139,12 @@ if (!empty($explicitVersion)) {
                 break;
         }
 
+        // Keep the number short: after 9.1.99 comes 9.2.0. The same rule is in VersionService::incrementSemver.
+        if ($patch > 99) {
+            $minor++;
+            $patch = 0;
+        }
+
         $newVersion = "{$major}.{$minor}.{$patch}";
     }
 }

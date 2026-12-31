@@ -194,6 +194,27 @@ class WebReleaseTest extends TestCase
         $this->assertStringContainsString('App version v9.1.300 New version v9.1.301 · Dec 29, 2026', $card());
     }
 
+    public function test_the_last_part_of_the_version_stays_short(): void
+    {
+        $folder = storage_path('framework/testing/version-' . uniqid());
+        File::ensureDirectoryExists($folder . '/scripts');
+        File::copy(base_path('scripts/version-bump.php'), $folder . '/scripts/version-bump.php');
+
+        try {
+            foreach (['9.1.356' => '9.2.0', '9.2.0' => '9.2.1', '9.2.98' => '9.2.99', '9.2.99' => '9.3.0'] as $from => $to) {
+                $this->assertSame($to, app(VersionService::class)->incrementVersion($from));
+                $this->assertTrue(version_compare($to, $from, '>'));
+
+                File::put($folder . '/version.json', json_encode(['version' => $from]));
+                exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($folder . '/scripts/version-bump.php'), $output, $code);
+                $this->assertSame(0, $code);
+                $this->assertSame($to, json_decode(File::get($folder . '/version.json'), true)['version']);
+            }
+        } finally {
+            File::deleteDirectory($folder);
+        }
+    }
+
     public function test_a_release_is_dated_with_the_day_at_the_school(): void
     {
         $script = file_get_contents(base_path('scripts/version-bump.php')) ?: '';
