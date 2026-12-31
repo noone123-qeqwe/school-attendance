@@ -1710,6 +1710,9 @@ function loadLeaflet() {
 }
 
 /** Lets the teacher mark the room. Resolves with the place, or null when the teacher cancels. */
+// Only a drawing, about one classroom, to help put the pin on the room. The check-in limit is DEFAULT_GPS_RADIUS.
+const ROOM_CIRCLE_METERS = 7;
+
 async function markRoomOnMap(rough, saved = null) {
     await loadLeaflet();
     const dialog = document.getElementById('roomMapDialog');
@@ -1719,8 +1722,9 @@ async function markRoomOnMap(rough, saved = null) {
     const current = saved ? saved : selectedRadius > 0 && currentSession?.classroom_lat != null && currentSession?.classroom_lng != null
         ? { latitude: Number(currentSession.classroom_lat), longitude: Number(currentSession.classroom_lng) }
         : null;
-    const near = current || rough || CAMPUS_GPS_ANCHOR;
-    document.getElementById('roomMapHint').textContent = `Choose the building where this class is. Students must be within ${DEFAULT_GPS_RADIUS} m of the pin.`;
+    // A laptop or a weak signal can be hundreds of meters off, so the map then opens at the school.
+    const near = current || (rough?.accuracy <= 50 ? rough : null) || CAMPUS_GPS_ANCHOR || rough;
+    document.getElementById('roomMapHint').textContent = `Put the pin on your classroom. The circle is about the size of a room. Students can check in up to ${DEFAULT_GPS_RADIUS} m from the pin.`;
     status.textContent = 'Tap or click the map to place the pin.';
     save.disabled = true;
     dialog.showModal();
@@ -1728,18 +1732,18 @@ async function markRoomOnMap(rough, saved = null) {
     const map = L.map('roomMap').setView(near ? [near.latitude, near.longitude] : [12.8797, 121.774], near ? 18 : 6);
     const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     tiles.once('tileerror', () => { status.textContent = 'Parts of the map could not load. Check your connection.'; });
-    if (rough && !current) L.circle([rough.latitude, rough.longitude], { radius: rough.accuracy, color: '#3085d6', fillOpacity: 0.08, interactive: false }).addTo(map);
 
     let pin = null;
     let area = null;
     const place = (point) => {
         if (!pin) {
+            map.setView(point, 19);
             pin = L.marker(point, {
                 draggable: true,
                 title: 'The room. Drag to move.',
                 icon: L.divIcon({ className: 'room-map-pin', html: '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i>', iconSize: [36, 36], iconAnchor: [18, 34] }),
             }).addTo(map).on('drag', () => area.setLatLng(pin.getLatLng()));
-            area = L.circle(point, { radius: DEFAULT_GPS_RADIUS, color: '#b3202c', fillOpacity: 0.15, interactive: false }).addTo(map);
+            area = L.circle(point, { radius: ROOM_CIRCLE_METERS, color: '#b3202c', fillOpacity: 0.15, interactive: false }).addTo(map);
         }
         pin.setLatLng(point);
         area.setLatLng(point);
