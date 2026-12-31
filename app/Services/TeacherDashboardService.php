@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\AttendanceCorrection;
 use App\Models\AttendanceSession;
@@ -77,9 +76,8 @@ class TeacherDashboardService
         $totalStudents = $rosterSummary['unique_total'];
         $rosterCountsBySubjectId = $rosterSummary['by_subject_id'];
 
-        // 3. Today's holiday check + upcoming 30-day holidays & teacher-scoped events (meetings, exams, school events)
+        // 3. Today's holiday check
         $todayHoliday = $this->resolveHolidayForDate($targetDateStr);
-        $upcomingEvents = $this->loadUpcomingEventsAndHolidays($teacher, $nowManila->toDateString(), $nowManila->copy()->addDays(30)->toDateString());
 
         // 4. Active live QR sessions for this teacher's subjects (supports multiple concurrent sessions)
         $activeSessions = $this->loadActiveSessions($subjectCodes, $subjectsByCode, $rosterCountsBySubjectId, $nowManila->toDateString());
@@ -313,16 +311,7 @@ class TeacherDashboardService
                 ->get()
             : collect();
 
-        // 12. Relevant Announcements (All, Teacher, Department, and Teacher's Subjects)
-        $announcements = Announcement::query()
-            ->with('author:id,name,role')
-            ->published()
-            ->visibleTo($teacher)
-            ->latest('created_at')
-            ->take(3)
-            ->get();
-
-        // 13. Hero Greeting & Dynamic Status Summary
+        // 12. Hero Greeting & Dynamic Status Summary
         $greeting = Greeting::at($nowManila);
         $firstName = Greeting::firstName($teacher->name) ?: 'Teacher';
 
@@ -404,8 +393,6 @@ class TeacherDashboardService
             'criticalConcernsCount' => $studentConcernsData['criticalCount'],
 
             'recentAttendance' => $recentAttendance,
-            'announcements' => $announcements,
-            'upcomingEvents' => $upcomingEvents,
         ];
     }
 
@@ -449,87 +436,6 @@ class TeacherDashboardService
 
         $calVer = (int) Cache::get('cache_ver:calendar', 1);
         return Cache::remember("teacher:holiday_on:v{$calVer}:{$dateStr}", now()->addSeconds(60), $resolver);
-    }
-
-    /**
-     * Load upcoming 30-day holidays and teacher-scoped events (meetings, exams, class events, school events).
-     * Never leaks another teacher's private meetings or unrelated class exams.
-     *
-     * @return Collection<int, object>
-     */
-    private function loadUpcomingEventsAndHolidays(User $teacher, string $startDate, string $endDate): Collection
-    {
-        $items = collect();
-
-        $events = Event::visibleTo($teacher)
-            ->with('subject:id,code,name')
-            ->where('status', '!=', 'cancelled')
-            ->whereBetween('date', [$startDate, $endDate])
-            ->orderBy('date')
-            ->orderBy('start_time')
-            ->orderBy('id')
-            ->limit(10)
-            ->get();
-
-        foreach ($events as $evt) {
-            $dateObj = $evt->date instanceof \DateTimeInterface
-                ? Carbon::instance($evt->date)->timezone(self::SCHOOL_TZ)
-                : Carbon::parse($evt->date, self::SCHOOL_TZ);
-            $typeLabel = match ((string) $evt->type) {
-                'meeting' => 'Meeting',
-                'exam' => 'Exam',
-                'class' => 'Class Event',
-                'holiday' => 'Holiday',
-                default => 'School Event',
-            };
-            $items->push((object) [
-                'id' => 'evt_' . $evt->id,
-                'name' => (string) $evt->name,
-                'type' => (string) $evt->type,
-                'type_label' => $typeLabel,
-                'date' => $dateObj,
-                'date_key' => $dateObj->toDateString(),
-                'start_time' => $evt->start_time ? Carbon::parse($evt->start_time)->format('g:i A') : null,
-                'location' => trim((string) ($evt->location ?? '')),
-                'subject_code' => $evt->subject?->code,
-                'description' => trim((string) ($evt->description ?? '')),
-            ]);
-        }
-
-        $calVer = (int) Cache::get('cache_ver:calendar', 1);
-        $holidayResolver = static fn () => Holiday::active()
-            ->whereBetween('date', [$startDate, $endDate])
-            ->orderBy('date')
-            ->limit(10)
-            ->get();
-
-        $holidays = app()->runningUnitTests()
-            ? $holidayResolver()
-            : Cache::remember("teacher:upcoming_holidays:v{$calVer}:{$startDate}:{$endDate}", now()->addSeconds(60), $holidayResolver);
-
-        foreach ($holidays as $hol) {
-            $dateObj = $hol->date instanceof \DateTimeInterface
-                ? Carbon::instance($hol->date)->timezone(self::SCHOOL_TZ)
-                : Carbon::parse($hol->date, self::SCHOOL_TZ);
-            $items->push((object) [
-                'id' => 'hol_' . $hol->id,
-                'name' => (string) $hol->name,
-                'type' => 'holiday',
-                'type_label' => $hol->type_label ?: 'Holiday',
-                'date' => $dateObj,
-                'date_key' => $dateObj->toDateString(),
-                'start_time' => null,
-                'location' => '',
-                'subject_code' => null,
-                'description' => trim((string) ($hol->description ?? '')),
-            ]);
-        }
-
-        return $items
-            ->unique(fn ($item) => $item->date_key . '_' . mb_strtolower(trim($item->name)))
-            ->sortBy(fn ($item) => $item->date_key . '_' . ($item->start_time ? '1' : '0') . '_' . $item->name)
-            ->values()
-            ->take(4);
     }
 
     /**

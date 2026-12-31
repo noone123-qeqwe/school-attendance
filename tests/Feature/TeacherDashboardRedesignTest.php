@@ -494,7 +494,7 @@ class TeacherDashboardRedesignTest extends TestCase
         }
     }
 
-    public function test_unified_pending_reviews_attendance_math_trends_announcements_and_events(): void
+    public function test_unified_pending_reviews_attendance_math_and_trends(): void
     {
         $frozenNow = Carbon::create(2026, 12, 14, 10, 0, 0, 'Asia/Manila');
         Carbon::setTestNow($frozenNow);
@@ -657,17 +657,17 @@ class TeacherDashboardRedesignTest extends TestCase
 
             $html = $this->actingAs($teacher)->get(route('teacher.dashboard'))->assertOk()->getContent();
             $this->assertStringNotContainsString('id="classesBelowThresholdCard"', $html);
-            $this->assertStringContainsString('data-updates-tab="events"', $html);
-            $this->assertStringContainsString('data-updates-tab="announcements"', $html);
+            // Events are on the School Calendar and announcements in the notifications, not on this page.
+            $this->assertStringNotContainsString('data-updates-tab', $html);
+            foreach (['Coming up', 'Faculty Grade Submission Reminder', 'Department Faculty Sync'] as $removed) {
+                $this->assertStringNotContainsString($removed, $html);
+            }
+            $this->assertStringContainsString('id="studentConcernsCard"', $html);
             $this->assertMatchesRegularExpression('/Requests to review<\/h2>\s*<span class="tf-oc-badge is-amber">3</', $html);
             $this->assertStringContainsString('Medical appointment', $html);
             $this->assertStringNotContainsString('Faculty seminar leave', $html);
             $this->assertStringContainsString('QR scan failed due to Wi-Fi drop', $html);
             $this->assertStringContainsString('1 list from your student assistant', $html);
-            $this->assertStringContainsString('Faculty Grade Submission Reminder', $html);
-            $this->assertStringContainsString('CS401 Lab Room Relocation', $html);
-            $this->assertStringContainsString('Department Faculty Sync', $html);
-            $this->assertStringContainsString('Conference Room B', $html);
 
             $detail = route('teacher.excuse.reviews', [
                 'status' => 'pending', 'student_id' => $student->id, 'subject' => $subject->code,
@@ -741,7 +741,7 @@ class TeacherDashboardRedesignTest extends TestCase
         $this->assertStringNotContainsString('Attendance Overview', $html);
         $this->assertStringNotContainsString('Recent Attendance Activity', $html);
         $this->assertStringNotContainsString('No recent student attendance entries recorded yet.', $html);
-        $this->assertStringContainsString('No events, exams or holidays in the next 30 days.', $html);
+        $this->assertStringNotContainsString('No events, exams or holidays in the next 30 days.', $html);
         // One message and one button, no cards about students who do not exist yet.
         $this->assertStringNotContainsString('No student needs a follow-up', $html);
         $this->assertStringNotContainsString('Nothing to review', $html);

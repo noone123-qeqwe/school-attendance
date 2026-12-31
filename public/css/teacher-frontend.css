@@ -7097,14 +7097,10 @@ html.oc-kb-open .tf-content {
     color: var(--tf-text-muted);
 }
 
-/* 8. Sticky Right Rail Cards (Follow-Up, Reviews, Unified Updates) */
+/* 8. Sticky Right Rail Cards (Reviews, Follow-Up) */
 .tf-rail-card {
     background: linear-gradient(180deg, rgba(26, 13, 17, 0.96) 0%, rgba(19, 9, 12, 0.98) 100%);
     border-radius: 15px;
-}
-
-.tf-rail-card.is-quiet {
-    background: linear-gradient(180deg, rgba(23, 11, 15, 0.88) 0%, rgba(18, 9, 12, 0.94) 100%);
 }
 
 .tf-rail-head {
@@ -7264,35 +7260,6 @@ html.oc-kb-open .tf-content {
     color: var(--tf-text-secondary);
 }
 
-.tf-seg-inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 9px;
-    background: rgba(14, 7, 9, 0.56);
-    border: 1px solid var(--tf-border);
-}
-
-.tf-seg-tab {
-    padding: 4px 10px;
-    border-radius: 7px;
-    border: 1px solid transparent;
-    background: transparent;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--tf-text-muted);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
-}
-.tf-seg-tab:hover { color: var(--tf-text-soft); }
-.tf-seg-tab.is-active {
-    background: var(--tf-surface-3);
-    border-color: rgba(216, 190, 196, 0.22);
-    color: var(--tf-text);
-}
-
 /* Excuse action bar with Details link */
 .tf-dash-stack .tf-excuse-actions {
     grid-template-columns: 1fr 1fr auto;
@@ -7392,114 +7359,6 @@ html.oc-kb-open .tf-content {
     font-size: 0.75rem;
     color: var(--tf-text-secondary);
     margin-top: 2px;
-}
-
-/* Upcoming Events List */
-.tf-cal-list {
-    display: flex;
-    flex-direction: column;
-    padding: 4px 0;
-}
-.tf-cal-row {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 8px 16px;
-    transition: background-color 140ms ease;
-}
-.tf-cal-row:hover {
-    background: var(--tf-hover);
-}
-.tf-cal-date-box {
-    width: 36px;
-    height: 38px;
-    border-radius: 9px;
-    background: rgba(78, 28, 40, 0.30);
-    border: 1px solid var(--tf-brand-pill-border);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    line-height: 1.05;
-}
-.tf-cal-month {
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--tf-rose);
-}
-.tf-cal-day {
-    font-size: 0.8125rem;
-    font-weight: 750;
-    color: var(--tf-text);
-    margin-top: 1px;
-}
-.tf-cal-copy { min-width: 0; flex: 1; }
-.tf-cal-name-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-.tf-cal-name {
-    font-size: 0.75rem;
-    font-weight: 650;
-    color: var(--tf-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.tf-cal-sub {
-    font-size: 0.75rem;
-    color: var(--tf-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-top: 2px;
-}
-
-/* Announcements Panel */
-.tf-announce-list {
-    display: flex;
-    flex-direction: column;
-}
-
-.tf-announce-item {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--tf-border);
-}
-.tf-announce-item:last-child { border-bottom: 0; }
-
-.tf-announce-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.tf-announce-title {
-    font-size: 0.78125rem;
-    font-weight: 650;
-    color: var(--tf-text);
-    line-height: 1.35;
-}
-
-.tf-announce-body {
-    margin: 5px 0 0;
-    font-size: 0.75rem;
-    color: var(--tf-text-secondary);
-    line-height: 1.45;
-}
-
-.tf-announce-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin-top: 6px;
-    font-size: 0.75rem;
-    color: var(--tf-text-muted);
 }
 
 /* 9. Responsive Breakpoints (Laptop, Tablet & Mobile) */
@@ -7641,9 +7500,6 @@ html.oc-kb-open .tf-content {
     .tf-sched-tab {
         padding-top: 8px;
         padding-bottom: 11px;
-    }
-    .tf-seg-tab {
-        min-height: 34px;
     }
 }
 

@@ -4,7 +4,7 @@
     gap: 16px;
 }
 .tf-dash-stack :is(.tf-bento-top, .tf-dash-exec-grid) { grid-template-columns: var(--work-columns); gap: 16px; }
-.tf-dash-stack .tf-bento-top.is-no-focus { grid-template-columns: minmax(0, 1fr); }
+.tf-dash-stack :is(.tf-bento-top.is-no-focus, .tf-dash-exec-grid:not(:has(> .tf-dash-rail))) { grid-template-columns: minmax(0, 1fr); }
 .tf-dash-stack :is(.tf-dash-rail, .tf-dash-main) { gap: 16px; position: static; }
 .tf-dash-stack :is(.tf-rail-card, .tf-health-card, #teacherTodayHeading) { scroll-margin-top: 90px; }
 .tf-dash-stack .tf-dash-rail.has-reviews #pendingReviewsCard { order: -1; }
@@ -16,11 +16,11 @@
 .tf-dash-stack .tf-link-accent { display: inline-flex; align-items: center; }
 .tf-dash-stack :is(.tf-focus-head, .tf-rail-head,
     .tf-sched-header-top, .tf-schedule-top, .tf-concern-top, .tf-correction-top, .tf-stage-foot,
-    .tf-announce-top, .tf-dash-live-title, .tf-dash-live-meta, .tf-excuse-item-top, .tf-schedule-meta) { flex-wrap: wrap; }
+    .tf-dash-live-title, .tf-dash-live-meta, .tf-excuse-item-top, .tf-schedule-meta) { flex-wrap: wrap; }
 .tf-dash-stack :is(.tf-kpi-card-label, .tf-focus-title, .tf-focus-hint, .tf-focus-meta,
     .tf-schedule-name, .tf-sched-time-primary, .tf-sched-time-sub, .tf-excuse-meta, .tf-excuse-student, .tf-health-name,
-    .tf-concern-name, .tf-concern-reason, .tf-correction-name, .tf-correction-meta, .tf-cal-name, .tf-cal-sub,
-    .tf-announce-title, .tf-dash-live-title, .tf-mini-badge, .tf-code-pill) {
+    .tf-concern-name, .tf-concern-reason, .tf-correction-name, .tf-correction-meta,
+    .tf-dash-live-title, .tf-mini-badge, .tf-code-pill) {
     min-width: 0;
     white-space: normal;
     overflow: visible;
@@ -77,19 +77,7 @@
 .tf-dash-stack .tf-excuse-actions { flex-wrap: wrap; }
 .tf-dash-stack .tf-concern-avatar { width: 34px; height: 34px; }
 .tf-dash-stack .tf-concern-row > .tf-mini-badge { flex: none; }
-.tf-dash-stack :is(.tf-excuse-student, .tf-concern-name, .tf-correction-name, .tf-announce-title) { font-size: 0.875rem; }
-.tf-dash-stack .tf-announce-body { white-space: pre-line; display: block; font-size: 0.8125rem; }
-@media screen {
-    @container (min-width: 880.02px) {
-        /* The tall review queue keeps its own column; the shorter cards fill the
-           space beside it, under the schedule. */
-        .tf-content .tf-dash-exec-grid:has(> .tf-dash-rail.has-reviews) { grid-template-rows: auto auto 1fr; align-items: start; }
-        .tf-content .tf-dash-exec-grid:has(> .tf-dash-rail.has-reviews) > .tf-dash-main { grid-area: 1 / 1; }
-        .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews { display: contents; }
-        .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews > * { grid-column: 1; min-width: 0; }
-        .tf-content .tf-dash-exec-grid > .tf-dash-rail.has-reviews > #pendingReviewsCard { grid-area: 1 / 2 / span 8; }
-    }
-}
+.tf-dash-stack :is(.tf-excuse-student, .tf-concern-name, .tf-correction-name) { font-size: 0.875rem; }
 @container (max-width: 1060px) {
     .tf-dash-stack .tf-schedule-actions { display: grid; align-content: center; }
     .tf-dash-stack .tf-schedule-actions .tf-btn { justify-content: center; }
@@ -106,7 +94,6 @@
 @container (max-width: 665px) {
     .tf-dash-stack .tf-dash-rail { display: flex; align-items: stretch; }
     .tf-dash-stack .tf-rail-card { width: 100%; }
-    .tf-dash-stack .tf-rail-head .tf-seg-inline { flex-wrap: wrap; }
     .tf-dash-stack .tf-sched-controls { flex-direction: column; align-items: stretch; gap: 4px; }
     .tf-dash-stack .tf-sched-search-wrap { max-width: none; width: 100%; margin: 2px 0 10px; }
     .tf-dash-stack .tf-sched-tabs { gap: 6px; justify-content: space-between; flex-wrap: wrap; }

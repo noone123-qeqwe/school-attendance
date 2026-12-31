@@ -39,9 +39,6 @@
     $concernsCountVal = (int) ($studentConcernsCount ?? 0);
     $criticalConcernsVal = (int) ($criticalConcernsCount ?? 0);
 
-    $announcementsList = collect($announcements ?? []);
-    $upcomingEventsList = collect($upcomingEvents ?? []);
-
     $pendingRoute = match (true) {
         $pendingExcusesVal > 0 => route('teacher.excuse.reviews', ['status' => 'pending']),
         $pendingCorrectionsVal > 0 => route('teacher.corrections', ['status' => 'pending']),
@@ -126,8 +123,6 @@
     $defaultVisibleRowCount = $defaultScheduleTab === 'today' ? $listTodayCount : $listRows->count();
     $hasInitialScheduleOverflow = $defaultVisibleRowCount > $scheduleCap;
     $initialScheduleOverflowCount = max(0, $defaultVisibleRowCount - $scheduleCap);
-    $hasAnnouncements = $announcementsList->isNotEmpty();
-    $defaultUpdatesTab = ($upcomingEventsList->isEmpty() && $hasAnnouncements) ? 'announcements' : 'events';
 @endphp
 
 <div class="tf-dash-stack dashboard-content" data-teacher-name="{{ $teacherUser->name }}">
@@ -554,7 +549,8 @@
             @endif
         </div>
 
-        {{-- Teaching priorities and updates --}}
+        {{-- Requests and students to check. A teacher with nothing to check gets the full width. --}}
+        @if($totalClassesCountVal > 0 || $concernsList->isNotEmpty() || $totalPendingVal > 0)
         <aside class="tf-dash-rail {{ $totalPendingVal ? 'has-reviews' : '' }}" aria-label="Things to check">
             @if($totalClassesCountVal > 0 || $concernsList->isNotEmpty())
             {{-- 5C. Student Follow-Up --}}
@@ -714,93 +710,8 @@
                 @endif
             </section>
             @endif
-
-            {{-- 5E. Upcoming Events & Announcements (Unified Tabbed Updates Card when notices exist) --}}
-            @if(!$hasAnnouncements)
-                <section class="tf-card tf-rail-card is-quiet" aria-labelledby="upcomingCalendarHeading">
-                    <div class="tf-rail-head">
-                        <h2 id="upcomingCalendarHeading" class="tf-rail-title">Coming up</h2>
-                        <a href="{{ route('teacher.calendar') }}" class="tf-link-accent">Calendar</a>
-                    </div>
-                    @include('teacher.dashboard-events')
-                </section>
-            @else
-                <section class="tf-card tf-rail-card is-quiet" aria-labelledby="updatesCardHeading">
-                    <h2 id="updatesCardHeading" class="visually-hidden">Coming up and announcements</h2>
-                    <div class="tf-rail-head">
-                        <div class="tf-seg-inline" role="tablist" aria-label="Coming up and announcements">
-                            <button type="button"
-                                    class="tf-seg-tab {{ $defaultUpdatesTab === 'events' ? 'is-active' : '' }}"
-                                    role="tab"
-                                    id="updatesTabEvents"
-                                    aria-selected="{{ $defaultUpdatesTab === 'events' ? 'true' : 'false' }}"
-                                    aria-controls="updatesEventsPanel"
-                                    data-updates-tab="events">
-                                Coming up ({{ $upcomingEventsList->count() }})
-                            </button>
-                            <button type="button"
-                                    class="tf-seg-tab {{ $defaultUpdatesTab === 'announcements' ? 'is-active' : '' }}"
-                                    role="tab"
-                                    id="updatesTabNotices"
-                                    aria-selected="{{ $defaultUpdatesTab === 'announcements' ? 'true' : 'false' }}"
-                                    aria-controls="updatesNoticesPanel"
-                                    data-updates-tab="announcements">
-                                Announcements ({{ $announcementsList->count() }})
-                            </button>
-                        </div>
-                        <a href="{{ route('teacher.calendar') }}"
-                           class="tf-link-accent"
-                           data-updates-link="events"
-                           @if($defaultUpdatesTab !== 'events') hidden @endif>Calendar</a>
-                        <a href="{{ route('teacher.notifications') }}"
-                           class="tf-link-accent"
-                           data-updates-link="announcements"
-                           @if($defaultUpdatesTab !== 'announcements') hidden @endif>All alerts</a>
-                    </div>
-
-                    <div id="updatesEventsPanel"
-                         role="tabpanel"
-                         aria-labelledby="updatesTabEvents"
-                         data-updates-panel="events"
-                         @if($defaultUpdatesTab !== 'events') hidden @endif>
-                        @include('teacher.dashboard-events')
-                    </div>
-
-                    <div id="updatesNoticesPanel"
-                         role="tabpanel"
-                         aria-labelledby="updatesTabNotices"
-                         data-updates-panel="announcements"
-                         @if($defaultUpdatesTab !== 'announcements') hidden @endif>
-                        <div class="tf-announce-list">
-                            @foreach($announcementsList as $ann)
-                                @php
-                                    $audLabel = match ((string) ($ann->target_audience ?? 'All')) {
-                                        'Teacher' => 'Teachers',
-                                        'Department' => 'Department',
-                                        'Subject' => $subjectsCollection->firstWhere('id', (int) ($ann->target_id ?? 0))?->code ?? 'Class',
-                                        default => 'Everyone',
-                                    };
-                                @endphp
-                                <article class="tf-announce-item">
-                                    <div class="tf-announce-top">
-                                        <span class="tf-announce-title">{{ $ann->title }}</span>
-                                        <span class="tf-mini-badge is-muted">{{ $audLabel }}</span>
-                                    </div>
-                                    @if(!empty($ann->content))
-                                        <p class="tf-announce-body">{{ strip_tags((string) $ann->content) }}</p>
-                                    @endif
-                                    <div class="tf-announce-meta">
-                                        <span>{{ $ann->author?->name ?? 'Administration' }}</span>
-                                        <span aria-hidden="true">&middot;</span>
-                                        <span>{{ ($ann->scheduled_for ?? $ann->created_at)?->diffForHumans() }}</span>
-                                    </div>
-                                </article>
-                            @endforeach
-                        </div>
-                    </div>
-                </section>
-            @endif
         </aside>
+        @endif
     </div>
 </div>
 @endsection
@@ -960,39 +871,6 @@
             syncSchedule();
         });
     }
-})();
-
-// Unified Updates Card switcher (Upcoming Events / Notices)
-(function () {
-    const tabs = Array.from(document.querySelectorAll('[data-updates-tab]'));
-    const panels = Array.from(document.querySelectorAll('[data-updates-panel]'));
-    const links = Array.from(document.querySelectorAll('[data-updates-link]'));
-    if (!tabs.length || !panels.length) return;
-
-    function applyUpdatesTab(target) {
-        tabs.forEach((btn) => {
-            const active = btn.dataset.updatesTab === target;
-            btn.classList.toggle('is-active', active);
-            btn.setAttribute('aria-selected', active ? 'true' : 'false');
-        });
-        panels.forEach((panel) => {
-            panel.hidden = panel.dataset.updatesPanel !== target;
-        });
-        links.forEach((link) => {
-            link.hidden = link.dataset.updatesLink !== target;
-        });
-    }
-
-    tabs.forEach((btn, idx) => {
-        btn.addEventListener('click', () => applyUpdatesTab(btn.dataset.updatesTab || 'events'));
-        btn.addEventListener('keydown', (e) => {
-            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-            e.preventDefault();
-            const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-            tabs[nextIdx].focus();
-            applyUpdatesTab(tabs[nextIdx].dataset.updatesTab || 'events');
-        });
-    });
 })();
 
 // Guard inline Dashboard excuse Approve / Decline forms via AJAX (endpoints return JSON)
