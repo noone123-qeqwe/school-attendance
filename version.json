@@ -1,33 +1,33 @@
 {
-    "version": "9.1.354",
-    "installed_version": "9.1.354",
-    "release_id": "20261231.018",
-    "build": "20261231.018",
-    "commit": "7c54664",
+    "version": "9.1.355",
+    "installed_version": "9.1.355",
+    "release_id": "20261231.019",
+    "build": "20261231.019",
+    "commit": "f7bd574",
     "release_date": "2026-12-31",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.1.354",
+        "version": "9.1.355",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Satellite map with street and place names for setting the classroom location"
+            "Fix the room map and make the class location more accurate"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.1.354",
-            "build": "20261231.018",
+            "version": "9.1.355",
+            "build": "20261231.019",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.1.354",
-            "build": "20261231.018",
-            "sw_version": "v20261231018",
+            "version": "9.1.355",
+            "build": "20261231.019",
+            "sw_version": "v20261231019",
             "min_supported_version": null
         },
         "android": {
