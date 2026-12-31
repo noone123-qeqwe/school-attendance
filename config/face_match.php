@@ -28,9 +28,11 @@ return [
     // On an unrecognized device these user IDs must also turn their head left and right in a random order.
     // Use * for everyone, or leave it empty to turn the check off.
     'turn_check_user_ids' => env('FACE_TURN_CHECK_USER_IDS', '2'),
-    // Strict check-in: a saved face is asked for instead of a fingerprint, with the same turns, on any device.
+    // Strict check-in: the page opens on face instead of fingerprint, and face asks for the same turns on any device.
     // Test classes always use it.
     'attendance_strict_user_ids' => env('FACE_ATTENDANCE_STRICT_USER_IDS', ''),
+    // A strict check-in asks one in this many fingerprint users for their face instead. 0 switches it off.
+    'fingerprint_spot_check' => (int) env('FACE_ATTENDANCE_FINGERPRINT_SPOT_CHECK', 3),
     // Scores of every model are recorded for these user IDs until this date.
     'shadow_user_ids' => env('FACE_SHADOW_USER_IDS', '2'),
     'shadow_until' => env('FACE_SHADOW_UNTIL', '2027-01-06'),

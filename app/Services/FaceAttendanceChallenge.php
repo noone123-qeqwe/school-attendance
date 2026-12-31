@@ -78,8 +78,8 @@ class FaceAttendanceChallenge
     }
 
     /**
-     * Strict check-in asks for the face itself. A fingerprint only proves that the finger is saved on the phone,
-     * which can be a friend's, and a photo held up to the camera cannot turn its head.
+     * Strict check-in opens on face and asks for head turns, because a photo held up to the camera cannot turn its head.
+     * The student may still choose the fingerprint; the teacher of a test class then sees that no face was checked.
      */
     public function isStrictCheckIn(User $user, AttendanceSession $session): bool
     {

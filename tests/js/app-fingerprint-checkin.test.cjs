@@ -7,7 +7,7 @@ const vm = require('node:vm');
 // The check-in page with the real device rules, on phones that differ only in what Android reports.
 const read = file => fs.readFileSync(path.join(__dirname, '../../public/js', file), 'utf8');
 
-async function openStep({ native, strong = true, face = false }) {
+async function openStep({ native, strong = true, face = false, finger = true, rules = {} }) {
     const elements = {};
     const element = id => elements[id] ??= {
         id, value: '', textContent: '', innerHTML: '', className: '', style: {}, dataset: {}, hidden: false,
@@ -30,7 +30,7 @@ async function openStep({ native, strong = true, face = false }) {
             createTextNode: text => ({ textContent: String(text) }),
         },
         fetch: async () => ({ ok: true, json: async () => ({ success: true, challenge: 'Bwg', rpId: 'school.example', allowCredentials: [{ id: 'AQI' }] }) }),
-        __QR_VERIFY_CONFIG__: { qrToken: 'token', hasFingerprint: true, hasFaceMethod: face, activeMethod: 'fingerprint', pageStatus: 'ready' },
+        __QR_VERIFY_CONFIG__: { qrToken: 'token', hasFingerprint: finger, hasFaceMethod: face, activeMethod: 'fingerprint', pageStatus: 'ready', ...rules },
     };
     if (native) {
         box.AttendancePasskey = bridge;
@@ -76,7 +76,45 @@ test('a phone with only a weak biometric is still refused, and is not sent to a 
     assert.notEqual(page.elements.retryFpBtn.style.display, 'flex');
     assert.doesNotMatch(page.elements.vTitle.textContent, /Ready/);
     const shown = Object.values(page.elements).map(item => item.textContent).join(' ');
-    assert.doesNotMatch(shown, /Use Face Verification|Live Face Match/);
+    assert.doesNotMatch(shown, /Use Face Verification|Tap Face above/);
+});
+
+test('a way that is not saved yet shows how to set it up, and going back works', async () => {
+    const fingerOnly = await openStep({ native: true });
+    fingerOnly.box.switchMethod('face');
+    assert.equal(fingerOnly.elements.vTitle.textContent, 'No face saved yet');
+    assert.equal(fingerOnly.elements.faceSetupOption.style.display, 'block');
+    assert.equal(fingerOnly.elements.retryFpBtn.style.display, 'none');
+    fingerOnly.box.switchMethod('fingerprint');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(fingerOnly.elements.faceSetupOption.style.display, 'none');
+    assert.equal(fingerOnly.elements.retryFpBtn.style.display, 'flex');
+
+    const faceOnly = await openStep({ native: true, face: true, finger: false });
+    faceOnly.box.switchMethod('fingerprint');
+    assert.equal(faceOnly.elements.vTitle.textContent, 'No fingerprint saved yet');
+    assert.equal(faceOnly.elements.fingerprintSetupOption.style.display, 'block');
+    assert.equal(faceOnly.requests.length, 0, 'no fingerprint prompt opens');
+    faceOnly.box.switchMethod('face');
+    assert.equal(faceOnly.elements.fingerprintSetupOption.style.display, 'none');
+    assert.equal(faceOnly.elements.faceScanArea.style.display, 'block');
+});
+
+test('a student with a saved face is told when the fingerprint is not enough', async () => {
+    const rules = { fingerprintAppOnly: true, fingerprintAppOnlyText: 'Use the Android app', fingerprintFaceReason: null };
+    const app = await openStep({ native: true, face: true, rules });
+    assert.equal(app.elements.vTitle.textContent, 'Ready for Fingerprint Verification');
+
+    const browser = await openStep({ native: false, face: true, rules });
+    assert.equal(browser.elements.vTitle.textContent, 'Fingerprint works in the app');
+    assert.equal(browser.elements.vSub.textContent, 'Use the Android app');
+
+    const surprise = await openStep({ native: true, face: true, rules: { ...rules, fingerprintFaceReason: 'Surprise' } });
+    assert.equal(surprise.elements.vTitle.textContent, 'Show your face this time');
+    assert.equal(surprise.requests.length, 0, 'no fingerprint prompt opens');
+    surprise.elements.retryFpBtn.onclick();
+    assert.equal(surprise.elements.faceScanArea.style.display, 'block');
+    assert.equal(surprise.elements.retryFpBtn.style.display, 'none');
 });
 
 test('the app keeps asking Android for a strong biometric only, never the screen lock', () => {

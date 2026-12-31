@@ -75,14 +75,14 @@
         </div>
         @endif
 
-        {{-- Method Selector (when both face and fingerprint available) --}}
-        @if(!empty($hasFaceMethod) && !empty($hasFingerprint))
-        <div class="method-selector" id="methodSelector" style="display: none;">
-            <button type="button" class="method-btn @if($defaultMethod === 'fingerprint') active @endif" id="btnMethodFp" onclick="switchMethod('fingerprint')">
-                <i class="bi bi-fingerprint"></i> Fingerprint
+        {{-- Face or fingerprint. A way that is not saved yet shows how to set it up. --}}
+        @if(!empty($hasFaceMethod) || (!empty($hasFingerprint) && !empty($canSetUpFace)))
+        <div class="method-selector" id="methodSelector" role="group" aria-label="How to check in" style="display: none;">
+            <button type="button" class="method-btn @if($defaultMethod === 'fingerprint') active @endif" id="btnMethodFp" aria-pressed="{{ $defaultMethod === 'fingerprint' ? 'true' : 'false' }}" onclick="switchMethod('fingerprint')">
+                <i class="bi bi-fingerprint" aria-hidden="true"></i> Fingerprint
             </button>
-            <button type="button" class="method-btn @if($defaultMethod === 'face') active @endif" id="btnMethodFace" onclick="switchMethod('face')">
-                <i class="bi bi-person-bounding-box"></i> Live Face Match
+            <button type="button" class="method-btn @if($defaultMethod === 'face') active @endif" id="btnMethodFace" aria-pressed="{{ $defaultMethod === 'face' ? 'true' : 'false' }}" onclick="switchMethod('face')">
+                <i class="bi bi-person-bounding-box" aria-hidden="true"></i> Face
             </button>
         </div>
         @endif
@@ -145,7 +145,7 @@
                 <button type="button" class="btn-retry-face" id="btnCancelFace" onclick="showFaceIntro()" hidden>Close camera</button>
                 <button type="button" class="btn-retry-face" id="btnRetryFace" onclick="startFaceScan()" hidden>Try camera again</button>
             </div>
-            <p class="text-muted small mb-0 mt-2">Ask your teacher for help if you can’t use the camera.</p>
+            <p class="v-sub mt-2">Ask your teacher for help if you can’t use the camera.</p>
         </div>
         @endif
 
@@ -168,6 +168,15 @@
                 <i class="bi bi-person-bounding-box" aria-hidden="true"></i> Set up face verification
             </a>
             <p class="v-sub" style="margin: 8px 0 0;">Save your face once, then scan the class code again.</p>
+        </div>
+        @endif
+
+        @if(!empty($hasFaceMethod) && empty($hasFingerprint))
+        <div id="fingerprintSetupOption" style="display: none; margin-top: 12px;">
+            <a href="{{ route('settings.biometrics.fingerprint') }}" class="btn-retry-face" style="text-decoration: none;">
+                <i class="bi bi-fingerprint" aria-hidden="true"></i> Set up fingerprint
+            </a>
+            <p class="v-sub" style="margin: 8px 0 0;">Save your fingerprint once, then scan the class code again.</p>
         </div>
         @endif
 
@@ -251,6 +260,9 @@
         'faceAdditionalFactor' => $faceAdditionalFactor ?? 'none',
         'hasFaceMethod' => !empty($hasFaceMethod),
         'hasFingerprint' => !empty($hasFingerprint),
+        'fingerprintAppOnly' => !empty($fingerprintAppOnly),
+        'fingerprintAppOnlyText' => \App\Services\FingerprintCheckIn::APP_ONLY,
+        'fingerprintFaceReason' => $fingerprintFaceReason ?? null,
         'activeMethod' => $defaultMethod ?? (!empty($hasFaceMethod) ? 'face' : 'fingerprint'),
         'faceGuidanceUrl' => $qrFaceGuidanceUrl,
         'pageStatus' => $status ?? 'ready',

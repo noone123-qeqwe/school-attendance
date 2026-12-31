@@ -2684,7 +2684,7 @@ class QrAttendanceController extends Controller
         }
 
         $hasCustomPhoto = $this->faceAttendanceAvailable($user);
-        $hasCredentials = $this->attendanceCredentials($user)->exists() && !($hasCustomPhoto && $faceChallenge->isStrictCheckIn($user, $session));
+        $hasCredentials = $this->attendanceCredentials($user)->exists();
 
         if (!$hasCredentials && !$hasCustomPhoto) {
             return response()->view('qr.verify', [
@@ -2740,6 +2740,8 @@ class QrAttendanceController extends Controller
             $faceChallenge->admitScan($request, $session, $token);
         }
 
+        $strictFingerprint = $hasCredentials && $hasCustomPhoto && $faceChallenge->isStrictCheckIn($user, $session);
+
         return response()->view('qr.verify', [
             'status'          => 'ready',
             'message'         => 'Check your location and confirm it is you to finish checking in.',
@@ -2754,7 +2756,11 @@ class QrAttendanceController extends Controller
             'hasFaceMethod'   => $hasCustomPhoto,
             'hasFingerprint'  => $hasCredentials,
             // The phone's own fingerprint check is quicker, so face is the second choice.
-            'defaultMethod'   => $hasCredentials ? 'fingerprint' : 'face',
+            // A strict check-in opens on face, because a finger may be a friend's on a lent phone.
+            'defaultMethod'   => $hasCredentials && !$strictFingerprint ? 'fingerprint' : 'face',
+            'fingerprintAppOnly' => $strictFingerprint,
+            'fingerprintFaceReason' => $strictFingerprint
+                ? app(\App\Services\FingerprintCheckIn::class)->faceReason($user, $session, $this->attendanceCredentials($user)->get()) : null,
             'canSetUpFace'    => !$hasCustomPhoto && $this->faceAttendanceCanBeSetUp(),
             'faceAdditionalFactor' => Setting::get('face_verification_additional_factor', 'none'),
         ])->header('Cache-Control', 'private, no-store');
@@ -2841,9 +2847,6 @@ class QrAttendanceController extends Controller
             return response()->json(['success' => false, 'code' => 'FACE_VERIFICATION_UNAVAILABLE',
                 'message' => 'Camera attendance is unavailable. Use device verification or ask your teacher for help.'], 403);
         }
-        if (!$face && $hasCustomPhoto && $faceChallenge->isStrictCheckIn($user, $session)) {
-            return $this->faceRequired();
-        }
         if ($validCredentials->isEmpty() && !$hasCustomPhoto) {
             return response()->json([
                 'success' => false,
@@ -2851,11 +2854,16 @@ class QrAttendanceController extends Controller
             ], 422);
         }
 
+        if (!$face && $hasCustomPhoto && $validCredentials->isNotEmpty() && $faceChallenge->isStrictCheckIn($user, $session)
+            && ($reason = app(\App\Services\FingerprintCheckIn::class)->faceReason($user, $session, $validCredentials)) !== null) {
+            return $this->fingerprintRefused('FACE_REQUIRED', $reason);
+        }
+
         $availableMethods = [];
         if ($hasCustomPhoto) {
             $availableMethods[] = 'face';
         }
-        if ($validCredentials->isNotEmpty() && !($hasCustomPhoto && $faceChallenge->isStrictCheckIn($user, $session))) {
+        if ($validCredentials->isNotEmpty()) {
             $availableMethods[] = 'fingerprint';
         }
 
@@ -3295,11 +3303,20 @@ class QrAttendanceController extends Controller
             }
             $recordedMethod = $faceResult;
         } else {
-            if (app(FaceAttendanceChallenge::class)->isStrictCheckIn($user, $session) && $this->faceAttendanceAvailable($user)) {
-                return $this->faceRequired();
-            }
             if (!is_array($credential)) {
                 return response()->json(['success' => false, 'message' => 'Invalid biometric assertion data.'], 422);
+            }
+            if (app(FaceAttendanceChallenge::class)->isStrictCheckIn($user, $session) && $this->faceAttendanceAvailable($user)) {
+                $fingerprint = app(\App\Services\FingerprintCheckIn::class);
+                if (!$fingerprint->isFromApp($credential)) {
+                    return $this->fingerprintRefused('FINGERPRINT_APP_ONLY', $fingerprint::APP_ONLY);
+                }
+                $usedId = $webauthn->normalizeCredentialId((string) ($credential['id'] ?? ''));
+                $used = $this->attendanceCredentials($user)->get()
+                    ->filter(fn ($key): bool => $webauthn->normalizeCredentialId($key->credential_id) === $usedId);
+                if (($reason = $fingerprint->faceReason($user, $session, $used)) !== null) {
+                    return $this->fingerprintRefused('FACE_REQUIRED', $reason);
+                }
             }
 
             try {
@@ -3511,11 +3528,9 @@ class QrAttendanceController extends Controller
         return $student->webauthnCredentials()->active();
     }
 
-    /** A lent phone may hold a friend's fingerprint, so a student with a saved face shows that face. */
-    private function faceRequired(): \Illuminate\Http\JsonResponse
+    private function fingerprintRefused(string $code, string $message): \Illuminate\Http\JsonResponse
     {
-        return response()->json(['success' => false, 'code' => 'FACE_REQUIRED',
-            'message' => 'This class asks for your face. Scan the class code again and use the camera, or ask your teacher for help.'], 422)
+        return response()->json(['success' => false, 'code' => $code, 'message' => $message], 422)
             ->header('Cache-Control', 'private, no-store');
     }
 

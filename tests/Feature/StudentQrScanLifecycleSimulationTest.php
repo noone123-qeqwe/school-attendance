@@ -327,8 +327,8 @@ class StudentQrScanLifecycleSimulationTest extends TestCase
             config()->set('face_match.attendance_enabled', false);
             $page()->assertDontSee('id="btnMethodFace"', false)->assertDontSee('id="faceSetupOption"', false);
             config()->set('face_match.attendance_enabled', true);
-            $page()->assertDontSee('id="btnMethodFace"', false)->assertSee('id="faceSetupOption"', false)
-                ->assertSee(route('settings.biometrics.face'), false);
+            $page()->assertSee('id="btnMethodFace"', false)->assertSee('id="faceSetupOption"', false)
+                ->assertDontSee('id="fingerprintSetupOption"', false)->assertSee(route('settings.biometrics.face'), false);
             ob_start();
             imagejpeg(imagecreatetruecolor(200, 200));
             $jpeg = (string) ob_get_clean();

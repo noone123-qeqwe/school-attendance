@@ -876,11 +876,7 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
 
 function startBiometric() {
     var selector = document.getElementById('methodSelector');
-    if (selector && HAS_FACE_METHOD && HAS_FINGERPRINT) {
-        selector.style.display = 'flex';
-    }
-    var faceSetup = document.getElementById('faceSetupOption');
-    if (faceSetup) faceSetup.style.display = 'block';
+    if (selector) selector.style.display = 'flex';
 
     // Never automatically invoke a biometric prompt without explicit user interaction.
     if (ACTIVE_METHOD === 'face' && HAS_FACE_METHOD) {
@@ -900,11 +896,19 @@ function switchMethod(method) {
 
     var btnFace = document.getElementById('btnMethodFace');
     var btnFp = document.getElementById('btnMethodFp');
-    if (btnFace) btnFace.classList.toggle('active', method === 'face');
-    if (btnFp) btnFp.classList.toggle('active', method === 'fingerprint');
+    [[btnFace, 'face'], [btnFp, 'fingerprint']].forEach(([button, name]) => {
+        button?.classList.toggle('active', method === name);
+        button?.setAttribute('aria-pressed', String(method === name));
+    });
+    ['faceSetupOption', 'fingerprintSetupOption'].forEach(id => {
+        const option = document.getElementById(id);
+        if (option) option.style.display = 'none';
+    });
 
     hideMsg();
-    if (method === 'face') {
+    if (method === 'face' ? !HAS_FACE_METHOD : !HAS_FINGERPRINT) {
+        showMethodSetup(method);
+    } else if (method === 'face') {
         fingerprintController?.abort();
         document.getElementById('retryFpBtn').style.display = 'none';
         document.getElementById('vIcon').style.display = 'none';
@@ -918,7 +922,54 @@ function switchMethod(method) {
     }
 }
 
+function showMethodSetup(method) {
+    const face = method === 'face';
+    fingerprintController?.abort();
+    stopCamera();
+    const scanArea = document.getElementById('faceScanArea');
+    if (scanArea) scanArea.style.display = 'none';
+    document.getElementById('retryFpBtn').style.display = 'none';
+    revealStatusHeader();
+    setIcon('rgba(96, 165, 250, 0.16)', face ? 'bi bi-person-bounding-box' : 'bi bi-fingerprint', '#60a5fa');
+    document.getElementById('vTitle').textContent = face ? 'No face saved yet' : 'No fingerprint saved yet';
+    document.getElementById('vSub').textContent = face
+        ? 'Set up your face to use it for check-in.'
+        : 'Set up your fingerprint to use it for check-in.';
+    const option = document.getElementById(face ? 'faceSetupOption' : 'fingerprintSetupOption');
+    if (option) option.style.display = 'block';
+}
+
+// The server decides this too; here it saves the student a fingerprint that would be refused.
+function fingerprintNeedsFace() {
+    if (!HAS_FACE_METHOD) return null;
+    if (__QR_CFG__.fingerprintFaceReason) return ['Show your face this time', __QR_CFG__.fingerprintFaceReason];
+    if (__QR_CFG__.fingerprintAppOnly && window.AndroidDeviceBridge?.isNativeApp?.() !== true) {
+        return ['Fingerprint works in the app', __QR_CFG__.fingerprintAppOnlyText];
+    }
+    return null;
+}
+
+function showFaceInstead([title, text]) {
+    fingerprintController?.abort();
+    fingerprintInProgress = false;
+    stopCamera();
+    revealStatusHeader();
+    hideMsg();
+    setIcon('rgba(96, 165, 250, 0.16)', 'bi bi-person-bounding-box', '#60a5fa');
+    document.getElementById('vTitle').textContent = title;
+    document.getElementById('vSub').textContent = text;
+    const btn = document.getElementById('retryFpBtn');
+    btn.innerHTML = '<i class="bi bi-person-bounding-box" aria-hidden="true"></i> Use my face';
+    btn.onclick = () => switchMethod('face');
+    btn.style.display = 'flex';
+}
+
 async function showFingerprintReady() {
+    const faceInstead = fingerprintNeedsFace();
+    if (faceInstead) {
+        showFaceInstead(faceInstead);
+        return;
+    }
     fingerprintController?.abort();
     fingerprintInProgress = false;
     stopCamera();
@@ -944,7 +995,7 @@ async function showFingerprintReady() {
         document.getElementById('vSub').textContent = window.DevicePasskeys?.message(capability, 'get')
             || 'This device or browser does not support built-in fingerprint verification.';
         showMsg('err', (HAS_FACE_METHOD
-            ? 'Switch to Live Face Match above or ask your teacher for assistance.'
+            ? 'Tap Face above or ask your teacher for assistance.'
             : 'Ask your teacher for an approved check-in fallback.'), 'bi bi-info-circle');
         btn.style.display = 'none';
         return;
@@ -962,7 +1013,7 @@ async function showFingerprintReady() {
         document.getElementById('vSub').textContent = (window.DevicePasskeys?.fingerprintUnavailableReason?.(capability)
             || 'Fingerprint-only verification is unavailable on this device.').replace(/\s*Sign in with your password instead\.$/, '');
         showMsg('err', HAS_FACE_METHOD
-            ? 'Switch to Live Face Match above or ask your teacher to mark your attendance.'
+            ? 'Tap Face above or ask your teacher to mark your attendance.'
             : 'Ask your teacher to mark your attendance.', 'bi bi-info-circle');
         btn.style.display = 'none';
         return;
