@@ -362,7 +362,7 @@ class PolicyService
     <p>We <strong>do not sell, rent, trade, or commercialize</strong> your personal data. Personal data is never shared with third-party marketers or advertisers. Data is processed through trusted infrastructure services strictly necessary for system operations:</p>
     <ul>
         <li><strong>Transactional Email Services (SMTP / Brevo):</strong> Used solely to transmit email verification passcodes (OTPs), password recovery links, and official attendance notifications.</li>
-        <li><strong>OpenStreetMap / Leaflet:</strong> Used to render classroom geofence maps for configuration. No personal identity or individual scan coordinates are transmitted to OpenStreetMap.</li>
+        <li><strong>OpenStreetMap, Esri and Leaflet:</strong> Used to render classroom geofence maps for configuration. No personal identity or individual scan coordinates are transmitted to these map services.</li>
         <li><strong>Real-Time WebSockets (Laravel Reverb / Pusher):</strong> Used for instant live attendance board updates within the classroom. Broadcasts transmit anonymous event triggers.</li>
         <li><strong>UI Avatars:</strong> Used to generate fallback initials avatar images when no custom photo is uploaded.</li>
     </ul>

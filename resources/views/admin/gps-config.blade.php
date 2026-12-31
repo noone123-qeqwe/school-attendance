@@ -5,6 +5,9 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous"/>
 <style>
     #map { height: 400px; width: 100%; border-radius: 12px; z-index: 1; }
+    #map .leaflet-control-layers label { display: flex; align-items: center; min-height: 32px; margin: 0; color: #1c1c1c; font-size: 0.8125rem; cursor: pointer; }
+    #map .leaflet-control-layers label > span { display: flex; align-items: center; gap: 6px; }
+    #map .leaflet-control-layers input { flex: none; margin: 0; }
     .gps-pin { display: grid; place-items: end center; color: #b3202c; font-size: 2.125rem; line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
     .gps-map-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
     .gps-map-head p { flex: 1 1 220px; margin: 0; }
@@ -82,6 +85,7 @@
 
 @push('scripts')
 <script @cspNonce src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script @cspNonce src="{{ asset('js/school-map.js') }}?v={{ filemtime(public_path('js/school-map.js')) }}"></script>
 <script @cspNonce>
 document.addEventListener('DOMContentLoaded', function() {
     const parsedLat = parseFloat(document.getElementById('latitude').value);
@@ -97,10 +101,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (window.L) {
         map = L.map('map').setView([currentLat, currentLng], 17);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '© OpenStreetMap'
-        }).addTo(map);
+        window.addSchoolMapLayers(map);
 
         marker = L.marker([currentLat, currentLng], {
             draggable: true,

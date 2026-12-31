@@ -106,6 +106,18 @@ class AcademicPagesTest extends TestCase
         $this->assertStringContainsString($found[1], $policy[1]);
     }
 
+    public function test_the_map_pictures_come_from_sources_the_security_policy_allows(): void
+    {
+        $response = $this->get(route('admin.gps'))->assertOk()->assertSee('js/school-map.js', false);
+        preg_match('/img-src([^;]*)/', (string) $response->headers->get('Content-Security-Policy'), $policy);
+        $script = (string) file_get_contents(public_path('js/school-map.js'));
+
+        foreach (['https://server.arcgisonline.com' => 'https://server.arcgisonline.com', 'https://{s}.tile.openstreetmap.org' => 'https://*.tile.openstreetmap.org'] as $used => $allowed) {
+            $this->assertStringContainsString($used, $script);
+            $this->assertStringContainsString($allowed, $policy[1]);
+        }
+    }
+
     public function test_page_links_after_a_live_student_search_open_the_students_page(): void
     {
         $password = bcrypt('password');

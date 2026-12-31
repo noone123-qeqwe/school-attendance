@@ -243,6 +243,9 @@ html.projector-open, html.projector-open body { overflow: hidden; }
 .room-map-body p { margin: 0; font-size: 0.875rem; }
 .room-map-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 #roomMap { height: min(380px, 48dvh); border-radius: 12px; z-index: 0; }
+#roomMap .leaflet-control-layers label { display: flex; align-items: center; min-height: 32px; margin: 0; color: #1c1c1c; font-size: 0.8125rem; cursor: pointer; }
+#roomMap .leaflet-control-layers label > span { display: flex; align-items: center; gap: 6px; }
+#roomMap .leaflet-control-layers input { flex: none; margin: 0; }
 .room-map-pin { display: grid; place-items: end center; color: #b3202c; font-size: 2.125rem; line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
 
 @media (max-width: 768px) {
@@ -458,6 +461,7 @@ html.projector-open, html.projector-open body { overflow: hidden; }
 <script @cspNonce src="{{ asset('js/qrcode.min.js') }}"></script>
 <script @cspNonce src="{{ asset('js/live-attendance-monitor.js') }}?v={{ filemtime(public_path('js/live-attendance-monitor.js')) }}"></script>
 @if(\App\Services\TestDataService::isTestClass($subject))
+<script @cspNonce src="{{ asset('js/school-map.js') }}?v={{ filemtime(public_path('js/school-map.js')) }}"></script>
 <script @cspNonce src="{{ asset('js/head-count.js') }}?v={{ filemtime(public_path('js/head-count.js')) }}"></script>
 @endif
 @php
@@ -1744,14 +1748,14 @@ async function markRoomOnMap(rough, saved = null) {
     dialog.showModal();
 
     const map = L.map('roomMap').setView(near ? [near.latitude, near.longitude] : [12.8797, 121.774], near ? 18 : 6);
-    const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 21, attribution: '© OpenStreetMap' }).addTo(map);
-    tiles.once('tileerror', () => { status.textContent = 'Parts of the map could not load. Check your connection.'; });
+    window.addSchoolMapLayers(map).forEach((layer) => layer.once('tileerror', () => { status.textContent = 'Parts of the map could not load. Check your connection.'; }));
 
     let pin = null;
     let area = null;
     const place = (point) => {
         if (!pin) {
-            map.setView(point, 20);
+            // Closer than this the satellite picture is too blurry to tell the buildings apart.
+            map.setView(point, 19);
             pin = L.marker(point, {
                 draggable: true,
                 title: 'The room. Drag to move.',

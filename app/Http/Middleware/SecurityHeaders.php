@@ -91,7 +91,7 @@ class SecurityHeaders
             "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net{$assetSource};",
 
             // Images: data: / blob: for canvas/QR; specific remote hosts only.
-            "img-src 'self' data: blob: https://ui-avatars.com https://api.qrserver.com https://*.tile.openstreetmap.org https://res.cloudinary.com https://*.cloudinary.com{$assetSource};",
+            "img-src 'self' data: blob: https://ui-avatars.com https://api.qrserver.com https://*.tile.openstreetmap.org https://server.arcgisonline.com https://res.cloudinary.com https://*.cloudinary.com{$assetSource};",
 
             // Fetch / XHR: same-origin + WebSocket for real-time + Cloudinary + connectivity probe hosts
             "connect-src 'self' wss: https://res.cloudinary.com https://*.cloudinary.com https://www.google.com https://1.1.1.1 https://cloudflare.com{$assetSource};",
