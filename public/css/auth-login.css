@@ -2547,11 +2547,11 @@ html.login-page .login-layout { background: transparent; }
     .login-alerts > .glass-alert { animation: none; }
 }
 
-/* Desktop: a generous, well-proportioned sign-in card that anchors the screen. */
+/* Desktop: a generous, well-proportioned sign-in card that anchors the screen without looking wide. */
 @media (min-width: 900px) and (min-aspect-ratio: 11/10) {
     .login-page .auth-scene {
-        width: min(100%, 490px);
-        padding: 28px 36px;
+        width: min(100%, 436px);
+        padding: 28px 30px;
         border-radius: 22px;
     }
     .login-page .login-card-seal { margin: 0 auto 12px; }
@@ -2597,11 +2597,11 @@ html.login-page .login-layout { background: transparent; }
     .login-page .glass-link-row a { min-height: 34px; }
 }
 
-/* Large desktop monitors: scale up slightly further so the card stays balanced on wide displays. */
+/* Large desktop monitors: keep sleek proportions while scaling up slightly on wide displays. */
 @media (min-width: 1600px) and (min-aspect-ratio: 11/10) and (min-height: 821px) {
-    .login-page .auth-scene { width: min(100%, 540px); padding: 34px 42px; }
+    .login-page .auth-scene { width: min(100%, 460px); padding: 32px 34px; }
     .login-page .login-card-seal img { width: 52px; height: 52px; }
-    .login-page .glass-title { font-size: 2.1875rem; }
+    .login-page .glass-title { font-size: 2.125rem; }
     .login-page .login-field-label,
     .login-page .glass-forgot-link,
     .login-page .glass-remember-label,
@@ -2612,19 +2612,19 @@ html.login-page .login-layout { background: transparent; }
     .login-page .auth-scene .glass-btn { min-height: 54px; font-size: 1.0625rem; }
     .login-page #fingerprintSection .fp-row {
         min-height: 70px !important;
-        padding: 12px 16px !important;
+        padding: 12px 15px !important;
         grid-template-columns: 44px minmax(0, 1fr) 18px;
     }
     .login-page #fingerprintSection #fpIcon { width: 44px; height: 44px; }
-    .login-page #fingerprintSection .fp-row-label { font-size: 1.03125rem; }
+    .login-page #fingerprintSection .fp-row-label { font-size: 1rem; }
     .login-page #fingerprintSection .fp-row-description { font-size: 0.875rem; }
 }
 
-/* Medium-height desktop windows (e.g. 1536x730, 1366x768): keep the larger width and readable type,
+/* Medium-height desktop windows (e.g. 1536x730, 1366x768): keep readable type and balanced width,
    while tightening vertical spacing so the whole card fits without scrolling. */
 @media (min-width: 900px) and (min-aspect-ratio: 11/10) and (max-height: 820px) {
     html.login-page .login-layout { padding-top: calc(64px + var(--sat)); }
-    .login-page .auth-scene { padding: 22px 34px; }
+    .login-page .auth-scene { padding: 22px 28px; }
     .login-page .login-card-seal { margin-bottom: 8px; }
     .login-page .login-card-seal img { width: 44px; height: 44px; }
     .login-page .login-heading { margin-bottom: 14px; }
@@ -2641,10 +2641,10 @@ html.login-page .login-layout { background: transparent; }
     .login-page .glass-link-row { margin-top: 4px; padding-top: 8px; }
 }
 
-/* Shorter laptop windows (e.g. 1366x640): keep the wider card, tighten vertical spacing so it fits. */
+/* Shorter laptop windows (e.g. 1366x640): keep a sleek width and tighten vertical spacing so it fits. */
 @media (min-width: 900px) and (min-aspect-ratio: 11/10) and (max-height: 700px) {
     html.login-page .login-layout { padding-top: calc(56px + var(--sat)); }
-    .login-page .auth-scene { width: min(100%, 480px); padding: 16px 32px 14px; }
+    .login-page .auth-scene { width: min(100%, 428px); padding: 16px 26px 14px; }
     .login-page .login-card-seal { margin-bottom: 4px; }
     .login-page .login-card-seal img { width: 38px; height: 38px; }
     .login-page .login-heading { margin-bottom: 10px; }
