@@ -275,12 +275,15 @@
                     All <span class="af-cal-filter-count">{{ $hcalMonthItemCount }}</span>
                 </button>
                 <button type="button" class="af-cal-filter-pill" data-hcal-filter="holiday" aria-pressed="false">
+                    <span class="af-cal-dot" aria-hidden="true"></span>
                     Holidays <span class="af-cal-filter-count">{{ $hcalCategoryCounts->get('holiday', 0) }}</span>
                 </button>
                 <button type="button" class="af-cal-filter-pill" data-hcal-filter="school_event" aria-pressed="false">
+                    <span class="af-cal-dot t-school_event" aria-hidden="true"></span>
                     School events <span class="af-cal-filter-count">{{ $hcalCategoryCounts->get('school_event', 0) }}</span>
                 </button>
                 <button type="button" class="af-cal-filter-pill" data-hcal-filter="announcement" aria-pressed="false">
+                    <span class="af-cal-dot t-announcement" aria-hidden="true"></span>
                     Announcements <span class="af-cal-filter-count">{{ $hcalCategoryCounts->get('announcement', 0) }}</span>
                 </button>
             </div>

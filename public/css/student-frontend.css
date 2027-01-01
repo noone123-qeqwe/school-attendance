@@ -4514,8 +4514,7 @@ body.sf-scanner-mode .presence-guardian-float {
     }
 
     /* desktop-content.css sets smaller sizes for a mouse, so these name the page. */
-    body.sf-body .sf-content :is(.sf-btn, .sf-btn-sm, .sf-filter-pill, .scal-nav-btn, .scal-nav-today, .sf-cal-empty-jump) { min-height: 44px; }
-    body.sf-body .sf-content .scal-nav-btn { min-width: 44px; }
+    body.sf-body .sf-content :is(.sf-btn, .sf-btn-sm, .sf-filter-pill, .sf-cal-empty-jump) { min-height: 44px; }
     body.sf-body .sf-content :is(.sf-link, .sf-profile-id-pill) { position: relative; }
     body.sf-body .sf-content :is(.sf-link, .sf-profile-id-pill)::after { content: ""; position: absolute; inset: -11px -6px; }
 

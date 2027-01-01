@@ -3591,8 +3591,7 @@ body.af-body .sch-form-label {
     .af-icon-btn,
     .af-mobile-avatar-btn,
     body.af-body .mobile-back-btn,
-    .af-modal-close,
-    .af-cal-arrow {
+    .af-modal-close {
         min-width: 44px;
         min-height: 44px;
     }
