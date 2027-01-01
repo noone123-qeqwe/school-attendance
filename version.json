@@ -1,33 +1,33 @@
 {
-    "version": "9.2.9",
-    "installed_version": "9.2.9",
-    "release_id": "20270101.001",
-    "build": "20270101.001",
-    "commit": "5a076c0",
+    "version": "9.2.10",
+    "installed_version": "9.2.10",
+    "release_id": "20270101.002",
+    "build": "20270101.002",
+    "commit": "c388a71",
     "release_date": "2027-01-01",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.2.9",
+        "version": "9.2.10",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Remove Get the app link on desktop browsers"
+            "Increase desktop login form size for laptops and wide screens"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.2.9",
-            "build": "20270101.001",
+            "version": "9.2.10",
+            "build": "20270101.002",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.2.9",
-            "build": "20270101.001",
-            "sw_version": "v20270101001",
+            "version": "9.2.10",
+            "build": "20270101.002",
+            "sw_version": "v20270101002",
             "min_supported_version": null
         },
         "android": {
