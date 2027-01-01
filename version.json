@@ -1,34 +1,33 @@
 {
-    "version": "9.2.8",
-    "installed_version": "9.2.8",
-    "release_id": "20261231.029",
-    "build": "20261231.029",
-    "commit": "9069c91",
-    "release_date": "2026-12-31",
+    "version": "9.2.9",
+    "installed_version": "9.2.9",
+    "release_id": "20270101.001",
+    "build": "20270101.001",
+    "commit": "5a076c0",
+    "release_date": "2027-01-01",
     "channel": "stable",
     "name": "Smart Classroom Attendance System",
     "update": {
-        "version": "9.2.8",
+        "version": "9.2.9",
         "priority": "minor",
         "mode": "silent",
         "minimum_supported_version": null,
         "reason": null,
         "title": null,
         "notes": [
-            "Release the app 9.1.32 update",
-            "Say plainly that the class notification is not a warning (app 9.1.32)"
+            "Remove Get the app link on desktop browsers"
         ]
     },
     "platforms": {
         "web": {
-            "version": "9.2.8",
-            "build": "20261231.029",
+            "version": "9.2.9",
+            "build": "20270101.001",
             "min_supported_version": null
         },
         "pwa": {
-            "version": "9.2.8",
-            "build": "20261231.029",
-            "sw_version": "v20261231029",
+            "version": "9.2.9",
+            "build": "20270101.001",
+            "sw_version": "v20270101001",
             "min_supported_version": null
         },
         "android": {
