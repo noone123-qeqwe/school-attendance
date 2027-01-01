@@ -131,10 +131,6 @@
             <section class="tf-card tf-cal-agenda-card" aria-live="polite" aria-label="Selected day agenda">
                 <div class="tf-cal-agenda-head">
                     <div class="tf-cal-leaf-group">
-                        <div class="tf-cal-leaf" aria-hidden="true">
-                            <span class="tf-cal-leaf-mon" id="tfLeafMonth">{{ $initialSelected->format('M') }}</span>
-                            <span class="tf-cal-leaf-day" id="tfLeafDay">{{ $initialSelected->format('d') }}</span>
-                        </div>
                         <div style="min-width:0;">
                             <div class="tf-cal-agenda-title-row">
                                 <h3 class="tf-cal-agenda-title" id="tfAgendaDateTitle">{{ $initialSelected->format('l, M j') }}</h3>
@@ -682,18 +678,13 @@
         }
 
         const dObj = new Date(dateStr + 'T00:00:00');
-        document.getElementById('tfLeafMonth').textContent = SHORT_MONTHS[dObj.getMonth()];
-        document.getElementById('tfLeafDay').textContent = pad2(dObj.getDate());
         document.getElementById('tfAgendaDateTitle').textContent =
             dObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
         const list = filteredEvents();
         const visibleMap = groupByDate(list);
         const dayEvents = visibleMap[dateStr] || [];
-        const isTodayAgenda = dateStr === SERVER_TODAY;
         const relTag = relativeDayTag(dateStr);
-        const leafEl = document.querySelector('#tfCalendarApp .tf-cal-leaf');
-        if (leafEl) leafEl.classList.toggle('is-today-leaf', isTodayAgenda);
         const countLabel = dataState !== 'ready' ? ''
             : dayEvents.length
             ? (dayEvents.length + ' scheduled ' + (dayEvents.length === 1 ? 'item' : 'items'))
@@ -737,7 +728,7 @@
                 const jump = document.createElement('button');
                 jump.type = 'button';
                 jump.className = 'tf-cal-empty-jump';
-                jump.textContent = 'Next: ' + SHORT_MONTHS[nextObj.getMonth()] + ' ' + nextObj.getDate() + ' · ' + (nextEv.title || 'Event') + ' →';
+                jump.textContent = 'Next: ' + SHORT_MONTHS[nextObj.getMonth()] + ' ' + nextObj.getDate() + ' · ' + (nextEv.title || 'Event');
                 jump.addEventListener('click', () => renderAgenda(nextDateStr));
                 box.appendChild(jump);
             }

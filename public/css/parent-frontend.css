@@ -1851,9 +1851,6 @@ a.pf-kpi-card:hover {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 15px 18px 12px;
-    border-bottom: 1px solid var(--pf-border);
-    background: var(--pf-hero-glow);
 }
 
 .pf-cal-month-wrap {
@@ -1864,8 +1861,8 @@ a.pf-kpi-card:hover {
 }
 
 .pf-cal-month-title {
-    font-size: 1rem;
-    font-weight: 700;
+    font-size: 1.125rem;
+    font-weight: 650;
     letter-spacing: -0.02em;
     color: var(--pf-text);
 }
@@ -1873,44 +1870,43 @@ a.pf-kpi-card:hover {
 .pf-cal-nav-arrows {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: 1px;
     padding: 2px;
-    border-radius: 9px;
+    border-radius: 8px;
     background: var(--pf-surface-2);
     border: 1px solid var(--pf-border);
 }
 
 .pf-cal-nav-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
     background: transparent;
-    border: 1px solid transparent;
+    border: 0;
     color: var(--pf-text-secondary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    transition: background-color 120ms ease, color 120ms ease;
 }
 
 .pf-cal-nav-btn:hover {
     background: var(--pf-surface-3);
     color: var(--pf-text);
-    border-color: var(--pf-border);
 }
 
 .pf-cal-nav-today {
-    height: 28px;
-    padding: 0 9px;
-    border-radius: 7px;
-    border: 1px solid transparent;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 0;
     background: transparent;
     color: var(--pf-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-size: 0.78125rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    transition: background-color 120ms ease, color 120ms ease;
 }
 
 .pf-cal-nav-today:hover {
@@ -1919,21 +1915,20 @@ a.pf-kpi-card:hover {
 }
 
 .pf-cal-nav-today.is-at-today {
-    background: var(--pf-brand-pill-bg);
-    border-color: var(--pf-brand-pill-border);
+    background: var(--pf-surface-3);
     color: #F3F0EC;
 }
 
 .pf-cal-grid-body {
-    padding: 12px 16px 14px;
+    padding: 0;
 }
 
 /* Shared partials.calendar-month-grid tiles styled natively for Parent Portal */
 
 
 .pf-cal-dot {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     display: inline-block;
     flex-shrink: 0;
@@ -1948,9 +1943,6 @@ a.pf-kpi-card:hover {
 .pf-dot-exam { background: var(--pf-rose-bright); }
 
 .pf-cal-foot {
-    padding: 11px 18px 13px;
-    border-top: 1px solid var(--pf-border);
-    background: var(--pf-surface-2);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1961,21 +1953,22 @@ a.pf-kpi-card:hover {
 .pf-legend-trigger {
     height: 27px;
     padding: 0 10px;
-    border-radius: 999px;
-    background: var(--pf-surface);
+    border-radius: 7px;
+    background: var(--pf-surface-2);
     border: 1px solid var(--pf-border);
     color: var(--pf-text-secondary);
     font-size: 0.75rem;
-    font-weight: 600;
+    font-weight: 500;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    transition: border-color 140ms ease, color 140ms ease;
+    transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
 }
 
 .pf-legend-trigger:hover {
     color: var(--pf-text);
+    background: var(--pf-surface-3);
     border-color: var(--pf-border-strong);
 }
 
@@ -2001,110 +1994,32 @@ a.pf-kpi-card:hover {
     min-width: 0;
 }
 
-.pf-cal-leaf {
-    width: 42px;
-    height: 44px;
-    border-radius: 10px;
-    border: 1px solid var(--pf-brand-pill-border);
-    background: var(--pf-surface-2);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    flex-shrink: 0;
-}
-
-.pf-cal-leaf-mon {
-    width: 100%;
-    text-align: center;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 2px 0;
-    background: var(--pf-brand);
-    color: #FFFFFF;
-    line-height: 1.2;
-}
-
-.pf-cal-leaf-day {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--pf-font-mono);
-    font-size: 0.9375rem;
-    font-weight: 700;
-    color: var(--pf-text);
-    line-height: 1;
-}
-
-.pf-cal-leaf.is-today-leaf {
-    background: #F3F0EC;
-    border-color: #F3F0EC;
-    box-shadow: 0 4px 12px rgba(243, 240, 236, 0.22);
-}
-
-.pf-cal-leaf.is-today-leaf .pf-cal-leaf-day {
-    color: #180C10;
-    font-weight: 800;
-}
-
 .pf-inspector-date {
-    font-size: 0.84375rem;
-    font-weight: 700;
+    font-size: 1.0625rem;
+    font-weight: 650;
     color: var(--pf-text);
     line-height: 1.25;
 }
 
 .pf-inspector-student {
-    font-size: 0.75rem;
+    font-size: 0.78125rem;
     font-weight: 500;
     color: var(--pf-text-muted);
     margin: 2px 0 0;
 }
 
 .pf-inspector-event {
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--pf-surface-2);
-    border: 1px solid var(--pf-border);
-    border-left-width: 3px;
-    border-left-color: var(--pf-rose);
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin-bottom: 8px;
-}
-
-.pf-inspector-event:last-child {
-    margin-bottom: 0;
-}
-
-.pf-inspector-event.is-present { border-left-color: var(--pf-emerald); }
-.pf-inspector-event.is-late { border-left-color: var(--pf-amber); }
-.pf-inspector-event.is-absent { border-left-color: var(--pf-danger); }
-.pf-inspector-event.is-holiday { border-left-color: var(--pf-teal); }
-.pf-inspector-event.is-event { border-left-color: var(--pf-violet); }
-.pf-inspector-event.is-exam { border-left-color: var(--pf-rose-bright); }
-
-.pf-inspector-event.is-excused {
-    border-style: dashed;
-    border-left-style: solid;
-    border-color: var(--pf-sky-border);
-    border-left-color: var(--pf-sky);
 }
 
 .pf-inspector-empty {
-    padding: 14px 12px;
-    border-radius: 10px;
-    border: 1px dashed var(--pf-border-strong);
-    background: var(--pf-surface-2);
-    font-size: 0.75rem;
+    padding: 10px 0 2px;
+    font-size: 0.8125rem;
     color: var(--pf-text-muted);
-    text-align: center;
+    text-align: left;
 }
 
 .pf-inspector-actions {
@@ -2128,17 +2043,15 @@ a.pf-kpi-card:hover {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--pf-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--pf-text);
 }
 
 .pf-inspector-upcoming-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 0;
     max-height: 260px;
     overflow-y: auto;
     scrollbar-width: thin;
@@ -2152,41 +2065,24 @@ a.pf-kpi-card:hover {
 .pf-inspector-upcoming-btn {
     width: 100%;
     text-align: left;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 7px 10px;
-    border-radius: 8px;
-    border: 1px solid transparent;
-    border-left: 2.5px solid var(--pf-teal);
-    background: rgba(255, 255, 255, 0.025);
     color: var(--pf-text);
     cursor: pointer;
-    transition: border-color 140ms ease, background-color 140ms ease;
+    transition: background-color 120ms ease;
 }
 
-.pf-inspector-upcoming-btn.is-holiday { border-left-color: var(--pf-teal); }
-.pf-inspector-upcoming-btn.is-exam { border-left-color: var(--pf-rose-bright); }
-.pf-inspector-upcoming-btn.is-event { border-left-color: var(--pf-violet); }
-
 .pf-inspector-upcoming-btn:hover {
-    background: rgba(255, 255, 255, 0.055);
-    border-color: var(--pf-border);
+    background: var(--pf-surface-2);
 }
 
 .pf-inspector-upcoming-btn.is-active {
-    border-color: rgba(216, 190, 196, 0.44);
-    background: var(--pf-brand-pill-bg);
+    background: var(--pf-surface-2);
 }
 
 .pf-inspector-upcoming-rel {
-    font-family: var(--pf-font-mono);
+    font-family: inherit;
     font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--pf-text-secondary);
-    padding: 2px 6px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.05);
+    font-weight: 500;
+    color: var(--pf-text-muted);
     flex-shrink: 0;
     font-variant-numeric: tabular-nums;
 }
@@ -2194,34 +2090,30 @@ a.pf-kpi-card:hover {
 .pf-inspector-upcoming-rel.is-today {
     background: #F3F0EC;
     color: #180C10;
-    font-weight: 800;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
 }
 
 .pf-inspector-upcoming-rel.is-past {
-    opacity: 0.5;
+    opacity: 0.65;
 }
 
 .pf-inspector-upcoming-date {
-    font-family: var(--pf-font-mono);
-    font-size: 0.75rem;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: var(--pf-surface);
-    border: 1px solid var(--pf-border);
+    font-family: inherit;
+    font-size: 0.78125rem;
+    font-weight: 500;
     color: var(--pf-text-secondary);
     flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
 }
 
 .pf-inspector-upcoming-name {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--pf-text);
     min-width: 0;
     flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .pf-pill-teal {
@@ -3766,15 +3658,6 @@ body.pf-body.pf-gate-route .pf-main-wrap {
     }
     .pf-pw-checks {
         grid-template-columns: 1fr;
-    }
-    .pf-cal-nav {
-        padding: 11px 12px 9px;
-    }
-    .pf-cal-grid-body {
-        padding: 10px 10px 12px;
-    }
-    .pf-cal-foot {
-        padding: 9px 12px;
     }
     .pf-otp-row {
         gap: 6px;

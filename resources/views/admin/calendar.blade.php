@@ -34,24 +34,6 @@
         color: var(--af-text-secondary);
         line-height: 1.55;
     }
-    .af-cal-content {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-        align-items: start;
-        gap: 16px;
-    }
-    .af-cal-board,
-    .af-cal-agenda {
-        background: var(--af-surface-card);
-        border: 1px solid var(--af-border);
-        border-radius: 16px;
-        padding: 18px 20px;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--af-shadow-card);
-    }
-    .af-cal-board {
-        display: flex;
-        flex-direction: column;
-    }
     .af-cal-agenda {
         min-width: 0;
         display: flex;
@@ -62,42 +44,25 @@
         align-items: flex-start;
         justify-content: space-between;
         gap: 10px;
-        margin-bottom: 14px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid var(--af-border);
-    }
-    .af-cal-agenda-title {
-        margin: 0;
-        color: var(--af-text);
-        font-size: 0.875rem;
-        font-weight: 750;
-        letter-spacing: -0.01em;
-    }
-    .af-cal-agenda-sub {
-        margin: 3px 0 0;
-        color: var(--af-text-muted);
-        font-size: 0.75rem;
-        line-height: 1.4;
     }
     .af-cal-agenda-count {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-width: 26px;
-        height: 24px;
+        min-width: 24px;
+        height: 22px;
         padding: 0 7px;
         border-radius: 999px;
-        background: var(--af-surface-2);
-        border: 1px solid var(--af-border);
-        color: var(--af-text-secondary);
+        background: var(--oc-surface-2);
+        border: 1px solid var(--oc-border);
+        color: var(--oc-text-secondary);
         font-size: 0.75rem;
-        font-weight: 700;
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
     }
     .af-cal-agenda-list {
         display: flex;
         flex-direction: column;
-        gap: 6px;
         flex: 1;
         overflow-y: auto;
         scrollbar-width: thin;
@@ -106,413 +71,22 @@
     .af-cal-agenda-list::-webkit-scrollbar { width: 5px; }
     .af-cal-agenda-list::-webkit-scrollbar-track { background: transparent; }
     .af-cal-agenda-list::-webkit-scrollbar-thumb { background: rgba(216, 190, 196, 0.22); border-radius: 999px; }
-    .af-cal-agenda-item {
-        display: grid;
-        grid-template-columns: 42px minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 10px;
-        padding: 8px 10px;
-        border: 1px solid transparent;
-        border-left: 2.5px solid var(--af-danger);
-        border-radius: 10px;
-        background: rgba(255, 255, 255, 0.025);
-        color: inherit;
-        text-decoration: none;
-        transition: border-color 140ms ease, background-color 140ms ease;
-    }
-    .af-cal-agenda-item:hover {
-        color: inherit;
-        border-color: var(--af-border);
-        background: rgba(255, 255, 255, 0.055);
-    }
-    .af-cal-agenda-date {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        width: 42px;
-        min-height: 44px;
-        border-radius: 8px;
-        background: var(--af-surface-2);
-        border: 1px solid var(--af-border);
-        line-height: 1;
-    }
-    .af-cal-agenda-month {
-        color: var(--af-text-muted);
-        font-size: 0.75rem;
-        font-weight: 800;
-        letter-spacing: .07em;
-        text-transform: uppercase;
-    }
-    .af-cal-agenda-day {
-        margin-top: 3px;
-        color: var(--af-text);
-        font-size: 0.9375rem;
-        font-weight: 750;
-        font-variant-numeric: tabular-nums;
-    }
     .af-cal-agenda-copy { min-width: 0; }
-    .af-cal-agenda-name {
-        display: block;
-        overflow: hidden;
-        color: var(--af-text);
-        font-size: 0.75rem;
-        font-weight: 650;
-        line-height: 1.35;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .af-cal-agenda-type {
-        display: block;
-        margin-top: 2px;
-        color: var(--af-text-muted);
-        font-size: 0.75rem;
-        font-weight: 500;
-    }
-    .af-cal-agenda-rel {
-        font-size: 0.75rem;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-        padding: 2px 6px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.05);
-        color: var(--af-text-secondary);
-        white-space: nowrap;
-    }
-    .af-cal-agenda-rel.is-today {
-        background: #F3F0EC;
-        color: #180C10;
-        font-weight: 800;
-    }
-    .af-cal-agenda-empty {
-        padding: 24px 12px;
-        border: 1px dashed rgba(255, 255, 255, 0.11);
-        border-radius: 11px;
-        color: var(--af-text-muted);
-        text-align: center;
-        font-size: 0.75rem;
-        line-height: 1.5;
-    }
-    .af-cal-nav-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-bottom: 14px;
-    }
-    .af-cal-arrow {
-        width: 34px;
-        height: 34px;
-        border-radius: 9px;
-        background: var(--af-surface-2);
-        border: 1px solid var(--af-border);
-        color: var(--af-text-soft);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 0.875rem;
-        text-decoration: none;
-        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-    }
-    .af-cal-arrow:hover {
-        background: var(--af-surface-3);
-        border-color: var(--af-border-strong);
-        color: var(--af-rose);
-    }
-    .af-cal-month-title {
-        font-size: 1.1875rem;
-        font-weight: 750;
-        letter-spacing: -0.025em;
-        color: var(--af-text);
-        font-variant-numeric: tabular-nums;
-    }
-    .af-cal-filterbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin: 0 0 12px;
-        padding: 10px 11px;
-        border: 1px solid var(--af-border);
-        border-radius: 11px;
-        background: rgba(255, 255, 255, 0.025);
-    }
     .af-cal-filter-copy { min-width: 0; }
     .af-cal-filter-label {
         display: block;
         color: var(--af-text);
         font-size: 0.75rem;
-        font-weight: 700;
+        font-weight: 600;
     }
     .af-cal-filter-status {
         display: block;
-        margin-top: 2px;
         color: var(--af-text-muted);
         font-size: 0.75rem;
         line-height: 1.35;
     }
-    .af-cal-filter-pills {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        min-width: 0;
-        flex: 0 1 auto;
-        max-width: 100%;
-        overflow-x: auto;
-        scrollbar-width: thin;
-    }
-    .af-cal-filter-pill {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        min-height: 40px;
-        padding: 0 9px;
-        border: 1px solid transparent;
-        border-radius: 8px;
-        background: transparent;
-        color: var(--af-text-secondary);
-        font: inherit;
-        font-size: 0.75rem;
-        font-weight: 650;
-        white-space: nowrap;
-        cursor: pointer;
-        transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-    }
-    .af-cal-filter-pill:hover { border-color: var(--af-border-strong); background: var(--af-surface-2); color: var(--af-text); }
-    .af-cal-filter-pill[aria-pressed="true"] { border-color: var(--af-brand-pill-border); background: var(--af-brand-pill-bg); color: var(--af-text); }
-    .af-cal-filter-pill:focus-visible { outline: 2px solid var(--af-rose); outline-offset: 2px; }
-    .af-cal-filter-count {
-        min-width: 18px;
-        padding: 2px 5px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.07);
-        color: inherit;
-        font-size: 0.75rem;
-        font-variant-numeric: tabular-nums;
-        text-align: center;
-    }
     .af-cal-tile-pill[hidden], .af-cal-dot[hidden], .af-cal-tile-more[hidden], .af-cal-agenda-item[hidden], .af-cal-agenda-filter-empty[hidden] { display: none; }
     .af-cal-agenda-filter-empty { margin-top: 8px; }
-    /* Nocturne Chronicle 1px Hairline Matrix Frame */
-    .af-cal-matrix-frame {
-        border-radius: 12px;
-        overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.085);
-        background: rgba(255, 255, 255, 0.075);
-        display: flex;
-        flex-direction: column;
-        gap: 1px;
-        flex: 1;
-    }
-    .af-cal-weekdays {
-        display: grid;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
-        gap: 1px;
-        background: rgba(255, 255, 255, 0.06);
-    }
-    .af-cal-weekday {
-        text-align: center;
-        font-size: 0.75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.09em;
-        color: var(--af-text-muted);
-        background: #140B0E;
-        padding: 8px 0;
-    }
-    .af-cal-weekday.is-sun { color: #F08A9B; background: #12090C; }
-    .af-cal-weekday.is-sat { background: #12090C; }
-    .af-cal-grid {
-        display: grid;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
-        gap: 1px;
-        background: rgba(255, 255, 255, 0.075);
-        flex: 1;
-    }
-    .af-cal-tile {
-        width: 100%;
-        min-width: 0;
-        min-height: 92px;
-        border-radius: 0;
-        border: none;
-        background: #170D11;
-        padding: 8px 8px 7px;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        justify-content: flex-start;
-        gap: 5px;
-        position: relative;
-        cursor: pointer;
-        text-align: left;
-        font: inherit;
-        color: var(--af-text);
-        text-decoration: none;
-        transition: background-color 140ms ease, box-shadow 140ms ease;
-    }
-    .af-cal-tile.sunday,
-    .af-cal-tile.saturday {
-        background: #130A0D;
-    }
-    .af-cal-tile.is-outside {
-        background: #0F080A;
-        color: rgba(176, 152, 160, 0.32);
-    }
-    .af-cal-tile.is-outside .af-cal-day-num {
-        color: rgba(176, 152, 160, 0.32) !important;
-        font-weight: 500;
-    }
-    .af-cal-tile.is-outside:hover {
-        background: #1B1014;
-    }
-    .af-cal-tile.is-outside:hover .af-cal-day-num {
-        color: rgba(226, 210, 216, 0.72) !important;
-    }
-    .af-cal-tile:not(.is-outside):not(.today):hover {
-        background: #211318;
-    }
-    .af-cal-tile-head {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 4px;
-    }
-    .af-cal-day-num {
-        font-size: 0.78125rem;
-        font-weight: 650;
-        font-variant-numeric: tabular-nums;
-        color: var(--af-text);
-        line-height: 1;
-    }
-    .af-cal-today-pill {
-        display: inline-flex;
-        align-items: center;
-        padding: 2px 6px;
-        border-radius: 999px;
-        background: rgba(243, 240, 236, 0.14);
-        border: 1px solid rgba(243, 240, 236, 0.38);
-        color: #F3F0EC;
-        font-size: 0.75rem;
-        font-weight: 800;
-        letter-spacing: 0.07em;
-        text-transform: uppercase;
-        line-height: 1.1;
-        flex-shrink: 0;
-    }
-    .af-cal-tile.sunday:not(.is-outside) .af-cal-day-num { color: #F08A9B; }
-    .af-cal-tile:focus-visible,
-    .af-cal-arrow:focus-visible,
-    .af-cal-agenda-item:focus-visible {
-        outline: none;
-        box-shadow: inset 0 0 0 2px #E5C7CF;
-        z-index: 3;
-    }
-
-    /* High-visibility current-date spotlight */
-    .af-cal-tile.today,
-    .af-cal-tile.today.holiday-day,
-    .af-cal-tile.today.has-event {
-        background: radial-gradient(circle at 24% 18%, rgba(154, 52, 76, 0.58) 0%, rgba(74, 25, 38, 0.64) 55%, rgba(28, 12, 18, 0.96) 100%) !important;
-        box-shadow: inset 0 0 0 1.5px rgba(243, 240, 236, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-        z-index: 2;
-    }
-    .af-cal-tile.today:hover {
-        box-shadow: inset 0 0 0 2px #FFFFFF;
-    }
-    .af-cal-tile.today .af-cal-day-num,
-    .af-cal-tile.today.sunday .af-cal-day-num,
-    .af-cal-tile.today.holiday-day .af-cal-day-num,
-    .af-cal-tile.today.has-event .af-cal-day-num {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 24px;
-        height: 24px;
-        padding: 0 6px;
-        border-radius: 999px;
-        background: #F3F0EC;
-        color: #180C10;
-        font-weight: 800;
-        font-size: 0.75rem;
-        box-shadow: 0 2px 10px rgba(243, 240, 236, 0.32);
-    }
-    .af-cal-legend-dot.is-today {
-        width: 10px;
-        height: 10px;
-        border-radius: 3px;
-        background: rgba(138, 48, 69, 0.84);
-        border: 1.5px solid #F3F0EC;
-    }
-    .af-cal-pills-stack {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        min-width: 0;
-    }
-    .af-cal-tile-pill {
-        display: block;
-        width: 100%;
-        padding: 3px 6px;
-        border-radius: 5px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        line-height: 1.25;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        border: 1px solid rgba(240, 113, 132, 0.26);
-        border-left: 2.5px solid #F07184;
-        background: rgba(240, 113, 132, 0.14);
-        color: #FCD2DF;
-    }
-    .af-cal-tile-more {
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: var(--af-rose);
-        padding-left: 3px;
-    }
-    .af-cal-dots {
-        display: none;
-        align-items: center;
-        justify-content: center;
-        gap: 3px;
-        margin-top: 3px;
-    }
-    .af-cal-dot {
-        width: 5.5px;
-        height: 5.5px;
-        border-radius: 50%;
-        background: var(--af-danger);
-        flex-shrink: 0;
-    }
-
-    .af-cal-legend {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-start;
-        gap: 8px 14px;
-        margin-top: 14px;
-        padding-top: 12px;
-        border-top: 1px solid var(--af-border);
-    }
-    .af-cal-legend-item {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: var(--af-text-secondary);
-    }
-    .af-cal-legend-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-    }
 
     /* Modals */
     .hcal-modal-overlay {
@@ -547,7 +121,7 @@
     }
     .hcal-modal-title {
         font-size: 0.9375rem;
-        font-weight: 700;
+        font-weight: 650;
         color: var(--af-text);
     }
     .hcal-modal-close {
@@ -587,11 +161,9 @@
     .hcal-form-hint { margin: 6px 0 0; font-size: 0.75rem; line-height: 1.45; color: var(--af-text-muted); }
     .hcal-form-label {
         display: block;
-        font-size: 0.75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--af-text-muted);
+        font-size: 0.78125rem;
+        font-weight: 600;
+        color: var(--af-text-secondary);
         margin-bottom: 6px;
     }
     .hcal-form-input,
@@ -626,37 +198,6 @@
     }
     .hcal-event-action-btn:hover { color: var(--af-rose); border-color: var(--af-border-strong); }
     .hcal-event-action-btn.danger:hover { color: var(--af-danger); border-color: var(--af-danger-border); }
-
-    /* Below this the month would be too narrow to show names beside the list. */
-    @media (max-width: 1359.98px) {
-        .af-cal-content { grid-template-columns: minmax(0, 1fr); }
-    }
-    @media (max-width: 767.98px) {
-        .af-cal-filterbar { align-items: stretch; flex-direction: column; gap: 8px; }
-        .af-cal-filter-pills { width: 100%; padding: 1px 1px 3px; }
-        .af-cal-filter-pill { min-height: 44px; }
-        .af-cal-board, .af-cal-agenda { padding: 13px 11px; border-radius: 14px; }
-        .af-cal-weekday { font-size: 0.75rem; padding: 7px 0; }
-        .af-cal-tile {
-            min-height: 50px;
-            height: 50px;
-            padding: 4px 1px;
-            align-items: center;
-            justify-content: center;
-            gap: 3px;
-        }
-        .af-cal-tile-head { justify-content: center; }
-        .af-cal-today-pill { display: none; }
-        .af-cal-day-num { font-size: 0.75rem; }
-        .af-cal-tile.today .af-cal-day-num { min-width: 22px; height: 22px; font-size: 0.75rem; }
-        .af-cal-pills-stack { display: none; }
-        .af-cal-dots { display: flex; margin-top: 2px; }
-        .af-cal-legend { justify-content: flex-start; gap: 8px 12px; }
-    }
-    @media (max-width: 420px) {
-        .af-cal-month-title { font-size: 1.0625rem; }
-        .af-cal-nav-row { gap: 7px; }
-    }
 </style>
 
 @php
@@ -747,7 +288,7 @@
 
         <div class="af-cal-matrix-frame">
             <div class="af-cal-weekdays">
-                @foreach(['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as $idx => $dayLbl)
+                @foreach(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $idx => $dayLbl)
                     <div class="af-cal-weekday {{ $idx === 0 ? 'is-sun' : ($idx === 6 ? 'is-sat' : '') }}">{{ $dayLbl }}</div>
                 @endforeach
             </div>
@@ -985,10 +526,10 @@ function openHcalDateDetails(dateKey, formattedDate) {
             const safeId = Number.parseInt(evt.id, 10);
 
             html += `
-                <div class="hcal-details-item" data-type="${escapeHtml(evt.type)}" style="border-left: 3px solid ${borderColor};">
+                <div class="hcal-details-item" data-type="${escapeHtml(evt.type)}">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px;">
-                        <span class="af-pill af-pill-muted" style="text-transform: uppercase; font-size: 0.75rem;">
-                            <i class="bi ${isHoliday ? 'bi-calendar-heart' : 'bi-megaphone'}"></i>
+                        <span class="af-pill af-pill-muted" style="font-size: 0.75rem; display: inline-flex; align-items: center; gap: 6px;">
+                            <span style="width: 7px; height: 7px; border-radius: 50%; background: ${borderColor}; flex: none;" aria-hidden="true"></span>
                             ${escapeHtml(evt.type_label || evt.type)}
                         </span>
                         ${(isHoliday && !hcalIsAuditor && Number.isFinite(safeId)) ? `

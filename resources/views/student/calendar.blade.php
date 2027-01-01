@@ -68,7 +68,7 @@
                 data-cal-workspace-tab="records">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
             <span>Records</span>
-            <span class="sf-pill sf-mono" style="padding:1px 6px;">{{ $totals['all'] ?? 0 }}</span>
+            <span class="sf-pill" style="padding:1px 6px;font-variant-numeric:tabular-nums;">{{ $totals['all'] ?? 0 }}</span>
         </button>
     </div>
 
@@ -117,10 +117,6 @@
                     <div data-calendar-day>
                     <div class="sf-cal-inspector-head">
                         <div class="sf-cal-date-badge-group">
-                            <div class="sf-cal-leaf" id="sdInspectorLeaf" aria-hidden="true">
-                                <span class="sf-cal-leaf-mon" id="sdLeafMonth">{{ $initialSelected->format('M') }}</span>
-                                <span class="sf-cal-leaf-day" id="sdLeafDay">{{ $initialSelected->format('d') }}</span>
-                            </div>
                             <div class="sf-cal-inspector-date">
                                 <span class="sf-cal-inspector-title" id="sdInspectorTitle">{{ $initialSelected->format('l, M j') }}</span>
                                 <span class="sf-cal-inspector-sub" id="sdInspectorSubtitle">Select any date tile to inspect attendance &amp; school events.</span>
@@ -136,10 +132,10 @@
 
                     <div class="sf-cal-inspector-actions" id="sdInspectorActions" hidden>
                         <a href="{{ route('excuses') }}" id="sdInspectorExcuseLink" class="sf-link" style="display:none;">
-                            Submit excuse →
+                            Submit excuse
                         </a>
                         <a href="{{ route('student.calendar') }}#attendance-records" id="sdInspectorRecordsLink" class="sf-link" style="display:none;margin-left:auto;">
-                            Filter records for this date →
+                            Filter records for this date
                         </a>
                     </div>
 
@@ -147,7 +143,7 @@
                     <div class="sf-cal-upcoming" id="sdUpcomingWrap" hidden>
                         <div class="sf-cal-upcoming-head">
                             <span>School dates this month</span>
-                            <span class="sf-mono" id="sdUpcomingCount">0</span>
+                            <span id="sdUpcomingCount">0</span>
                         </div>
                         <div class="sf-cal-upcoming-list" id="sdUpcomingList"></div>
                     </div>
@@ -328,9 +324,6 @@ function scalHighlightTile(dateStr) {
 function scalRenderDay(dateStr) {
     scalHighlightTile(dateStr);
     const evts = scalEventMap[dateStr] || [];
-    const leafEl = document.getElementById('sdInspectorLeaf');
-    const leafMon = document.getElementById('sdLeafMonth');
-    const leafDay = document.getElementById('sdLeafDay');
     const titleEl = document.getElementById('sdInspectorTitle');
     const subEl = document.getElementById('sdInspectorSubtitle');
     const badgeEl = document.getElementById('sdInspectorStatusBadge');
@@ -341,13 +334,8 @@ function scalRenderDay(dateStr) {
     const marker = document.getElementById('daySummaryModal');
     if (marker) marker.dataset.date = dateStr;
 
-    const isToday = dateStr === CALENDAR_SERVER_TODAY;
     const rel = typeof calendarRelativeLabel === 'function' ? calendarRelativeLabel(dateStr, CALENDAR_SERVER_TODAY) : '';
-    if (leafEl) leafEl.classList.toggle('is-today-leaf', isToday);
-
     const dateObj = new Date(dateStr + 'T00:00:00');
-    if (leafMon) leafMon.textContent = SHORT_MONTHS[dateObj.getMonth()];
-    if (leafDay) leafDay.textContent = String(dateObj.getDate()).padStart(2, '0');
     if (titleEl) {
         titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     }
@@ -418,7 +406,7 @@ function scalRenderDay(dateStr) {
             const jump = document.createElement('button');
             jump.type = 'button';
             jump.className = 'sf-cal-empty-jump';
-            jump.textContent = 'Next: ' + SHORT_MONTHS[nextObj.getMonth()] + ' ' + nextObj.getDate() + ' · ' + (nextCampus.ev.title || 'Event') + ' →';
+            jump.textContent = 'Next: ' + SHORT_MONTHS[nextObj.getMonth()] + ' ' + nextObj.getDate() + ' · ' + (nextCampus.ev.title || 'Event');
             jump.addEventListener('click', () => scalRenderDay(nextCampus.dateStr));
             msg.appendChild(jump);
         }

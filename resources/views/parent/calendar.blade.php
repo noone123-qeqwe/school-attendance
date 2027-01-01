@@ -108,10 +108,6 @@
                     <div data-calendar-day>
                     <div class="pf-inspector-head">
                         <div class="pf-inspector-leaf-group">
-                            <div class="pf-cal-leaf" id="pfInspectorLeaf" aria-hidden="true">
-                                <span class="pf-cal-leaf-mon" id="pfLeafMonth">{{ $initialSelected->format('M') }}</span>
-                                <span class="pf-cal-leaf-day" id="pfLeafDay">{{ $initialSelected->format('d') }}</span>
-                            </div>
                             <div style="min-width:0;">
                                 <div class="pf-inspector-date" id="daySummaryTitle">{{ $initialSelected->format('l, M j') }}</div>
                                 <div class="pf-inspector-student" id="pfInspectorSub">{{ $selectedChild?->name }}</div>
@@ -126,15 +122,15 @@
                     </div>
 
                     <div class="pf-inspector-actions" id="pfInspectorActions" hidden>
-                        <a href="{{ route('parent.excuses.create_general', $selectedChildId ? ['child_id' => $selectedChildId] : []) }}" id="pfInspectorExcuseLink" class="pf-link" style="display:none;">Submit excuse &rarr;</a>
-                        <a id="daySummaryRecordsLink" href="#attendance-records" class="pf-link d-none" style="margin-left:auto;">Filter records for this date &rarr;</a>
+                        <a href="{{ route('parent.excuses.create_general', $selectedChildId ? ['child_id' => $selectedChildId] : []) }}" id="pfInspectorExcuseLink" class="pf-link" style="display:none;">Submit excuse</a>
+                        <a id="daySummaryRecordsLink" href="#attendance-records" class="pf-link d-none" style="margin-left:auto;">Filter records for this date</a>
                     </div>
 
                     {{-- Month Highlights (Holidays / Exams / School Events) --}}
                     <div class="pf-inspector-upcoming" id="pfUpcomingWrap" hidden>
                         <div class="pf-inspector-upcoming-head">
                             <span>School dates this month</span>
-                            <span class="pf-mono" id="pfUpcomingCount">0</span>
+                            <span id="pfUpcomingCount">0</span>
                         </div>
                         <div class="pf-inspector-upcoming-list" id="pfUpcomingList"></div>
                     </div>
@@ -160,7 +156,7 @@
                         <span class="pf-card-sub">{{ $selectedChild?->name }}</span>
                     </div>
                     @if($selectedChild)
-                        <a href="{{ route('parent.child.warnings', $selectedChild) }}" class="pf-link">Open full warnings view &rarr;</a>
+                        <a href="{{ route('parent.child.warnings', $selectedChild) }}" class="pf-link">Open full warnings view</a>
                     @endif
                 </div>
 
@@ -363,18 +359,11 @@ function scalRenderDay(dateStr) {
 
     const evts = scalEventMap[dateStr] || [];
     const dateObj = new Date(dateStr + 'T00:00:00');
-    const leafEl = document.getElementById('pfInspectorLeaf');
-    const leafMon = document.getElementById('pfLeafMonth');
-    const leafDay = document.getElementById('pfLeafDay');
     const titleEl = document.getElementById('daySummaryTitle');
     const subEl = document.getElementById('pfInspectorSub');
     const badgeEl = document.getElementById('pfInspectorBadge');
 
-    const isToday = dateStr === CALENDAR_SERVER_TODAY;
     const rel = typeof calendarRelativeLabel === 'function' ? calendarRelativeLabel(dateStr, CALENDAR_SERVER_TODAY) : '';
-    if (leafEl) leafEl.classList.toggle('is-today-leaf', isToday);
-    if (leafMon) leafMon.textContent = SHORT_MONTHS[dateObj.getMonth()];
-    if (leafDay) leafDay.textContent = String(dateObj.getDate()).padStart(2, '0');
     if (titleEl) {
         titleEl.textContent = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     }
@@ -451,8 +440,8 @@ function scalRenderDay(dateStr) {
             content.insertAdjacentHTML('beforeend', `
                 <div class="pf-inspector-event ${accentCls}">
                     <div style="min-width:0;flex:1;">
-                        <div style="font-size:0.78125rem;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.subject_name || ev.title)}</div>
-                        <div style="font-size:0.75rem;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarClassTime(ev))} · ${parentEscapeHtml(ev.instructor_name || 'Teacher')}</div>
+                        <div class="pf-inspector-event-title">${parentEscapeHtml(ev.subject_name || ev.title)}</div>
+                        <div class="pf-inspector-event-meta">${parentEscapeHtml(calendarClassTime(ev))} · ${parentEscapeHtml(ev.instructor_name || 'Teacher')}</div>
                     </div>
                     <span class="pf-pill ${pillCls}">${parentEscapeHtml(statusText)}</span>
                 </div>
@@ -464,8 +453,8 @@ function scalRenderDay(dateStr) {
             content.insertAdjacentHTML('beforeend', `
                 <div class="pf-inspector-event ${accentCls}">
                     <div style="min-width:0;flex:1;">
-                        <div style="font-size:0.78125rem;font-weight:600;color:var(--pf-text);">${parentEscapeHtml(ev.title)}</div>
-                        <div style="font-size:0.75rem;color:var(--pf-text-muted);margin-top:2px;">${parentEscapeHtml(calendarEventTime(ev) + (ev.location ? ' · ' + ev.location : ''))}</div>
+                        <div class="pf-inspector-event-title">${parentEscapeHtml(ev.title)}</div>
+                        <div class="pf-inspector-event-meta">${parentEscapeHtml(calendarEventTime(ev) + (ev.location ? ' · ' + ev.location : ''))}</div>
                     </div>
                     <span class="pf-pill ${pillCls}" style="text-transform:capitalize;">${parentEscapeHtml(typeLabel)}</span>
                 </div>
