@@ -71,13 +71,13 @@ try {
     await command('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
     const phone = 'Mozilla/5.0 (Linux; Android 16) Chrome/140.0 Mobile Safari/537.36';
     const cases = [
-        [320, phone, true], [390, phone, true], [768, phone, true],
-        [1366, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36', true],
-        [391, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1', false],
+        [320, phone, 'android'], [390, phone, 'android'], [768, phone, 'android'],
+        [1366, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36', 'desktop'],
+        [391, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1', 'iphone'],
     ];
-    for (const [width, userAgent, getsFile] of cases) {
+    for (const [width, userAgent, mode] of cases) {
         rmSync(downloads, { recursive: true, force: true });
-        await command('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: width < 1000 });
+        await command('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: mode !== 'desktop' });
         await command('Emulation.setUserAgentOverride', { userAgent });
         await command('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?width=${width}` });
         await waitFor(() => evaluate(`location.search === '?width=${width}' && typeof checkIsStandalone === 'function' && document.readyState === 'complete'`));
@@ -85,6 +85,14 @@ try {
         assert.ok(await evaluate("document.querySelector('.sf-toast').getAnimations({subtree:true}).length === 0 && !document.querySelector('.sf-toast-bar')"));
         await evaluate("document.querySelector('.sf-toast').click()");
         await waitFor(() => evaluate("!document.querySelector('.sf-toast')"));
+        if (mode === 'desktop') {
+            assert.equal(await evaluate("getComputedStyle(document.querySelector('#smartAppDownloadRow')).display"), 'none');
+            assert.equal(await evaluate("document.querySelector('#smartAppDownloadRow a').offsetWidth"), 0);
+            assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+            await evaluate("sessionStorage.clear(); localStorage.clear()");
+            console.log(`Get the app hidden at ${width}px (desktop)`);
+            continue;
+        }
         // Someone who had the app and deleted it: the old saved note must not hide the link.
         await evaluate("localStorage.setItem('pwa_app_installed', 'true'); localStorage.setItem('pwa_apk_downloaded', 'true'); location.search = '?again=" + width + "'");
         await waitFor(() => evaluate(`location.search === '?again=${width}' && typeof checkIsStandalone === 'function' && document.readyState === 'complete'`));
@@ -92,6 +100,7 @@ try {
         // One tap: the file arrives (not on an iPhone), only a short note shows and the page stays.
         await evaluate("document.querySelector('#smartAppDownloadRow a').click()");
         const note = await waitFor(() => evaluate("document.querySelector('#pwaNetworkToast.show')?.textContent"));
+        const getsFile = mode === 'android';
         assert.match(note, getsFile ? /Download started/ : /Add to Home Screen/);
         if (getsFile) await waitFor(() => existsSync(join(downloads, 'SmartAttendance.apk')));
         else { await sleep(800); assert.ok(!existsSync(join(downloads, 'SmartAttendance.apk'))); }

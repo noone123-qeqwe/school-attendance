@@ -2238,14 +2238,27 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         ['pwa_app_installed', 'pwa_apk_downloaded'].forEach(key => localStorage.removeItem(key));
     } catch (e) {}
 
+    function isMobileOrTabletBrowser() {
+        const ua = detectUserAgent();
+        if (/Mobile|Android|iPhone|iPod|iPad|Tablet|PlayBook|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+            return true;
+        }
+        if (/Macintosh/i.test(ua) && typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 1) {
+            return true;
+        }
+        return false;
+    }
+
     function syncPwaInstallVisibility() {
         const triggers = document.querySelectorAll('.pwa-install-trigger');
         const downloadRow = document.getElementById('smartAppDownloadRow');
-        if (__PWA_CFG__.isAuthenticated) {
-        // On authenticated dashboard/portal: ensure no install triggers are visible
-        triggers.forEach(el => { el.style.setProperty('display', 'none', 'important'); el.style.visibility = 'hidden'; });
-        if (downloadRow) downloadRow.style.display = 'none';
-        } else {
+        if (__PWA_CFG__.isAuthenticated || !isMobileOrTabletBrowser()) {
+            // On authenticated dashboard/portal and desktop browsers: ensure no install triggers are visible
+            triggers.forEach(el => { el.style.setProperty('display', 'none', 'important'); el.style.visibility = 'hidden'; });
+            if (downloadRow) downloadRow.style.display = 'none';
+            return;
+        }
+
         const standalone = checkIsStandalone();
         if (standalone || appInstalledNow) {
             triggers.forEach(el => { el.style.setProperty('display', 'none', 'important'); el.style.visibility = 'hidden'; });
@@ -2263,11 +2276,11 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
             }).catch(() => {});
         }
 
+        if (downloadRow) downloadRow.style.removeProperty('display');
         triggers.forEach(el => {
             el.style.setProperty('display', el.getAttribute('data-display') || 'inline-flex', 'important');
             el.style.visibility = 'visible';
         });
-        }
     }
 
     // Initialize display when DOM is ready and window loads
@@ -2287,7 +2300,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
     });
 
     // ── 5. "Get the app" ──
-    // The link downloads the app by itself; this only adds a short note. An iPhone cannot install the file, so it gets the steps.
+    // The link downloads the app on Android and adds a short note; iPhone gets Home Screen steps; desktop never downloads the APK.
     function handleGetAppClick(e) {
         const ua = navigator.userAgent || '';
         const isIos = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
@@ -2297,7 +2310,7 @@ const __PWA_CFG__ = window.__PWA_CONFIG__ || {};
         } else if (/android/i.test(ua)) {
             showNetworkToast('Download started', 'online', 'When it finishes, open the file and tap Install.', 8000);
         } else {
-            showNetworkToast('Download started', 'online', 'Open the file on an Android phone to install it.', 8000);
+            e.preventDefault();
         }
     }
 

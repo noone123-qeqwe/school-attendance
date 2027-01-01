@@ -41,12 +41,37 @@ class AndroidAppLinkTest extends TestCase
 
     public function test_new_people_can_get_the_app_before_signing_in(): void
     {
+        $mobileAgents = [
+            'android phone' => self::CHROME,
+            'android tablet' => 'Mozilla/5.0 (Linux; Android 13; SM-X200) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+            'iphone' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+        ];
+
         foreach (['login', 'register'] as $page) {
-            $html = (string) $this->withHeader('User-Agent', self::CHROME)->get(route($page))->assertOk()->getContent();
-            $this->assertMatchesRegularExpression('#<a href="/download/apk" class="pwa-install-trigger" download><i class="bi bi-download" aria-hidden="true"[^>]*></i>Get the app</a>#', $html, $page);
+            foreach ($mobileAgents as $device => $agent) {
+                $html = (string) $this->withHeader('User-Agent', $agent)->get(route($page))->assertOk()->getContent();
+                $this->assertMatchesRegularExpression('#<a href="/download/apk" class="pwa-install-trigger" download><i class="bi bi-download" aria-hidden="true"[^>]*></i>Get the app</a>#', $html, "$page ($device)");
+            }
 
             $app = (string) $this->withHeader('User-Agent', self::CHROME . ' SmartAttendanceApp/9.1.28 (Android Native)')->get(route($page))->assertOk()->getContent();
             $this->assertStringNotContainsString('smartAppDownloadRow', $app, $page);
+        }
+    }
+
+    public function test_desktop_browsers_do_not_get_the_app_link_before_signing_in(): void
+    {
+        $desktopAgents = [
+            'windows' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+            'macos' => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+            'linux' => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+        ];
+
+        foreach (['login', 'register'] as $page) {
+            foreach ($desktopAgents as $platform => $agent) {
+                $html = (string) $this->withHeader('User-Agent', $agent)->get(route($page))->assertOk()->getContent();
+                $this->assertStringNotContainsString('smartAppDownloadRow', $html, "$page ($platform)");
+                $this->assertStringNotContainsString('Get the app', $html, "$page ($platform)");
+            }
         }
     }
 

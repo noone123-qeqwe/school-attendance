@@ -9,7 +9,7 @@ class DeviceHelper
      */
     public static function isMobile(): bool
     {
-        $userAgent = request()->header('User-Agent', '');
+        $userAgent = (string) request()->userAgent();
         
         // Check for mobile patterns
         return preg_match('/Mobile|Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i', $userAgent) === 1
@@ -21,7 +21,7 @@ class DeviceHelper
      */
     public static function isTablet(): bool
     {
-        $userAgent = request()->header('User-Agent', '');
+        $userAgent = (string) request()->userAgent();
         return preg_match('/iPad|Tablet|PlayBook/i', $userAgent) === 1;
     }
 
