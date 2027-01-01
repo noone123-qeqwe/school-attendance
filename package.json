@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "laravel-echo": "^2.6.3",
     "laravel-vite-plugin": "^3.2.1",
     "pusher-js": "^8.6.0",
