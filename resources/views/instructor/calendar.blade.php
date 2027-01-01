@@ -24,9 +24,9 @@
     @media (max-width: 767.98px) {
         #tfCalendarApp .tf-cal-upcoming-row { min-height: 46px; }
     }
-    /* The smallest phones: filters in twos, so no label is squeezed. */
+    /* The smallest phones keep pills tighter so labels stay comfortable. */
     @media (max-width: 359.98px) {
-        #tfCalendarApp .tf-cal-filter-pills { grid-template-columns: repeat(2, auto); }
+        #tfCalendarApp .tf-cal-filter-pill { padding: 0 9px; gap: 4px; }
     }
 </style>
 

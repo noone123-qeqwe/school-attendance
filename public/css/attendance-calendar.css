@@ -182,7 +182,7 @@
     gap: 8px 12px;
     flex-wrap: wrap;
     margin: 0;
-    padding: 8px 18px;
+    padding: 10px 18px;
     border: 0;
     border-bottom: 1px solid var(--oc-border);
     border-radius: 0;
@@ -192,37 +192,40 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 6px;
     overflow: visible;
 }
 :is(#tfCalendarApp .tf-cal-filter-pill, #holidayCalendarPage .af-cal-filter-pill) {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 28px;
-    min-height: 28px;
-    padding: 0 10px;
-    border: 1px solid transparent;
-    border-radius: 6px;
+    height: 29px;
+    min-height: 29px;
+    padding: 0 11px;
+    border: 1px solid var(--oc-border);
+    border-radius: 999px;
     background: transparent;
     color: var(--oc-text-secondary);
     font: inherit;
-    font-size: 0.78125rem;
+    font-size: 0.75rem;
     font-weight: 500;
+    line-height: 1;
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 :is(#tfCalendarApp .tf-cal-filter-pill, #holidayCalendarPage .af-cal-filter-pill):hover {
     background: var(--oc-surface-2);
-    border-color: var(--oc-border);
+    border-color: var(--oc-border-strong);
     color: var(--oc-text);
 }
 :is(#tfCalendarApp .tf-cal-filter-pill.active, #holidayCalendarPage .af-cal-filter-pill[aria-pressed="true"]) {
     background: var(--oc-surface-3);
-    border-color: var(--oc-border-strong);
+    border-color: var(--oc-border-accent);
     color: var(--oc-text);
+    font-weight: 600;
     box-shadow: none;
 }
 :is(#tfCalendarApp .tf-cal-filter-count, #holidayCalendarPage .af-cal-filter-count) {
@@ -232,13 +235,13 @@
     background: none;
     color: var(--oc-text-muted);
     font-family: inherit;
-    font-size: 0.75rem;
+    font-size: 0.71875rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
 }
 :is(#tfCalendarApp .tf-cal-filter-pill.active, #holidayCalendarPage .af-cal-filter-pill[aria-pressed="true"]) :is(.tf-cal-filter-count, .af-cal-filter-count) {
     background: none;
-    color: var(--oc-text-secondary);
+    color: var(--oc-text-soft);
 }
 
 /* ── Weekday bar & 7-column hairline matrix ────────────────────────────── */
@@ -980,10 +983,10 @@
 #tfCalendarApp .tf-cal-legend-item { font-size: 0.75rem; }
 #tfCalendarApp :is(.tf-cal-agenda-item-meta, .tf-cal-agenda-desc, .tf-cal-agenda-sub) { font-size: 0.78125rem; }
 @media (max-width: 767.98px) {
-    /* Every filter in view: two rows of three instead of a hidden sideways scroll. */
-    #tfCalendarApp .tf-cal-toolbar { padding: 8px 10px; -webkit-mask-image: none; mask-image: none; }
-    #tfCalendarApp .tf-cal-filter-pills { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; overflow: visible; }
-    #tfCalendarApp .tf-cal-filter-pill { justify-content: center; height: 40px; min-height: 40px; padding: 0 6px; gap: 5px; font-size: 0.75rem; }
+    /* Compact wrapped pill chips: every filter stays visible and hugs its own label. */
+    #tfCalendarApp .tf-cal-toolbar { padding: 8px 12px; -webkit-mask-image: none; mask-image: none; }
+    #tfCalendarApp .tf-cal-filter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; width: 100%; overflow: visible; }
+    #tfCalendarApp .tf-cal-filter-pill { flex: 0 0 auto; height: 28px; min-height: 28px; padding: 0 9px; gap: 5px; font-size: 0.75rem; }
     #tfCalendarApp .tf-cal-legend { justify-content: flex-start; gap: 6px 12px; }
     #tfCalendarApp .tf-cal-legend-item { font-size: 0.75rem; }
 }
@@ -995,9 +998,16 @@
     #holidayCalendarPage .af-cal-actions { width: 100%; }
     #holidayCalendarPage .af-cal-actions > * { flex: 1 1 auto; justify-content: center; }
     #holidayCalendarPage .af-cal-actions > form > button { width: 100%; justify-content: center; }
-    #holidayCalendarPage .af-cal-filterbar { padding: 10px 12px; }
-    #holidayCalendarPage .af-cal-filter-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: 100%; }
-    #holidayCalendarPage .af-cal-filter-pill { justify-content: flex-start; min-height: 40px; padding: 0 10px; }
+    #holidayCalendarPage .af-cal-filterbar { padding: 10px 14px; gap: 8px; }
+    #holidayCalendarPage .af-cal-filter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+    #holidayCalendarPage .af-cal-filter-pill { flex: 0 0 auto; height: 30px; min-height: 30px; padding: 0 11px; font-size: 0.75rem; }
+}
+@media (pointer: coarse) {
+    :is(#tfCalendarApp .tf-cal-filter-pill, #holidayCalendarPage .af-cal-filter-pill)::after {
+        content: "";
+        position: absolute;
+        inset: -7px -2px;
+    }
 }
 
 /* ── Teacher and admin attendance tables, as short rows on a phone or beside a tablet's sidebar ── */
