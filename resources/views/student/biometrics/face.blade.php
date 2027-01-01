@@ -99,7 +99,7 @@
         </section>
         @if($faceEnrollmentAvailable)
             <div class="bio-prep">
-                <p class="bio-intro">Look straight at the camera. We’ll take three samples and check that you’re present.</p>
+                <p class="bio-intro">Take your time to get in position. When your face is in place, a short countdown starts. Then we take three pictures.</p>
                 <ul class="bio-tips">
                     <li><i class="bi bi-sun" aria-hidden="true"></i>Use even lighting without glare.</li>
                     <li><i class="bi bi-person-bounding-box" aria-hidden="true"></i>Keep your eyes, nose and mouth visible.</li>
@@ -110,28 +110,27 @@
             <p id="cameraFaceStatus" class="biometric-flow-status" role="status" aria-live="polite"></p>
 
             {{-- Accurate 7-stage verification progress (steps complete ONLY after their real operation succeeds) --}}
-            <ol class="bio-verify-stages" id="cameraFaceStages" hidden aria-label="Biometric verification stages">
-                <li data-stage="init_camera"><span class="bio-stage-dot" aria-hidden="true"></span>Initializing camera</li>
-                <li data-stage="detect_face"><span class="bio-stage-dot" aria-hidden="true"></span>Detecting your face</li>
-                <li data-stage="check_quality"><span class="bio-stage-dot" aria-hidden="true"></span>Checking image quality</li>
-                <li data-stage="capture_live"><span class="bio-stage-dot" aria-hidden="true"></span>Capturing live verification data</li>
-                <li data-stage="verify_liveness"><span class="bio-stage-dot" aria-hidden="true"></span>Performing liveness verification</li>
+            <ol class="bio-verify-stages" id="cameraFaceStages" hidden aria-label="Steps of the face scan">
+                <li data-stage="init_camera"><span class="bio-stage-dot" aria-hidden="true"></span>Starting camera</li>
+                <li data-stage="detect_face"><span class="bio-stage-dot" aria-hidden="true"></span>Finding your face</li>
+                <li data-stage="check_quality"><span class="bio-stage-dot" aria-hidden="true"></span>Checking the picture</li>
+                <li data-stage="capture_live"><span class="bio-stage-dot" aria-hidden="true"></span>Taking pictures</li>
+                <li data-stage="verify_liveness"><span class="bio-stage-dot" aria-hidden="true"></span>Checking it is really you</li>
                 <li data-stage="compare_face"><span class="bio-stage-dot" aria-hidden="true"></span>Comparing your face</li>
-                <li data-stage="save_enrollment"><span class="bio-stage-dot" aria-hidden="true"></span>Saving your biometric registration</li>
+                <li data-stage="save_enrollment"><span class="bio-stage-dot" aria-hidden="true"></span>Saving your face</li>
             </ol>
 
             <div class="bio-error-banner" id="cameraFaceErrorBox" role="alert" hidden>
                 <div class="bio-error-head">
                     <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
-                    <strong id="cameraFaceErrorTitle">Verification could not be completed</strong>
+                    <strong id="cameraFaceErrorTitle">Face not saved yet</strong>
                 </div>
                 <p id="cameraFaceErrorText"></p>
-                <div class="bio-error-meta" id="cameraFaceErrorCode" hidden></div>
             </div>
 
             <div class="bio-slow-banner" id="cameraFaceSlowBanner" role="status" hidden>
                 <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                <span>Verification is taking longer than expected. Hold on, or cancel to start a fresh scan.</span>
+                <span>This is taking longer than usual. Please wait, or cancel and start a new scan.</span>
             </div>
 
             @include('partials.camera-light-controls', ['cameraLightId' => 'cameraFaceLight', 'pushAssets' => true])
@@ -165,7 +164,7 @@
                     <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Retake scan
                 </button>
                 <button type="button" id="cameraFaceRetryLivenessBtn" hidden class="flow-button flow-primary">
-                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Retry liveness check
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Try again
                 </button>
                 <button type="button" id="cameraFaceStartOverBtn" hidden class="flow-button">
                     <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Start over

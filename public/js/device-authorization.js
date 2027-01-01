@@ -376,7 +376,7 @@
                     if (ovalGuide) ovalGuide.dataset.state = state;
                     if (statusDot) statusDot.dataset.state = state;
                     if (statusText) statusText.textContent = message;
-                    if (progressStatus) progressStatus.textContent = done ? 'Checking…' : side ? 'Turn toward the arrow' : 'Look straight';
+                    if (progressStatus) progressStatus.textContent = done ? 'Checking…' : side ? 'Turn toward the arrow and hold' : 'Look straight';
                 },
                 onProgress(done, total) {
                     if (progressLabel) progressLabel.textContent = done + '/' + total + ' head turns';

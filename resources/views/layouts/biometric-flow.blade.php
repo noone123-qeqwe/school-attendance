@@ -55,6 +55,20 @@
         @endif
         @yield('content')
     </main>
+    <script @cspNonce>
+        // Shared scripts report problems, such as no connection, through this.
+        window.showToast = function (message, type) {
+            const main = document.querySelector('.biometric-flow');
+            main.querySelector('[data-page-message]')?.remove();
+            const box = document.createElement('div');
+            box.className = 'sf-flash is-' + (type === 'success' ? 'success' : type === 'error' ? 'error' : 'warning');
+            box.dataset.pageMessage = '';
+            box.setAttribute('role', type === 'error' ? 'alert' : 'status');
+            box.textContent = message;
+            main.querySelector('.biometric-flow-topbar').after(box);
+            box.scrollIntoView({ block: 'nearest' });
+        };
+    </script>
     @include('partials.face-camera-capture-script')
     <script @cspNonce src="{{ asset('js/password-toggle.js') }}?v={{ filemtime(public_path('js/password-toggle.js')) }}" defer></script>
     @stack('scripts')

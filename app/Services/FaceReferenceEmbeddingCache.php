@@ -370,7 +370,7 @@ class FaceReferenceEmbeddingCache
 
     private function ttl(): int
     {
-        return max(0, (int) config('face_match.reference_cache_ttl', 86400));
+        return max(0, (int) config('face_match.reference_cache_ttl', 14 * 86400));
     }
 
     private function key(int $userId): string

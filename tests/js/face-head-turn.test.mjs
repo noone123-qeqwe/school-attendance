@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTurnTracker, endTurns, noseShift, turnPoints, turnRules } from '../../resources/js/face-head-turn.js';
+import { createNoteHolder, createTurnTracker, endTurns, noseShift, turnPoints, turnRules } from '../../resources/js/face-head-turn.js';
 
 const head = [[-32, -35, 0], [32, -35, 0], [0, 0, 32], [-25, 35, 2], [25, 35, 2]];
 function seen(yaw, flat = false) {
@@ -153,7 +153,7 @@ test('the first straight look gets more room after a moment, but never a turned 
 test('the page asks for a turn only while an arrow shows', async () => {
     const { readFileSync } = await import('node:fs');
     const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-    assert.match(read('resources/js/attendance-face-guidance.js'), /onGuide\?\..*step\.message, step\.state, false, step\.side\)/);
+    assert.match(read('resources/js/attendance-face-guidance.js'), /onGuide\?\.\(readable\(step, now\), step\.state, false, step\.side\)/);
     for (const file of ['public/js/qr-verify.js', 'public/js/device-authorization.js', 'resources/views/auth/login.blade.php']) {
         assert.match(read(file), /done \? '[^']+' : side \? 'Turn [^']+' : 'Look straight/, file);
     }
@@ -171,19 +171,25 @@ test('the attendance page scans as quickly as sign-in and waits for the ticket',
 
 test('a recording of turns that ignores the arrows does not get through', () => {
     // Left and right again and again, at many speeds and starting points. A real wait is random.
+    // The guard may not get weaker on a slow phone, where fewer pictures are looked at.
+    const share = (every, scans) => {
     let seed = 7, passed = 0;
     const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    for (let i = 0; i < 2000; i++) {
+    for (let i = 0; i < scans; i++) {
         const mix = 1 + Math.floor(random() * 6), length = 900 + random() * 2600, offset = random() * 4 * length;
         const tracker = createTurnTracker([0, 1, 2].map(n => (mix >> n) & 1 ? 'left' : 'right'), turnRules, random);
-        for (let now = 0; now < 60000 && !tracker.done(); now += 70) {
+        for (let now = 0; now < 60000 && !tracker.done(); now += every) {
             const p = (now + offset) % (4 * length) / length;
             const yaw = p < 1 || (p >= 2 && p < 3) ? 0 : Math.sin((p % 1) * Math.PI) * (p < 2 ? 45 : -45);
             if (tracker.observe(seen(yaw), now).failed) break;
         }
         passed += tracker.done();
     }
-    assert.ok(passed < 2000 * .28, passed + ' of 2000 passed');
+    return passed / scans;
+    };
+    const quick = share(70, 4000), slow = share(400, 4000);
+    assert.ok(quick < .28, quick + ' passed');
+    assert.ok(slow < .30, slow + ' passed on a slow phone');
 });
 
 test('keeps pictures when a fast turn hides the face, and accepts a short turn that is already over', () => {
@@ -239,4 +245,61 @@ test('the turns end before the first picture is compressed', async () => {
     const turns = source.slice(source.indexOf('export async function captureHeadTurns'));
     assert.ok(turns.indexOf('await endTurns(') > 0);
     assert.ok(turns.indexOf('await endTurns(') < turns.indexOf('encodeFrame('));
+});
+
+test('a note about a mistake stays long enough to read, but never hides a new arrow', () => {
+    const { show, arrow } = start();
+    const readable = createNoteHolder(1800);
+    arrow();
+    const mistake = show([-45, -45]).findLast(s => 'failed' in s);
+    assert.match(readable(mistake, 1000), /^Other way/);
+    const waiting = { side: null, state: 'adjust', message: 'Look straight and wait for the arrow.' };
+    assert.match(readable(waiting, 2700), /^Other way/);
+    assert.equal(readable({ side: 'left', state: 'adjust', message: 'Turn your head to the left.' }, 2710), 'Turn your head to the left.');
+    assert.equal(readable({ side: null, state: 'invalid', message: 'Come back into the picture.' }, 2720), 'Come back into the picture.');
+    assert.equal(readable(waiting, 2801), waiting.message);
+});
+
+test('somebody who holds the phone to one side hears which way to turn', () => {
+    const words = yaw => {
+        const tracker = createTurnTracker(['left']);
+        let step;
+        for (let now = 0; now <= 3000; now += 100) step = tracker.observe(seen(yaw), now);
+        return step.message;
+    };
+    // Positive is the person's own left.
+    assert.equal(words(20), 'Turn your face a little to the right.');
+    assert.equal(words(-20), 'Turn your face a little to the left.');
+});
+
+test('starting to turn just as a late arrow goes away is no mistake', () => {
+    const late = toward => {
+        const { show, arrow } = start(['left', 'right']);
+        arrow();
+        const steps = show(Array(22).fill(0));
+        assert.equal(steps.at(-1).failed, false);
+        // Straight for two pictures, then on the way to the arrow that was there.
+        return show([0, 0, toward, toward]).findLast(s => 'failed' in s).message;
+    };
+    assert.match(late(45), /^No rush/);
+    assert.match(late(-45), /^Too early/);
+});
+
+test('pictures left out because of a second person do not make the check stricter', () => {
+    const mistakes = skip => {
+        const tracker = createTurnTracker(['left'], turnRules, middle);
+        for (let now = 0; now <= 600; now += 100) tracker.observe(seen(0), now);
+        if (skip) for (let now = 700; now <= 1000; now += 100) tracker.skip(now);
+        return tracker.observe(seen(45), 1100).failed;
+    };
+    assert.equal(mistakes(true), undefined);
+    assert.equal(mistakes(false), false, 'after half a second without a check one picture is enough');
+});
+
+test('a turn whose pictures were all missed starts over at once', () => {
+    const { show, arrow } = start(['left', 'right']);
+    arrow();
+    const steps = show([20, null, 0]);
+    assert.equal(steps.at(-1).failed, false);
+    assert.match(steps.at(-1).message, /^Almost/);
 });

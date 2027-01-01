@@ -478,7 +478,7 @@
             const video = resolveVideo();
             if (!video) return null;
             const matched = typeof video.closest === 'function'
-                ? video.closest('.face-camera-stage, .bio-login-camera-box, .peer-viewport, .qr-camera-frame, .biometric-camera-preview')
+                ? video.closest('.face-camera-stage, .bio-login-camera-box, .peer-viewport, .qr-camera-frame, .camera-viewport-card, .biometric-camera-preview')
                 : null;
             const candidate = matched || video.parentElement || null;
             if (candidate && typeof candidate.getBoundingClientRect === 'function') {

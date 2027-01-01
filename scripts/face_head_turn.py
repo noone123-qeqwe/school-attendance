@@ -16,7 +16,7 @@ import numpy as np
 
 MIN_SHIFT = 0.30
 MAX_SHIFT = 2.5
-MAX_FRONT_OFFSET = 0.18
+MAX_FRONT_OFFSET = 0.22
 # A turned face matches a frontal one less well. This only rejects somebody else's head:
 # the frontal samples of the same scan still have to pass the full match threshold.
 MIN_TURNED_MATCH = 0.20
@@ -45,10 +45,25 @@ def nose_shift(front, turned):
 def _find_face(source, detector, state, m):
     image = m._decode_image(source, "LIVE")
     height, width = image.shape[:2]
-    scale = min(1.0, 640.0 / max(width, height))
+    max_side = max(width, height)
+    scale = min(1.0, 640.0 / max_side)
     faces = m._detect_at_scale(image, detector, scale, width, height, state)
     if faces is None or len(faces) == 0:
+        lifted = getattr(m, "_lift_low_light_detection_image", lambda _: None)(image)
+        if lifted is not None:
+            faces = m._detect_at_scale(lifted, detector, scale, width, height, state)
+    if faces is None or len(faces) == 0:
         faces = m._detect_at_scale(image, detector, scale, width, height, state, denoise=True)
+    if faces is None or len(faces) == 0:
+        shadow_balanced = getattr(m, "_shadow_balanced_detection_image", lambda _: None)(image)
+        if shadow_balanced is not None:
+            for target_side in (640.0, 480.0, 352.0):
+                sc = min(1.0, target_side / max_side)
+                cand = m._detect_at_scale(shadow_balanced, detector, sc, width, height, state)
+                if cand is not None and len(cand) > 0:
+                    faces = cand
+                    scale = sc
+                    break
     if faces is None or len(faces) == 0:
         raise ValueError("LIVE_FACE_NOT_FOUND")
     if len(faces) != 1:

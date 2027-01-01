@@ -100,6 +100,29 @@ function grainDetail(base, next, size, { x, y }) {
     return facialDetail(difference, size, size) / 2;
 }
 
+/** Reject coarse structural motion (head turn/nod/occlusion) while ignoring pixel-level ISO grain. */
+function structuralMismatch(base, next, size, { x, y }, maxBlockDiff = 24) {
+    const dx = Math.round(x), dy = Math.round(y), block = 8;
+    let diffSum = 0, blocks = 0;
+    for (let by = block; by <= size - 2 * block; by += block) {
+        if (by + dy < 0 || by + dy + block > size) continue;
+        for (let bx = block; bx <= size - 2 * block; bx += block) {
+            if (bx + dx < 0 || bx + dx + block > size) continue;
+            let bSum = 0, nSum = 0;
+            for (let r = 0; r < block; r++) {
+                const bRow = (by + r) * size + bx, nRow = (by + dy + r) * size + bx + dx;
+                for (let c = 0; c < block; c++) {
+                    bSum += base[bRow + c];
+                    nSum += next[nRow + c];
+                }
+            }
+            diffSum += Math.abs(bSum - nSum) / (block * block);
+            blocks++;
+        }
+    }
+    return blocks > 0 && (diffSum / blocks) > maxBlockDiff;
+}
+
 /**
  * Averages the chosen picture with the next few camera frames, lined up on the face. Grain differs
  * between frames and fades, while the face stays. Real people became easier to confirm in weak
@@ -132,9 +155,11 @@ export function createFrameStack({ video, wait, extra = 3, maxMs = 280, minDetai
                 last = video.currentTime;
                 taken++;
                 frame.ctx.drawImage(video, 0, 0, width, height);
-                const rough = findShift(coarse, grey(frame.el, face, 64), 64, 6);
-                const next = rough && grey(frame.el, face, 160);
-                const shift = rough && findShift(fine, next, 160, 4,
+                const nextCoarse = grey(frame.el, face, 64);
+                const rough = findShift(coarse, nextCoarse, 64, 6);
+                if (!rough || structuralMismatch(coarse, nextCoarse, 64, rough)) continue;
+                const next = grey(frame.el, face, 160);
+                const shift = findShift(fine, next, 160, 4,
                     { x: Math.round(rough.x * 2.5), y: Math.round(rough.y * 2.5) });
                 if (!shift) continue;
                 used++;

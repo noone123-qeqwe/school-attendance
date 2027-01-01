@@ -19,6 +19,8 @@ class FaceAttendanceChallenge
     // At check-in the student first gets time to position the phone and the face.
     public const ATTENDANCE_TTL_SECONDS = 150;
     public const ATTENDANCE_TURN_TTL_SECONDS = 180;
+    // After the camera part the phone still has to measure the place and send the pictures.
+    public const SEND_SECONDS = 45;
     public const MAX_FRAME_LENGTH = 240000;
 
     public const ADMIT_INITIAL_TTL_SECONDS = 180;
@@ -32,10 +34,10 @@ class FaceAttendanceChallenge
     }
 
     /**
-     * Extend an already-admitted scan when a student starts/retries verification options,
+     * Keep an already-admitted scan usable once a student starts or retries, whichever method they try,
      * strictly bounded by ADMIT_MAX_WINDOW_SECONDS from initial scan and session_ends_at.
      */
-    public function extendAdmittedScan(Request $request, AttendanceSession $session, string $token, int $neededSeconds = 95): void
+    public function extendAdmittedScan(Request $request, AttendanceSession $session, string $token): void
     {
         $key = $this->scanKey($request, $token);
         if ((int) Cache::get($key, 0) !== (int) $session->id) {
@@ -45,7 +47,7 @@ class FaceAttendanceChallenge
         $startedAt = (int) Cache::get($key.':started_at', $nowTs);
         $remainingCap = max(0, ($startedAt + self::ADMIT_MAX_WINDOW_SECONDS) - $nowTs);
         $remainingSession = max(0, $session->session_ends_at->timestamp - $nowTs);
-        $ttl = min($neededSeconds, $remainingCap, $remainingSession);
+        $ttl = min($remainingCap, $remainingSession);
         if ($ttl > 0) {
             Cache::put($key, (int) $session->id, $ttl);
         }
@@ -68,8 +70,8 @@ class FaceAttendanceChallenge
             'challenge' => $challenge,
             'binding' => $this->scanKey($request, $request->input('token')),
             'issued_at' => now()->getTimestampMs(),
-            'expires_at' => now()->addSeconds($remaining)->getTimestampMs(),
-        ], $remaining);
+            'expires_at' => now()->addSeconds($remaining + self::SEND_SECONDS)->getTimestampMs(),
+        ], $remaining + self::SEND_SECONDS);
 
         return $challenge;
     }

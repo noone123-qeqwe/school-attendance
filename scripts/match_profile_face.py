@@ -517,17 +517,32 @@ def best_reference_score(references, feature, recognizer, frontal=True):
 
 
 def normalize_face_lighting(aligned):
-    """Normalize local luminance anchored on the inner facial core (excluding hair/background).
+    """Normalize local luminance and extreme ambient color cast anchored on the upper-mid facial skin core.
 
-    Inner-core adaptive gamma plus blended CLAHE reduces sensitivity to dim rooms,
-    shadows, and haircut or background changes without relaxing the cosine match
-    threshold. Chroma is left untouched to avoid shifting skin colors.
+    Anchoring gamma on the periocular/malar-cheek/nose-bridge region (rows 30..74, cols 22..90,
+    25th..90th percentile) makes exposure invariant to newly shaved faces, thick beards, bangs,
+    and dark eyeglass rims, while extreme ambient color-cast damping neutralizes harsh warm
+    tungsten or cool screen casts without shifting natural skin tones or relaxing match cutoffs.
     """
     lab = cv2.cvtColor(aligned, cv2.COLOR_BGR2LAB)
     lightness = lab[:, :, 0]
     if np is not None and getattr(lightness, "shape", None) == (112, 112):
-        core = lightness[26:98, 20:92]
-        mean_core = max(12.0, min(242.0, float(core.mean())))
+        a_ch = lab[:, :, 1]
+        b_ch = lab[:, :, 2]
+        med_a = float(np.median(a_ch[32:74, 24:88]))
+        med_b = float(np.median(b_ch[32:74, 24:88]))
+        shift_a = (126.0 - med_a) * 0.65 if med_a < 126.0 else ((148.0 - med_a) * 0.65 if med_a > 148.0 else 0.0)
+        shift_b = (126.0 - med_b) * 0.65 if med_b < 126.0 else ((156.0 - med_b) * 0.65 if med_b > 156.0 else 0.0)
+        if abs(shift_a) >= 1.5:
+            lab[:, :, 1] = np.clip(a_ch.astype(np.float32) + shift_a, 0, 255).astype(np.uint8)
+        if abs(shift_b) >= 1.5:
+            lab[:, :, 2] = np.clip(b_ch.astype(np.float32) + shift_b, 0, 255).astype(np.uint8)
+
+        upper_mid = lightness[30:74, 22:90].astype(np.float32)
+        p25, p90 = np.percentile(upper_mid, [25, 90])
+        trimmed = upper_mid[(upper_mid >= p25) & (upper_mid <= p90)]
+        anchor_mean = float(trimmed.mean()) if trimmed.size >= 32 else float(upper_mid.mean())
+        mean_core = max(12.0, min(242.0, anchor_mean))
         gamma = max(0.54, min(1.46, math.log(124.0 / 255.0) / math.log(mean_core / 255.0)))
         if abs(gamma - 1.0) > 0.03:
             lut = np.clip(((np.arange(256, dtype=np.float32) / 255.0) ** gamma) * 255.0, 0, 255).astype(np.uint8)
@@ -558,8 +573,30 @@ def _lift_low_light_detection_image(image):
     return cv2.LUT(image, lut)
 
 
+def _shadow_balanced_detection_image(image):
+    """Recover backlit or harsh one-sided window shadows strictly for face location (never recognition/PAD)."""
+    if np is None or image is None or getattr(image, "ndim", 0) != 3:
+        return None
+    ih, iw = image.shape[:2]
+    if ih < 64 or iw < 64:
+        return None
+    bgr_f = image.astype(np.float32)
+    y_lin = 0.114 * bgr_f[:, :, 0] + 0.587 * bgr_f[:, :, 1] + 0.299 * bgr_f[:, :, 2]
+    small_y = cv2.resize(y_lin, (96, 96), interpolation=cv2.INTER_AREA)
+    smooth_small = cv2.GaussianBlur(
+        np.log(small_y + 12.0), (0, 0), sigmaX=12.0, sigmaY=12.0, borderType=cv2.BORDER_REPLICATE
+    )
+    smooth_log = cv2.resize(smooth_small, (iw, ih), interpolation=cv2.INTER_LINEAR)
+    gain = np.clip(np.exp((math.log(128.0) - smooth_log) * 0.82), 0.45, 3.4)
+    balanced = np.clip(bgr_f * gain[..., None], 0, 255).astype(np.uint8)
+    lab = cv2.cvtColor(balanced, cv2.COLOR_BGR2LAB)
+    l_ch, a_ch, b_ch = cv2.split(lab)
+    l_eq = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(6, 6)).apply(l_ch)
+    return cv2.cvtColor(cv2.merge((l_eq, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
+
+
 def _inner_face_tone_stats(gray):
-    """Measure luminance and contrast anchored on the inner face so dark hair/bangs don't skew lighting."""
+    """Measure luminance and contrast anchored on facial skin so dark hair, bangs, or beards don't skew lighting."""
     gh, gw = gray.shape[:2]
     if gh >= 24 and gw >= 24:
         y0 = int(gh * 0.18)
@@ -567,11 +604,17 @@ def _inner_face_tone_stats(gray):
         x0 = int(gw * 0.14)
         x1 = max(x0 + 1, int(gw * 0.86))
         core = gray[y0:y1, x0:x1]
+        uy0 = int(gh * 0.22)
+        uy1 = max(uy0 + 1, int(gh * 0.64))
+        ux0 = int(gw * 0.16)
+        ux1 = max(ux0 + 1, int(gw * 0.84))
+        upper_core = gray[uy0:uy1, ux0:ux1]
     else:
         core = gray
+        upper_core = gray
     full_mean = float(gray.mean())
-    eff_mean = max(full_mean, float(core.mean()))
-    eff_contrast = max(float(gray.std()), float(core.std()))
+    eff_mean = max(full_mean, float(core.mean()), float(upper_core.mean()))
+    eff_contrast = max(float(gray.std()), float(core.std()), float(upper_core.std()))
     return full_mean, eff_mean, eff_contrast
 
 
@@ -636,12 +679,43 @@ def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=No
         # Heavy grain from weak sensors hides faces from YuNet. Locate the face on a
         # smoothed copy only: quality, anti-spoof and matching keep the original pixels.
         faces = _detect_at_scale(image, detector, det_scale, width, height, size_state, denoise=True)
+    if (faces is None or len(faces) == 0) and np is not None and hasattr(detector, "setScoreThreshold"):
+        # Backlit windows, harsh one-sided shadows, tilted phones, and close-up selfie framing
+        # drop YuNet's 640px score below 0.90. Retry on a shadow-balanced copy and YuNet's
+        # stride-aligned scales while keeping 0.70 bystander vetoes and original pixels intact.
+        shadow_balanced = _shadow_balanced_detection_image(image)
+        fallback_scales = [det_scale]
+        for target_side in (480.0, 352.0):
+            if max_side > target_side + 24.0:
+                sc = target_side / max_side
+                if all(abs(sc - prev) > 0.04 for prev in fallback_scales):
+                    fallback_scales.append(sc)
+        detector.setScoreThreshold(0.70)
+        try:
+            sources = [s for s in (shadow_balanced, image) if s is not None]
+            found_scale = det_scale
+            for sc in fallback_scales:
+                for src in sources:
+                    cand_faces = _detect_at_scale(src, detector, sc, width, height, size_state)
+                    if cand_faces is not None and len(cand_faces) > 1:
+                        raise ValueError(f"{kind}_MULTIPLE_FACES")
+                    if (cand_faces is not None and len(cand_faces) == 1
+                            and len(cand_faces[0]) == 15 and np.isfinite(cand_faces[0]).all()
+                            and 0.74 <= float(cand_faces[0][14]) <= 1.0):
+                        faces = cand_faces
+                        found_scale = sc
+                        break
+                if faces is not None and len(faces) == 1:
+                    det_scale = found_scale
+                    break
+        finally:
+            detector.setScoreThreshold(0.90)
     if faces is None or len(faces) == 0:
         raise ValueError(f"{kind}_FACE_NOT_FOUND")
     if len(faces) != 1:
         raise ValueError(f"{kind}_MULTIPLE_FACES")
 
-    if len(faces[0]) != 15 or not np.isfinite(faces[0]).all() or not .9 <= float(faces[0][14]) <= 1.:
+    if len(faces[0]) != 15 or not np.isfinite(faces[0]).all() or not .74 <= float(faces[0][14]) <= 1.:
         raise ValueError(f"{kind}_FACE_NOT_FOUND")
     face = _unscale_face(faces[0], det_scale)
     return face, width, height
@@ -715,7 +789,9 @@ def _check_landmark_geometry(face, x, y, w, h, kind):
     left, right = sorted([(float(face[4]), float(face[5])), (float(face[6]), float(face[7]))])
     dx, dy = right[0] - left[0], right[1] - left[1]
     eye_length = math.hypot(dx, dy)
-    if eye_length < 16 or abs(dy / eye_length) > 0.33:
+    # alignCrop() removes in-plane head/phone tilt via its 5-point similarity transform;
+    # allow natural handheld tilt up to ~24.8 deg while rejecting extreme sideways rolls.
+    if eye_length < 16 or abs(dy / eye_length) > 0.42:
         raise ValueError("LIVE_POSE_MISMATCH" if kind == "LIVE" else f"{kind}_IMAGE_QUALITY")
     ex, ey = (left[0] + right[0]) / 2, (left[1] + right[1]) / 2
     nx, ny = float(face[8]) - ex, float(face[9]) - ey
@@ -876,7 +952,7 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
     min_face_px = 52 if min(width, height) < 480 else 65
     if w > oval_w * 0.98 or h > oval_h * 0.98 or w > width * 0.84 or h > height * 0.89:
         raise ValueError("LIVE_FACE_TOO_CLOSE")
-    if min(w, h) < min_face_px or w < oval_w * 0.36 or h < oval_h * 0.36:
+    if min(w, h) < min_face_px or w < oval_w * 0.31 or h < oval_h * 0.31:
         raise ValueError("LIVE_FACE_TOO_SMALL")
     if x < 0 or y < 0 or x + w > width or y + h > height:
         raise ValueError("LIVE_FACE_POSITION")
@@ -1399,7 +1475,7 @@ def _frontal_frame(source, detector, recognizer, state, **inspect_options):
         raise ValueError("LIVE_IMAGE_QUALITY")
     if box[2] > 0.84 or box[3] > 0.89:
         raise ValueError("LIVE_FACE_TOO_CLOSE")
-    if abs(pose[0]) > 0.18 or not 0.32 <= pose[1] <= 0.76:
+    if abs(pose[0]) > 0.23 or not 0.28 <= pose[1] <= 0.80:
         raise ValueError("LIVE_POSE_MISMATCH")
     gray, focus = _validate_aligned_crop(aligned, "LIVE", native_face_dim=native_dim)
     return pose, box, pad_crop, aligned, gray, focus
@@ -1600,9 +1676,58 @@ def _read_frontal_sample(item, pad_threshold):
     gray = np.frombuffer(base64.b64decode(item["aligned_gray"], validate=True), dtype=np.uint8).reshape(112, 112)
     pose, box, score = item["pose"], item["box"], item["pad_score"]
     if (len(pose) != 2 or len(box) != 4 or not all(math.isfinite(v) for v in (*pose, *box, score))
-            or not pad_threshold <= score <= 1 or abs(pose[0]) > .18 or not .32 <= pose[1] <= .76):
+            or not pad_threshold <= score <= 1 or abs(pose[0]) > .23 or not .28 <= pose[1] <= .80):
         raise RuntimeError("Invalid cached frontal geometry or PAD")
     return pose, box, score, None, gray, None
+
+
+def _sample_fusion_weight(sample):
+    """Weight a live frame by denoised aligned sharpness and frontal pose symmetry (chunk-identical)."""
+    pose = sample[0]
+    gray = sample[4]
+    sharpness = 24.0
+    if np is not None and gray is not None and getattr(gray, "shape", None) == (112, 112):
+        sharpness = max(6.0, min(140.0, denoised_aligned_blur_variance(gray)))
+    pose_weight = max(0.30, 1.0 - 1.4 * abs(float(pose[0])) - 0.8 * abs(float(pose[1]) - 0.52))
+    return max(0.15, sharpness * pose_weight)
+
+
+def _fuse_embeddings(features, weights=None):
+    """Compute quality-weighted L2-normalized multi-frame prototype on the unit hypersphere."""
+    if np is None or not features:
+        return features[0] if features else None
+    units = []
+    valid_w = []
+    for idx, feat in enumerate(features):
+        arr = np.asarray(feat, dtype=np.float64).reshape(-1)
+        if arr.size != _EMBEDDING_FLOATS or not np.isfinite(arr).all():
+            return features[0]
+        norm = float(np.linalg.norm(arr))
+        if not math.isfinite(norm) or norm <= 0.0:
+            return features[0]
+        units.append(arr / norm)
+        w = float(weights[idx]) if weights is not None and idx < len(weights) else 1.0
+        valid_w.append(w if math.isfinite(w) and w > 0.0 else 1.0)
+    w_sum = sum(valid_w)
+    combined = sum((w / w_sum) * u for w, u in zip(valid_w, units))
+    c_norm = float(np.linalg.norm(combined))
+    if not math.isfinite(c_norm) or c_norm <= 0.0:
+        return features[0]
+    fused = (combined / c_norm).astype(np.float32).reshape(1, _EMBEDDING_FLOATS)
+    return fused if _valid_embedding(fused.reshape(-1)) else features[0]
+
+
+def _with_enrolled_centroid(references, enrolled_count):
+    """Append the L2-normalized centroid of distinct enrolled anchors so multi-sample SNR improves."""
+    if np is None or not isinstance(enrolled_count, int) or enrolled_count < 2 or len(references) < 2:
+        return references
+    anchors = references[:min(enrolled_count, len(references))]
+    if all(np.allclose(anchors[0], other, rtol=1e-4, atol=1e-5) for other in anchors[1:]):
+        return references
+    centroid = _fuse_embeddings(anchors)
+    if centroid is None or any(np.allclose(centroid, ref, rtol=1e-4, atol=1e-5) for ref in references):
+        return references
+    return [*references, centroid]
 
 
 def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
@@ -1664,14 +1789,18 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     features = [decode_embedding(pre[i]["embedding_b64"]) if i in pre else _checked_feature(recognizer, s[3])
                 for i, s in enumerate(samples)]
     if enrolling:
-        # Check every pair first. Order all validated live enrollment embeddings with the
-        # sharpest primary reference first so natural micro-pose/expression diversity is preserved.
+        # Check every pair first. Keep the sharpest frame as primary [0] and place the most
+        # pose/expression-diverse companion in [1] so both pinned cache anchors span the user's look.
+        pair_scores = {}
         for i, first in enumerate(features):
-            for other in features[i + 1:]:
-                if best_reference_score([first], other, recognizer) < threshold:
+            for j in range(i + 1, count):
+                pair_score = best_reference_score([first], features[j], recognizer)
+                if pair_score < threshold:
                     raise ValueError("PROFILE_IDENTITY_MISMATCH")
+                pair_scores[(i, j)] = pair_scores[(j, i)] = pair_score
         best = max(range(count), key=lambda i: samples[i][5])
-        ordered = [best] + [i for i in range(count) if i != best]
+        others = sorted((i for i in range(count) if i != best), key=lambda i: pair_scores[(best, i)])
+        ordered = [best, *others]
         return {"valid": True, "code": "PROFILE_READY", "liveness_passed": True,
                 "frame_count": count, "reference_index": best,
                 "computed_reference_embeddings": [encode_embedding(features[i]) for i in ordered]}
@@ -1680,8 +1809,15 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
         req.get("reference_embeddings"), ref_sources, detector, recognizer, state,
         req.get("emit_reference_embeddings") is True
     )
-    ref_scores = [best_reference_score(references, f, recognizer) for f in features]
+    enrolled_count = req.get("enrolled_reference_count", len(references) if emitted is not None else 1)
+    if not isinstance(enrolled_count, int) or not 1 <= enrolled_count <= len(references):
+        raise RuntimeError("Invalid enrolled reference count")
+
+    eval_refs = references if mode == "peer_snap" else _with_enrolled_centroid(references, enrolled_count)
+    ref_scores = [best_reference_score(eval_refs, f, recognizer) for f in features]
     adjacent = [best_reference_score([a], b, recognizer) for a, b in zip(features, features[1:])]
+    fusion_weights = [_sample_fusion_weight(s) for s in samples]
+    fused_live = None
     if mode == "peer_snap":
         # Keep the separate peer policy and its original configured decision boundaries.
         if min(adjacent) < max(.24, threshold - .08):
@@ -1689,11 +1825,28 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
         score = min(ref_scores)
         cutoff = threshold
     else:
-        # Same minimum reference, front anchor, adjacent scores and uncertainty
-        # band as the original front frames. No turn/pitch bonuses apply.
         anchors = [best_reference_score([features[0]], feat, recognizer) for feat in features[2:]]
-        score = min(ref_scores + anchors + adjacent)
+        raw_min_score = min(ref_scores + anchors + adjacent)
         cutoff = min(1., threshold + .025)
+        score = raw_min_score
+        # When liveness motion (blink/nod) or appearance/lighting shifts dip a single frame below cutoff,
+        # evaluate the quality-weighted 5-frame fused prototype while strictly requiring continuous
+        # intra-burst identity chaining and a hard per-frame floor against splicing or impostors.
+        if raw_min_score < cutoff and count >= 3:
+            sorted_refs = sorted(ref_scores)
+            per_frame_floor = max(0.30, threshold - 0.055)
+            intra_consistent = min(adjacent) >= cutoff and min(anchors) >= threshold
+            if intra_consistent and sorted_refs[0] >= per_frame_floor and sorted_refs[1] >= threshold:
+                fused_live = _fuse_embeddings(features, fusion_weights)
+                if fused_live is not None and np is not None and not all(
+                        np.allclose(features[0], other, rtol=1e-4, atol=1e-5) for other in features[1:]):
+                    fused_score = best_reference_score(eval_refs, fused_live, recognizer)
+                else:
+                    fused_score = sum(w * s for w, s in zip(fusion_weights, ref_scores)) / sum(fusion_weights)
+                if sorted_refs[1] >= cutoff and fused_score >= cutoff:
+                    score = min(fused_score, sorted_refs[1], min(adjacent))
+                elif sorted_refs[0] >= threshold and sorted_refs[len(sorted_refs) // 2] >= threshold + 0.012 and fused_score >= cutoff:
+                    score = min(fused_score, min(adjacent))
     code = "MATCH" if score >= cutoff else ("IDENTITY_UNCERTAIN" if score >= threshold else "BIOMETRIC_MISMATCH")
     out = build_result(code == "MATCH", code, score, count, liveness_passed=True)
     if emitted is not None:
@@ -1702,7 +1855,7 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     if rivals:
         # A confirmed twin's saved faces. The caller decides if this face is far enough from them.
         rivals = [decode_embedding(value) for value in rivals]
-        enrolled = references[:req.get("enrolled_reference_count") or len(references)]
+        enrolled = references[:enrolled_count]
         out["twin_margin"] = sum(best_reference_score(enrolled, f, recognizer) - best_reference_score(rivals, f, recognizer)
                                  for f in features) / count
         # No recent look is kept for twins, so one can never drift into the other.
@@ -1710,14 +1863,22 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     # A recent look may join the references only if it strongly matches the enrolled
     # scan itself. Matching an earlier recent look is not enough, or the references
     # could walk away from the enrolled person one sign-in at a time.
-    enrolled_count = req.get("enrolled_reference_count", len(references) if emitted is not None else 1)
-    if not isinstance(enrolled_count, int) or not 1 <= enrolled_count <= len(references):
-        raise RuntimeError("Invalid enrolled reference count")
     refresh_cutoff = max(0.52, cutoff + 0.14)
-    if mode != "peer_snap" and code == "MATCH" and score >= refresh_cutoff and all(
-            best_reference_score(references[:enrolled_count], f, recognizer) >= refresh_cutoff for f in features):
-        best_live = max(range(count), key=lambda i: float(samples[i][5]) if samples[i][5] is not None else -1.0)
-        out["adaptive_live_embedding"] = encode_embedding(features[best_live])
+    if mode != "peer_snap" and code == "MATCH" and score >= refresh_cutoff:
+        enrolled_only = references[:enrolled_count]
+        enrolled_scores = sorted(best_reference_score(enrolled_only, f, recognizer) for f in features)
+        if enrolled_scores[0] >= cutoff and (
+            enrolled_scores[0] >= refresh_cutoff
+            or (len(enrolled_scores) >= 5 and enrolled_scores[1] >= refresh_cutoff)
+        ):
+            if fused_live is None:
+                fused_live = _fuse_embeddings(features, fusion_weights)
+            candidate_live = fused_live if fused_live is not None else features[
+                max(range(count), key=lambda i: float(samples[i][5]) if samples[i][5] is not None else fusion_weights[i])
+            ]
+            if (enrolled_scores[0] >= refresh_cutoff
+                    or best_reference_score(enrolled_only, candidate_live, recognizer) >= refresh_cutoff):
+                out["adaptive_live_embedding"] = encode_embedding(candidate_live)
     return out
 
 

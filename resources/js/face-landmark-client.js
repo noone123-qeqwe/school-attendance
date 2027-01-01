@@ -13,7 +13,7 @@ const startWorker = () => new Worker(new URL('./face-landmark-worker.js', import
 
 export async function createLandmarkClient({ createWorker = startWorker, runtime, options, fallback, startMs = 8000, answerMs = 4000,
     toBitmap = image => createImageBitmap(image) }) {
-    let worker = null, spare = null, nextId = 0;
+    let worker = null, spare = null, nextId = 0, closed = false;
     const waiting = new Map();
     const stop = () => {
         worker?.terminate();
@@ -63,10 +63,13 @@ export async function createLandmarkClient({ createWorker = startWorker, runtime
         async detect(image) {
             const result = worker ? await ask(image).catch(() => null) : null;
             if (result) return result;
+            // Closed while asking. Do not load the other model for nobody.
+            if (closed) throw new DOMException('Closed', 'AbortError');
             if (worker) stop();
             return (await useSpare()).detect(image);
         },
         close() {
+            closed = true;
             stop();
             spare?.then(model => model.close()).catch(() => {});
         },

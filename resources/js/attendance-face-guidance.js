@@ -8,7 +8,7 @@ import { createCaptureControls } from './face-capture-controls.js';
 import { canShowOutline, createFaceOutline, createOutlineSampler, measureOutline, placeOutline, traceOutline } from './face-outline.js';
 import { canUseLandmarkWorker, createLandmarkClient } from './face-landmark-client.js';
 import { createFarFaceFinder, createFrameStack } from './face-frame-stack.js';
-import { createTurnArrow, createTurnTracker, endTurns, isMirroredPreview, turnPoints } from './face-head-turn.js';
+import { createTurnArrow, createNoteHolder, createTurnTracker, endTurns, isMirroredPreview, turnPoints } from './face-head-turn.js';
 export {
     buildAdaptiveCaption, captureMessages, captureQuality, createQualityHysteresis,
     detectCameraQualityProfile, drawPreview, getOvalBounds, inspectFace, inspectLandmarks, resolveCaptureLimits,
@@ -75,9 +75,19 @@ export async function createDetector(delegate = 'CPU') {
     });
 }
 
+function blankPicture() {
+    const blank = document.createElement('canvas');
+    blank.width = 320;
+    blank.height = 240;
+    blank.getContext('2d').fillRect(0, 0, 320, 240);
+    return blank;
+}
+
 export function acquireDetector() {
     if (!detectorPromise) {
         detectorPromise = createDetector().then(instance => {
+            // The first look takes a slow phone up to a second. Do it now instead of when the scan starts.
+            try { instance.detectForVideo(blankPicture(), nextVideoTimestamp()); } catch (_) {}
             activeDetector = instance;
             return instance;
         }).catch(error => {
@@ -101,9 +111,14 @@ function acquireLandmarker() {
             runningMode: 'IMAGE', numFaces: 2, outputFacialTransformationMatrixes: true,
         };
         const inPage = () => getVisionRuntime().then(runtime => FaceLandmarker.createFromOptions(runtime, options));
-        const loading = canUseLandmarkWorker() ? createLandmarkClient({
+        // The worker has a time limit to start. Download its files first, so a slow connection does not use it up.
+        const downloaded = () => getVisionRuntime().then(runtime => Promise.all(
+            [runtime.wasmLoaderPath, runtime.wasmBinaryPath, options.baseOptions.modelAssetPath]
+                .map(url => fetch(url).then(file => file.arrayBuffer())),
+        )).catch(() => {});
+        const loading = canUseLandmarkWorker() ? downloaded().then(() => createLandmarkClient({
             runtime: '/face-guidance/v1', options, fallback: inPage,
-        }) : inPage();
+        })) : inPage();
         landmarkPromise = loading.catch(() => {
             landmarkPromise = null;
             throw new Error('Face guidance could not load. Check your connection and retry.');
@@ -122,11 +137,7 @@ function loadEdgeModel() {
     })).then(model => {
         if (edgePromise !== loading) return model.close();
         // The first use includes slow setup. Do it now instead of during a scan.
-        const blank = document.createElement('canvas');
-        blank.width = 320;
-        blank.height = 240;
-        blank.getContext('2d').fillRect(0, 0, 320, 240);
-        model.detectForVideo(blank, nextVideoTimestamp());
+        model.detectForVideo(blankPicture(), nextVideoTimestamp());
         edgeModel = model;
     }).catch(() => {});
 }
@@ -780,6 +791,9 @@ export async function captureSequence({
                             controls?.update({ ...best, ...angles, positioned: false }, false, frames.length > 0);
                             guide(angles.message, angles.state || 'invalid', 0, { code: angles.code, stability: 0 });
                             await waitWithSignal(450, signal);
+                            // The check itself can take over a second on a slow phone. The face and the camera were there.
+                            lastVideoAt = performance.now();
+                            if (lastGood) lastGood.at = lastVideoAt;
                             continue;
                         }
                         await stack.improve(candidate, {
@@ -942,6 +956,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
     if (!ctx) throw new Error('Camera capture is unavailable. Use another verification method.');
     const limits = resolveCaptureLimits(captureQuality, { livenessMode: true });
     const tracker = createTurnTracker(turns);
+    const readable = createNoteHolder();
     const mirrored = isMirroredPreview(video);
     const arrow = createTurnArrow(video, mirrored);
     // Backup for the outline: the plain detector keeps hold of a face through much wider turns.
@@ -953,7 +968,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
         detect: image => detector.detectForVideo(image, nextVideoTimestamp()).detections,
         measure: outlineFrom,
     });
-    let turned = 0;
+    let turned = 0, checkMs = 0;
     const ticketEnd = startedAt + Number(expiresIn) * 1000 - 6000;
     const copies = [];
     let front = null, previousTime = -1, step = null, facePlace = null;
@@ -984,10 +999,23 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             }
             previousTime = video.currentTime;
             drawPreview(video, canvas, ctx, limits);
+            // The same picture seen by the quick detector lets later looks carry a slow edge along.
+            const seen = outline && landmarker.remote && checkMs > 100 ? detector.detectForVideo(canvas, nextVideoTimestamp()).detections : null;
+            const asked = performance.now();
             const found = landmarker.detect(canvas);
             // A quick answer moves the line itself. Only a slow one needs looks in between.
             const points = typeof found?.then === 'function' ? await sampler.during(found, signal, 120) : found;
+            checkMs = performance.now() - asked;
+            if (points?.faceLandmarks?.length > 1) {
+                // Not a hidden face in a fast turn. The server would refuse these pictures.
+                onGuide?.('Only one person can be in the picture.', 'invalid', false, step?.side ?? null);
+                outline?.show('invalid', turned);
+                tracker.skip(now);
+                await waitWithSignal(Math.max(8, 40 - (performance.now() - now)), signal);
+                continue;
+            }
             const edge = outline && traceOutline(points, canvas.width, canvas.height);
+            if (edge && seen?.length === 1) sampler.learn(edge, seen[0], previousTime * 1000);
             if (edge && !step?.side) facePlace = placeOutline(edge, video, mirrored);
             if (edge) outline.track(edge, previousTime * 1000);
             else sampler.look();
@@ -1013,7 +1041,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             outline?.show(step.state === 'invalid' ? 'invalid' : 'valid', turned);
             // Only once the random wait is over, so the next side is never shown early.
             arrow.point(step.side, facePlace);
-            onGuide?.(points?.faceLandmarks?.length > 1 ? 'Only one person can be in the picture.' : step.message, step.state, false, step.side);
+            onGuide?.(readable(step, now), step.state, false, step.side);
             // Leave the page time to draw, but do not miss a fast turn.
             await waitWithSignal(Math.max(8, 40 - (performance.now() - now)), signal);
         }

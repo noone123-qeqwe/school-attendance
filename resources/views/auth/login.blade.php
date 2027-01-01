@@ -2382,7 +2382,7 @@ async function startFaceVerificationLogin(identifier) {
             startedAt: optionsIssuedAt,
             onGuide: function(message, state, done, side) {
                 if (faceGuideEl) faceGuideEl.dataset.state = state;
-                updateFaceCaptureStatus(message, done ? 'Checking…' : side ? 'Turn toward the arrow' : 'Look straight', state);
+                updateFaceCaptureStatus(message, done ? 'Checking…' : side ? 'Turn toward the arrow and hold' : 'Look straight', state);
             },
             onProgress: function(done, total) {
                 if (progressFill) progressFill.style.width = Math.round((done / total) * 100) + '%';

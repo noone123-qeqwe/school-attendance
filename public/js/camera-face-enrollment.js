@@ -1,6 +1,8 @@
 (function () {
     'use strict';
 
+    // Time to get in position and take the pictures. The server's own limit starts only at Register.
+    const CAPTURE_SECONDS = 150;
     const STAGE_ORDER = [
         'init_camera',
         'detect_face',
@@ -59,7 +61,6 @@
         const errorBox = document.getElementById('cameraFaceErrorBox');
         const errorTitle = document.getElementById('cameraFaceErrorTitle');
         const errorText = document.getElementById('cameraFaceErrorText');
-        const errorCodeEl = document.getElementById('cameraFaceErrorCode');
         const slowBanner = document.getElementById('cameraFaceSlowBanner');
 
         const statusBadge = document.getElementById('faceEnrollmentStatusBadge');
@@ -83,7 +84,8 @@
         let faceAuthorization = null;
         let reviewedSamples = [];
         let sampleHashes = [];
-        let guidancePair = null;
+        let guidanceLoading = null;
+        let samplesSent = false;
 
         function setStageState(stageKey, state) {
             if (!stagesEl) return;
@@ -166,27 +168,18 @@
             if (!errorBox) return;
             errorBox.hidden = true;
             if (errorText) errorText.textContent = '';
-            if (errorCodeEl) {
-                errorCodeEl.hidden = true;
-                errorCodeEl.textContent = '';
-            }
+            delete errorBox.dataset.code;
         }
 
-        function showError(code, message, title = 'Face verification incomplete') {
+        function showError(code, message, title = 'Face not saved yet') {
             if (!errorBox) {
                 status.textContent = message;
                 return;
             }
             if (errorTitle) errorTitle.textContent = code === 'FACE_ALREADY_REGISTERED' ? 'Face already registered' : title;
             if (errorText) errorText.textContent = message;
-            if (errorCodeEl) {
-                if (code) {
-                    errorCodeEl.textContent = 'Diagnostic code: ' + code;
-                    errorCodeEl.hidden = false;
-                } else {
-                    errorCodeEl.hidden = true;
-                }
-            }
+            // For support and tests. Students only see the message.
+            errorBox.dataset.code = code || '';
             errorBox.hidden = false;
         }
 
@@ -238,9 +231,9 @@
                     opening: 'Preparing camera',
                     capture: 'Camera on',
                     review: 'Preview ready',
-                    liveness_live: 'Live liveness check',
+                    liveness_live: 'Live check',
                     liveness_failed: 'Ready to retry',
-                    saving: 'Verifying scan',
+                    saving: 'Checking',
                     saved: 'Enrolled',
                 })[name] || 'Camera off';
             }
@@ -250,9 +243,9 @@
                 opening: 'Preparing face scan',
                 capture: 'Look straight ahead',
                 review: 'Review your scan',
-                liveness_live: 'Live liveness check',
-                liveness_failed: 'Liveness check needed',
-                saving: 'Verifying your scan',
+                liveness_live: 'Live check',
+                liveness_failed: 'Not saved yet',
+                saving: 'Checking your scan',
                 saved: 'Face registered',
             })[name] || originalHeading;
 
@@ -324,8 +317,8 @@
             phase('liveness_failed');
             if (stagesEl) stagesEl.hidden = false;
             failStage(failedStageKey);
-            showError(errorCode, message, 'Live verification incomplete');
-            status.textContent = 'Your 3 reference samples from Step 1 are still ready. Retry the live check or start over.';
+            showError(errorCode, message, 'Could not finish');
+            status.textContent = 'Your 3 pictures are still here. Try again or start over.';
             renderReviewPreview().catch(() => {});
             retryLiveness?.focus?.({ preventScroll: true });
         }
@@ -446,13 +439,22 @@
             return data;
         }
 
-        async function loadGuidance() {
-            if (!guidancePair) {
+        // The files are large, so loading starts early and is shared by everyone who asks.
+        function loadGuidance() {
+            guidanceLoading ??= (async () => {
                 const mod = await import(root.dataset.guidanceUrl);
                 const detector = await mod.acquireDetector();
-                guidancePair = { mod, detector };
-            }
-            return guidancePair;
+                return { mod, detector };
+            })().catch(error => {
+                guidanceLoading = null;
+                throw error;
+            });
+            return guidanceLoading;
+        }
+
+        // The next scan then waits for better light or distance if that was the reason.
+        function noteScanResult(code) {
+            guidanceLoading?.then(({ mod }) => mod.noteScanResult?.(code)).catch(() => {});
         }
 
         function updateEnrollmentSummaryUI(statusData) {
@@ -493,18 +495,24 @@
 
         async function refreshEnrollmentStatus() {
             if (!root.dataset.enrollStatusUrl) return null;
+            const limit = new AbortController();
+            const limitTimer = setTimeout(() => limit.abort(), 6000);
             try {
                 const resp = await fetch(root.dataset.enrollStatusUrl, {
                     method: 'GET',
                     credentials: 'same-origin',
                     headers: baseHeaders,
+                    signal: limit.signal,
                 });
                 const data = await resp.json().catch(() => null);
                 if (resp.ok && data?.success) {
                     updateEnrollmentSummaryUI(data);
                     return data;
                 }
-            } catch (_) {}
+            } catch (_) {
+            } finally {
+                clearTimeout(limitTimer);
+            }
             return null;
         }
 
@@ -559,6 +567,7 @@
          */
         async function startSampleCapture() {
             if (!consentCheckbox.checked || ['opening', 'saving', 'liveness_live'].includes(root.dataset.phase)) return;
+            loadGuidance().catch(() => {});
             const authorization = await ensureAuthorization();
             if (!authorization) return;
 
@@ -571,9 +580,9 @@
             const { signal } = attempt;
             phase('opening');
             resetStages(true);
-            status.textContent = 'Initializing front camera and face detection…';
+            status.textContent = 'Starting the camera…';
             timer = setTimeout(() => reset(
-                'The camera took too long to initialize. Check permissions and tap Retry.',
+                'The camera took too long to start. Check that the camera is allowed, then try again.',
                 'CAMERA_INITIALIZATION_FAILED'
             ), 30000);
 
@@ -583,22 +592,32 @@
                 }
 
                 const guidancePromise = loadGuidance();
+                guidancePromise.catch(() => {});
                 const { cameraInitMs } = await openLiveCamera(signal);
                 signal.throwIfAborted();
 
                 phase('capture');
                 activateStage('detect_face');
-                status.textContent = 'Show your face to the camera.';
-                resetGuideVisual('Position your face');
+                status.textContent = 'Getting the face check ready…';
+                resetGuideVisual('Getting ready');
+                // The camera works. Only the files are slow now, so do not blame the camera.
+                clearTimers();
+                timer = setTimeout(() => reset(
+                    'Loading took too long. Check your connection and try again.',
+                    'LIVENESS_NETWORK_TIMEOUT'
+                ), 60000);
 
                 const { mod: guidance, detector } = await guidancePromise;
                 signal.throwIfAborted();
 
                 clearTimers();
+                status.textContent = 'Show your face to the camera.';
+                resetGuideVisual('Position your face');
+                // Later than the end of the scan itself, which has its own message.
                 timer = setTimeout(() => reset(
-                    'Capture timed out. Position your face in even light and tap Retry.',
+                    'The scan took too long. Find even light and try again.',
                     'INCOMPLETE_CAPTURE'
-                ), 65000);
+                ), (CAPTURE_SECONDS + 5) * 1000);
                 stage.scrollIntoView?.({ block: 'nearest' });
 
                 // Local live mode verifies these same frames on the server (PAD + natural motion),
@@ -607,9 +626,9 @@
                 let capturedCount = 0;
                 const onProgress = count => {
                     capturedCount = count;
-                    instruction.textContent = count + (localLive ? ' of 3 live samples captured' : ' of 3 reference samples captured');
+                    instruction.textContent = count ? 'Picture ' + count + ' of 3 taken.' : '';
                     if (guideLabel) {
-                        guideLabel.textContent = count ? (count + ' / 3 samples captured') : 'Show your face to the camera';
+                        guideLabel.textContent = count ? ('Picture ' + count + ' of 3') : 'Show your face to the camera';
                     }
                     if (guide) {
                         const progressFrac = String(count / 3);
@@ -617,7 +636,7 @@
                         guide.style.setProperty('--face-countdown-progress', progressFrac);
                         guide.dataset.state = count >= 3 ? 'complete' : count > 0 ? 'capturing' : 'invalid';
                     }
-                    if (count >= 1) activateStage('check_quality');
+                    if (count >= 1) activateStage('capture_live');
                 };
                 onProgress(0);
 
@@ -633,8 +652,8 @@
                     lighting,
                     livenessMode: localLive,
                     allowManual: !localLive,
-                    ...(localLive ? { quickCapture: true } : { countdownMs: 1800 }),
-                    expiresIn: 65,
+                    ...(localLive ? { quickCapture: true, getReadyMs: 3000 } : { countdownMs: 1800 }),
+                    expiresIn: CAPTURE_SECONDS,
                     startedAt: performance.now(),
                     onGuide(message, state, direction, seconds, details) {
                         const visualState = state === 'valid' || state === 'detected' ? 'valid'
@@ -657,12 +676,12 @@
                                 guide.style.setProperty('--face-stability-progress', String(details.stability));
                             }
                         }
-                        if (visualState === 'valid') {
+                        if (visualState === 'valid' && !capturedCount) {
                             activateStage('check_quality');
                         }
                         if (guideLabel) {
-                            if (activeSeconds) guideLabel.textContent = (localLive ? 'Blink naturally · ' : 'Hold still · ') + activeSeconds;
-                            else if (capturedCount > 0 && visualState === 'valid') guideLabel.textContent = capturedCount + ' / 3 samples';
+                            if (activeSeconds) guideLabel.textContent = (localLive ? 'Get ready · ' : 'Hold still · ') + activeSeconds;
+                            else if (capturedCount > 0 && visualState === 'valid') guideLabel.textContent = 'Picture ' + capturedCount + ' of 3';
                             else guideLabel.textContent = visualState === 'valid' ? (localLive ? 'Blink naturally' : 'Hold still') : message;
                         }
                     },
@@ -676,18 +695,18 @@
                 setStageState('check_quality', 'done');
                 if (localLive) setStageState('capture_live', 'done');
 
-                // Pause live stream during review (never confuse review preview with live liveness).
-                managedCamera?.pausePreview?.();
-                lighting?.stop();
+                // The pictures are taken, so the camera goes off while the student looks at them.
+                stopCamera();
 
                 reviewedSamples = samples;
+                samplesSent = false;
                 sampleHashes = (await Promise.all(samples.map(sha256Blob))).filter(Boolean);
                 await renderReviewPreview(samples[0], signal);
                 clearTimers();
                 phase('review');
                 status.textContent = localLive
-                    ? 'Three live samples ready. Tap Register face to verify and save, or Retake scan.'
-                    : 'Three quality reference samples ready. Tap Register face to verify live presence, or Retake scan.';
+                    ? 'Your 3 pictures are ready. Tap Register face to save, or Retake scan.'
+                    : 'Your 3 pictures are ready. Tap Register face for the live check, or Retake scan.';
                 save.focus({ preventScroll: true });
             } catch (error) {
                 if (signal.aborted) return;
@@ -711,8 +730,10 @@
                 return;
             }
 
-            const authorization = faceAuthorization || await ensureAuthorization();
-            if (!authorization) return;
+            // Asks again only when the earlier confirmation ran out.
+            const authorization = await ensureAuthorization();
+            if (!authorization || !['review', 'liveness_failed'].includes(root.dataset.phase)) return;
+            const wasReplacing = root.dataset.replace === '1';
 
             clearError();
             clearTimers();
@@ -724,7 +745,7 @@
             phase('saving');
             resetStages(true);
             activateStage('capture_live');
-            status.textContent = 'Starting live verification session…';
+            status.textContent = 'Checking your pictures…';
 
             let providerCaptureResult = null;
             let localSamplesSubmitted = false;
@@ -770,7 +791,7 @@
 
                     phase('saving');
                     activateStage('verify_liveness');
-                    status.textContent = 'Verifying live human presence on the server…';
+                    status.textContent = 'Checking your pictures…';
 
                     const sampleDataUrls = await Promise.all(reviewedSamples.map(blobToDataUrl));
                     startVerificationTimers(attempt, { slowMs: 6000, timeoutMs: 20000 });
@@ -814,7 +835,7 @@
 
                 phase('saving');
                 activateStage('verify_liveness');
-                status.textContent = 'Verifying live human presence on the server…';
+                status.textContent = 'Checking your pictures…';
 
                 const formData = new FormData();
                 formData.append('session_id', sessionResp.session_id);
@@ -824,8 +845,9 @@
                 formData.append('replace_existing', consent.replace_existing ? '1' : '0');
                 liveSamples.forEach((blob, idx) => formData.append('face_images[' + idx + ']', blob, 'live-sample-' + idx + '.jpg'));
 
-                startVerificationTimers(attempt, { slowMs: 6000, timeoutMs: 20000 });
-                localSamplesSubmitted = true;
+                // The server's own face check may take 20 seconds, and the upload comes on top.
+                startVerificationTimers(attempt, { slowMs: 6000, timeoutMs: 35000 });
+                localSamplesSubmitted = samplesSent = true;
                 const completeResp = await postForm(root.dataset.enrollCompleteUrl, formData, signal, authorization);
                 clearTimers();
                 signal.throwIfAborted();
@@ -847,12 +869,28 @@
                 await cancelBackendSessionIfActive();
                 handleReauthInvalidation(error);
                 const mapped = timedOut
-                    ? { code: 'LIVENESS_NETWORK_TIMEOUT', message: 'Connection timed out while verifying your scan — please check your network and retry.' }
+                    ? { code: 'LIVENESS_NETWORK_TIMEOUT', message: 'This took too long. Check your connection and try again.' }
                     : classifyErrorObject(error);
                 if (localSamplesSubmitted) {
+                    noteScanResult(error?.status === 422 ? mapped.code : null);
+                    // Without a clear answer the face may be saved already. Ask, or every retry is refused as a second registration.
+                    if (!(error?.status >= 400 && error.status < 500 && error.status !== 409)) {
+                        const known = await refreshEnrollmentStatus();
+                        if (root.dataset.phase !== 'saving' || attempt?.signal !== signal) return;
+                        if (known?.enrolled === true && !wasReplacing) {
+                            await finalizeSuccessfulEnrollment({});
+                            return;
+                        }
+                    }
                     // Submitted frames are single-use on the server; a retry needs a fresh live scan.
                     reset(mapped.message, mapped.code);
                     return;
+                }
+                // A check that was cancelled may still have been saved a moment later.
+                if (mapped.code === 'LIVENESS_SESSION_MISMATCH' && !wasReplacing) {
+                    const known = await refreshEnrollmentStatus();
+                    if (root.dataset.phase !== 'saving' || attempt?.signal !== signal) return;
+                    if (known?.enrolled === true) mapped.message = 'Your face is already saved. Tap Try again to replace it with these pictures.';
                 }
                 const failedStage = timedOut ? 'verify_liveness'
                     : (mapped.code === 'FACE_MATCH_FAILED' || mapped.code === 'PROFILE_IDENTITY_MISMATCH')
@@ -874,6 +912,7 @@
             reviewedSamples = [];
             sampleHashes = [];
             canvas.width = 0;
+            noteScanResult(null);
 
             await window.revokeBiometricAuthorization?.('profile.face.start');
             faceAuthorization = null;
@@ -888,7 +927,7 @@
 
             clearError();
             phase('saved');
-            status.textContent = completeResp.message || 'Your face was verified and registered securely. Face sign-in is now active.';
+            status.textContent = completeResp.message || 'Your face is saved. You can now use it to sign in.';
             done.focus();
         }
 
@@ -914,7 +953,7 @@
         });
 
         cancel.addEventListener('click', async () => {
-            if (['liveness_live', 'saving'].includes(root.dataset.phase) && reviewedSamples.length === 3) {
+            if (['liveness_live', 'saving'].includes(root.dataset.phase) && reviewedSamples.length === 3 && !samplesSent) {
                 clearTimers();
                 verificationTimedOut = false;
                 attempt?.abort();
@@ -925,22 +964,25 @@
                 resetStages(false);
                 phase('review');
                 await renderReviewPreview().catch(() => {});
-                status.textContent = 'Live verification canceled. Your 3 reference samples are still ready — tap Register face to retry, or Retake scan.';
+                status.textContent = 'Check canceled. Your 3 pictures are still here. Tap Register face to try again, or Retake scan.';
                 save.focus({ preventScroll: true });
                 return;
             }
+            const sent = samplesSent && root.dataset.phase === 'saving';
+            reset(sent ? 'Check canceled. Start a new scan when you are ready.' : 'Scan canceled.');
             await cancelBackendSessionIfActive();
-            reset('Capture canceled.');
+            // The server may have finished saving just before the cancel.
+            if (sent) await refreshEnrollmentStatus();
             await window.revokeBiometricAuthorization?.('profile.face.start');
             faceAuthorization = null;
             start.focus({ preventScroll: true });
         });
 
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden && attempt && !['idle', 'saved', 'saving'].includes(root.dataset.phase)) {
+            if (document.hidden && attempt && !['idle', 'review', 'saved', 'saving'].includes(root.dataset.phase)) {
                 cancelBackendSessionIfActive();
                 reset(
-                    'The camera paused because the app moved to the background. Tap Retry to start a fresh scan.',
+                    'The camera stopped because you left this page. Start a new scan.',
                     'CAMERA_STREAM_INTERRUPTED'
                 );
             }
@@ -957,10 +999,10 @@
         // Expose safe lifecycle hook for Android/iOS native WebView backgrounding notifications.
         window.__ocFaceLifecycle = Object.freeze({
             onAppPaused() {
-                if (attempt && !['idle', 'saved', 'saving'].includes(root.dataset.phase)) {
+                if (attempt && !['idle', 'review', 'saved', 'saving'].includes(root.dataset.phase)) {
                     cancelBackendSessionIfActive();
                     reset(
-                        'The camera was released while the app was in the background. Tap Retry to continue.',
+                        'The camera stopped because you left the app. Start a new scan.',
                         'CAMERA_STREAM_INTERRUPTED'
                     );
                 } else {
@@ -970,6 +1012,12 @@
         });
 
         phase('idle');
+        // A first registration loads the face files while the student reads the page.
+        if (root.dataset.replace !== '1') {
+            const early = () => loadGuidance().catch(() => {});
+            if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(early, { timeout: 1500 });
+            else setTimeout(early, 150);
+        }
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true });

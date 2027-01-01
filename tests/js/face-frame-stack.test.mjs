@@ -94,6 +94,13 @@ test('stops at once when the scan is cancelled', async t => {
     await assert.rejects(createFrameStack({ video, wait }).improve(chosen, box, AbortSignal.abort()), { name: 'AbortError' });
 });
 
+test('skips an extra frame with a sudden structural occlusion or head jerk instead of ghosting it', async t => {
+    const occluded = (x, y) => (y > 24 && y < 44 ? 10 : 230);
+    const { video, chosen, wait } = setup(t, [scene, occluded, scene]);
+    assert.equal(await createFrameStack({ video, wait }).improve(chosen, box), 3);
+    assert.deepEqual(chosen.draws.map(draw => Number(draw.alpha.toFixed(3))), [.5, .333]);
+});
+
 test('recognises a far face only to ask the person to come closer', t => {
     const { makeCanvas } = setup(t, []);
     const canvas = makeCanvas(); canvas.width = 1280; canvas.height = 720;

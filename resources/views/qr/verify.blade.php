@@ -271,6 +271,7 @@
             'verifyOptions' => route('qr.verify.options'),
             'verifyFaceChunk' => route('qr.verify.chunk'),
             'fingerprintSetup' => route('settings.biometrics.fingerprint'),
+            'scan' => route('mobile.scan'),
         ],
     ];
 @endphp

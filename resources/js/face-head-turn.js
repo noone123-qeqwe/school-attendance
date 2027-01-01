@@ -11,7 +11,11 @@ export const turnRules = { reach: .40, started: .08, keep: 3, trust: 5, front: .
     nudge: .12, begun: .18, begunMs: 5000, fastestMs: 400,
     // Between turns: how straight counts as looking ahead, the random wait in ms, the time to react
     // to the arrow, and the mistakes allowed. Chosen on recorded head turns, see the docs.
-    centre: .20, waitMin: 500, waitMax: 2500, reactMs: 2500, strikes: 1 };
+    centre: .20, waitMin: 500, waitMax: 2500, reactMs: 2500, strikes: 1,
+    // Checks this far apart are slow: one turned head then says as much as two quick ones.
+    slowMs: 200,
+    // Somebody may start to turn just as a late arrow goes away. That is no mistake.
+    lateMs: 700 };
 
 export function turnPoints(result, width, height) {
     if (result?.faceLandmarks?.length !== 1) return null;
@@ -68,6 +72,7 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
     // While waiting: pictures in a row that look ahead, and when the arrow appears.
     let waiting = true, ahead = 0, arrowAt = null, away = 0;
     // During a turn.
+    let previous = 0, lateAt = -Infinity, lateSide = null;
     let shownAt = 0, taken = 0, sure = 0, toward = null, best = 0, wrong = 0, flipped = false, across = 0;
     const wait = () => { waiting = true; ahead = away = 0; arrowAt = null; };
     const begin = now => { shownAt = now; waiting = flipped = false; taken = sure = best = wrong = across = 0; toward = null; };
@@ -78,14 +83,22 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
     const strike = message => again(message, ++strikes > rules.strikes);
     return {
         done: () => step >= turns.length,
+        /** A picture that was left out on purpose. The next one is then not taken for a slow check. */
+        skip(now) { previous = now; },
         observe(points, now = 0) {
+            const slow = now - previous >= rules.slowMs;
+            previous = now;
             if (!front) {
                 if (points) firstSeen ??= now;
                 const limit = firstSeen !== null && now - firstSeen >= rules.frontLaterMs ? rules.frontLater : rules.front;
                 steady = points && Math.abs(frontOffset(points)) <= limit ? steady + 1 : 0;
                 if (steady >= 2) front = points;
+                // A phone held to one side gets no further without knowing which way to turn.
+                const crooked = !front && points && limit === rules.frontLater && Math.abs(frontOffset(points)) > limit;
                 return { keep: Boolean(front), turn: -1, side: null, state: front ? 'valid' : points ? 'adjust' : 'invalid',
-                    message: points ? 'Look straight at the camera.' : 'Keep your face in the picture.' };
+                    message: !points ? 'Keep your face in the picture.'
+                        : crooked ? `Turn your face a little to the ${frontOffset(points) > 0 ? 'right' : 'left'}.`
+                        : 'Look straight at the camera.' };
             }
             const turn = step, side = turns[step];
             // A crooked first picture makes one side need a larger turn. Swap it for a straighter one before the first arrow.
@@ -100,7 +113,10 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
                 if (ahead >= 2) arrowAt ??= now + rules.waitMin + random() * (rules.waitMax - rules.waitMin);
                 away = arrowAt !== null && seen && Math.abs(shift) >= rules.reach ? away + 1 : 0;
                 // Two in a row, so one bad reading is not a mistake.
-                if (away >= 2) return strike('Too early. Look straight and wait for the arrow.');
+                if (away >= 2 && now - lateAt <= rules.lateMs && (shift > 0) === (lateSide === 'left')) {
+                    return again('No rush. Look straight and wait for the next arrow.');
+                }
+                if (away >= (slow ? 1 : 2)) return strike('Too early. Look straight and wait for the arrow.');
                 if (straight && arrowAt !== null && now >= arrowAt) begin(now);
                 else return { keep: Boolean(straighter), turn: straighter ? -1 : turn, side: null, finished: false, amount: null,
                     state: seen ? 'adjust' : 'invalid', message: seen ? 'Look straight and wait for the arrow.' : 'Come back into the picture.' };
@@ -117,7 +133,13 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
             const passed = now - shownAt;
             const begun = toward !== null && toward >= rules.begun && !flipped && passed <= rules.begunMs;
             const late = best < rules.reach && !begun && passed > rules.reactMs * (taken ? 2 : 1);
-            if (!sure && (late || passed > rules.turnMs)) return again('No rush. Look straight and wait for the next arrow.');
+            // The head came back before a usable picture was taken. Waiting longer would not bring one.
+            const missed = taken > 0 && seen && toward < rules.started;
+            if (!sure && (late || missed || passed > rules.turnMs)) {
+                lateAt = now;
+                lateSide = side;
+                return again(missed ? 'Almost. Look straight and wait for the next arrow.' : 'No rush. Look straight and wait for the next arrow.');
+            }
             const reached = seen && toward >= rules.reach && !flipped;
             if (reached && !taken && passed < rules.fastestMs) return strike('Too early. Look straight and wait for the arrow.');
             const lostInTurn = !seen && toward !== null && toward >= rules.started && !flipped;
@@ -133,6 +155,18 @@ export function createTurnTracker(turns, rules = turnRules, random = Math.random
             if (finished) { step++; wait(); }
             return { keep, turn, side: finished ? null : side, finished, amount, state: moving ? 'valid' : seen ? 'adjust' : 'invalid', message };
         },
+    };
+}
+
+/** Keeps a note such as "Other way" on screen long enough to read. A new arrow always comes first. */
+export function createNoteHolder(holdMs = 1800) {
+    let note = '', until = -Infinity;
+    return (step, now) => {
+        if (step.failed === false || step.finished) {
+            note = step.message;
+            until = now + holdMs;
+        }
+        return !step.side && step.state !== 'invalid' && now < until ? note : step.message;
     };
 }
 
@@ -154,18 +188,21 @@ export function isMirroredPreview(video) {
 
 /**
  * Where the turn arrow goes, in pixels: beside the face, at its height, in the middle of the free space.
- * It never leaves the picture, so it covers a little of a face that fills it.
+ * It never leaves the visible picture, so it covers a little of a face that fills it. Some pages cut
+ * off the sides or the top of the picture with a smaller box around it.
  */
 export function placeArrow(face, view, onLeft, size = 56, gap = 8) {
-    const left = view.offsetLeft || 0, top = view.offsetTop || 0, width = view.clientWidth, height = view.clientHeight;
+    const box = view.parentElement, x0 = view.offsetLeft || 0, y0 = view.offsetTop || 0;
+    const left = Math.max(0, x0), right = Math.min(box?.clientWidth || Infinity, x0 + view.clientWidth);
+    const top = Math.max(0, y0), bottom = Math.min(box?.clientHeight || Infinity, y0 + view.clientHeight);
     const known = face && [face.x, face.y, face.rx].every(Number.isFinite);
-    const near = left + gap + size / 2, far = left + width - gap - size / 2;
+    const near = left + gap + size / 2, far = right - gap - size / 2;
     const beside = !known ? (onLeft ? near : far)
-        : onLeft ? (left + face.x - face.rx) / 2 : (face.x + face.rx + left + width) / 2;
-    const middle = known ? face.y : top + height / 2;
+        : onLeft ? (left + face.x - face.rx) / 2 : (face.x + face.rx + right) / 2;
+    const middle = known ? face.y : (top + bottom) / 2;
     return {
         x: Math.max(near, Math.min(far, beside)),
-        y: Math.max(top + gap + size / 2, Math.min(top + height - gap - size / 2, middle)),
+        y: Math.max(top + gap + size / 2, Math.min(bottom - gap - size / 2, middle)),
     };
 }
 

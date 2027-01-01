@@ -109,10 +109,12 @@ export function resolveCaptureLimits(base = captureQuality, {
     } else {
         resolved = {
             ...base,
-            yaw: 17,
-            pitch: 17,
-            roll: 12,
-            yawProxy: .21,
+            minOvalWidth: .34,
+            minOvalHeight: .34,
+            yaw: 18,
+            pitch: 18,
+            roll: 18,
+            yawProxy: .20,
             pitchMin: .30,
             pitchMax: .78,
             maxDrift: .090,
@@ -727,7 +729,8 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
     // 2. Strict full-face oval containment: forehead, chin, left/right cheeks, and keypoints must stay inside oval.
     const primaryKeypoints = Array.isArray(detection.keypoints) ? detection.keypoints.slice(0, 4) : null;
     const frameClipped = left < 0.005 || right > 0.995 || top < 0.005 || bottom > 0.995;
-    if (frameClipped || !faceBoundsInOval(fullBox, zone, primaryKeypoints, 1.0)) {
+    const offCenterTopClipped = zone !== oval && !faceBoundsInOval(fullBox, oval, primaryKeypoints, 1.04) && (y - 0.12 * h) < 0;
+    if (frameClipped || offCenterTopClipped || !faceBoundsInOval(fullBox, zone, primaryKeypoints, 1.0)) {
         return fail('FACE_OUTSIDE_OVAL', captureMessages.insideFrame, 'invalid');
     }
 
@@ -751,14 +754,14 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
         return fail('FACE_NOT_CENTERED', captureMessages.centerFace, 'adjust');
     }
 
-    // 6. Keypoint visibility and straight-ahead head pose.
+    // 6. Keypoint visibility and straight-ahead head pose (strictly bounded within server pose limits).
     const pose = poseFromEyes(detection.keypoints, width, height);
     Object.assign(metrics, pose);
     if (pose.message) return metrics;
-    const rollLimit = holdPos ? limits.roll + 3 : limits.roll;
-    const yawLimit = holdPos ? limits.yawProxy + 0.04 : limits.yawProxy;
-    const pitchMinLimit = holdPos ? limits.pitchMin - 0.04 : limits.pitchMin;
-    const pitchMaxLimit = holdPos ? limits.pitchMax + 0.04 : limits.pitchMax;
+    const rollLimit = Math.min(22.5, holdPos ? limits.roll + 3 : limits.roll);
+    const yawLimit = Math.min(0.225, holdPos ? limits.yawProxy + 0.03 : limits.yawProxy);
+    const pitchMinLimit = Math.max(0.285, holdPos ? limits.pitchMin - 0.03 : limits.pitchMin);
+    const pitchMaxLimit = Math.min(0.795, holdPos ? limits.pitchMax + 0.03 : limits.pitchMax);
     if (Math.abs(pose.roll) > rollLimit || Math.abs(pose.yaw) > yawLimit
         || pose.pitch < pitchMinLimit || pose.pitch > pitchMaxLimit) {
         return fail(straight.code, straight.message, straight.state);
@@ -774,8 +777,12 @@ export function inspectFace(canvas, ctx, detection, limits = captureQuality, hol
     const briMax = holdLit ? Math.min(limits.severeBrightnessMax - 4, limits.brightnessMax + 13) : limits.brightnessMax;
     const clipMax = holdLit ? Math.min(limits.severeClipFraction - 0.01, limits.clipFraction + 0.03) : limits.clipFraction;
     const contrastMin = holdLit ? Math.max(limits.severeContrast + 1, limits.contrast - 2.5) : limits.contrast;
-    if (metrics.brightness < briMin || metrics.dark >= clipMax) {
-        const severe = metrics.brightness < limits.severeBrightnessMin || metrics.dark >= limits.severeClipFraction;
+    const effectiveBrightness = Number.isFinite(metrics.faceLuma)
+        ? Math.max(metrics.brightness, metrics.faceLuma * 0.94)
+        : metrics.brightness;
+    const cheeksWellLit = Number.isFinite(metrics.faceLuma) && metrics.faceLuma >= briMin + 18 && metrics.dark < 0.55;
+    if (effectiveBrightness < briMin || (!cheeksWellLit && metrics.dark >= clipMax)) {
+        const severe = effectiveBrightness < limits.severeBrightnessMin || (!cheeksWellLit && metrics.dark >= limits.severeClipFraction);
         return fail('INSUFFICIENT_LIGHTING', captureMessages.improveLighting, severe ? 'invalid' : 'adjust');
     }
     if (metrics.brightness > briMax || metrics.bright >= clipMax) {

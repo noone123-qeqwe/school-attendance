@@ -2784,7 +2784,7 @@ class QrAttendanceController extends Controller
         $signedQr = str_starts_with($request->token, 'aqr.')
             ? app(AttendanceQrTokenService::class)->inspect($request->token, $admittedId > 0) : null;
         if ($signedQr && $signedQr['status'] !== 'valid') {
-            return response()->json(['success' => false, 'message' => 'This QR is expired or no longer active. Please scan the current QR.'], 422);
+            return response()->json(['success' => false, 'code' => 'SCAN_EXPIRED', 'message' => 'This QR is expired or no longer active. Please scan the current QR.'], 422);
         }
         $cachedTokenMeta = !$signedQr ? Cache::get("session_prev_token_{$request->token}") : null;
         $cachedPrevSessionId = is_array($cachedTokenMeta) ? ($cachedTokenMeta['session_id'] ?? null) : $cachedTokenMeta;
@@ -2799,11 +2799,11 @@ class QrAttendanceController extends Controller
                 'token_hash' => hash('sha256', $request->token),
                 'user_id' => optional($request->user())->id,
             ]);
-            return response()->json(['success' => false, 'message' => 'QR session not found. Please scan a fresh QR code.'], 422);
+            return response()->json(['success' => false, 'code' => 'SCAN_EXPIRED', 'message' => 'QR session not found. Please scan a fresh QR code.'], 422);
         }
 
         if (!$signedQr && $session->qrTokens()->exists()) {
-            return response()->json(['success' => false, 'message' => 'This QR was replaced. Please scan the current QR.'], 422);
+            return response()->json(['success' => false, 'code' => 'SCAN_EXPIRED', 'message' => 'This QR was replaced. Please scan the current QR.'], 422);
         }
         $cachedRotatedAt = (is_array($cachedTokenMeta) && (int) ($cachedTokenMeta['session_id'] ?? 0) === (int) $session->id && isset($cachedTokenMeta['rotated_at']) && is_numeric($cachedTokenMeta['rotated_at']))
             ? (int) $cachedTokenMeta['rotated_at']
@@ -2811,7 +2811,7 @@ class QrAttendanceController extends Controller
         $tokenValidation = $signedQr || $admittedId === (int) $session->id
             ? ['valid' => true] : $session->validateCodeOrToken($request->token, null, self::QR_TTL_SECONDS, self::NETWORK_GRACE_SECONDS, $cachedRotatedAt);
         if (!$tokenValidation['valid']) {
-            return response()->json(['success' => false, 'message' => 'This QR code has expired (QR codes refresh every 15 seconds). Please scan the latest QR code displayed by your teacher.'], 422);
+            return response()->json(['success' => false, 'code' => 'SCAN_EXPIRED', 'message' => 'This QR code has expired (QR codes refresh every 15 seconds). Please scan the latest QR code displayed by your teacher.'], 422);
         }
 
         // Only check if the entire session has expired, not individual token expiry
@@ -2821,7 +2821,7 @@ class QrAttendanceController extends Controller
                 'session_ends_at' => $session->session_ends_at,
                 'now' => now(),
             ]);
-            return response()->json(['success' => false, 'message' => 'The attendance session has ended. Please get a new QR code.'], 422);
+            return response()->json(['success' => false, 'code' => 'CLASS_ENDED', 'message' => 'The attendance session has ended. Please get a new QR code.'], 422);
         }
 
         $user = $request->user();
@@ -2834,7 +2834,7 @@ class QrAttendanceController extends Controller
         }
         $period = app(AttendanceWindow::class)->forStudent($subject, $user);
         if (!$period->isOpen()) {
-            return response()->json(['success' => false, 'error_type' => 'outside_schedule', 'message' => $period->fullMessage()], 422);
+            return response()->json(['success' => false, 'error_type' => 'outside_schedule', 'code' => 'CLASS_ENDED', 'message' => $period->fullMessage()], 422);
         }
 
         // Don't clean up expired challenges here - that was causing the issue!
@@ -2877,7 +2877,7 @@ class QrAttendanceController extends Controller
             ));
 
             // Everything this check needs has to last as long as its ticket.
-            $window = $face ? $faceChallenge->attendanceSeconds($user, $session) + 15 : self::QR_SCAN_BUFFER_SECONDS;
+            $window = $face ? $faceChallenge->attendanceSeconds($user, $session) + FaceAttendanceChallenge::SEND_SECONDS + 15 : self::QR_SCAN_BUFFER_SECONDS;
             $cacheKey = 'webauthn_qr_challenge:'.$session->id.':'.app(FaceAttendanceChallenge::class)->bindingForAttendance($request);
             Cache::put($cacheKey, [
                 'challenge' => $challenge,
@@ -2889,7 +2889,7 @@ class QrAttendanceController extends Controller
             Cache::put($scanKey, $session->id, $window);
             // Extend an existing scan admission (strictly bounded by ADMIT_MAX_WINDOW_SECONDS)
             // so retries issued late in the window do not fail mid-verification.
-            $faceChallenge->extendAdmittedScan($request, $session, $request->token, $window + 5);
+            $faceChallenge->extendAdmittedScan($request, $session, $request->token);
 
             $liveGpsEnabled = app(\App\Services\FeatureFlagService::class)->enabled('feature.gps_verification');
             $liveCoords = $liveGpsEnabled ? $this->resolveClassroomCoords($session) : ['schoolLat' => null, 'schoolLng' => null];
@@ -2969,9 +2969,10 @@ class QrAttendanceController extends Controller
         $startedSessionId = Cache::get($scanKey);
         $admittedId = app(FaceAttendanceChallenge::class)->admittedSession($request, $request->token);
         $signedQr = str_starts_with($request->token, 'aqr.')
-            ? app(AttendanceQrTokenService::class)->inspect($request->token, $admittedId > 0 && $admittedId === (int) $startedSessionId) : null;
+            // Belongs to this student, browser and code, and is only written when a check was allowed to start.
+            ? app(AttendanceQrTokenService::class)->inspect($request->token, (int) $startedSessionId > 0) : null;
         if ($signedQr && $signedQr['status'] !== 'valid') {
-            return response()->json(['success' => false, 'message' => 'This QR is expired or no longer active. Please scan the current QR.'], 422);
+            return response()->json(['success' => false, 'code' => 'SCAN_EXPIRED', 'message' => 'This QR is expired or no longer active. Please scan the current QR.'], 422);
         }
         $cachedTokenMeta = !$signedQr ? Cache::get("session_prev_token_{$request->token}") : null;
         $cachedPrevSessionId = is_array($cachedTokenMeta) ? ($cachedTokenMeta['session_id'] ?? null) : $cachedTokenMeta;
@@ -2987,12 +2988,13 @@ class QrAttendanceController extends Controller
         }
 
         if (!$session) {
-            return response()->json(['success' => false, 'message' => 'This QR code is no longer active.'], 422);
+            return response()->json(['success' => false, 'code' => 'SCAN_EXPIRED', 'message' => 'This QR code is no longer active.'], 422);
         }
 
         if (!$signedQr && $session->qrTokens()->exists()) {
             return response()->json([
                 'success' => false,
+                'code' => 'SCAN_EXPIRED',
                 'message' => 'This QR was replaced. Please scan the current QR.',
             ], 422);
         }
@@ -3004,12 +3006,12 @@ class QrAttendanceController extends Controller
         $cacheKey = 'webauthn_qr_challenge:'.$session->id.':'.app(FaceAttendanceChallenge::class)->bindingForAttendance($request);
         $startedScanValid = $startedSessionId && (int) $startedSessionId === (int) $session->id && Cache::has($cacheKey);
         if (!$tokenValidation['valid'] && !$startedScanValid) {
-            return response()->json(['success' => false, 'message' => 'This QR code has expired (QR codes refresh every 15 seconds). Please scan the latest QR code displayed by your teacher.'], 422);
+            return response()->json(['success' => false, 'code' => 'SCAN_EXPIRED', 'message' => 'This QR code has expired (QR codes refresh every 15 seconds). Please scan the latest QR code displayed by your teacher.'], 422);
         }
 
         // Only check if the entire session has expired, not individual token expiry
         if (!$session->active || now()->gt($session->session_ends_at)) {
-            return response()->json(['success' => false, 'message' => 'The attendance session has ended. Please get a new QR code.'], 422);
+            return response()->json(['success' => false, 'code' => 'CLASS_ENDED', 'message' => 'The attendance session has ended. Please get a new QR code.'], 422);
         }
 
         // The per-student cached challenge has a bounded lifetime. A session
@@ -3069,7 +3071,7 @@ class QrAttendanceController extends Controller
         }
         $period = app(AttendanceWindow::class)->forStudent($subject, $user);
         if (!$period->isOpen()) {
-            return response()->json(['success' => false, 'error_type' => 'outside_schedule', 'message' => $period->fullMessage()], 422);
+            return response()->json(['success' => false, 'error_type' => 'outside_schedule', 'code' => 'CLASS_ENDED', 'message' => $period->fullMessage()], 422);
         }
 
         $noStore = ['Cache-Control' => 'private, no-store, max-age=0'];
@@ -3541,9 +3543,12 @@ class QrAttendanceController extends Controller
 
     private function faceCooldown(FaceVerificationAttemptLimiter $limiter, User $user, AttendanceSession $session): \Illuminate\Http\JsonResponse
     {
+        $seconds = $limiter->secondsUntilRetry($user, (int) $session->id);
+        $minutes = max(1, (int) ceil($seconds / 60));
+
         return response()->json(['success' => false, 'code' => 'FACE_ATTEMPTS_EXHAUSTED',
-            'message' => 'Too many unsuccessful camera checks. Wait before retrying, use device verification, or ask your teacher for help.'], 429)
-            ->header('Retry-After', (string) $limiter->secondsUntilRetry($user, (int) $session->id));
+            'message' => 'Too many face checks did not work. Try again in '.$minutes.' '.($minutes === 1 ? 'minute' : 'minutes').', or ask your teacher for help.'], 429)
+            ->header('Retry-After', (string) $seconds);
     }
 
     public function uploadFaceChunk(Request $request): \Illuminate\Http\JsonResponse
@@ -3635,7 +3640,8 @@ class QrAttendanceController extends Controller
         $challengeId = (string) $request->input('face_challenge', '');
         $binding = $challengeService->bindingForAttendance($request);
         $chunkStore = app(\App\Services\FaceChallengeChunkStore::class);
-        $turns = $challengeService->inspect($request, $session)['turns'] ?? [];
+        $ticket = $challengeService->inspect($request, $session);
+        $turns = $ticket['turns'] ?? [];
         $poses = $challengeService->consume($request, $session);
         $frames = $request->input('live_frames', []);
         $rawIndexed = $request->input('frames_by_index');
@@ -3643,10 +3649,13 @@ class QrAttendanceController extends Controller
         if (!$poses || (!$useChunked && count($frames ?? []) !== FaceAttendanceChallenge::FRAME_COUNT)) {
             $chunkStore->forgetAll((int) $user->id, $binding, $challengeId);
             $audit->record($user, $request, $sessionId, false, 'invalid_challenge_or_capture');
-            $limiter->recordFailure($user, $sessionId);
+            // Out of time is not a wrong face: nothing was compared, so it does not use up a try.
+            if ($ticket !== null) {
+                $limiter->recordFailure($user, $sessionId);
+            }
 
             return response()->json(['success' => false, 'code' => 'FACE_CHALLENGE_INVALID',
-                'message' => 'The camera check expired or was incomplete. Start a new scan.'], 422);
+                'message' => 'The face check ran out of time or was not complete. Start a new scan.'], 422);
         }
 
         try {

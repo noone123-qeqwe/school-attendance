@@ -1367,3 +1367,83 @@ test('the outline is followed between checks, never cleared by a miss, and stops
     await context.createOutlineSampler({ video, outline: null, wait: async ms => { clock += ms; } }).rest(50);
     assert.equal(clock - start, 50);
 });
+
+test('a slow check that misses once does not throw away the pictures taken so far', async () => {
+    const c = camera();
+    let checks = 0;
+    c.context.FaceLandmarker = { createFromOptions: async () => ({ detect() {
+        // The fake timer moves the clock: this check takes 800 ms.
+        c.context.setTimeout(() => {}, 800);
+        checks++;
+        return checks === 4 || checks === 5 ? { faceLandmarks: [] } : landmarks();
+    } }) };
+    const frames = await c.context.captureSequence({ ...c.options, livenessMode: true, quickCapture: true, confirmReview: false });
+    assert.equal(frames.length, 5);
+    assert.deepEqual(c.progress.filter((n, i) => i && n < c.progress[i - 1]), [], String(c.progress));
+});
+
+test('liveness limits accept natural handheld phone tilt and dark beards while staying inside server pose bounds', () => {
+    const c = camera(), canvas = c.options.canvas;
+    const baseData = canvas.getContext('2d').getImageData(0, 0, 240, 240).data;
+    const liveLimits = c.context.resolveCaptureLimits(c.context.captureQuality, { livenessMode: true });
+
+    // 1. Jet-black textured full beard on lower jaw/chin (with visible mouth) and well-lit cheeks
+    // does not fail INSUFFICIENT_LIGHTING even when >15% of lower core pixels are <= 8.
+    const beardedData = new Uint8ClampedArray(baseData);
+    for (let r = 148; r < 240; r++) {
+        for (let col = 0; col < 240; col++) {
+            const inLips = r >= 152 && r <= 178 && col >= 92 && col <= 148;
+            if (inLips) continue;
+            const idx = (r * 240 + col) * 4;
+            const hairVal = Math.max(3, Math.round(11 + 9 * Math.sin(col / 3.5) * Math.cos(r / 3.5)));
+            beardedData[idx] = beardedData[idx + 1] = beardedData[idx + 2] = hairVal;
+            beardedData[idx + 3] = 255;
+        }
+    }
+    const beardRes = c.context.inspectFace(canvas, { getImageData: () => ({ data: beardedData }) }, c.face, liveLimits);
+    assert.equal(beardRes.state, 'valid');
+    assert.equal(beardRes.lit, true);
+
+    // 2. 16-deg handheld phone roll passes under livenessMode while >23-deg roll is guided to straighten.
+    const rotatedKeypoints = deg => {
+        const rad = deg * Math.PI / 180;
+        const rot = (dx, dy) => ({
+            x: 0.5 + dx * Math.cos(rad) - dy * Math.sin(rad),
+            y: 0.5 + dx * Math.sin(rad) + dy * Math.cos(rad),
+        });
+        return [rot(-0.10, -0.08), rot(0.10, -0.08), rot(0.0, 0.02), rot(0.0, 0.12)];
+    };
+    const tilt16 = c.context.inspectFace(
+        canvas,
+        canvas.getContext('2d'),
+        { ...c.face, keypoints: rotatedKeypoints(16) },
+        liveLimits
+    );
+    assert.equal(tilt16.state, 'valid');
+    assert.equal(tilt16.positioned, true);
+
+    const tilt25 = c.context.inspectFace(
+        canvas,
+        canvas.getContext('2d'),
+        { ...c.face, keypoints: rotatedKeypoints(25) },
+        liveLimits,
+        { positioned: true }
+    );
+    assert.equal(tilt25.code, 'HEAD_POSITION_INVALID');
+
+    // 3. Hysteresis holdPos never lets yaw exceed server's 0.23 limit.
+    const overServerYaw = [
+        { x: 0.40, y: 0.42 },
+        { x: 0.60, y: 0.42 },
+        { x: 0.547, y: 0.50 }, // yawProxy = 0.047 / 0.20 = 0.235 > 0.23
+        { x: 0.50, y: 0.60 },
+    ];
+    const yawRes = c.context.inspectFace(
+        canvas,
+        canvas.getContext('2d'),
+        { ...c.face, keypoints: overServerYaw },
+        liveLimits,
+        { positioned: true }
+    );
+    assert.equal(yawRes.code, 'HEAD_POSITION_INVALID');
+});

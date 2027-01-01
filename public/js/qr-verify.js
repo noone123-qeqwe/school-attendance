@@ -769,7 +769,7 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
                 : (xhr2.status === 429
                     ? 'Too many verification attempts. Wait a few seconds and try again.'
                     : 'Unable to read server response. Please try again.');
-            if (isFace) handleFaceError(fallbackErrMsg);
+            if (isFace) handleFaceError(fallbackErrMsg, null, xhr2.status !== 419);
             else showFpError(fallbackErrMsg);
             return;
         }
@@ -853,15 +853,18 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
         }
 
         if (isFace) {
-            handleFaceError(response.message || 'Face verification failed. Please try again.', response.code);
+            handleFaceError(response.message || 'Face verification failed. Please try again.', response.code,
+                response.code === 'FACE_VERIFICATION_BUSY');
+        } else if (faceInsteadOf(response)) {
+            showFaceInstead(faceInsteadOf(response));
         } else {
-            showFpError(response.message || 'Clock-in failed. Please try again.');
+            showFpError(response.message || 'Clock-in failed. Please try again.', scanAgainLink(response.code));
         }
     };
     xhr2.onerror = function() {
         finishFaceDiagnostic('error');
-        if (isFace) handleFaceError('Network error while clocking in. Please try again.');
-        else showFpError('Network error while clocking in. Please try again.');
+        if (isFace) handleFaceError('No internet. Check your connection and try again.', null, true);
+        else showFpError('No internet. Check your connection and try again.');
     };
     xhr2.onabort = function() {
         finishFaceDiagnostic('cancelled');
@@ -877,6 +880,12 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
 function startBiometric() {
     var selector = document.getElementById('methodSelector');
     if (selector) selector.style.display = 'flex';
+
+    // The face check was fine and only the place was not. No need to scan again.
+    if (canSendAgain()) {
+        sendFaceCheck();
+        return;
+    }
 
     // Never automatically invoke a biometric prompt without explicit user interaction.
     if (ACTIVE_METHOD === 'face' && HAS_FACE_METHOD) {
@@ -947,6 +956,18 @@ function fingerprintNeedsFace() {
         return ['Fingerprint works in the app', __QR_CFG__.fingerprintAppOnlyText];
     }
     return null;
+}
+
+// The server may refuse a fingerprint that the page still offered.
+function faceInsteadOf(response) {
+    if (!HAS_FACE_METHOD) return null;
+    return response.code === 'FACE_REQUIRED' ? ['Show your face this time', response.message]
+        : response.code === 'FINGERPRINT_APP_ONLY' ? ['Fingerprint works in the app', response.message] : null;
+}
+
+function scanAgainLink(code) {
+    const href = __QR_CFG__.routes?.scan;
+    return code === 'SCAN_EXPIRED' && href ? { href, label: 'Scan the code again' } : undefined;
 }
 
 function showFaceInstead([title, text]) {
@@ -1075,6 +1096,7 @@ async function startFaceScan() {
     const faceDiagnosticStartedAt = performance.now();
     let finishFaceDiagnostic = () => {};
     showFaceIntro();
+    unsentFaceCheck = null;
     const attempt = new AbortController();
     faceAttempt = attempt;
     const { signal } = attempt;
@@ -1101,7 +1123,9 @@ async function startFaceScan() {
     status.textContent = 'Liveness check pending';
     setCameraStatus('Starting camera…', 'adjust');
     const startupTimeout = setTimeout(() => {
-        if (!signal.aborted) handleFaceError('Camera startup timed out. Check permissions and try again.');
+        if (signal.aborted) return;
+        handleFaceError(activeStream ? 'Loading took too long. Check your connection and try again.'
+            : 'The camera took too long to start. Check that the camera is allowed, then try again.');
     }, 30000);
     signal.addEventListener('abort', () => clearTimeout(startupTimeout), { once: true });
 
@@ -1156,7 +1180,11 @@ async function startFaceScan() {
         await Promise.all([video.play(), window.FaceCameraCapture.requestContinuousAutofocus(stream.getVideoTracks?.()[0])]);
         window.FaceCameraCapture.fitPreview?.(video);
         signal.throwIfAborted();
-        faceLighting?.start(stream);
+        faceLighting?.start(stream, {
+            video,
+            stage: video?.parentElement,
+            surround: video?.closest?.('.v-card, .qr-verify-card'),
+        });
         setCameraStatus('Preparing face detection…', 'searching');
 
         const [{ guidance, detector }, { response, options, optionsIssuedAt }] = await Promise.all([guidanceReady, optionsReady]);
@@ -1165,7 +1193,7 @@ async function startFaceScan() {
         if (options.gps_config) syncGeofenceConfig(options.gps_config);
         const challenge = options.face_challenge;
         if (!response.ok || !challenge?.id || challenge.poses?.length !== 5 || !challenge.expires_in) {
-            throw new Error(options.message || 'Unable to start the camera check. Please scan the QR again.');
+            throw Object.assign(new Error(options.message || 'Unable to start the camera check. Please scan the QR again.'), { refusal: options.code });
         }
         const chunkUrl = __QR_CFG__.routes?.verifyFaceChunk || null;
         const streamer = (chunkUrl && typeof guidance.createChunkStreamer === 'function')
@@ -1226,7 +1254,7 @@ async function startFaceScan() {
             startedAt: optionsIssuedAt,
             onGuide(message, state, done, side) {
                 if (ovalGuide) ovalGuide.dataset.state = state;
-                const direction = done ? 'Hold on…' : side ? 'Turn your head toward the arrow.' : 'Look straight at the camera.';
+                const direction = done ? 'Hold on…' : side ? 'Turn toward the arrow and hold.' : 'Look straight at the camera.';
                 if (instruction.textContent !== direction) instruction.textContent = direction;
                 setCameraStatus(message, state);
             },
@@ -1253,22 +1281,67 @@ async function startFaceScan() {
         const framePayload = await guidance.buildFaceLoginPayload({
             frames, streamer, startedAt: optionsIssuedAt, minElapsedMs: challenge.min_elapsed_ms, signal,
         });
-        await submitAttendance({
-            biometric_method: 'face',
-            face_challenge: challenge.id,
-            ...framePayload,
-            ...(turnFrames ? { turn_frames: turnFrames } : {}),
-            credential,
-        }, signal, finishFaceDiagnostic);
+        // The server waits 45 seconds longer than the page's own limit (FaceAttendanceChallenge::SEND_SECONDS).
+        unsentFaceCheck = {
+            until: optionsIssuedAt + (Number(challenge.expires_in) + 35) * 1000,
+            payload: {
+                biometric_method: 'face',
+                face_challenge: challenge.id,
+                ...framePayload,
+                ...(turnFrames ? { turn_frames: turnFrames } : {}),
+                credential,
+            },
+        };
+        await submitAttendance(unsentFaceCheck.payload, signal, finishFaceDiagnostic);
     } catch (error) {
         finishFaceDiagnostic(signal.aborted ? 'cancelled' : 'error');
         if (!signal.aborted) {
             const message = error.name === 'NotAllowedError'
                 ? 'Camera or device permission was declined. Try again or ask your teacher for help.'
                 : (error instanceof TypeError ? 'The camera check could not connect. Try again or use device verification.' : error.message);
-            handleFaceError(message || 'The camera check could not start. Try again or use device verification.');
+            handleFaceError(message || 'The camera check could not start. Try again or use device verification.', error.refusal);
         }
     }
+}
+
+// A finished face check that has not been accepted or refused yet, because of the internet or the location.
+var unsentFaceCheck = null;
+function canSendAgain() {
+    return Boolean(unsentFaceCheck) && performance.now() < unsentFaceCheck.until;
+}
+
+async function sendFaceCheck() {
+    const attempt = new AbortController();
+    stopCamera();
+    faceAttempt = attempt;
+    faceSubmitting = true;
+    ['vIcon', 'vTitle', 'vSub'].forEach(id => document.getElementById(id).style.display = 'none');
+    document.getElementById('retryFpBtn').style.display = 'none';
+    document.getElementById('faceScanArea').style.display = 'block';
+    document.getElementById('faceAttendanceNotice').hidden = true;
+    document.getElementById('faceCapturePanel').hidden = false;
+    ['btnCancelFace', 'btnRetryFace'].forEach(id => document.getElementById(id).hidden = true);
+    document.querySelectorAll('#methodSelector button').forEach(button => button.disabled = true);
+    hideMsg();
+    setCameraStatus('Sending your face check…', 'pulsing');
+    try {
+        await submitAttendance(unsentFaceCheck.payload, attempt.signal);
+    } catch (_) {
+        if (!attempt.signal.aborted) handleFaceError('The face check could not be sent. Try again.', null, true);
+    }
+}
+
+function showSendAgain(message) {
+    revealStatusHeader();
+    setIcon('#fef3c7', 'bi bi-wifi-off', '#d97706');
+    document.getElementById('vTitle').textContent = 'Not Sent Yet';
+    document.getElementById('vSub').textContent = 'Your face check is saved for a moment. You do not need to scan again.';
+    showMsg('err', message);
+    const btn = document.getElementById('retryFpBtn');
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Send again';
+    btn.onclick = () => canSendAgain() ? sendFaceCheck()
+        : handleFaceError('Too much time passed. Start a new scan.');
+    btn.style.display = 'flex';
 }
 
 function closeFaceStream() {
@@ -1303,8 +1376,19 @@ function resetFaceSubmission() {
     document.querySelectorAll('#methodSelector button').forEach(button => button.disabled = false);
 }
 
-function handleFaceError(message, code) {
+// `unsent`: the server gave no answer about this check, so it can be sent once more.
+function handleFaceError(message, code, unsent = false) {
     resetFaceSubmission();
+    if (unsent && canSendAgain()) {
+        showSendAgain(message);
+        return;
+    }
+    unsentFaceCheck = null;
+    document.getElementById('faceScanArea').style.display = 'block';
+    document.getElementById('retryFpBtn').style.display = 'none';
+    ['vIcon', 'vTitle', 'vSub'].forEach(id => document.getElementById(id).style.display = 'none');
+    // The camera cannot help here, so do not offer it.
+    document.getElementById('btnRetryFace').hidden = ['SCAN_EXPIRED', 'CLASS_ENDED', 'FACE_ATTEMPTS_EXHAUSTED'].includes(code);
     // The next scan asks for what this one was missing.
     if (code) faceGuidanceModulePromise?.then(mod => mod.noteScanResult?.(code)).catch(() => {});
     const oval = document.getElementById('faceOvalGuide');
@@ -1320,10 +1404,12 @@ function handleFaceError(message, code) {
         LIVE_POSE_MISMATCH: 'Face positioning needs adjustment',
         BIOMETRIC_MISMATCH: 'Face did not match.',
         IDENTITY_UNCERTAIN: 'Face match inconclusive.',
+        SCAN_EXPIRED: 'Scan the code again',
+        CLASS_ENDED: 'Check-in is closed',
+        FACE_ATTEMPTS_EXHAUSTED: 'Please wait',
     })[code] || 'Camera check incomplete';
     setCameraStatus('Camera check unsuccessful', 'err');
-    showMsg('err', '');
-    document.getElementById('vMsg').textContent = message;
+    showMsg('err', message, undefined, scanAgainLink(code));
 }
 
 window.addEventListener('pagehide', function () {
@@ -1350,6 +1436,7 @@ async function doFingerprint() {
     fingerprintController = controller;
     const signal = controller.signal;
     fingerprintInProgress = true;
+    unsentFaceCheck = null;
     stopCamera();
     const scanArea = document.getElementById('faceScanArea');
     if (scanArea) scanArea.style.display = 'none';
@@ -1385,7 +1472,8 @@ async function doFingerprint() {
         clearTimeout(lookupTimer);
         if (signal.aborted) return;
         if (!response.ok || !opts.success || !opts.challenge) {
-            showFpError(opts.message || 'Could not start verification for this attendance session. Try again or scan the current QR code.');
+            if (faceInsteadOf(opts)) showFaceInstead(faceInsteadOf(opts));
+            else showFpError(opts.message || 'Could not start verification for this attendance session. Try again or scan the current QR code.', scanAgainLink(opts.code));
             return;
         }
         var scanButton = document.getElementById('retryFpBtn');

@@ -1605,8 +1605,10 @@ html.oc-vh-locked body.biometric-flow-page {
         -webkit-overflow-scrolling: touch;
     }
     #cameraFaceEnrollment .face-camera-stage.is-active {
-        height: clamp(212px, 33svh, 296px);
+        height: clamp(260px, 50svh, 440px);
     }
+    /* The large picture matters more than the list while the student gets in position. */
+    #cameraFaceEnrollment[data-phase="capture"] .bio-verify-stages { display: none; }
     #cameraFaceEnrollment:is([data-phase="opening"], [data-phase="saving"], [data-phase="saved"]) .face-camera-stage {
         height: clamp(128px, 19svh, 184px);
     }

@@ -50,7 +50,7 @@ class FaceChallengeChunkStore
                 $payload['frame0'] = $frame0DataUri;
             }
             $ciphertext = Crypt::encryptString(json_encode($payload, JSON_THROW_ON_ERROR));
-            return Cache::put($this->key($userId, $binding, $challengeId, $index), $ciphertext, min(FaceAttendanceChallenge::ATTENDANCE_TURN_TTL_SECONDS, $ttlSeconds));
+            return Cache::put($this->key($userId, $binding, $challengeId, $index), $ciphertext, min(FaceAttendanceChallenge::ATTENDANCE_TURN_TTL_SECONDS + FaceAttendanceChallenge::SEND_SECONDS, $ttlSeconds));
         } catch (\Throwable) {
             return false;
         }

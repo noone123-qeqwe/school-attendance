@@ -83,7 +83,36 @@ class HeadTurnTests(unittest.TestCase):
             self.assertEqual(result["code"], "HEAD_TURN_FAILED")
 
     def test_first_picture_must_look_straight_ahead(self):
+        self.assertEqual(self.execute(seen(16), [seen(45)], [seen(-45)], [seen(45)])["code"], "HEAD_TURNS_PASSED")
         self.assertEqual(self.execute(seen(25), [seen(60)], [seen(-40)], [seen(60)])["code"], "LIVE_POSE_MISMATCH")
+
+    def test_find_face_recovers_harsh_side_shadow_via_multiscale_fallback(self):
+        import cv2
+        canvas = np.zeros((720, 960, 3), dtype=np.uint8)
+        canvas[:, :480] = 175
+        canvas[:, 480:] = 18
+        ok, enc = cv2.imencode(".jpg", canvas)
+        self.assertTrue(ok)
+        scaled_480 = 480.0 / 960.0
+        raw_det = np.array([[150.0, 90.0, 140.0, 180.0,
+                             190.0, 150.0, 250.0, 150.0, 220.0, 185.0,
+                             196.0, 225.0, 244.0, 225.0, 0.82]], dtype=np.float32)
+
+        calls = []
+
+        def fake_detect(img, det, scale, w, h, state, denoise=False):
+            calls.append((round(scale, 3), denoise, round(float(img.std()), 1)))
+            if abs(scale - scaled_480) < 1e-3:
+                return raw_det
+            return None
+
+        with mock.patch.object(m, "_detect_at_scale", side_effect=fake_detect):
+            image, found = turn._find_face(enc.tobytes(), self.detector, [None], m)
+
+        self.assertGreaterEqual(len(calls), 4)
+        self.assertEqual(image.shape, (720, 960, 3))
+        self.assertAlmostEqual(float(found[0]), 150.0 / scaled_480, places=2)
+        self.assertAlmostEqual(float(found[4]), 190.0 / scaled_480, places=2)
 
     def test_the_turn_and_the_same_head_must_be_in_one_picture(self):
         self.rec.match.return_value = .36

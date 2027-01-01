@@ -431,6 +431,153 @@ class FrontalMatcherTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "LIVE_IMAGE_BLURRY"):
             m._validate_aligned_crop(flat_blur, "LIVE", native_face_dim=68.0)
 
+    def test_newly_shaved_and_bearded_upper_face_anchor_and_ambient_cast_normalization(self):
+        # 1. Shaving a full dark beard vs growing a beard (rows 74..112) must leave upper-mid skin
+        # luminance normalization invariant so facial hair changes never shift eye/cheek gamma.
+        base = m.np.full((112, 112, 3), (105, 128, 154), dtype=m.np.uint8)
+        bearded = base.copy()
+        bearded[74:, :] = 16
+        newly_shaved = base.copy()
+        newly_shaved[74:, :] = (112, 136, 164)
+        norm_bearded = m.cv2.cvtColor(m.normalize_face_lighting(bearded), m.cv2.COLOR_BGR2GRAY)
+        norm_shaved = m.cv2.cvtColor(m.normalize_face_lighting(newly_shaved), m.cv2.COLOR_BGR2GRAY)
+        self.assertLess(abs(float(norm_bearded[30:74, 22:90].mean()) - float(norm_shaved[30:74, 22:90].mean())), 2.0)
+
+        # 2. _inner_face_tone_stats does not penalize a well-lit face with a dark beard.
+        beard_gray = m.cv2.cvtColor(bearded, m.cv2.COLOR_BGR2GRAY)
+        _, eff_mean, _ = m._inner_face_tone_stats(beard_gray)
+        self.assertGreater(eff_mean, 115.0)
+
+        # 3. Extreme warm tungsten and cool blue screen ambient casts are damped toward plausible chroma.
+        warm = m.np.clip(base.astype(m.np.float32) * m.np.array([0.58, 1.0, 1.42]), 0, 255).astype(m.np.uint8)
+        cool = m.np.clip(base.astype(m.np.float32) * m.np.array([1.42, 1.0, 0.62]), 0, 255).astype(m.np.uint8)
+        raw_warm_b = float(m.cv2.cvtColor(warm, m.cv2.COLOR_BGR2LAB)[:, :, 2].mean())
+        norm_warm_b = float(m.cv2.cvtColor(m.normalize_face_lighting(warm), m.cv2.COLOR_BGR2LAB)[:, :, 2].mean())
+        raw_cool_b = float(m.cv2.cvtColor(cool, m.cv2.COLOR_BGR2LAB)[:, :, 2].mean())
+        norm_cool_b = float(m.cv2.cvtColor(m.normalize_face_lighting(cool), m.cv2.COLOR_BGR2LAB)[:, :, 2].mean())
+        self.assertLess(abs(norm_warm_b - norm_cool_b), abs(raw_warm_b - raw_cool_b) * 0.72)
+
+    def test_natural_handheld_pose_roll_and_arms_length_distance_pass_while_extremes_fail(self):
+        # 1. ~21.5 deg handheld phone roll (dy / eye_length ~= 0.37) passes landmark geometry;
+        # extreme 29 deg roll (dy / eye_length ~= 0.48) fails with LIVE_POSE_MISMATCH.
+        ok_roll = [100, 100, 240, 300, 160, 190, 260, 230, 205, 255, 175, 310, 235, 330, 0.96]
+        yaw_r, pitch_r = m._check_landmark_geometry(ok_roll, 100, 100, 240, 300, "LIVE")
+        self.assertTrue(abs(yaw_r) < 0.23 and 0.28 <= pitch_r <= 0.80)
+        bad_roll = [100, 100, 240, 300, 160, 180, 250, 230, 205, 255, 175, 310, 235, 330, 0.96]
+        with self.assertRaisesRegex(ValueError, "LIVE_POSE_MISMATCH"):
+            m._check_landmark_geometry(bad_roll, 100, 100, 240, 300, "LIVE")
+
+        # 2. Natural downward phone gaze (pitch=0.78) and slight yaw (0.21) pass _frontal_frame,
+        # while excessive yaw (0.26) or downward pitch (0.84) fail closed.
+        clean_img = self.images[0].copy()
+        yy, xx = m.np.mgrid[0:112, 0:112]
+        sharp = m.cv2.cvtColor((120 + 25 * m.np.sin(xx / 2.0) * m.np.cos(yy / 2.0)).astype(m.np.uint8), m.cv2.COLOR_GRAY2BGR)
+        with patch.object(m, "inspect_attendance_frame", return_value=((0.21, 0.78), (0.5, 0.5, 0.42, 0.48), clean_img, sharp, None, 120.0)):
+            pose_out = m._frontal_frame(b"x", None, None, None)[0]
+            self.assertEqual(pose_out, (0.21, 0.78))
+        for bad_pose in [(0.26, 0.55), (0.0, 0.84), (0.0, 0.24)]:
+            with patch.object(m, "inspect_attendance_frame", return_value=(bad_pose, (0.5, 0.5, 0.42, 0.48), clean_img, sharp, None, 120.0)):
+                with self.assertRaisesRegex(ValueError, "LIVE_POSE_MISMATCH"):
+                    m._frontal_frame(b"x", None, None, None)
+
+    def test_multi_frame_quality_weighted_fusion_rescues_single_blink_dip_and_blocks_splice_attack(self):
+        # Construct 5 distinct orthogonal-plus-signal live embeddings so fusion cancels per-frame noise.
+        rng = m.np.random.default_rng(91)
+        ref_vec = m.np.zeros((1, 128), dtype=m.np.float32)
+        ref_vec[0, 0] = 1.0
+        live_vecs = []
+        for idx, signal_w in enumerate([0.66, 0.65, 0.53, 0.64, 0.67]):
+            v = m.np.zeros((1, 128), dtype=m.np.float32)
+            v[0, 0] = signal_w
+            v[0, 10 + idx] = m.math.sqrt(max(0.01, 1.0 - signal_w * signal_w)) * 0.25
+            v[0, 1] = 0.70  # shared intra-session look (e.g. newly shaved + glasses)
+            v /= float(m.np.linalg.norm(v))
+            live_vecs.append(v)
+
+        def real_cosine(a, b, _mode):
+            af = m.np.asarray(a, dtype=m.np.float64).reshape(-1)
+            bf = m.np.asarray(b, dtype=m.np.float64).reshape(-1)
+            return float(m.np.dot(af, bf) / (m.np.linalg.norm(af) * m.np.linalg.norm(bf)))
+
+        self.rec.match.side_effect = real_cosine
+        self.rec.feature.side_effect = lambda *_args, **_kw: live_vecs.pop(0)
+        req = dict(self.req, reference_embeddings=[m.encode_embedding(ref_vec)])
+        with patch.object(m, "distinct_score", side_effect=lambda a, b: real_cosine(a, b, 0)):
+            live_copy = [v.copy() for v in live_vecs]
+            out = self.execute(req)
+            self.assertTrue(out["match"])
+            self.assertEqual(out["code"], "MATCH")
+            self.assertGreaterEqual(out["similarity"], 0.388)
+
+            # Chunked and full verification must agree bit-for-bit on fused decision & score.
+            live_vecs = [v.copy() for v in live_copy]
+            raw = req["frames_b64"]
+            chunk = self.execute(dict(req, mode="extract_samples", frames_by_index={"0": raw[0], "1": raw[1]}))
+            self.assertTrue(chunk["ok"])
+            chunk_req = dict(req, frames_by_index={str(i): raw[i] for i in range(2, 5)}, precomputed_samples=chunk["samples"])
+            del chunk_req["frames_b64"]
+            self.assertEqual(self.execute(chunk_req), out)
+
+            # Splice attack (frame 2 is a different person scoring < per_frame_floor) must fail closed.
+            impostor = m.np.zeros((1, 128), dtype=m.np.float32)
+            impostor[0, 77] = 1.0
+            spliced = [live_copy[0], live_copy[1], impostor, live_copy[3], live_copy[4]]
+            live_vecs = [v.copy() for v in spliced]
+            bad_out = self.execute(req)
+            self.assertFalse(bad_out["match"])
+
+        # Enrollment orders [sharpest, most_diverse_companion, remaining] using exactly 3 match calls.
+        self.rec.feature.side_effect = [
+            m.np.array([[1.0, 0.2] + [0.0] * 126], dtype=m.np.float32),
+            m.np.array([[1.0, 0.0] + [0.0] * 126], dtype=m.np.float32),  # sharpest (index 1, focus 65)
+            m.np.array([[0.8, 0.6] + [0.0] * 126], dtype=m.np.float32),  # most diverse from index 1!
+        ]
+        self.rec.match.reset_mock()
+        self.rec.match.side_effect = real_cosine
+        with patch.object(m, "distinct_score", side_effect=lambda a, b: real_cosine(a, b, 0)):
+            enr_out = self.execute(self.enroll())
+            self.assertTrue(enr_out["valid"])
+            self.assertEqual(self.rec.match.call_count, 3)
+            self.assertEqual(enr_out["reference_index"], 1)
+            second_vec = m.decode_embedding(enr_out["computed_reference_embeddings"][1])
+            self.assertAlmostEqual(float(second_vec[0, 1]), 0.6, places=4)
+
+    def test_shadow_balanced_multiscale_detection_recovers_missed_face_and_preserves_bystander_veto(self):
+        image = m.np.full((720, 960, 3), 120, dtype=m.np.uint8)
+        before = image.copy()
+        face = m.np.array([260, 210, 220, 290, 315, 310, 415, 310, 365, 370, 325, 435, 405, 435, 0.81], dtype=m.np.float32)
+
+        class ShadowOnlyDetector:
+            def __init__(self, count=1):
+                self.threshold = 0.90
+                self.count = count
+
+            def setScoreThreshold(self, val):
+                self.threshold = val
+
+            def setInputSize(self, size):
+                self.size = size
+
+            def detect(self, seen):
+                if self.threshold < 0.85 and max(self.size) <= 480:
+                    sc = max(self.size) / 960.0
+                    scaled = face.copy()
+                    scaled[:14] *= sc
+                    return 0, m.np.stack([scaled] * self.count)
+                return 0, None
+
+        det_single = ShadowOnlyDetector(1)
+        found, w, h = m.detect_primary_face(image, det_single, "LIVE")
+        self.assertEqual((w, h), (960, 720))
+        self.assertEqual(det_single.threshold, 0.90)
+        self.assertTrue(m.np.array_equal(image, before))
+        m.np.testing.assert_allclose(found[:4], face[:4], rtol=1e-3, atol=1.5)
+
+        det_multi = ShadowOnlyDetector(2)
+        with self.assertRaisesRegex(ValueError, "LIVE_MULTIPLE_FACES"):
+            m.detect_primary_face(image, det_multi, "LIVE")
+        self.assertEqual(det_multi.threshold, 0.90)
+
 
 class GrainyCameraDetectionTest(unittest.TestCase):
     """Heavy sensor grain is smoothed for face location only."""

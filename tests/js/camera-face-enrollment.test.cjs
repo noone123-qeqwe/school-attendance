@@ -110,7 +110,7 @@ function createFakeDom(options = {}) {
     makeElement('div', 'cameraFaceStage');
     makeElement('button', 'cameraFaceSaveBtn', { hidden: true, textContent: 'Register face' });
     makeElement('button', 'cameraFaceRetakeBtn', { hidden: true, textContent: 'Retake scan' });
-    makeElement('button', 'cameraFaceRetryLivenessBtn', { hidden: true, textContent: 'Retry liveness check' });
+    makeElement('button', 'cameraFaceRetryLivenessBtn', { hidden: true, textContent: 'Try again' });
     makeElement('button', 'cameraFaceStartOverBtn', { hidden: true, textContent: 'Start over' });
     makeElement('button', 'cameraFaceCancelBtn', { hidden: true, textContent: 'Cancel capture' });
     makeElement('p', 'cameraFaceStatus');
@@ -136,7 +136,6 @@ function createFakeDom(options = {}) {
     makeElement('div', 'cameraFaceErrorBox', { hidden: true });
     makeElement('strong', 'cameraFaceErrorTitle');
     makeElement('p', 'cameraFaceErrorText');
-    makeElement('div', 'cameraFaceErrorCode', { hidden: true });
     makeElement('div', 'cameraFaceSlowBanner', { hidden: true });
     makeElement('span', 'faceEnrollmentStatusBadge');
     makeElement('div', 'faceEnrollmentDateLabel');
@@ -370,7 +369,7 @@ test('local live mode captures once with blink prompts, submits the reviewed sam
     assert.equal(h.elementsById.get('cameraFaceStartBtn').hidden, false);
     assert.equal(h.elementsById.get('cameraFaceRetryLivenessBtn').hidden, true);
     assert.equal(h.elementsById.get('cameraFaceErrorBox').hidden, false);
-    assert.ok(h.elementsById.get('cameraFaceErrorCode').textContent.includes('FACE_GLARE_DETECTED'));
+    assert.ok(h.elementsById.get('cameraFaceErrorBox').dataset.code.includes('FACE_GLARE_DETECTED'));
 
     // Checklist invariant: never more than 1 stage active simultaneously
     for (const activeList of h.activeStagesSeen) {
@@ -389,7 +388,7 @@ test('local live mode captures once with blink prompts, submits the reviewed sam
     assert.equal(h.captureCalls.length, 2, 'Each attempt captures exactly once');
 });
 
-test('slow banner waits 6s into server verification (never at 2-3s) and times out cleanly at 20s with LIVENESS_NETWORK_TIMEOUT', async () => {
+test('slow banner waits 6s into server verification (never at 2-3s) and times out cleanly at 35s with LIVENESS_NETWORK_TIMEOUT', async () => {
     let completeResolve;
     const h = createFakeDom({
         fetch: async (url, init) => {
@@ -441,10 +440,12 @@ test('slow banner waits 6s into server verification (never at 2-3s) and times ou
     assert.equal(h.elementsById.get('cameraFaceSlowBanner').hidden, false);
     assert.equal(h.elementsById.get('cameraFaceCancelBtn').hidden, false);
 
-    // At 20s total: times out cleanly with LIVENESS_NETWORK_TIMEOUT and offers a fresh scan
+    // At 35s total: times out cleanly with LIVENESS_NETWORK_TIMEOUT and offers a fresh scan
     await h.advance(14500);
+    assert.equal(h.root.dataset.phase, 'saving', 'the server alone may need 20 seconds');
+    await h.advance(15000);
     assert.equal(h.root.dataset.phase, 'idle');
-    assert.ok(h.elementsById.get('cameraFaceErrorCode').textContent.includes('LIVENESS_NETWORK_TIMEOUT'));
+    assert.ok(h.elementsById.get('cameraFaceErrorBox').dataset.code.includes('LIVENESS_NETWORK_TIMEOUT'));
     assert.equal(h.elementsById.get('cameraFaceStartBtn').hidden, false);
     void completeResolve;
 });
@@ -560,4 +561,83 @@ test('a face that another account already has is refused with its own title and 
     assert.equal(h.elementsById.get('cameraFaceErrorBox').hidden, false);
     assert.equal(h.elementsById.get('cameraFaceErrorTitle').textContent, 'Face already registered');
     assert.equal(h.elementsById.get('cameraFaceErrorText').textContent, message);
+});
+
+const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+
+function registration(answers = {}) {
+    const calls = [];
+    const h = createFakeDom({
+        fetch: async (url, init) => {
+            const name = ['/enroll/session', '/enroll/complete', '/enroll/status', '/session/cancel'].find(part => url.includes(part));
+            calls.push({ name, body: init?.body });
+            if (answers[name]) return answers[name](init, calls);
+            if (name === '/enroll/session') return reply({ success: true, session_id: 's', provider: 'local_live' });
+            return reply({ success: true, enrolled: name === '/enroll/complete' });
+        },
+    });
+    const button = id => h.elementsById.get(id);
+    return { ...h, calls, tap: async id => { button(id).click(); await h.flush(60); } };
+}
+
+const neverAnswers = init => new Promise((_, reject) => init.signal.addEventListener('abort', () =>
+    reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }))));
+
+test('registration gives the student time and a countdown before the first picture', async () => {
+    const h = registration();
+    await h.tap('cameraFaceStartBtn');
+    const options = h.captureCalls[0];
+    assert.equal(options.getReadyMs, 3000);
+    assert.equal(options.expiresIn, 150);
+    const label = h.elementsById.get('cameraFaceGuide').querySelector('span');
+    options.onProgress(0);
+    options.onGuide('Get ready · 3…', 'valid', 'Get ready', 3, {});
+    assert.equal(label.textContent, 'Get ready · 3');
+    assert.equal(h.elementsById.get('cameraFacePoseInstruction').textContent, '');
+});
+
+test('a save without an answer ends as saved when the server did save it', async () => {
+    const h = registration({ '/enroll/complete': neverAnswers, '/enroll/status': () => reply({ success: true, enrolled: true }) });
+    await h.tap('cameraFaceStartBtn');
+    await h.tap('cameraFaceSaveBtn');
+    await h.advance(35000);
+    await h.flush(60);
+    assert.equal(h.root.dataset.phase, 'saved');
+    assert.equal(h.elementsById.get('cameraFaceErrorBox').hidden, true);
+});
+
+test('cancelling a running check does not offer the used pictures again', async () => {
+    const h = registration({ '/enroll/complete': neverAnswers });
+    await h.tap('cameraFaceStartBtn');
+    await h.tap('cameraFaceSaveBtn');
+    await h.tap('cameraFaceCancelBtn');
+    assert.equal(h.root.dataset.phase, 'idle');
+    assert.equal(h.elementsById.get('cameraFaceSaveBtn').hidden, true);
+    assert.equal(h.calls.at(-1).name, '/enroll/status', 'the server may have finished saving');
+});
+
+test('cancelling before the pictures were sent keeps them', async () => {
+    const h = registration({ '/enroll/session': neverAnswers });
+    await h.tap('cameraFaceStartBtn');
+    await h.tap('cameraFaceSaveBtn');
+    await h.tap('cameraFaceCancelBtn');
+    assert.equal(h.root.dataset.phase, 'review');
+});
+
+test('a face saved after a cancel can be replaced instead of being refused for ever', async () => {
+    const replace = [];
+    const h = registration({
+        '/enroll/session': init => {
+            replace.push(JSON.parse(init.body).replace_existing);
+            return replace.at(-1) ? reply({ success: true, session_id: 's', provider: 'local_live' })
+                : reply({ success: false, error_code: 'LIVENESS_SESSION_MISMATCH', message: 'Confirm.' }, 409);
+        },
+        '/enroll/status': () => reply({ success: true, enrolled: true }),
+    });
+    await h.tap('cameraFaceStartBtn');
+    await h.tap('cameraFaceSaveBtn');
+    assert.match(h.elementsById.get('cameraFaceErrorText').textContent, /already saved/);
+    await h.tap('cameraFaceRetryLivenessBtn');
+    assert.deepEqual(replace, [false, true]);
+    assert.equal(h.root.dataset.phase, 'saved');
 });

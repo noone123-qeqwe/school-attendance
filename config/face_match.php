@@ -9,7 +9,7 @@ return [
     'daemon_idle_unload' => max(30, (int) env('FACE_MATCH_IDLE_UNLOAD', 300)),
     'threads' => (string) env('FACE_MATCH_THREADS', '1'),
     'diagnostics' => (bool) env('FACE_MATCH_DIAGNOSTICS', false),
-    'reference_cache_ttl' => max(0, (int) env('FACE_MATCH_REFERENCE_CACHE_TTL', 86400)),
+    'reference_cache_ttl' => max(0, (int) env('FACE_MATCH_REFERENCE_CACHE_TTL', 14 * 86400)),
     // Face check-in for students with consent and a saved face. Set to false to switch it off.
     'attendance_enabled' => (bool) env('FACE_ATTENDANCE_LIVENESS_ENABLED', true),
     'attendance_pad_threshold' => env('FACE_ATTENDANCE_PAD_THRESHOLD', 0.90),

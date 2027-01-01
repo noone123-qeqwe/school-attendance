@@ -114,3 +114,50 @@ test('the turn arrow stands beside the face, at its height, and never leaves the
     }
     assert.equal(placeArrow(null, view, true).y, 260, 'without a known face it is in the middle');
 });
+
+test('the turn arrow stays inside a box that cuts off the sides of the camera picture', () => {
+    // Device authorization on a laptop: a square box around a wide picture.
+    const view = { offsetLeft: -189, offsetTop: 0, clientWidth: 864, clientHeight: 486, parentElement: { clientWidth: 486, clientHeight: 486 } };
+    for (const face of [{ x: 243, y: 243, rx: 105 }, { x: 170, y: 243, rx: 140 }, null]) for (const left of [true, false]) {
+        const { x, y } = placeArrow(face, view, left);
+        assert.ok(x - 28 >= 0 && x + 28 <= 486 && y - 28 >= 0 && y + 28 <= 486, JSON.stringify({ face, left, x, y }));
+    }
+});
+
+test('a slow worker still traces the face, and learned edges are carried without a tracer', async () => {
+    let clock = 0, asked = 0;
+    const real = [globalThis.document, performance.now], lines = [];
+    globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage() {} }) }) };
+    performance.now = () => clock;
+    try {
+        const video = { readyState: 4, videoWidth: 480, videoHeight: 640, get currentTime() { return clock / 1000; } };
+        const points = [[.4, .4], [.6, .4], [.5, .5], [.5, .6]].map(([x, y]) => ({ x, y }));
+        const edge = { cx: .5, cy: .5, rx: .1, ry: .1, tilt: 0, traced: true };
+        const make = trace => createOutlineSampler({
+            video, outline: { ready: false, track(face) { lines.push(face); } }, wait: async () => {},
+            detect: () => [{ keypoints: points }], measure: () => ({ turn: 0, plain: true }), trace,
+        });
+        let answer = null;
+        const sampler = make(() => { asked++; return new Promise(resolve => { answer = () => resolve(edge); }); });
+        for (let i = 0; i < 400; i++) {
+            clock += 40; sampler.look();
+            // Every answer takes 320 ms.
+            if (answer && i % 8 === 7) { answer(); answer = null; await new Promise(resolve => setImmediate(resolve)); }
+        }
+        assert.ok(asked >= 5, asked + ' questions');
+        const turns = make(undefined);
+        turns.learn(edge, { keypoints: points }, clock);
+        clock += 40; turns.look();
+        assert.equal(lines.at(-1).traced, true);
+    } finally { [globalThis.document, performance.now] = real; }
+});
+
+test('closing while a question is open does not load the page model', async () => {
+    const { seen, options } = setup(() => null);
+    const client = await createLandmarkClient({ ...options, answerMs: 5000 });
+    const open = client.detect('a');
+    await null; await null; await null;
+    client.close();
+    await assert.rejects(open, { name: 'AbortError' });
+    assert.equal(seen.fallbacks, 0);
+});

@@ -242,16 +242,17 @@ export function carryOutline(face, from, to, width, height) {
  * `trace` finds the edge of the face. It is slower, so it runs a few times a second and the
  * detector carries its line along in between. Without it, `measure` gives a plain head shape.
  */
-export function createOutlineSampler({ video, outline, detect, measure, trace, wait, tooSlowMs = 28, stepMs = 33, traceTooSlowMs = 110, patientMs = 150 }) {
+export function createOutlineSampler({ video, outline, detect, measure, trace, wait, tooSlowMs = 28, stepMs = 33, traceTooSlowMs = 110, askTooSlowMs = 700, patientMs = 150 }) {
     const view = document.createElement('canvas');
     const ctx = view.getContext('2d');
     let cost = 8, looks = 0, off = !outline || !ctx, slow = false, lastTime = -1;
     let tracing = Boolean(trace), traceCost = 0, traces = 0, triedAt = -Infinity, anchor = null, asking = false;
 
-    const traced = (edge, took) => {
+    // An answer from beside the page may take longer: it does not hold anything up.
+    const traced = (edge, took, limit = traceTooSlowMs) => {
         // The first trace includes one-time setup.
         if (edge && traces++) traceCost += (took - traceCost) * (traces > 2 ? .3 : 1);
-        if (traceCost > traceTooSlowMs) tracing = false;
+        if (traceCost > limit) tracing = false;
     };
     const keep = (edge, face, width, height, now) => {
         anchor = { edge, points: face.keypoints, at: now, turn: measure(face, width, height)?.turn || 0 };
@@ -271,7 +272,7 @@ export function createOutlineSampler({ video, outline, detect, measure, trace, w
                 const { width: w, height: h } = image;
                 edge.then(found => {
                     if (found && !off) keep(found, face, w, h, now);
-                    traced(found, performance.now() - started);
+                    traced(found, performance.now() - started, askTooSlowMs);
                 }, () => { tracing = false; }).finally(() => { asking = false; });
             } else {
                 if (edge) keep(edge, face, image.width, image.height, now);

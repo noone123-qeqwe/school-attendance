@@ -445,6 +445,10 @@ class FaceMatcherOptimizationTest extends TestCase
             $this->assertTrue($cache->matchesCurrentEnrollment((int) $student->id, [$axis(0)]));
             $this->assertFalse($cache->matchesCurrentEnrollment((int) $student->id, [$axis(1)]));
             $this->assertNull($cache->matchesCurrentEnrollment((int) $student->id + 999, [$axis(0)]));
+
+            // 7. Default adaptive reference cache retention spans 14 days so verified recent looks
+            // survive MWF/TTh class schedules and weekends until invalidated by re-enrollment.
+            $this->assertSame(14 * 86400, (int) config('face_match.reference_cache_ttl'));
         } finally {
             @unlink($dummy);
         }

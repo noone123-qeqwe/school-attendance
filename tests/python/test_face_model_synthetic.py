@@ -185,3 +185,24 @@ class SyntheticFaceModelTests(unittest.TestCase):
                 result, _ = matcher.handle_request(request, self.runtime)
                 self.assertFalse(result.get("ok", False))
                 self.assertIn(result.get("code"), ("LIVENESS_FAILED", "LIVENESS_UNCERTAIN"))
+
+    def test_newly_shaved_from_bearded_enrollment_matches_across_color_casts_and_phone_tilt(self):
+        from synthetic_face_fixture import change_look
+        cv, np = matcher.cv2, matcher.np
+        bearded_enrolled = self.feature(change_look(self.image, "beard"))
+        newly_shaved_glasses = change_look(self.image, "glasses")
+        warm = np.clip(newly_shaved_glasses.astype(np.float32) * np.array([0.66, 1.02, 1.30]), 0, 255).astype(np.uint8)
+        rot = cv.getRotationMatrix2D((320.0, 305.0), 18.0, 1.0)
+        tilted_warm = cv.warpAffine(warm, rot, (640, 640), flags=cv.INTER_LINEAR,
+                                    borderMode=cv.BORDER_CONSTANT, borderValue=(105, 110, 118))
+        backlit = newly_shaved_glasses.copy()
+        bg_mask = (backlit[:, :, 0] > 95) & (backlit[:, :, 2] < 130)
+        backlit = np.clip(backlit.astype(np.float32) * 0.42 + 6.0, 0, 255).astype(np.uint8)
+        backlit[bg_mask] = 232
+
+        for label, probe_img in [("newly shaved + glasses", newly_shaved_glasses),
+                                 ("newly shaved + glasses + warm tungsten + 18deg tilt", tilted_warm),
+                                 ("newly shaved + glasses + backlit window", backlit)]:
+            with self.subTest(condition=label):
+                score = matcher.best_reference_score([bearded_enrolled], self.feature(probe_img), self.recognizer)
+                self.assertGreaterEqual(score, 0.363 + 0.025)
