@@ -131,8 +131,8 @@
                         <button type="button" class="term-btn" onclick="copyTerminalLogs(this)" title="Copy logs to clipboard">
                             <i class="bi bi-clipboard"></i> Copy
                         </button>
-                        <button type="button" class="term-btn" onclick="clearTerminalLogs()" title="Clear terminal">
-                            <i class="bi bi-trash"></i>
+                        <button type="button" class="term-btn" onclick="clearTerminalLogs()" title="Clear terminal" aria-label="Clear terminal logs">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>

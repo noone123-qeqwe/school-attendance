@@ -576,7 +576,7 @@ body:has(.modal.show) .bulk-action-bar { display: none; }
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body image-modal-body" style="padding: 12px; background: var(--tf-bg); text-align: center;">
-                <img id="modalImage" src="" alt="Attachment" style="max-width: 100%; max-height: calc(var(--oc-usable-h, 100svh) - 240px); object-fit: contain;">
+                <img id="modalImage" alt="Attachment" hidden style="max-width: 100%; max-height: calc(var(--oc-usable-h, 100svh) - 240px); object-fit: contain;">
             </div>
             <div class="modal-footer" style="justify-content: center; flex-shrink: 0;">
                 <button type="button" class="tf-btn tf-btn-ghost" data-bs-dismiss="modal">
@@ -615,11 +615,25 @@ function getStudentInitials(name) {
 function viewImage(imageUrl, imageName) {
     const safeUrl = safeExcuseUrl(imageUrl);
     if (!safeUrl) return;
-    document.getElementById('modalImage').src = safeUrl;
+    const modalImg = document.getElementById('modalImage');
+    const modalEl = document.getElementById('imageViewerModal');
+    if (modalImg) {
+        modalImg.src = safeUrl;
+        modalImg.hidden = false;
+    }
     document.getElementById('imageTitle').textContent = imageName || 'Attachment Preview';
     document.getElementById('downloadLink').href = safeUrl;
     document.getElementById('downloadLink').download = imageName || 'attachment';
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('imageViewerModal')).show();
+    if (modalEl && !modalEl.dataset.resetBound) {
+        modalEl.dataset.resetBound = '1';
+        modalEl.addEventListener('hidden.bs.modal', () => {
+            if (modalImg) {
+                modalImg.hidden = true;
+                modalImg.removeAttribute('src');
+            }
+        });
+    }
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
 function viewExcuse(excuseId) {

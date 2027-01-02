@@ -537,14 +537,14 @@ function openHcalDateDetails(dateKey, formattedDate) {
                         </span>
                         ${(isHoliday && !hcalIsAuditor && Number.isFinite(safeId)) ? `
                             <div style="display: flex; gap: 6px;">
-                                <button type="button" class="hcal-event-action-btn" title="Edit Holiday" data-hcal-edit="1" data-date-key="${escapeHtml(dateKey)}" data-evt-idx="${idx}">
-                                    <i class="bi bi-pencil"></i>
+                                <button type="button" class="hcal-event-action-btn" title="Edit Holiday" aria-label="Edit Holiday" data-hcal-edit="1" data-date-key="${escapeHtml(dateKey)}" data-evt-idx="${idx}">
+                                    <i class="bi bi-pencil" aria-hidden="true"></i>
                                 </button>
                                 <form action="/admin/calendar/${safeId}" method="POST" style="display:inline;" data-af-confirm="Delete this holiday?" data-af-confirm-title="Delete holiday" data-af-confirm-label="Delete" data-af-confirm-tone="danger">
                                     <input type="hidden" name="_token" value="${escapeHtml(csrfToken)}">
                                     <input type="hidden" name="_method" value="DELETE">
                                     <input type="hidden" name="entity_type" value="holiday">
-                                    <button type="submit" class="hcal-event-action-btn danger" title="Delete Holiday"><i class="bi bi-trash3"></i></button>
+                                    <button type="submit" class="hcal-event-action-btn danger" title="Delete Holiday" aria-label="Delete Holiday"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                                 </form>
                             </div>
                         ` : ''}

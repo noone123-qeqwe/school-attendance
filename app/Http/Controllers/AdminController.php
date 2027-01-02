@@ -2062,8 +2062,8 @@ class AdminController extends Controller
             }
         }
 
-        if ($validOtp && app()->environment('local', 'testing')) {
-            session()->flash('dev_otp', $validOtp->code);
+        if ($validOtp && $validOtp->plainCode() !== null && app()->environment('local', 'testing')) {
+            session()->flash('dev_otp', $validOtp->plainCode());
         }
 
         return response()
@@ -2166,8 +2166,8 @@ class AdminController extends Controller
                 return response()->json(['success' => false, 'message' => 'Failed to send OTP.'], 503, ['Cache-Control' => 'private, no-store']);
             }
             $resp = ['success' => true, 'message' => 'OTP has been resent to your email.'];
-            if (app()->environment('local', 'testing')) {
-                $resp['dev_otp'] = $otp->code;
+            if (app()->environment('local', 'testing') && $otp->plainCode() !== null) {
+                $resp['dev_otp'] = $otp->plainCode();
             }
             return response()->json($resp, 200, ['Cache-Control' => 'private, no-store']);
         } catch (\Throwable $e) {

@@ -345,8 +345,8 @@
                 <i class="bi bi-calendar-plus-fill"></i>
                 <span>Assign Class Schedule</span>
             </div>
-            <button type="button" class="sch-modal-close" onclick="closeModal('addScheduleModal')">
-                <i class="bi bi-x-lg"></i>
+            <button type="button" class="sch-modal-close" onclick="closeModal('addScheduleModal')" aria-label="Close modal">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
         </div>
         <form data-guard-unsaved action="{{ route('admin.class-schedules.store') }}" method="POST">
@@ -434,8 +434,8 @@
                 <i class="bi bi-pencil-square"></i>
                 <span>Edit Class Schedule</span>
             </div>
-            <button type="button" class="sch-modal-close" onclick="closeModal('editScheduleModal')">
-                <i class="bi bi-x-lg"></i>
+            <button type="button" class="sch-modal-close" onclick="closeModal('editScheduleModal')" aria-label="Close modal">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
         </div>
         <form data-guard-unsaved id="editScheduleForm" method="POST" action="">

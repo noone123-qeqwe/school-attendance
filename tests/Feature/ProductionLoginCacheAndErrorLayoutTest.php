@@ -186,6 +186,16 @@ class ProductionLoginCacheAndErrorLayoutTest extends TestCase
             $this->assertStringContainsString('backdrop-filter:', $html);
             $this->assertStringNotContainsString('guest-brand-crest', $html);
         }
+
+        $domainHtml = view('errors.domain', [
+            'message' => 'This action could not be completed.',
+            'errorCode' => 'ERR-TEST-01',
+        ])->render();
+        $this->assertStringContainsString('color-scheme: dark', $domainHtml);
+        $this->assertStringContainsString('#130d0f', $domainHtml);
+        $this->assertStringContainsString('apple-mobile-web-app-status-bar-style" content="black-translucent"', $domainHtml);
+        $this->assertStringNotContainsString('color-scheme: light', $domainHtml);
+        $this->assertStringContainsString('ERR-TEST-01', $domainHtml);
     }
 
     public function test_method_not_allowed_renders_branded_page_redirects_get_logout_and_blocks_non_get_intended_redirects(): void

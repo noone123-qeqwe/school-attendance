@@ -156,8 +156,8 @@
     <div class="saas-card" style="width:100%; max-width:500px; margin:20px; box-shadow:0 24px 60px rgba(0,0,0,0.6);">
         <div class="saas-card-header" style="justify-content:space-between; align-items:center;">
             <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--af-text);">Add School Year Term</h3>
-            <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" onclick="closeModal('addAcademicYearModal')">
-                <i class="bi bi-x-lg"></i>
+            <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" onclick="closeModal('addAcademicYearModal')" aria-label="Close modal">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
         </div>
         <form data-guard-unsaved action="{{ route('admin.academic-years.store') }}" method="POST">
@@ -209,8 +209,8 @@
     <div class="saas-card" style="width:100%; max-width:500px; margin:20px; box-shadow:0 24px 60px rgba(0,0,0,0.6);">
         <div class="saas-card-header" style="justify-content:space-between; align-items:center;">
             <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--af-text);">Edit School Year Term</h3>
-            <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" onclick="closeModal('editAcademicYearModal')">
-                <i class="bi bi-x-lg"></i>
+            <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" onclick="closeModal('editAcademicYearModal')" aria-label="Close modal">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
         </div>
         <form data-guard-unsaved id="editAcademicYearForm" method="POST">

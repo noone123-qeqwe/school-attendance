@@ -255,8 +255,8 @@
             <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:#f3e7cd;">
                 <i class="bi bi-shield-check text-warning me-1"></i> Admin Override Attendance
             </h3>
-            <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" onclick="closeOverrideModal()">
-                <i class="bi bi-x-lg"></i>
+            <button type="button" class="saas-btn saas-btn-secondary" style="padding:4px 8px;" onclick="closeOverrideModal()" aria-label="Close modal">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
         </div>
         <form data-guard-unsaved id="overrideForm" method="POST">

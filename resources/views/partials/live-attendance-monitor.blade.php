@@ -265,7 +265,7 @@
                     <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </div>
-            <img src="" alt="Student check-in selfie" class="lam-lightbox-img" data-lam-lb-img>
+            <img alt="Student check-in selfie" class="lam-lightbox-img" data-lam-lb-img>
             <div class="lam-lightbox-meta">
                 <div>
                     <div class="lam-student-id lam-mono" data-lam-lb-id>Student ID: —</div>

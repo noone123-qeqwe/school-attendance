@@ -185,11 +185,11 @@
             </div>
 
             <div class="d-flex align-items-center gap-2">
-                <a href="{{ route('privacy') }}" target="_blank" class="btn-outline-custom">
-                    <i class="bi bi-box-arrow-up-right"></i> Privacy page
+                <a href="{{ route('privacy') }}" target="_blank" rel="noopener noreferrer" class="btn-outline-custom">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Privacy page
                 </a>
-                <a href="{{ route('terms') }}" target="_blank" class="btn-outline-custom">
-                    <i class="bi bi-box-arrow-up-right"></i> Terms page
+                <a href="{{ route('terms') }}" target="_blank" rel="noopener noreferrer" class="btn-outline-custom">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Terms page
                 </a>
             </div>
         </div>

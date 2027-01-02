@@ -122,9 +122,9 @@
         </div>
 
         <div class="recovery-legal-footer">
-            <a href="{{ route('privacy') }}" target="_blank">Privacy Notice</a>
+            <a href="{{ route('privacy') }}" target="_blank" rel="noopener noreferrer">Privacy Notice</a>
             <span class="recovery-legal-sep" aria-hidden="true">&middot;</span>
-            <a href="{{ route('terms') }}" target="_blank">Terms &amp; Conditions</a>
+            <a href="{{ route('terms') }}" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
         </div>
     </div>
 </div>

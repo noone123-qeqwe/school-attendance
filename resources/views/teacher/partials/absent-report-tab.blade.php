@@ -215,7 +215,7 @@
                     <i class="bi bi-check-circle" style="color: var(--portal-emerald);" aria-hidden="true"></i>
                     Excuse Absence
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form data-guard-unsaved id="absentExcuseForm" method="POST">
                 @csrf
@@ -245,7 +245,7 @@
                     <i class="bi bi-exclamation-triangle" style="color: var(--portal-rose);" aria-hidden="true"></i>
                     Send Warning
                 </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form data-guard-unsaved id="absentWarningForm" method="POST">
                 @csrf

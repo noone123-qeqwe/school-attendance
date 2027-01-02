@@ -87,7 +87,7 @@
     <div class="saas-card" style="width:100%; max-width:500px;" id="addDepartmentCard">
         <div class="saas-card-header">
             <div class="saas-heading saas-heading-sm">Add New Department</div>
-            <button onclick="closeModal('addDepartmentModal')" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg"></i></button>
+            <button type="button" onclick="closeModal('addDepartmentModal')" aria-label="Close modal" style="background:none; border:none; color:var(--saas-text-muted); cursor:pointer;"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <form data-guard-unsaved action="{{ route('admin.departments.store') }}" method="POST">
             @csrf

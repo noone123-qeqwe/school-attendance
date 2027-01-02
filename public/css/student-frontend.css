@@ -15,6 +15,7 @@ html[data-student-theme="dark"] {
     --sf-surface-2: var(--oc-surface-2, #211116);
     --sf-surface-3: var(--oc-surface-3, #2A161D);
     --sf-surface-hover: var(--oc-surface-hover, #241319);
+    --sf-hover: var(--oc-hover, rgba(243, 240, 236, 0.06));
     --sf-input-bg: var(--oc-input-bg, #13090C);
     --sf-border: var(--oc-border, rgba(219, 207, 207, 0.11));
     --sf-border-strong: var(--oc-border-strong, rgba(219, 207, 207, 0.22));

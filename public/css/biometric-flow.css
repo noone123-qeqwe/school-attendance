@@ -61,7 +61,7 @@ html.oc-vh-locked body.biometric-flow-page {
     border-radius: 13px;
     background: var(--oc-surface);
 }
-.bio-back:hover svg { background: var(--sf-hover); }
+.bio-back:hover svg { background: var(--sf-hover, var(--oc-hover, rgba(243, 240, 236, 0.06))); }
 
 /* The visual and the form share one frame. */
 .biometric-flow-card {
@@ -398,7 +398,7 @@ html.oc-vh-locked body.biometric-flow-page {
     transition: background-color .18s, box-shadow .18s, color .18s, transform .16s;
 }
 .biometric-flow .flow-button i { font-size: 1.125rem; line-height: 1; }
-.biometric-flow .flow-button:hover:not(:disabled) { background: var(--sf-hover); }
+.biometric-flow .flow-button:hover:not(:disabled) { background: var(--sf-hover, var(--oc-hover, rgba(243, 240, 236, 0.06))); }
 .biometric-flow .flow-primary {
     background: #fac6b7;
     border-color: transparent;
@@ -619,7 +619,7 @@ html.oc-vh-locked body.biometric-flow-page {
 .biometric-flow .device-item-actions { flex: none; }
 .biometric-flow .device-item-actions button { border: 1px solid var(--bio-line); }
 .biometric-flow .device-item-actions [data-rename-device] { color: var(--sf-text); background: #ffffff08; }
-.biometric-flow .device-item-actions [data-rename-device]:hover { background: var(--sf-hover); }
+.biometric-flow .device-item-actions [data-rename-device]:hover { background: var(--sf-hover, var(--oc-hover, rgba(243, 240, 236, 0.06))); }
 .biometric-flow-page dialog::backdrop { background: rgba(8, 3, 4, .75); backdrop-filter: blur(6px); }
 
 @media (max-width: 970px) {

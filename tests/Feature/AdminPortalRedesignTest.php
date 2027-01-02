@@ -203,4 +203,34 @@ class AdminPortalRedesignTest extends TestCase
         $this->assertStringContainsString('af-gate-card', $pwHtml);
         $this->assertStringNotContainsString('id="sidebar"', $pwHtml);
     }
+
+    public function test_admin_frontend_link_reset_preserves_skip_link_contrast_and_2fa_never_flashes_hashed_otp(): void
+    {
+        $adminCss = file_get_contents(public_path('css/admin-frontend.css'));
+        $this->assertIsString($adminCss);
+        $this->assertStringContainsString(':where(body.af-body) a {', $adminCss);
+        $this->assertDoesNotMatchRegularExpression('/(?<!:where\()body\.af-body\s+a\s*\{/', $adminCss);
+        $this->assertMatchesRegularExpression('/\.af-gate-dev-code\s*\{[^}]*overflow-wrap:\s*anywhere;/s', $adminCss);
+
+        $studentCss = file_get_contents(public_path('css/student-frontend.css'));
+        $this->assertIsString($studentCss);
+        $this->assertStringContainsString('--sf-hover:', $studentCss);
+
+        $admin = $this->createAdmin('super_admin');
+        \App\Models\Otp::create([
+            'user_id' => $admin->id,
+            'email' => $admin->email,
+            'code' => '654321',
+            'purpose' => 'admin_login',
+            'expires_at' => now()->addMinutes(10),
+        ]);
+
+        $html = $this->actingAs($admin)
+            ->get(route('admin.2fa.form'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertDoesNotMatchRegularExpression('/adminDevOtpCode[^>]*>\s*h:[0-9a-f]{64}/i', $html);
+        $this->assertDoesNotMatchRegularExpression('/data-autofill-otp="h:[0-9a-f]{64}"/i', $html);
+    }
 }

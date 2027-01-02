@@ -700,7 +700,7 @@
         <div class="modal-content event-modal-content w-100">
             <div class="event-modal-header">
                 <h5 class="modal-title" style="margin: 0; font-weight: 700;" id="eventTitle">Event Title</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="event-modal-body">
                 <div class="event-detail-item">
