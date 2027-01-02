@@ -48,5 +48,12 @@ class ContextPad:
     def crops(self, image, x, y, w, h, width, height):
         return {name: context_crop(image, (x, y, w, h), SCALES[name]) for name in SCALES}
 
-    def score(self, crops):
-        return min(real_score(self.nets[name], crops[name]) for name in SCALES)
+    def score(self, crops, hard_fail_below=0.0):
+        lowest = 1.0
+        for name in SCALES:
+            current = real_score(self.nets[name], crops[name])
+            if current < lowest:
+                lowest = current
+            if hard_fail_below > 0.0 and lowest < hard_fail_below:
+                return lowest
+        return lowest

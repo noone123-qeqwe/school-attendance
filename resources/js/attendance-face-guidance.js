@@ -111,14 +111,29 @@ function acquireLandmarker() {
             runningMode: 'IMAGE', numFaces: 2, outputFacialTransformationMatrixes: true,
         };
         const inPage = () => getVisionRuntime().then(runtime => FaceLandmarker.createFromOptions(runtime, options));
-        // The worker has a time limit to start. Download its files first, so a slow connection does not use it up.
+        // The worker has a time limit to start. Download its files first, so a slow connection does not use it up,
+        // and transfer the model buffer zero-copy so the worker never re-fetches or copies the 3.8 MB task bundle.
         const downloaded = () => getVisionRuntime().then(runtime => Promise.all(
             [runtime.wasmLoaderPath, runtime.wasmBinaryPath, options.baseOptions.modelAssetPath]
-                .map(url => fetch(url).then(file => file.arrayBuffer())),
-        )).catch(() => {});
-        const loading = canUseLandmarkWorker() ? downloaded().then(() => createLandmarkClient({
-            runtime: '/face-guidance/v1', options, fallback: inPage,
-        })) : inPage();
+                .map(url => fetch(url).then(file => file.ok ? file.arrayBuffer() : null)),
+        )).catch(() => null);
+        const loading = canUseLandmarkWorker() ? downloaded().then(buffers => {
+            const modelBuffer = Array.isArray(buffers) && buffers[2] instanceof ArrayBuffer && buffers[2].byteLength > 0
+                ? buffers[2]
+                : null;
+            const workerOptions = modelBuffer
+                ? {
+                    ...options,
+                    baseOptions: { delegate: options.baseOptions.delegate, modelAssetBuffer: new Uint8Array(modelBuffer) },
+                }
+                : options;
+            return createLandmarkClient({
+                runtime: '/face-guidance/v1',
+                options: workerOptions,
+                transfer: modelBuffer ? [modelBuffer] : [],
+                fallback: inPage,
+            });
+        }) : inPage();
         landmarkPromise = loading.catch(() => {
             landmarkPromise = null;
             throw new Error('Face guidance could not load. Check your connection and retry.');
@@ -209,6 +224,7 @@ function waitWithSignal(ms, signal) {
 
 export function createChunkStreamer({ url, headers = {}, buildBody, signal, graceMs = 1500 } = {}) {
     const storedIndices = new Set();
+    const enqueuedIndices = new Set();
     let disabled = !url || typeof fetch !== 'function';
     let queue = Promise.resolve();
     let activeAbort = null;
@@ -216,9 +232,15 @@ export function createChunkStreamer({ url, headers = {}, buildBody, signal, grac
     const enqueue = (startIndex, chunkFrames) => {
         if (disabled || !Array.isArray(chunkFrames) || chunkFrames.length === 0 || signal?.aborted) return;
         const framesByIndex = {};
+        let added = 0;
         for (let i = 0; i < chunkFrames.length; i++) {
-            framesByIndex[String(startIndex + i)] = chunkFrames[i];
+            const idx = startIndex + i;
+            if (enqueuedIndices.has(idx) || storedIndices.has(idx)) continue;
+            enqueuedIndices.add(idx);
+            framesByIndex[String(idx)] = chunkFrames[i];
+            added++;
         }
+        if (!added) return;
         queue = queue.then(async () => {
             if (disabled || signal?.aborted) return;
             const ctrl = new AbortController();
@@ -286,6 +308,7 @@ export function createChunkStreamer({ url, headers = {}, buildBody, signal, grac
     const abort = () => {
         disabled = true;
         storedIndices.clear();
+        enqueuedIndices.clear();
         if (activeAbort) {
             try { activeAbort.abort(); } catch (_) {}
             activeAbort = null;
@@ -301,9 +324,11 @@ export async function buildFaceLoginPayload({ frames, streamer, startedAt, minEl
     signal.throwIfAborted();
     const minimum = Number.isFinite(minElapsedMs) ? Math.max(3500, minElapsedMs) : 3500;
     const remaining = Math.ceil(startedAt + minimum + 50 - performance.now());
-    // Preprocess a second pair while the camera is off. Keep the last frame
-    // for the final request and resend any frames the server didn't acknowledge.
-    if (streamer && remaining >= 500) streamer.enqueue(2, frames.slice(2, 4));
+    // Preprocess frames 2..3 if not already streamed at sample 4 during capture.
+    // Keep the last frame for the final request and resend any frames the server didn't acknowledge.
+    if (streamer && Array.isArray(frames) && frames.length >= 4 && (remaining >= 500 || typeof streamer.getStoredCount === 'function')) {
+        streamer.enqueue(2, frames.slice(2, 4));
+    }
     const [payload] = await Promise.all([
         streamer ? streamer.buildFinalPayload(frames) : { live_frames: frames },
         waitWithSignal(remaining, signal),
@@ -312,19 +337,26 @@ export async function buildFaceLoginPayload({ frames, streamer, startedAt, minEl
     return payload;
 }
 
-async function encodeFrame(canvas, asBlobs, { cameraProfile = null, lastEncodeMs = 0 } = {}) {
+async function encodeFrame(canvas, asBlobs, { cameraProfile = null, lastEncodeMs = 0, encodeState = null } = {}) {
     const jpeg = quality => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
     const longest = Math.max(Number(canvas.width) || 0, Number(canvas.height) || 0);
-    const qualities = longest > 0 && longest <= 720
+    const baseQualities = longest > 0 && longest <= 720
         ? [.94, .88, .82, .75]
         : (cameraProfile?.speedTier === 'slow' || lastEncodeMs > 45)
             ? [.86, .80, .74]
-            : [.92, .86, .80, .74];
+            : [.90, .84, .78, .72];
+    const preferred = encodeState?.preferredQuality;
+    const qualities = Number.isFinite(preferred)
+        ? [preferred, ...baseQualities.filter(q => q < preferred)]
+        : baseQualities;
     let blob;
     for (const quality of qualities) {
         blob = await jpeg(quality);
         // Lower quality at most halves the size. Skip attempts that cannot fit.
-        if (blob && (blob.size <= 179970 || blob.size > 360000)) break;
+        if (blob && (blob.size <= 179970 || blob.size > 360000)) {
+            if (encodeState && blob.size <= 179970) encodeState.preferredQuality = quality;
+            break;
+        }
     }
     if (blob?.size > 179970) {
         // Sensor grain compresses poorly. Average some of it away at a smaller size
@@ -374,7 +406,7 @@ async function repeatedFrame(frame, frames) {
 // quality, pose, visibility and consecutive-frame stability before counting any sample.
 export async function captureSequence({
     video, canvas, detector, poses, signal, expiresIn, startedAt = performance.now(), cameraInitMs,
-    count = 5, asBlobs = false, onGuide, onProgress, onChunk, onReset, controlsAfter, lighting,
+    count = 5, asBlobs = false, onGuide, onProgress, onChunk, onReset, streamer = null, controlsAfter, lighting,
     livenessMode = false, allowManual = !livenessMode, confirmReview = true, countdownMs = captureQuality.countdownMs,
     quickCapture = false,
     minElapsedMs = 3600,
@@ -432,18 +464,20 @@ export async function captureSequence({
     let nextSample = start;
     let lastGuideKey = '';
     let lastHint = { message: '', state: '', at: -Infinity };
-    let streamed = false;
+    let streamed = false, streamReset = false, secondStreamed = false;
     let avgAnalysisMs = 0;
     let lastNoiseRatio = 1;
     let lastEncodeMs = 0;
+    const encodeState = { preferredQuality: null };
     let cameraProfile = null;
     const guideTracker = controls?.outline ? createGuideTracker() : null;
+    const landmarkInputView = createDetectionView(640);
     const sampler = createOutlineSampler({
         video, outline: controls?.outline, wait: waitWithSignal,
         detect: image => detector.detectForVideo(image, nextVideoTimestamp()).detections,
         measure: outlineFrom,
         trace: (image, width, height) => landmarker.remote
-            ? landmarker.detect(image).then(points => traceOutline(points, width, height))
+            ? landmarker.detect(landmarkInputView.render(image)).then(points => traceOutline(points, width, height))
             : edgeModel && traceOutline(edgeModel.detectForVideo(image, nextVideoTimestamp()), width, height),
     });
     const surroundView = document.createElement('canvas');
@@ -475,7 +509,7 @@ export async function captureSequence({
     const landmarkView = createDetectionView(320);
     const findLandmarks = image => {
         const retry = found => retryLandmarksClean(found, view => landmarker.detect(view), image, landmarkView);
-        const found = landmarker.detect(image);
+        const found = landmarker.detect(landmarkInputView.render(image));
         // The line keeps following the face while the worker looks.
         return typeof found?.then === 'function' ? sampler.during(found.then(retry), signal) : retry(found);
     };
@@ -538,7 +572,11 @@ export async function captureSequence({
             frames.length = 0;
             onProgress(0);
             controls?.taken(0, count);
-            if (streamed) onReset?.();
+            if (streamed && !streamReset) {
+                streamReset = true;
+                if (onReset) onReset();
+                else streamer?.abort?.();
+            }
         }
     };
     try {
@@ -782,8 +820,33 @@ export async function captureSequence({
                         best = sample;
                     }
                     if (ready) {
-                        const angles = firstApproved ? initialPose
-                            : inspectLandmarks(await findLandmarks(candidate), candidate.width, candidate.height, frameLimits, best.zone);
+                        const stackBox = {
+                            x: (best.cx - best.width / 2) * candidate.width,
+                            y: (best.cy - best.height / 2) * candidate.height,
+                            width: best.width * candidate.width,
+                            height: best.height * candidate.height,
+                        };
+                        const stackHints = {
+                            noiseRatio: best.noiseRatio,
+                            faceLuma: best.faceLuma,
+                            speedTier: cameraProfile?.speedTier || 'baseline',
+                        };
+                        let angles;
+                        if (firstApproved) {
+                            angles = initialPose;
+                            await stack.improve(candidate, stackBox, signal, stackHints);
+                        } else if (landmarker.remote) {
+                            // Snapshot the un-stacked 640px landmark view before stack.improve draws onto candidate,
+                            // so the worker computes 3D landmarks concurrently while the main thread stacks frames.
+                            const landmarkJob = findLandmarks(candidate).then(points =>
+                                inspectLandmarks(points, candidate.width, candidate.height, frameLimits, best.zone));
+                            [angles] = await Promise.all([
+                                landmarkJob,
+                                stack.improve(candidate, stackBox, signal, stackHints),
+                            ]);
+                        } else {
+                            angles = inspectLandmarks(await findLandmarks(candidate), candidate.width, candidate.height, frameLimits, best.zone);
+                        }
                         if (angles.message) {
                             recordQuality(video, best, stable, counts, angles);
                             if (angles.code === 'MULTIPLE_FACES') reset();
@@ -796,13 +859,12 @@ export async function captureSequence({
                             if (lastGood) lastGood.at = lastVideoAt;
                             continue;
                         }
-                        await stack.improve(candidate, {
-                            x: (best.cx - best.width / 2) * candidate.width, y: (best.cy - best.height / 2) * candidate.height,
-                            width: best.width * candidate.width, height: best.height * candidate.height,
-                        }, signal);
+                        if (!firstApproved && !landmarker.remote) {
+                            await stack.improve(candidate, stackBox, signal, stackHints);
+                        }
                         const encodeStart = performance.now();
                         let frame;
-                        try { frame = await encodeFrame(candidate, asBlobs, { cameraProfile, lastEncodeMs }); }
+                        try { frame = await encodeFrame(candidate, asBlobs, { cameraProfile, lastEncodeMs, encodeState }); }
                         finally {
                             lastEncodeMs = performance.now() - encodeStart;
                             if (timing) timing.encodeMs.push(lastEncodeMs);
@@ -822,9 +884,14 @@ export async function captureSequence({
                         recordQuality(video, best, stable, counts, angles);
                         onProgress(frames.length);
                         controls?.taken(frames.length, count);
-                        if (!review && frames.length === 2 && !streamed && onChunk) {
+                        if (!review && frames.length === 2 && !streamed && (onChunk || streamer)) {
                             streamed = true;
-                            onChunk(frames.slice());
+                            if (onChunk) onChunk(frames.slice());
+                            else streamer?.enqueue?.(0, frames.slice(0, 2));
+                        } else if (!review && count === 5 && frames.length === 4 && streamer && !streamReset && !secondStreamed) {
+                            streamed = true;
+                            secondStreamed = true;
+                            streamer.enqueue(2, frames.slice(2, 4));
                         }
                         if (frames.length === count) {
                             if (!review) break;
@@ -935,6 +1002,7 @@ export async function captureSequence({
         }
         detectionView.dispose();
         landmarkView.dispose();
+        landmarkInputView.dispose();
         stack.dispose();
         farFaces.dispose();
         candidate.width = surroundView.width = 0;
@@ -971,6 +1039,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
     let turned = 0, checkMs = 0;
     const ticketEnd = startedAt + Number(expiresIn) * 1000 - 6000;
     const copies = [];
+    const turnInputView = createDetectionView(640);
     let front = null, previousTime = -1, step = null, facePlace = null;
     // Copying is fast. Compressing is slow, so it waits until the turns are over.
     const copy = longest => {
@@ -1002,7 +1071,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             // The same picture seen by the quick detector lets later looks carry a slow edge along.
             const seen = outline && landmarker.remote && checkMs > 100 ? detector.detectForVideo(canvas, nextVideoTimestamp()).detections : null;
             const asked = performance.now();
-            const found = landmarker.detect(canvas);
+            const found = landmarker.detect(turnInputView.render(canvas));
             // A quick answer moves the line itself. Only a slow one needs looks in between.
             const points = typeof found?.then === 'function' ? await sampler.during(found, signal, 120) : found;
             checkMs = performance.now() - asked;
@@ -1046,17 +1115,21 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
             await waitWithSignal(Math.max(8, 40 - (performance.now() - now)), signal);
         }
         await endTurns({ arrow, sampler, outline, onGuide, paint: () => waitWithSignal(50, signal) });
-        const encoded = { front: await encodeFrame(front, false), turns: [] };
+        const turnEncodeState = { preferredQuality: null };
+        const [encodedFront, ...encodedGroups] = await Promise.all([
+            encodeFrame(front, false, { encodeState: turnEncodeState }),
+            ...pictures.map(group => Promise.all(group.map(image => encodeFrame(image, false, { encodeState: turnEncodeState })))),
+        ]);
+        signal.throwIfAborted();
+        const encoded = { front: encodedFront, turns: [] };
         const sent = new Set([encoded.front]);
-        for (const group of pictures) {
+        for (const groupPictures of encodedGroups) {
             const list = [];
-            for (const image of group) {
-                const picture = await encodeFrame(image, false);
+            for (const picture of groupPictures) {
                 // Some cameras repeat a picture in low light, and the server refuses repeats.
                 if (!sent.has(picture)) list.push(picture);
                 sent.add(picture);
             }
-            signal.throwIfAborted();
             encoded.turns.push(list);
         }
         return encoded;
@@ -1064,6 +1137,7 @@ export async function captureHeadTurns({ video, canvas, turns, signal, expiresIn
         arrow.dispose();
         sampler.dispose();
         outline?.dispose();
+        turnInputView.dispose();
         copies.forEach(image => { image.width = 0; });
         canvas.width = 0;
     }

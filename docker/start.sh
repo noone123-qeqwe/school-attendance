@@ -262,8 +262,8 @@ if [ -n "${FACE_MATCH_DAEMON_SOCKET:-}" ] && [ -f /var/www/html/scripts/match_pr
     chown www-data:www-data "$(dirname "$FACE_MATCH_DAEMON_SOCKET")" 2>/dev/null || true
     rm -f "$FACE_MATCH_DAEMON_SOCKET"
     echo "🧠 Starting warm face-matcher worker on ${FACE_MATCH_DAEMON_SOCKET}..."
-    run_as_www_data sh -c 'umask 0077; while true; do OPENCV_LOG_LEVEL=ERROR FACE_MATCH_THREADS="${FACE_MATCH_THREADS:-1}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-1}" OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" "${FACE_MATCH_PYTHON:-/usr/bin/python3}" /var/www/html/scripts/match_profile_face.py --serve "$1" --idle-unload "$2" >> /var/www/html/storage/logs/face-matcher.log 2>&1 || true; sleep 2; done' \
-        sh "$FACE_MATCH_DAEMON_SOCKET" "${FACE_MATCH_IDLE_UNLOAD:-300}" &
+    run_as_www_data sh -c 'umask 0077; while true; do OPENCV_LOG_LEVEL=ERROR FACE_MATCH_THREADS="${FACE_MATCH_THREADS:-adaptive}" OMP_NUM_THREADS="${OMP_NUM_THREADS:-2}" OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-2}" "${FACE_MATCH_PYTHON:-/usr/bin/python3}" /var/www/html/scripts/match_profile_face.py --serve "$1" --idle-unload "$2" >> /var/www/html/storage/logs/face-matcher.log 2>&1 || true; sleep 2; done' \
+        sh "$FACE_MATCH_DAEMON_SOCKET" "${FACE_MATCH_IDLE_UNLOAD:-1800}" &
 fi
 
 # Start PHP-FPM in daemon mode

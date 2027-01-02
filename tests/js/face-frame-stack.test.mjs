@@ -112,3 +112,18 @@ test('recognises a far face only to ask the person to come closer', t => {
     assert.equal(finder.isFar(canvas, seen([150]), 800), false, 'a normal face is not far');
     assert.equal(finder.isFar(canvas, seen([50, 50]), 1200), false);
 });
+
+test('skips extra frame waiting on clean bright frames while stacking in grainy or dim conditions', async t => {
+    const clean = setup(t, [scene, scene, scene]);
+    assert.equal(await createFrameStack({ video: clean.video, wait: clean.wait })
+        .improve(clean.chosen, box, undefined, { noiseRatio: 1.12, faceLuma: 132, speedTier: 'fast' }), 1);
+    assert.equal(clean.chosen.draws.length, 0);
+
+    const mild = setup(t, [scene, scene, scene]);
+    assert.equal(await createFrameStack({ video: mild.video, wait: mild.wait })
+        .improve(mild.chosen, box, undefined, { noiseRatio: 1.65, faceLuma: 96, speedTier: 'balanced' }), 2);
+
+    const dimGrain = setup(t, [scene, scene, scene]);
+    assert.equal(await createFrameStack({ video: dimGrain.video, wait: dimGrain.wait })
+        .improve(dimGrain.chosen, box, undefined, { noiseRatio: 2.35, faceLuma: 68, speedTier: 'balanced' }), 4);
+});

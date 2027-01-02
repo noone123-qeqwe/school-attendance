@@ -142,11 +142,13 @@ class FaceMatcherProcess
     /** @return array<string, mixed>|null */
     private function runOneShot(string $line, int $timeoutSeconds): ?array
     {
-        $threads = trim((string) config('face_match.threads', '1'));
+        $threads = trim((string) config('face_match.threads', 'adaptive'));
         if ($threads === '') {
-            $threads = '1';
+            $threads = 'adaptive';
         }
-        $blasThreads = ctype_digit($threads) ? (string) max(1, min(8, (int) $threads)) : '1';
+        $blasThreads = in_array(strtolower($threads), ['adaptive', 'auto'], true)
+            ? '2'
+            : (ctype_digit($threads) ? (string) max(1, min(8, (int) $threads)) : '1');
 
         $process = new Process([
             (string) config('face_match.python', '/usr/bin/python3'),

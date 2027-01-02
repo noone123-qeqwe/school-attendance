@@ -939,6 +939,7 @@
                 start.disabled = false;
                 save.disabled = false;
                 if (retryLiveness) retryLiveness.disabled = false;
+                if (isLocalLiveProvider()) loadGuidance().catch(() => {});
             }
         });
 

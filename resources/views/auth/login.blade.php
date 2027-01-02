@@ -1990,6 +1990,12 @@ async function startFaceVerificationLogin(identifier) {
     if (biometricRedirectStarted || isBioPending) return;
     var resolvedIdentifier = (identifier || (idInput ? idInput.value : '') || '').trim();
     if (!resolvedIdentifier) {
+        var prewarmModalEl = document.getElementById('biometricModal');
+        var prewarmUrl = prewarmModalEl?.dataset?.faceGuidanceUrl;
+        var prewarmProvider = prewarmModalEl?.dataset?.faceProvider || 'local_live';
+        if (prewarmUrl && prewarmProvider === 'local_live') {
+            loadBioFaceGuidance(prewarmUrl).then(function(mod) { mod?.warmupDetector?.(); }).catch(function() {});
+        }
         promptFaceIdentifier('');
         return;
     }
@@ -2369,7 +2375,8 @@ async function startFaceVerificationLogin(identifier) {
                 if (count) window.triggerHaptic?.('light');
             },
             onChunk: function(chunk) { if (streamer) streamer.enqueue(0, chunk); },
-            onReset: function() { if (streamer) streamer.abort(); }
+            onReset: function() { if (streamer) streamer.abort(); },
+            streamer: streamer
         });
         if (isStaleBiometricAttempt(attemptObj)) return;
 

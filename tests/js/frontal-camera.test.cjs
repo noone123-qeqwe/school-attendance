@@ -1446,4 +1446,41 @@ test('liveness limits accept natural handheld phone tilt and dark beards while s
         { positioned: true }
     );
     assert.equal(yawRes.code, 'HEAD_POSITION_INVALID');
+    const baselineProfile = c.context.detectCameraQualityProfile({ width: 1280, height: 960, allowCompactResolution: true });
+    assert.equal(c.context.resolveCaptureLimits(c.context.captureQuality, { livenessMode: true, cameraProfile: baselineProfile }).maxLongSide, 960);
+    assert.equal(c.context.resolveCaptureLimits(c.context.captureQuality, { livenessMode: false }).maxLongSide, 1280);
+});
+
+test('progressive 2-chunk streaming precomputes frames 0..3 during capture without duplicate uploads', async () => {
+    const c = camera(true);
+    const posted = [];
+    c.context.fetch = async (_url, init) => {
+        const body = JSON.parse(init.body);
+        const indices = Object.keys(body.frames_by_index).map(Number);
+        posted.push(indices);
+        return { ok: true, status: 200, json: async () => ({ ok: true, stored: indices }) };
+    };
+    const streamer = c.context.createChunkStreamer({
+        url: '/face-chunk',
+        signal: c.signal.signal,
+    });
+    const frames = await c.context.captureSequence({
+        ...c.options,
+        livenessMode: true,
+        quickCapture: true,
+        confirmReview: false,
+        streamer,
+        onChunk: chunk => streamer.enqueue(0, chunk),
+        onReset: () => streamer.abort(),
+    });
+    const payload = await c.context.buildFaceLoginPayload({
+        frames,
+        streamer,
+        startedAt: -4000,
+        minElapsedMs: 3500,
+        signal: c.signal.signal,
+    });
+    assert.deepEqual(posted, [[0, 1], [2, 3]]);
+    assert.deepEqual(Object.keys(payload.frames_by_index), ['4']);
+    assert.equal(payload.frames_by_index['4'], frames[4]);
 });

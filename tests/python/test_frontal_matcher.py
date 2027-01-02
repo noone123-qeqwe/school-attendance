@@ -610,3 +610,83 @@ class GrainyCameraDetectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "LIVE_FACE_NOT_FOUND"):
             self._run(None)
 
+
+class MatcherSpeedFastPathsTest(unittest.TestCase):
+    """Fast-path short-circuits must preserve every anti-spoof, duplicate, and jump veto."""
+
+    def test_context_pad_short_circuits_v1se_on_hard_spoof_below_floor_only(self):
+        import numpy as np
+        import face_context_liveness as ctx
+
+        class CountingNet:
+            def __init__(self, logits):
+                self.logits = np.array(logits, dtype=np.float32)
+                self.calls = 0
+
+            def setInput(self, _blob):
+                pass
+
+            def forward(self):
+                self.calls += 1
+                return self.logits
+
+        crop = np.full((80, 80, 3), 120, dtype=np.uint8)
+        crops = {"v2": crop, "v1se": crop}
+
+        # Hard spoof on v2 (< 0.35): v1se is skipped completely.
+        v2_spoof = CountingNet([8.0, 0.0, 0.0])
+        v1se_unused = CountingNet([0.0, 8.0, 0.0])
+        pad_spoof = ctx.ContextPad({"v2": v2_spoof, "v1se": v1se_unused})
+        score_spoof = pad_spoof.score(crops, hard_fail_below=0.35)
+        self.assertLess(score_spoof, 0.05)
+        self.assertEqual(v2_spoof.calls, 1)
+        self.assertEqual(v1se_unused.calls, 0)
+
+        # Passing v2 (>= 0.35): both v2 and v1se must run and min() decides.
+        v2_real = CountingNet([0.0, 8.0, 0.0])
+        v1se_real = CountingNet([0.0, 7.0, 0.0])
+        pad_real = ctx.ContextPad({"v2": v2_real, "v1se": v1se_real})
+        score_real = pad_real.score(crops, hard_fail_below=0.35)
+        self.assertGreater(score_real, 0.90)
+        self.assertEqual(v2_real.calls, 1)
+        self.assertEqual(v1se_real.calls, 1)
+
+    def test_sequence_motion_quorum_still_enforces_duplicate_and_jump_vetoes_on_tail_frames(self):
+        import numpy as np
+        from synthetic_face_fixture import render_face
+        cv2 = m.cv2
+        base = cv2.resize(cv2.cvtColor(render_face(), cv2.COLOR_BGR2GRAY), (112, 112))
+        grays = []
+        rng = np.random.default_rng(19)
+        for i in range(5):
+            g = base.copy()
+            if i % 2 == 1:
+                M = np.float32([[1, 0, 0], [0, 1, 2.5]])
+                band = g[58:88, 28:84]
+                g[58:88, 28:84] = cv2.warpAffine(band, M, (band.shape[1], band.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+            g = np.clip(g.astype(np.int16) + rng.integers(-3, 4, g.shape, dtype=np.int16), 0, 255).astype(np.uint8)
+            grays.append(g)
+
+        valid_samples = [((0.0, 0.5), (0.5, 0.5, 0.4, 0.5), 0.96, None, g, 50.0) for g in grays]
+        m.check_frontal_sequence(valid_samples)
+
+        # Duplicate tail frame 4 (identical to frame 1) must still fail with LIVENESS_FAILED.
+        dup_tail = list(valid_samples)
+        dup_tail[4] = ((0.0, 0.5), (0.5, 0.5, 0.4, 0.5), 0.96, None, grays[1].copy(), 50.0)
+        with self.assertRaisesRegex(ValueError, "LIVENESS_FAILED"):
+            m.check_frontal_sequence(dup_tail)
+
+        # Box jump on tail frame 4 must still fail with LIVE_FRAME_INCONSISTENT.
+        jump_tail = list(valid_samples)
+        jump_tail[4] = ((0.0, 0.5), (0.72, 0.5, 0.4, 0.5), 0.96, None, grays[4], 50.0)
+        with self.assertRaisesRegex(ValueError, "LIVE_FRAME_INCONSISTENT"):
+            m.check_frontal_sequence(jump_tail)
+
+    def test_configure_threads_supports_adaptive_mode(self):
+        with unittest.mock.patch.dict(m.os.environ, {"FACE_MATCH_THREADS": "adaptive"}), \
+             unittest.mock.patch.object(m, "cpu_capacity", return_value=2), \
+             unittest.mock.patch.object(m.cv2, "setNumThreads") as set_threads:
+            self.assertEqual(m.configure_threads(), 2)
+            set_threads.assert_called_once_with(2)
+
+

@@ -147,7 +147,7 @@ export function resolveCaptureLimits(base = captureQuality, {
             // frame would otherwise shrink below its required 480px short edge.
             if (cameraProfile.speedTier === 'slow') {
                 resolved.maxLongSide = Math.min(resolved.maxLongSide, 768);
-            } else if (cameraProfile.speedTier === 'balanced') {
+            } else if (cameraProfile.speedTier !== 'fast') {
                 resolved.maxLongSide = Math.min(resolved.maxLongSide, 960);
             }
         }
@@ -541,13 +541,15 @@ function measureFace(ctx, x, y, w, h, keypoints, canvasWidth, canvasHeight) {
     for (let r = 0; r < gridSize; r++) {
         const sy0 = Math.floor((r * ih) / gridSize);
         const sy1 = Math.max(sy0 + 1, Math.floor(((r + 1) * ih) / gridSize));
+        const stepY = (sy1 - sy0) >= 4 ? 2 : 1;
         for (let c = 0; c < gridSize; c++) {
             const sx0 = Math.floor((c * iw) / gridSize);
             const sx1 = Math.max(sx0 + 1, Math.floor(((c + 1) * iw) / gridSize));
+            const stepX = (sx1 - sx0) >= 4 ? 2 : 1;
             let acc = 0, cnt = 0;
-            for (let sy = sy0; sy < sy1; sy++) {
+            for (let sy = sy0; sy < sy1; sy += stepY) {
                 const rowBase = sy * iw * 4;
-                for (let sx = sx0; sx < sx1; sx++) {
+                for (let sx = sx0; sx < sx1; sx += stepX) {
                     const idx = rowBase + sx * 4;
                     acc += data[idx] * .299 + data[idx + 1] * .587 + data[idx + 2] * .114;
                     cnt++;

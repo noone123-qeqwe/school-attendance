@@ -230,6 +230,13 @@
                 countdown.textContent = seconds ? `${seconds}s left` : 'Finalizing…';
                 if (!seconds && ['CAMERA_STARTING', 'FACE_SEARCH', 'LIVENESS_CHECK'].includes(state)) fail('The verification window ended. Start again.', 410);
             }, 500);
+            const frontGuidanceReady = ticket.challenge === 'front'
+                ? import(@json(Vite::asset('resources/js/attendance-face-guidance.js'))).then(async mod => ({
+                    mod,
+                    model: await mod.acquireDetector(),
+                }))
+                : null;
+            frontGuidanceReady?.catch(() => {});
             const cameraStartedAt = performance.now();
             const newStream = await window.FaceCameraCapture.open();
             cameraInitMs = performance.now() - cameraStartedAt;
@@ -241,9 +248,8 @@
                 if (stream === newStream && isCurrent(id)) fail('The camera stopped. Reconnect it and start again.', null);
             }, {once:true});
             formCard.hidden = true; cameraCard.hidden = false;
-            video.srcObject = stream; await video.play();
-            if (!isCurrent(id)) return;
-            await window.FaceCameraCapture.requestContinuousAutofocus(videoTrack);
+            video.srcObject = stream;
+            await Promise.all([video.play(), window.FaceCameraCapture.requestContinuousAutofocus(videoTrack)]);
             if (!isCurrent(id)) return;
             lighting?.start(newStream, { video, stage: video?.parentElement });
             if (ticket.challenge === 'front') {
@@ -251,7 +257,7 @@
                 challengeBox.hidden = false;
                 challengeBox.textContent = 'Look straight at the camera.';
                 captureButton.textContent = 'Capturing samples…';
-                await capture();
+                await capture(frontGuidanceReady);
                 return;
             }
             try { detector = 'FaceDetector' in window ? new FaceDetector({fastMode:true,maxDetectedFaces:3}) : null; }
@@ -272,7 +278,7 @@
         if (blob.size > 350 * 1024) throw new Error('Camera image is too large. Improve lighting and try again.');
         return blob;
     }
-    async function capture() {
+    async function capture(preloadedGuidance = null) {
         if (state !== 'FACE_SEARCH' || !ticket) return;
         const id = flowId;
         captureButton.disabled = true;
@@ -288,13 +294,17 @@
                 guidance.textContent = 'Preparing face detection…';
                 captureAttempt = new AbortController();
                 const { signal } = captureAttempt;
-                const mod = await import(@json(Vite::asset('resources/js/attendance-face-guidance.js')));
-                const model = await mod.acquireDetector();
+                const { mod, model } = preloadedGuidance
+                    ? await preloadedGuidance
+                    : await import(@json(Vite::asset('resources/js/attendance-face-guidance.js'))).then(async loaded => ({
+                        mod: loaded,
+                        model: await loaded.acquireDetector(),
+                    }));
                 if (!isCurrent(id)) return;
                 const samples = await mod.captureSequence({
                     video, canvas, detector: model, signal, asBlobs: true, cameraInitMs,
                     controlsAfter: video.parentElement, lighting,
-                    livenessMode: true, allowManual: false, confirmReview: false,
+                    livenessMode: true, quickCapture: true, allowManual: false, confirmReview: false,
                     expiresIn: (Date.parse(ticket.expires_at) - Date.now()) / 1000,
                     onGuide: (message, visualState) => {
                         guidance.textContent = message;
@@ -364,7 +374,7 @@
     retrySessionsButton.addEventListener('click',loadSessions);
     sessionSelect.addEventListener('change',updateStartAvailability);
     studentInput.addEventListener('input',updateStartAvailability);
-    captureButton.addEventListener('click',capture);
+    captureButton.addEventListener('click',() => capture());
     $('peerCancel').addEventListener('click',() => { reset(); result.hidden = true; });
     let interruptedOnPagehide = false;
     window.addEventListener('pagehide',() => { interruptedOnPagehide = state === 'MATCHING'; reset(); });

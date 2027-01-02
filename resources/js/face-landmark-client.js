@@ -11,7 +11,7 @@ export function canUseLandmarkWorker(scope = globalThis) {
 // A classic worker, because the face runtime loads itself with importScripts().
 const startWorker = () => new Worker(new URL('./face-landmark-worker.js', import.meta.url));
 
-export async function createLandmarkClient({ createWorker = startWorker, runtime, options, fallback, startMs = 8000, answerMs = 4000,
+export async function createLandmarkClient({ createWorker = startWorker, runtime, options, transfer = [], fallback, startMs = 8000, answerMs = 4000,
     toBitmap = image => createImageBitmap(image) }) {
     let worker = null, spare = null, nextId = 0, closed = false;
     const waiting = new Map();
@@ -34,7 +34,8 @@ export async function createLandmarkClient({ createWorker = startWorker, runtime
                 if (data.ready) resolve();
                 else reject(new Error(data.error));
             };
-            worker.postMessage({ start: { runtime, options } });
+            if (transfer.length) worker.postMessage({ start: { runtime, options } }, transfer);
+            else worker.postMessage({ start: { runtime, options } });
         });
         worker.onerror = stop;
         worker.onmessage = ({ data }) => {

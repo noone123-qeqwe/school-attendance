@@ -653,7 +653,7 @@ function requestLocation(options) {
     }, GPS_TIMEOUT_MS);
 }
 
-async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}) {
+async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}, prefetchedGps = null) {
     var token = QR_TOKEN;
     var isFace = (payload && payload.biometric_method === 'face');
 
@@ -669,7 +669,15 @@ async function submitAttendance(payload, signal, finishFaceDiagnostic = () => {}
     }
 
     var gpsMaxAgeMs = isFace ? 6000 : 10000;
-    var freshResult = requiresGps ? await getFreshStablePosition(signal, { maxAgeMs: gpsMaxAgeMs }) : null;
+    var freshResult = null;
+    if (requiresGps) {
+        if (prefetchedGps) {
+            freshResult = await prefetchedGps;
+        }
+        if (!freshResult?.position || !validFreshPosition(freshResult.position, gpsMaxAgeMs)) {
+            freshResult = await getFreshStablePosition(signal, { maxAgeMs: gpsMaxAgeMs });
+        }
+    }
     if (signal?.aborted) { finishFaceDiagnostic('cancelled'); return; }
     var freshPosition = freshResult?.position || null;
 
@@ -1243,6 +1251,7 @@ async function startFaceScan() {
             },
             onChunk: frames => streamer?.enqueue(0, frames),
             onReset: () => streamer?.abort(),
+            streamer,
         });
         signal.throwIfAborted();
         const turnFrames = challenge.turns?.length ? await guidance.captureHeadTurns({
@@ -1277,6 +1286,10 @@ async function startFaceScan() {
         document.getElementById('btnCancelFace').hidden = true;
         document.querySelectorAll('#methodSelector button').forEach(button => button.disabled = true);
         status.textContent = 'Preparing samples…';
+        // Measure fresh location in parallel with remaining chunk upload and minimum ticket age.
+        const prefetchedGps = (GPS_VERIFICATION_ENABLED && RADIUS_METERS > 0)
+            ? getFreshStablePosition(signal, { maxAgeMs: 6000 }).catch(() => null)
+            : null;
         // Waits until the ticket is old enough: the server refuses a scan that is finished too soon.
         const framePayload = await guidance.buildFaceLoginPayload({
             frames, streamer, startedAt: optionsIssuedAt, minElapsedMs: challenge.min_elapsed_ms, signal,
@@ -1292,7 +1305,7 @@ async function startFaceScan() {
                 credential,
             },
         };
-        await submitAttendance(unsentFaceCheck.payload, signal, finishFaceDiagnostic);
+        await submitAttendance(unsentFaceCheck.payload, signal, finishFaceDiagnostic, prefetchedGps);
     } catch (error) {
         finishFaceDiagnostic(signal.aborted ? 'cancelled' : 'error');
         if (!signal.aborted) {

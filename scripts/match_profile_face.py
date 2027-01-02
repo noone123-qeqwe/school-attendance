@@ -147,7 +147,9 @@ def _cgroup_cpu_quota():
 
 def configure_threads():
     raw = os.environ.get("FACE_MATCH_THREADS", "1").strip().lower()
-    if raw == "auto":
+    if raw == "adaptive":
+        threads = cpu_capacity(_cgroup_cpu_quota())
+    elif raw == "auto":
         quota = _cgroup_cpu_quota()
         cpus = quota if quota is not None else float(os.cpu_count() or 1)
         threads = 1 if cpus < 2.0 else min(4, max(1, int(cpus)))
@@ -609,13 +611,16 @@ def _inner_face_tone_stats(gray):
         ux0 = int(gw * 0.16)
         ux1 = max(ux0 + 1, int(gw * 0.84))
         upper_core = gray[uy0:uy1, ux0:ux1]
-    else:
-        core = gray
-        upper_core = gray
+        full_m, full_s = cv2.meanStdDev(gray)
+        core_m, core_s = cv2.meanStdDev(core)
+        up_m, up_s = cv2.meanStdDev(upper_core)
+        full_mean = float(full_m[0, 0])
+        eff_mean = max(full_mean, float(core_m[0, 0]), float(up_m[0, 0]))
+        eff_contrast = max(float(full_s[0, 0]), float(core_s[0, 0]), float(up_s[0, 0]))
+        return full_mean, eff_mean, eff_contrast
     full_mean = float(gray.mean())
-    eff_mean = max(full_mean, float(core.mean()), float(upper_core.mean()))
-    eff_contrast = max(float(gray.std()), float(core.std()), float(upper_core.std()))
-    return full_mean, eff_mean, eff_contrast
+    eff_std = float(gray.std())
+    return full_mean, full_mean, eff_std
 
 
 def _detect_at_scale(image, detector, det_scale, width, height, size_state, denoise=False):
@@ -663,7 +668,7 @@ def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=No
             if len(candidate) == 15 and np.isfinite(candidate).all() and .92 <= float(candidate[14]) <= 1.:
                 return _unscale_face(candidate, fast_scale), width, height
 
-    if max_side > 720:
+    if max_side > 640:
         det_scale = 640.0 / max_side
     elif max_side < 220:
         det_scale = min(1.8, 240.0 / max_side)
@@ -721,7 +726,7 @@ def detect_primary_face(image, detector, kind, size_state=None, fast_max_side=No
     return face, width, height
 
 
-def scale_invariant_blur_variance(gray_crop):
+def scale_invariant_blur_variance(gray_crop, eff_mean=None):
     """Measure focus variance at a bounded canonical face scale with low-light contrast compensation."""
     ch, cw = gray_crop.shape[:2]
     max_dim = max(cw, ch)
@@ -736,7 +741,8 @@ def scale_invariant_blur_variance(gray_crop):
         sample = gray_crop
     raw_var = float(cv2.Laplacian(sample, cv2.CV_64F).var())
     if np is not None:
-        _, eff_mean, _ = _inner_face_tone_stats(sample)
+        if eff_mean is None:
+            _, eff_mean, _ = _inner_face_tone_stats(sample)
         if 28.0 <= eff_mean < 92.0:
             den_sample_var = float(cv2.Laplacian(cv2.GaussianBlur(sample, (3, 3), 0.8), cv2.CV_64F).var())
             if den_sample_var >= 5.0:
@@ -822,7 +828,7 @@ def face_feature(image_source, detector, recognizer, kind, include_pose=False, s
         min_mean = 32.0 if kind == "LIVE" else 34.0
         if eff_mean < min_mean or full_mean > 228.0 or eff_contrast < 10.0:
             raise ValueError("LIVE_IMAGE_LIGHTING" if kind == "LIVE" else f"{kind}_IMAGE_QUALITY")
-        if scale_invariant_blur_variance(native_gray) < 20.0:
+        if scale_invariant_blur_variance(native_gray, eff_mean=eff_mean) < 20.0:
             raise ValueError(f"{kind}_IMAGE_BLURRY")
 
     _check_landmark_geometry(face, x, y, w, h, kind)
@@ -935,7 +941,7 @@ def _score_single_pad_crop(pad_crop_128, pad):
 
 
 @timed_stage("quality")
-def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast_max_side=None, return_native_dim=False, make_pad_crops=None):
+def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast_max_side=None, return_native_dim=False, make_pad_crops=None, include_thumb=True):
     """Phase 1: detect, validate quality & pose, and return compact PAD/aligned crops."""
     image = _decode_image(source, "LIVE")
     face, width, height = detect_primary_face(
@@ -973,14 +979,14 @@ def inspect_attendance_frame(source, detector, recognizer, size_state=None, fast
     full_mean, eff_mean, eff_contrast = _inner_face_tone_stats(gray)
     if eff_mean < 32.0 or full_mean > 228.0 or eff_contrast < 10.0:
         raise ValueError("LIVE_IMAGE_LIGHTING")
-    if scale_invariant_blur_variance(gray) < 20.0:
+    if scale_invariant_blur_variance(gray, eff_mean=eff_mean) < 20.0:
         raise ValueError("LIVE_IMAGE_BLURRY")
 
     pose = _check_landmark_geometry(face, x, y, w, h, "LIVE")
 
     pad_crop = (make_pad_crops or _pad_crops)(image, x, y, w, h, width, height)
     aligned = recognizer.alignCrop(image, face)
-    thumb = cv2.resize(gray, (32, 32)).astype("float32")
+    thumb = cv2.resize(gray, (32, 32)).astype("float32") if include_thumb else None
     if return_native_dim:
         return pose, box, pad_crop, aligned, thumb, min(w, h)
     return pose, box, pad_crop, aligned, thumb
@@ -1464,7 +1470,7 @@ def _frontal_frame(source, detector, recognizer, state, **inspect_options):
     # Do not downsample to the 320px shortcut. YuNet's five points drive both
     # the pose gate and the full SFace alignment on the original camera image.
     inspected = inspect_attendance_frame(
-        source, detector, recognizer, size_state=state, return_native_dim=True, **inspect_options
+        source, detector, recognizer, size_state=state, return_native_dim=True, include_thumb=False, **inspect_options
     )
     if len(inspected) == 6:
         pose, box, pad_crop, aligned, _, native_dim = inspected
@@ -1540,19 +1546,37 @@ def _select_motion_points(first):
     return cv2.goodFeaturesToTrack(first, 90, .01, 5, blockSize=5)
 
 
-def _local_motion(first, current):
+def _prepare_motion_anchor(first):
+    """Precompute low-light flow gain and Shi-Tomasi features once for a reference frame."""
+    flow_gain = None
+    adj = first
+    if np is not None and getattr(first, "shape", None) == (112, 112):
+        core_mean = float(first[24:102, 18:94].mean())
+        if 18.0 <= core_mean < 75.0:
+            flow_gain = min(2.1, 96.0 / core_mean)
+            adj = cv2.convertScaleAbs(first, alpha=flow_gain, beta=0)
+    return adj, flow_gain, _select_motion_points(adj)
+
+
+def _local_motion(first, current, prepared=None):
     """Measure non-planar change, in pixels, after removing camera/flat-image motion.
 
     This is a veto for ambiguous sequences, not a substitute for MN3. A replay
     of a real moving face can also contain local motion.
     """
-    if np is not None and getattr(first, "shape", None) == (112, 112) and getattr(current, "shape", None) == (112, 112):
-        core_mean = float(first[24:102, 18:94].mean())
-        if 18.0 <= core_mean < 75.0:
-            flow_gain = min(2.1, 96.0 / core_mean)
-            first = cv2.convertScaleAbs(first, alpha=flow_gain, beta=0)
+    if prepared is not None:
+        first_adj, flow_gain, points = prepared
+        if flow_gain is not None and np is not None and getattr(current, "shape", None) == (112, 112):
             current = cv2.convertScaleAbs(current, alpha=flow_gain, beta=0)
-    points = _select_motion_points(first)
+        first = first_adj
+    else:
+        if np is not None and getattr(first, "shape", None) == (112, 112) and getattr(current, "shape", None) == (112, 112):
+            core_mean = float(first[24:102, 18:94].mean())
+            if 18.0 <= core_mean < 75.0:
+                flow_gain = min(2.1, 96.0 / core_mean)
+                first = cv2.convertScaleAbs(first, alpha=flow_gain, beta=0)
+                current = cv2.convertScaleAbs(current, alpha=flow_gain, beta=0)
+        points = _select_motion_points(first)
     if points is None or len(points) < 12:
         return None
     opts = dict(winSize=(13, 13), maxLevel=2)
@@ -1574,7 +1598,7 @@ def _local_motion(first, current):
     return float(np.percentile(np.linalg.norm(residual.reshape(-1, 2), axis=1), 75))
 
 
-def _exposure_matched_motion(anchor, gray):
+def _exposure_matched_motion(anchor, gray, prepared=None):
     """Recheck apparent motion after removing a global change in light or gain."""
     mean, std = cv2.meanStdDev(gray)
     if std[0, 0] <= 0:
@@ -1583,7 +1607,7 @@ def _exposure_matched_motion(anchor, gray):
     gain = float(contrast[0, 0] / std[0, 0])
     offset = float(target[0, 0] - gain * mean[0, 0])
     corrected = cv2.addWeighted(gray, gain, gray, 0., offset)
-    return _local_motion(anchor, corrected)
+    return _local_motion(anchor, corrected, prepared=prepared)
 
 
 @timed_stage("liveness")
@@ -1591,16 +1615,18 @@ def check_frontal_sequence(samples):
     """Reject frozen, repeated, planar-only, discontinuous or untrackable bursts."""
     previous = None
     anchor = samples[0][4]
+    anchor_prepared = _prepare_motion_anchor(anchor)
+    min_tracked = len(samples) // 2
     tracked = 0
     confirmed = 0
 
-    def corroborates(first, second, change):
+    def corroborates(first, second, change, prepared=None):
         # A shifted still with auto-exposure variation produced >.20 px of
         # apparent flow. The same pair must clear both checks. Never use
         # corrected pixels for PAD, SFace, or to rescue a weak pair.
         if change < .20 or confirmed >= _MOTION_PAIRS:
             return False
-        corrected = _exposure_matched_motion(first, second)
+        corrected = _exposure_matched_motion(first, second, prepared=prepared)
         return corrected is not None and math.isfinite(corrected) and corrected >= .20
 
     for i, (pose, box, _, _, gray, _) in enumerate(samples):
@@ -1610,24 +1636,28 @@ def check_frontal_sequence(samples):
                 raise ValueError("LIVE_FRAME_INCONSISTENT")
             if any(cv2.norm(gray, old[4], cv2.NORM_L1) / gray.size < .30 for old in samples[:i]):
                 raise ValueError("LIVENESS_FAILED")
-            change = _local_motion(anchor, gray)
-            if change is not None and math.isfinite(change):
-                tracked += 1
-                confirmed += corroborates(anchor, gray, change)
+            if tracked < min_tracked or confirmed < _MOTION_PAIRS:
+                change = _local_motion(anchor, gray, prepared=anchor_prepared)
+                if change is not None and math.isfinite(change):
+                    tracked += 1
+                    confirmed += corroborates(anchor, gray, change, prepared=anchor_prepared)
         previous = box
     # If anchor comparisons were inconclusive (e.g. blink/nod occurred between frames 1 and 2
     # or frame 0 had brief lens glare), check consecutive non-anchor pairs under the exact same veto.
     if confirmed < _MOTION_PAIRS and len(samples) >= 3:
         for i in range(2, len(samples)):
+            if tracked >= min_tracked and confirmed >= _MOTION_PAIRS:
+                break
             prev_gray, gray = samples[i - 1][4], samples[i][4]
-            change = _local_motion(prev_gray, gray)
+            prev_prepared = _prepare_motion_anchor(prev_gray)
+            change = _local_motion(prev_gray, gray, prepared=prev_prepared)
             if change is not None and math.isfinite(change):
                 tracked += 1
-                confirmed += corroborates(prev_gray, gray, change)
+                confirmed += corroborates(prev_gray, gray, change, prepared=prev_prepared)
     # Static, translated test portraits had residuals up to 0.17px. Insufficient
     # evidence is uncertain, even if all individual MN3 scores are high. Too few
     # trackable pairs is an image problem. Tracked but still is a movement problem.
-    if tracked < (len(samples) // 2):
+    if tracked < min_tracked:
         raise ValueError("LIVENESS_UNCERTAIN")
     if confirmed < _MOTION_PAIRS:
         raise ValueError("LIVENESS_MOTION_INSUFFICIENT")
@@ -1649,12 +1679,13 @@ def _frontal_sample(source, detector, recognizer, state, pad, pad_threshold, enf
     context = isinstance(pad, ContextPad)
     options = {"make_pad_crops": pad.crops} if context else {}
     pose, box, crop, aligned, gray, focus = _frontal_frame(source, detector, recognizer, state, **options)
-    severe_glare, moderate_glare = _has_specular_eye_glare(gray, aligned)
+    severe_glare, moderate_gray_glare = _has_specular_eye_glare(gray)
     if severe_glare:
         raise ValueError("LIVE_FACE_GLARE")
-    score = pad.score(crop) if context else _score_pad_crop(crop, pad)
+    score = pad.score(crop, hard_fail_below=0.35) if context else _score_pad_crop(crop, pad)
     min_frame_pad = pad_threshold if enforce_full_threshold else max(0.5, pad_threshold - 0.12)
     if score < min_frame_pad:
+        moderate_glare = moderate_gray_glare or (score >= 0.35 and _has_specular_eye_glare(gray, aligned)[1])
         if moderate_glare and score >= 0.35:
             raise ValueError("LIVE_FACE_GLARE")
         raise ValueError("LIVENESS_FAILED" if score < .5 else "LIVENESS_UNCERTAIN")
@@ -1814,7 +1845,15 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
         raise RuntimeError("Invalid enrolled reference count")
 
     eval_refs = references if mode == "peer_snap" else _with_enrolled_centroid(references, enrolled_count)
-    ref_scores = [best_reference_score(eval_refs, f, recognizer) for f in features]
+    enrolled_only = references[:enrolled_count]
+    if len(eval_refs) > enrolled_count and eval_refs[:enrolled_count] == enrolled_only:
+        enrolled_frame_scores = [best_reference_score(enrolled_only, f, recognizer) for f in features]
+        extra_refs = eval_refs[enrolled_count:]
+        ref_scores = [max(es, best_reference_score(extra_refs, f, recognizer))
+                      for es, f in zip(enrolled_frame_scores, features)]
+    else:
+        ref_scores = [best_reference_score(eval_refs, f, recognizer) for f in features]
+        enrolled_frame_scores = ref_scores if enrolled_count == len(eval_refs) else None
     adjacent = [best_reference_score([a], b, recognizer) for a, b in zip(features, features[1:])]
     fusion_weights = [_sample_fusion_weight(s) for s in samples]
     fused_live = None
@@ -1855,9 +1894,10 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     if rivals:
         # A confirmed twin's saved faces. The caller decides if this face is far enough from them.
         rivals = [decode_embedding(value) for value in rivals]
-        enrolled = references[:enrolled_count]
-        out["twin_margin"] = sum(best_reference_score(enrolled, f, recognizer) - best_reference_score(rivals, f, recognizer)
-                                 for f in features) / count
+        if enrolled_frame_scores is None:
+            enrolled_frame_scores = [best_reference_score(enrolled_only, f, recognizer) for f in features]
+        out["twin_margin"] = sum(es - best_reference_score(rivals, f, recognizer)
+                                 for es, f in zip(enrolled_frame_scores, features)) / count
         # No recent look is kept for twins, so one can never drift into the other.
         return out
     # A recent look may join the references only if it strongly matches the enrolled
@@ -1865,8 +1905,8 @@ def _frontal_pipeline(req, runtime, sources, ref_sources=None, cached=None):
     # could walk away from the enrolled person one sign-in at a time.
     refresh_cutoff = max(0.52, cutoff + 0.14)
     if mode != "peer_snap" and code == "MATCH" and score >= refresh_cutoff:
-        enrolled_only = references[:enrolled_count]
-        enrolled_scores = sorted(best_reference_score(enrolled_only, f, recognizer) for f in features)
+        enrolled_scores = sorted(enrolled_frame_scores if enrolled_frame_scores is not None
+                                 else (best_reference_score(enrolled_only, f, recognizer) for f in features))
         if enrolled_scores[0] >= cutoff and (
             enrolled_scores[0] >= refresh_cutoff
             or (len(enrolled_scores) >= 5 and enrolled_scores[1] >= refresh_cutoff)
@@ -2098,7 +2138,29 @@ def _read_line_limited(conn, max_bytes):
     return b"".join(chunks)
 
 
-def serve_unix_socket(socket_path, idle_unload=300):
+def _prewarm_daemon_models(runtime):
+    """Preload and thread-tune default ONNX models right after socket listen so the first scan has zero cold load."""
+    det_path = os.environ.get("FACE_MATCH_DETECTOR_MODEL", "/opt/face-models/yunet.onnx")
+    rec_path = os.environ.get("FACE_MATCH_RECOGNIZER_MODEL", "/opt/face-models/sface.onnx")
+    pad_path = os.environ.get("FACE_ATTENDANCE_PAD_MODEL", "/opt/face-models/anti-spoof-mn3.onnx")
+    v2_path = os.environ.get("FACE_SHADOW_MODEL_V2", "/opt/face-models/minifasnet-v2.onnx")
+    v1se_path = os.environ.get("FACE_SHADOW_MODEL_V1SE", "/opt/face-models/minifasnet-v1se.onnx")
+    try:
+        if os.path.isfile(det_path) and os.path.isfile(rec_path):
+            runtime.detector(det_path)
+            runtime.recognizer(rec_path)
+            if os.path.isfile(pad_path):
+                runtime.pad(pad_path)
+                if os.environ.get("FACE_MATCH_THREADS", "").strip().lower() == "adaptive":
+                    runtime.tune_cpu(det_path, rec_path, pad_path)
+            for ctx_path in (v2_path, v1se_path):
+                if os.path.isfile(ctx_path):
+                    runtime.context_net(ctx_path)
+    except Exception:
+        pass
+
+
+def serve_unix_socket(socket_path, idle_unload=1800):
     """Run a single-worker JSON-lines Unix socket server with idle model unloading."""
     if not hasattr(socket, "AF_UNIX"):
         sys.stderr.write("AF_UNIX sockets are unsupported on this platform.\n")
@@ -2126,6 +2188,7 @@ def serve_unix_socket(socket_path, idle_unload=300):
         server.bind(socket_path)
         os.chmod(socket_path, 0o600)
         server.listen(32)
+        _prewarm_daemon_models(runtime)
         server.settimeout(5.0)
         while running:
             try:
@@ -2197,12 +2260,12 @@ def main():
 
     if len(sys.argv) >= 3 and sys.argv[1] == "--serve":
         socket_path = sys.argv[2]
-        idle_unload = 300
+        idle_unload = 1800
         if len(sys.argv) == 5 and sys.argv[3] == "--idle-unload":
             try:
                 idle_unload = max(0, int(sys.argv[4]))
             except ValueError:
-                idle_unload = 300
+                idle_unload = 1800
         return serve_unix_socket(socket_path, idle_unload=idle_unload)
 
     if len(sys.argv) == 5 and sys.argv[1] == "--validate-profile":

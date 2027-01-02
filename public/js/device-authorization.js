@@ -362,6 +362,7 @@
                 },
                 onChunk: chunk => streamer?.enqueue(0, chunk),
                 onReset: () => streamer?.abort(),
+                streamer,
             });
 
             signal.throwIfAborted();
@@ -605,5 +606,10 @@
         showScreen('methods');
     } else {
         showScreen('intro');
+        if (cfg.faceReady && cfg.faceGuidanceUrl) {
+            const warm = () => loadGuidance().then(mod => mod?.warmupDetector?.()).catch(() => {});
+            if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 1500 });
+            else setTimeout(warm, 150);
+        }
     }
 })();

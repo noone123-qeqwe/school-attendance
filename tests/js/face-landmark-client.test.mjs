@@ -161,3 +161,27 @@ test('closing while a question is open does not load the page model', async () =
     await assert.rejects(open, { name: 'AbortError' });
     assert.equal(seen.fallbacks, 0);
 });
+
+test('forwards transferable model buffer zero-copy on worker startup', async () => {
+    let postedTransfer = null;
+    const modelBuf = new ArrayBuffer(16);
+    const worker = {
+        postMessage(data, transfer) {
+            if (data.start) {
+                postedTransfer = transfer;
+                queueMicrotask(() => worker.onmessage({ data: { ready: true } }));
+            }
+        },
+        terminate() {},
+    };
+    const client = await createLandmarkClient({
+        createWorker: () => worker,
+        runtime: '/r',
+        options: { baseOptions: { modelAssetBuffer: new Uint8Array(modelBuf) } },
+        transfer: [modelBuf],
+        fallback: async () => ({ detect: () => 'page', close() {} }),
+    });
+    assert.equal(client.remote, true);
+    assert.deepEqual(postedTransfer, [modelBuf]);
+    client.close();
+});

@@ -141,14 +141,27 @@ export function createFrameStack({ video, wait, extra = 3, maxMs = 280, minDetai
     };
     return {
         /** `picture` shows the whole video frame. `face` is the face box in it. Returns how many frames were used. */
-        async improve(picture, face, signal) {
+        async improve(picture, face, signal, hints = null) {
+            signal?.throwIfAborted();
+            let targetExtra = extra;
+            if (hints && typeof hints === 'object') {
+                const noise = Number.isFinite(hints.noiseRatio) ? hints.noiseRatio : Infinity;
+                const luma = Number.isFinite(hints.faceLuma) ? hints.faceLuma : 0;
+                if ((noise < 1.38 && luma >= 115) || (hints.speedTier === 'slow' && noise < 1.65 && luma >= 92)) {
+                    targetExtra = 0;
+                } else if (noise < 2.05 && luma >= 82) {
+                    targetExtra = Math.min(extra, 1);
+                }
+            }
+            if (targetExtra <= 0) return 1;
             const { width, height } = picture, ctx = picture.getContext('2d');
             for (const { el } of [frame, original]) if (el.width !== width || el.height !== height) { el.width = width; el.height = height; }
             original.ctx.drawImage(picture, 0, 0);
-            const coarse = grey(picture, face, 64), fine = grey(picture, face, 160);
+            const coarse = grey(picture, face, 64);
+            let fine = null;
             const end = performance.now() + maxMs;
             let last = video.currentTime, used = 1, grain = Infinity;
-            for (let taken = 0; taken < extra;) {
+            for (let taken = 0; taken < targetExtra;) {
                 signal?.throwIfAborted();
                 if (performance.now() >= end || document.hidden) break;
                 if (video.currentTime === last) { await wait(6, signal); continue; }
@@ -158,6 +171,7 @@ export function createFrameStack({ video, wait, extra = 3, maxMs = 280, minDetai
                 const nextCoarse = grey(frame.el, face, 64);
                 const rough = findShift(coarse, nextCoarse, 64, 6);
                 if (!rough || structuralMismatch(coarse, nextCoarse, 64, rough)) continue;
+                fine ||= grey(original.el, face, 160);
                 const next = grey(frame.el, face, 160);
                 const shift = findShift(fine, next, 160, 4,
                     { x: Math.round(rough.x * 2.5), y: Math.round(rough.y * 2.5) });

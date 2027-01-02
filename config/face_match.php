@@ -6,8 +6,8 @@ return [
     'recognizer_model' => env('FACE_MATCH_RECOGNIZER_MODEL', '/opt/face-models/sface.onnx'),
     'attendance_pad_model' => env('FACE_ATTENDANCE_PAD_MODEL', '/opt/face-models/anti-spoof-mn3.onnx'),
     'daemon_socket' => env('FACE_MATCH_DAEMON_SOCKET', ''),
-    'daemon_idle_unload' => max(30, (int) env('FACE_MATCH_IDLE_UNLOAD', 300)),
-    'threads' => (string) env('FACE_MATCH_THREADS', '1'),
+    'daemon_idle_unload' => max(30, (int) env('FACE_MATCH_IDLE_UNLOAD', 1800)),
+    'threads' => (string) env('FACE_MATCH_THREADS', 'adaptive'),
     'diagnostics' => (bool) env('FACE_MATCH_DIAGNOSTICS', false),
     'reference_cache_ttl' => max(0, (int) env('FACE_MATCH_REFERENCE_CACHE_TTL', 14 * 86400)),
     // Face check-in for students with consent and a saved face. Set to false to switch it off.
