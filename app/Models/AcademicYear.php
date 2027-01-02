@@ -90,7 +90,7 @@ class AcademicYear extends Model
         }
 
         return static::where('semester', $semester)
-            ->whereDate('end_date', '>=', now('Asia/Manila')->toDateString())
+            ->where('end_date', '>=', now('Asia/Manila')->toDateString())
             ->orderBy('start_date')
             ->first();
     }

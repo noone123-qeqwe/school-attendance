@@ -60,12 +60,31 @@ class ParentManagementController extends Controller
 
         $parents = $query->latest()->paginate(15)->withQueryString();
 
+        $statsRow = User::query()
+            ->where('role', 'parent')
+            ->toBase()
+            ->selectRaw(
+                "COUNT(*) as total,
+                SUM(CASE WHEN is_active = TRUE THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN is_active = FALSE THEN 1 ELSE 0 END) as inactive,
+                SUM(CASE WHEN EXISTS (
+                    SELECT 1 FROM parent_student
+                    INNER JOIN users s ON s.id = parent_student.student_id
+                    WHERE parent_student.parent_id = users.id
+                      AND s.role = 'student'
+                      AND s.deleted_at IS NULL
+                ) THEN 1 ELSE 0 END) as linked"
+            )
+            ->first();
+
+        $totalParents = (int) ($statsRow->total ?? 0);
+        $linkedParents = (int) ($statsRow->linked ?? 0);
         $stats = [
-            'total' => User::where('role', 'parent')->count(),
-            'active' => User::where('role', 'parent')->where('is_active', true)->count(),
-            'linked' => User::where('role', 'parent')->has('children')->count(),
-            'unlinked' => User::where('role', 'parent')->doesntHave('children')->count(),
-            'inactive' => User::where('role', 'parent')->where('is_active', false)->count(),
+            'total' => $totalParents,
+            'active' => (int) ($statsRow->active ?? 0),
+            'linked' => $linkedParents,
+            'unlinked' => max(0, $totalParents - $linkedParents),
+            'inactive' => (int) ($statsRow->inactive ?? 0),
         ];
 
         // All active, approved students for linking modal

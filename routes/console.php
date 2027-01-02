@@ -97,6 +97,11 @@ Schedule::call(function () {
 })->dailyAt('03:15')->name('peer-vouch-prune-aged')->onOneServer()->withoutOverlapping();
 
 Schedule::call(function () {
+    \App\Models\FaceBiometricSession::where('expires_at', '<=', now()->subDays(30))
+        ->delete();
+})->dailyAt('03:20')->name('face-sessions-prune-expired')->onOneServer()->withoutOverlapping();
+
+Schedule::call(function () {
     $retentionDays = max(30, (int) config('activitylog.delete_records_older_than_days', 365));
     \Spatie\Activitylog\Models\Activity::where('created_at', '<=', now()->subDays($retentionDays))
         ->delete();

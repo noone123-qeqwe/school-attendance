@@ -29,6 +29,18 @@ class WalCheckpointCommand extends Command
     {
         $driver = DB::connection()->getDriverName();
 
+        if ($driver === 'pgsql') {
+            $this->info('Refreshing PostgreSQL query planner statistics (ANALYZE)...');
+            try {
+                DB::statement('ANALYZE');
+                $this->info('PostgreSQL ANALYZE completed.');
+                return self::SUCCESS;
+            } catch (\Throwable $e) {
+                $this->error("Failed to run PostgreSQL ANALYZE: " . $e->getMessage());
+                return self::FAILURE;
+            }
+        }
+
         if ($driver !== 'sqlite') {
             $this->info("WAL checkpoint is only applicable for SQLite databases (current driver: {$driver}). Skipping.");
             return self::SUCCESS;

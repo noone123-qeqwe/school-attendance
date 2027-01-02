@@ -133,6 +133,14 @@ class Holiday extends Model
         $startStr = $startDate instanceof \DateTimeInterface ? $startDate->format('Y-m-d') : Carbon::parse($startDate)->format('Y-m-d');
         $endStr = $endDate instanceof \DateTimeInterface ? $endDate->format('Y-m-d') : Carbon::parse($endDate)->format('Y-m-d');
 
+        $request = (!app()->runningUnitTests() && !app()->runningInConsole() && app()->bound('request'))
+            ? request()
+            : null;
+        $memoKey = "holidays_upcoming:{$startStr}:{$endStr}";
+        if ($request && $request->attributes->has($memoKey)) {
+            return $request->attributes->get($memoKey);
+        }
+
         $holidays = self::active()
             ->whereBetween('date', [$startStr, $endStr])
             ->orderBy('date')
@@ -154,13 +162,19 @@ class Holiday extends Model
                 return $h;
             });
             
-        return $holidays->concat($events)
+        $result = $holidays->concat($events)
             ->unique(function ($item) {
                 $d = $item->date->format('Y-m-d');
                 return $d . '_' . strtolower(trim($item->name));
             })
             ->sortBy('date')
             ->values();
+
+        if ($request) {
+            $request->attributes->set($memoKey, $result);
+        }
+
+        return $result;
     }
 
     public function getTypeColorAttribute()

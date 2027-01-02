@@ -939,10 +939,27 @@ class User extends Authenticatable
             return new EloquentCollection();
         }
 
-        if ($this->relationLoaded('children') && $columns === ['users.*']) {
+        if ($this->relationLoaded('children')) {
             /** @var EloquentCollection<int, User> $loaded */
             $loaded = $this->getRelation('children');
-            return $loaded;
+            if ($columns === ['users.*'] || $loaded->isEmpty()) {
+                return $loaded;
+            }
+            $attrs = $loaded->first()->getAttributes();
+            $allPresent = true;
+            foreach ($columns as $column) {
+                $bare = str_contains($column, '.') ? substr($column, strrpos($column, '.') + 1) : $column;
+                if ($bare === '*') {
+                    continue;
+                }
+                if (!array_key_exists($bare, $attrs)) {
+                    $allPresent = false;
+                    break;
+                }
+            }
+            if ($allPresent) {
+                return $loaded;
+            }
         }
 
         $req = app()->bound('request') ? request() : null;

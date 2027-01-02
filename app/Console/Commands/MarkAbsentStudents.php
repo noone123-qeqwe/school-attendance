@@ -172,7 +172,7 @@ class MarkAbsentStudents extends Command
 
         return Event::where('type', 'holiday')
             ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'cancelled'))
-            ->whereDate('date', $dateStr)
+            ->where('date', $dateStr)
             ->exists();
     }
 

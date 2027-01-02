@@ -105,12 +105,22 @@ class FaceOwnershipGuard
     public function prepareOlderFaces(int $limit = 10): int
     {
         $prepared = 0;
-        foreach ($this->cameraFaces()->pluck('updated_at', 'user_id') as $id => $savedAt) {
+        $unprepared = $this->cameraFaces()
+            ->whereNotExists(function ($query) {
+                $query->selectRaw('1')
+                    ->from('face_biometric_enrollments')
+                    ->whereColumn('face_biometric_enrollments.user_id', 'profile_face_photos.user_id')
+                    ->whereNotNull('face_biometric_enrollments.template_ciphertext')
+                    ->where('face_biometric_enrollments.template_ciphertext', '!=', '');
+            })
+            ->pluck('updated_at', 'user_id');
+
+        foreach ($unprepared as $id => $savedAt) {
             $skipKey = 'face_template_skipped:' . $id . ':' . strtotime((string) $savedAt);
             if ($limit <= 0) {
                 break;
             }
-            if ($this->savedFace((int) $id) !== null || Cache::has($skipKey)) {
+            if (Cache::has($skipKey) || $this->savedFace((int) $id) !== null) {
                 continue;
             }
             $limit--;

@@ -46,15 +46,21 @@ class CheckEarlyWarnings extends Command
             ->selectRaw('attendances.user_id, attendances.subject_code, COUNT(*) as infractions')
             ->whereIn('attendances.status', ['Absent', 'Late', 'Escaped'])
             ->where(fn ($q) => $q->where('attendances.excused', false)->orWhereNull('attendances.excused'))
-            ->whereDate('attendances.date', '>=', $thirtyDaysAgo)
+            ->where('attendances.date', '>=', $thirtyDaysAgo)
             ->groupBy('attendances.user_id', 'attendances.subject_code')
             ->havingRaw('COUNT(*) >= 3')
             ->get();
 
         $count = 0;
 
+        $usersById = collect();
+        $flaggedUserIds = $flaggedRecords->pluck('user_id')->map(static fn ($id): int => (int) $id)->unique()->values()->all();
+        foreach (array_chunk($flaggedUserIds, 500) as $idChunk) {
+            $usersById = $usersById->union(User::whereIn('id', $idChunk)->get()->keyBy('id'));
+        }
+
         foreach ($flaggedRecords as $record) {
-            $user = User::find($record->user_id);
+            $user = $usersById->get((int) $record->user_id);
             if (!$user || !$user->isStudent() || !$user->isActive() || $user->student_registration_pending) {
                 continue;
             }

@@ -56,6 +56,11 @@ return [
             'journal_mode' => env('DB_JOURNAL_MODE', 'WAL'),
             'synchronous' => env('DB_SYNCHRONOUS', 'NORMAL'),
             'transaction_mode' => 'IMMEDIATE',
+            'pragmas' => [
+                'temp_store' => env('DB_SQLITE_TEMP_STORE', 'MEMORY'),
+                'cache_size' => (int) env('DB_SQLITE_CACHE_SIZE', -32000),
+                'mmap_size' => (int) env('DB_SQLITE_MMAP_SIZE', 134217728),
+            ],
         ],
 
         'mysql' => [

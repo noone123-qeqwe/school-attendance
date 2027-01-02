@@ -18,82 +18,99 @@ class ProcessAttendanceWarnings extends Command
 
     public function handle()
     {
-        $threshold = max(1, (int) (Setting::where('key', 'warning_threshold')->value('value') ?? 3));
+        $threshold = max(1, (int) Setting::get('warning_threshold', 3));
 
-        User::where('role', 'student')
-            ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
-            ->where('student_registration_pending', false)
-            ->with('parents')
-            ->chunkById(200, function ($students) use ($threshold) {
-                foreach ($students as $student) {
-                    // Count unexcused absences and escapes
-                    $absences = Attendance::where('user_id', $student->id)
-                        ->whereIn('status', ['Absent', 'Escaped'])
-                        ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'))
-                        ->count();
+        // Aggregate unexcused absences and escapes once in SQL instead of N+1 per student.
+        $qualifyingAbsences = Attendance::query()
+            ->whereIn('status', ['Absent', 'Escaped'])
+            ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'))
+            ->selectRaw('user_id, COUNT(*) as absences')
+            ->groupBy('user_id')
+            ->havingRaw('COUNT(*) >= ?', [$threshold])
+            ->pluck('absences', 'user_id');
 
-                    if ($absences >= $threshold) {
-                        $created = DB::transaction(function () use ($student, $absences): bool {
-                            User::whereKey($student->id)->lockForUpdate()->first();
+        if ($qualifyingAbsences->isEmpty()) {
+            $this->info("Attendance warnings processed successfully.");
+            return;
+        }
 
-                            // Check if warning already sent recently (within 30 days to avoid spamming)
-                            $recentWarning = Warning::where('user_id', $student->id)
-                                ->where('subject_code', 'General')
-                                ->where('type', 'system_absence_threshold')
-                                ->where('created_at', '>=', Carbon::now()->subDays(30))
-                                ->lockForUpdate()
-                                ->exists();
+        $qualifyingIds = $qualifyingAbsences->keys()->map(static fn ($id): int => (int) $id)->values()->all();
 
-                            if ($recentWarning) {
-                                return false;
-                            }
+        foreach (array_chunk($qualifyingIds, 200) as $idChunk) {
+            $students = User::where('role', 'student')
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereNull('is_active'))
+                ->where('student_registration_pending', false)
+                ->whereIn('id', $idChunk)
+                ->with('parents')
+                ->orderBy('id')
+                ->get();
 
-                            Warning::create([
-                                'user_id' => $student->id,
-                                'subject_code' => 'General',
-                                'type' => 'system_absence_threshold',
-                                'message' => "Automated System Warning: You have reached {$absences} unexcused absences. Please contact the counselor.",
-                                'sent_by' => null,
-                            ]);
+            foreach ($students as $student) {
+                $absences = (int) $qualifyingAbsences->get($student->id, 0);
+                if ($absences < $threshold) {
+                    continue;
+                }
 
-                            return true;
-                        }, 3);
+                $created = DB::transaction(function () use ($student, $absences): bool {
+                    User::whereKey($student->id)->lockForUpdate()->first();
 
-                        if ($created) {
-                            Notification::create([
-                                'user_id' => $student->id,
-                                'sent_by' => null,
-                                'subject_code' => 'General',
-                                'message' => "Critical Absence Warning: You have reached {$absences} unexcused absences.",
-                                'type' => 'warning_3',
-                                'is_read' => false,
-                            ]);
-                            \App\View\Composers\SidebarComposer::forgetStudentCache((int) $student->id);
+                    // Check if warning already sent recently (within 30 days to avoid spamming)
+                    $recentWarning = Warning::where('user_id', $student->id)
+                        ->where('subject_code', 'General')
+                        ->where('type', 'system_absence_threshold')
+                        ->where('created_at', '>=', Carbon::now()->subDays(30))
+                        ->lockForUpdate()
+                        ->exists();
 
-                            // Notify active, opted-in parents
-                            foreach ($student->parents as $parent) {
-                                if (!$parent->isActive()) {
-                                    continue;
-                                }
-                                $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
-                                if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) === false) {
-                                    continue;
-                                }
-                                Notification::create([
-                                    'user_id' => $parent->id,
-                                    'related_user_id' => $student->id,
-                                    'sent_by' => null,
-                                    'subject_code' => 'General',
-                                    'message' => "Critical Absence Warning - {$student->name}: Your child {$student->name} has reached {$absences} unexcused absences.",
-                                    'type' => 'warning_3',
-                                    'is_read' => false,
-                                ]);
-                                \App\View\Composers\SidebarComposer::forgetParentCache((int) $parent->id);
-                            }
+                    if ($recentWarning) {
+                        return false;
+                    }
+
+                    Warning::create([
+                        'user_id' => $student->id,
+                        'subject_code' => 'General',
+                        'type' => 'system_absence_threshold',
+                        'message' => "Automated System Warning: You have reached {$absences} unexcused absences. Please contact the counselor.",
+                        'sent_by' => null,
+                    ]);
+
+                    return true;
+                }, 3);
+
+                if ($created) {
+                    Notification::create([
+                        'user_id' => $student->id,
+                        'sent_by' => null,
+                        'subject_code' => 'General',
+                        'message' => "Critical Absence Warning: You have reached {$absences} unexcused absences.",
+                        'type' => 'warning_3',
+                        'is_read' => false,
+                    ]);
+                    \App\View\Composers\SidebarComposer::forgetStudentCache((int) $student->id);
+
+                    // Notify active, opted-in parents
+                    foreach ($student->parents as $parent) {
+                        if (!$parent->isActive()) {
+                            continue;
                         }
+                        $prefs = is_array($parent->notification_preferences) ? $parent->notification_preferences : [];
+                        if (($prefs['push_notifications'] ?? $prefs['in_app'] ?? $prefs['push'] ?? true) === false) {
+                            continue;
+                        }
+                        Notification::create([
+                            'user_id' => $parent->id,
+                            'related_user_id' => $student->id,
+                            'sent_by' => null,
+                            'subject_code' => 'General',
+                            'message' => "Critical Absence Warning - {$student->name}: Your child {$student->name} has reached {$absences} unexcused absences.",
+                            'type' => 'warning_3',
+                            'is_read' => false,
+                        ]);
+                        \App\View\Composers\SidebarComposer::forgetParentCache((int) $parent->id);
                     }
                 }
-            });
+            }
+        }
 
         $this->info("Attendance warnings processed successfully.");
     }

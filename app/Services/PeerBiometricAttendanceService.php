@@ -97,7 +97,7 @@ class PeerBiometricAttendanceService
             }
             $enrollment = $isClassMember ? $this->resolveActiveEnrollment($subject) : null;
             $existing = $isClassMember ? Attendance::withTrashed()->where('user_id', $subject->id)
-                ->where('subject_code', $session->subject_code)->whereDate('date', $sessionDate)
+                ->where('subject_code', $session->subject_code)->where('date', $sessionDate)
                 ->first() : null;
             $eligible = $isClassMember
                 && app(AttendanceWindow::class)->forStudent($session->subject, $subject)->isOpen()
@@ -234,7 +234,7 @@ class PeerBiometricAttendanceService
                     }
                 }
                 $attendance = Attendance::withTrashed()->where('user_id', $subject->id)
-                    ->where('subject_code', $session->subject_code)->whereDate('date', $today)
+                    ->where('subject_code', $session->subject_code)->where('date', $today)
                     ->lockForUpdate()->first();
                 if ($attendance && !$attendance->trashed() && ($attendance->status !== 'Absent' || $attendance->excused)) {
                     $lockedAttempt->update(['status' => 'rejected', 'failure_reason' => 'duplicate_attendance', 'consumed_at' => now()]);

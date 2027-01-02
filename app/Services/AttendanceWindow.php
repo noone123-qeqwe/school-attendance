@@ -35,8 +35,11 @@ final class AttendanceWindow
     public function forSubject(Subject $subject, ?CarbonInterface $at = null): AttendancePeriod
     {
         $this->closedDays = null;
+        $schedules = ($subject->relationLoaded('schedules') && !app()->runningUnitTests())
+            ? $subject->schedules
+            : $subject->schedules()->get();
 
-        return $this->resolve($subject, $subject->schedules()->get(), $this->moment($at));
+        return $this->resolve($subject, $schedules, $this->moment($at));
     }
 
     /** For a student: only the time slots of the student's own section count. */

@@ -226,13 +226,28 @@ class AnalyticsService
         ];
 
         // What an admin still has to do. The Overview page links each one to its page.
+        $currentTermId = $term?->id;
+        $termCondition = $currentTermId !== null
+            ? '(academic_year_id IS NULL OR academic_year_id = ?)'
+            : 'academic_year_id IS NULL';
+        $attentionRow = DB::selectOne(
+            "SELECT
+                (SELECT COUNT(*) FROM users WHERE role = 'student' AND student_registration_pending = TRUE AND deleted_at IS NULL) AS pending_students,
+                (SELECT COUNT(*) FROM users WHERE role = 'teacher' AND teacher_registration_pending = TRUE AND deleted_at IS NULL) AS pending_teachers,
+                (SELECT COUNT(*) FROM excuse_submissions WHERE status = 'pending') AS pending_excuses,
+                (SELECT COUNT(*) FROM attendance_corrections WHERE status = 'pending') AS pending_corrections,
+                (SELECT COUNT(*) FROM subjects WHERE instructor_id IS NULL AND deleted_at IS NULL AND {$termCondition}) AS classes_without_teacher,
+                (SELECT COUNT(*) FROM subjects WHERE academic_year_id IS NULL AND deleted_at IS NULL) AS classes_without_term",
+            $currentTermId !== null ? [$currentTermId] : []
+        );
+
         $attention = [
-            'pendingStudents' => User::where('role', 'student')->where('student_registration_pending', true)->count(),
-            'pendingTeachers' => User::where('role', 'teacher')->where('teacher_registration_pending', true)->count(),
-            'pendingExcuses' => ExcuseSubmission::where('status', 'pending')->count(),
-            'pendingCorrections' => AttendanceCorrection::where('status', 'pending')->count(),
-            'classesWithoutTeacher' => Subject::whereNull('instructor_id')->inCurrentTerm()->count(),
-            'classesWithoutTerm' => Subject::whereNull('academic_year_id')->count(),
+            'pendingStudents' => (int) ($attentionRow->pending_students ?? 0),
+            'pendingTeachers' => (int) ($attentionRow->pending_teachers ?? 0),
+            'pendingExcuses' => (int) ($attentionRow->pending_excuses ?? 0),
+            'pendingCorrections' => (int) ($attentionRow->pending_corrections ?? 0),
+            'classesWithoutTeacher' => (int) ($attentionRow->classes_without_teacher ?? 0),
+            'classesWithoutTerm' => (int) ($attentionRow->classes_without_term ?? 0),
         ];
 
         return compact('attention', 'directoryCounts', 'term', 'sectionCount', 'activeClassCount', 'recentSchedules', 'attendanceSummary');
@@ -240,10 +255,18 @@ class AnalyticsService
 
     private function academicDirectoryCounts(): array
     {
-        $resolver = static fn () => [
-            'students' => User::where('role', 'student')->count(),
-            'teachers' => User::where('role', 'teacher')->count(),
-        ];
+        $resolver = static function (): array {
+            $row = User::query()
+                ->whereIn('role', ['student', 'teacher'])
+                ->toBase()
+                ->selectRaw("SUM(CASE WHEN role = 'student' THEN 1 ELSE 0 END) as students, SUM(CASE WHEN role = 'teacher' THEN 1 ELSE 0 END) as teachers")
+                ->first();
+
+            return [
+                'students' => (int) ($row->students ?? 0),
+                'teachers' => (int) ($row->teachers ?? 0),
+            ];
+        };
 
         return app()->runningUnitTests()
             ? $resolver()

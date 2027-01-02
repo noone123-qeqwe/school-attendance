@@ -165,7 +165,7 @@ class StudentAssistantAttendanceService
     private function attendanceForSession(AttendanceSession $session, Subject $subject): Builder
     {
         return Attendance::withTrashed()
-            ->whereDate('date', $this->attendanceDate($session))
+            ->where('date', $this->attendanceDate($session))
             ->where(fn (Builder $query) => $query->where('subject_id', $subject->id)
                 ->orWhere('subject_code', $subject->code));
     }

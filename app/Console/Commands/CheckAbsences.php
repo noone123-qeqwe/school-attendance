@@ -31,11 +31,13 @@ class CheckAbsences extends Command
         // Get all unexcused absences/escapes that occurred today
         $todaysAbsences = \App\Models\Attendance::whereIn('status', ['Absent', 'Escaped'])
             ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'))
-            ->whereDate('date', $today)
+            ->where('date', $today)
             ->with(['user', 'subject'])
             ->get();
 
-        $emailsSent = 0;
+        $eligible = [];
+        $studentIds = [];
+        $subjectCodes = [];
 
         foreach ($todaysAbsences as $absence) {
             $student = $absence->user;
@@ -57,12 +59,36 @@ class CheckAbsences extends Command
                 continue;
             }
 
+            $eligible[] = [$student, $subject];
+            $studentIds[(int) $student->id] = (int) $student->id;
+            $subjectCodes[(string) $subject->code] = (string) $subject->code;
+        }
+
+        $countsByPair = [];
+        if ($eligible !== []) {
+            $subjectCodeList = array_values($subjectCodes);
+            foreach (array_chunk(array_values($studentIds), 500) as $idChunk) {
+                $rows = \App\Models\Attendance::query()
+                    ->whereIn('user_id', $idChunk)
+                    ->whereIn('subject_code', $subjectCodeList)
+                    ->whereIn('status', ['Absent', 'Escaped'])
+                    ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'))
+                    ->selectRaw('user_id, subject_code, COUNT(*) as cnt')
+                    ->groupBy('user_id', 'subject_code')
+                    ->toBase()
+                    ->get();
+
+                foreach ($rows as $row) {
+                    $countsByPair[((int) $row->user_id) . '|' . (string) $row->subject_code] = (int) $row->cnt;
+                }
+            }
+        }
+
+        $emailsSent = 0;
+
+        foreach ($eligible as [$student, $subject]) {
             // Count total unexcused absences/escapes for this student in this subject
-            $totalAbsences = \App\Models\Attendance::where('user_id', $student->id)
-                ->where('subject_code', $subject->code)
-                ->whereIn('status', ['Absent', 'Escaped'])
-                ->where(fn ($q) => $q->where('excused', false)->orWhereNull('excused'))
-                ->count();
+            $totalAbsences = $countsByPair[((int) $student->id) . '|' . (string) $subject->code] ?? 0;
 
             // Thresholds: Warning at 3, Critical at 5
             if ($totalAbsences === 3 || $totalAbsences === 5) {

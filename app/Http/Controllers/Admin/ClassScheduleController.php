@@ -74,11 +74,16 @@ class ClassScheduleController extends Controller
             ->orderBy('name')
             ->get();
 
+        $statsRow = ClassSchedule::query()
+            ->toBase()
+            ->selectRaw('COUNT(*) as total, COUNT(DISTINCT subject_id) as subjects, COUNT(DISTINCT section_id) as sections, COUNT(DISTINCT room) as rooms')
+            ->first();
+
         $stats = [
-            'total' => ClassSchedule::count(),
-            'subjects' => ClassSchedule::distinct('subject_id')->count('subject_id'),
-            'sections' => ClassSchedule::distinct('section_id')->count('section_id'),
-            'rooms' => ClassSchedule::distinct('room')->whereNotNull('room')->count('room'),
+            'total' => (int) ($statsRow->total ?? 0),
+            'subjects' => (int) ($statsRow->subjects ?? 0),
+            'sections' => (int) ($statsRow->sections ?? 0),
+            'rooms' => (int) ($statsRow->rooms ?? 0),
         ];
 
         $academicYear = AcademicYear::current();

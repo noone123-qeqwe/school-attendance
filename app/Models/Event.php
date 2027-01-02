@@ -123,7 +123,12 @@ class Event extends Model
                   $subQ->whereIn('type', ['class', 'exam']);
                   
                   if ($user->isTeacher()) {
-                      $subQ->whereIn('class_id', $user->subjects()->pluck('id'));
+                      $subQ->whereIn(
+                          'class_id',
+                          $user->relationLoaded('subjects')
+                              ? $user->subjects->pluck('id')
+                              : Subject::query()->select('id')->where('instructor_id', $user->id)
+                      );
                   } elseif ($user->isStudent()) {
                       $subQ->whereIn('class_id', app(\App\Services\StudentScheduleService::class)->subjectsFor($user)->pluck('id')->all());
                   } elseif ($user->isParent()) {
@@ -162,7 +167,12 @@ class Event extends Model
                 })
                 ->orWhere(function ($sq) use ($user) {
                     $sq->whereIn('type', ['class', 'exam'])
-                       ->whereIn('class_id', $user->subjects()->pluck('id'));
+                       ->whereIn(
+                           'class_id',
+                           $user->relationLoaded('subjects')
+                               ? $user->subjects->pluck('id')
+                               : Subject::query()->select('id')->where('instructor_id', $user->id)
+                       );
                 });
                 return;
             }

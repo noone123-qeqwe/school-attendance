@@ -80,9 +80,11 @@ class FaceBiometricOrchestrator
         $featureEnabled = app(FeatureFlagService::class)->enabled('feature.face_verification');
         $provider = $this->activeProvider();
 
-        $record = FaceBiometricEnrollment::query()->find($user->id);
-        $hasCameraPhoto = $this->photos->hasCameraEnrollment($user);
+        $record = FaceBiometricEnrollment::query()
+            ->select(['user_id', 'status', 'provider', 'reference_format', 'sample_count', 'updated_at', 'revoked_at'])
+            ->find($user->id);
         $photoRecord = $this->photos->cameraEnrollmentRecord($user);
+        $hasCameraPhoto = $photoRecord !== null;
 
         $goStatus = null;
         if ($this->usesGoBackend() && $this->goClient->isEnabled()) {
